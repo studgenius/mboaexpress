@@ -5,6 +5,9 @@
     },
     "shaders": {
       "enabled": true
+    },
+    "bolt_documentation": {
+      "enabled": true
     }
   }
 }
