@@ -8,7 +8,12 @@ credits wallet top-ups instantly.
 
 - **Node.js 20+**: https://nodejs.org
 - **Docker Desktop** (the local Supabase runs in containers): https://www.docker.com/products/docker-desktop
-- **Supabase CLI**: `npm install -g supabase` (or `brew install supabase/tap/supabase`)
+- **Supabase CLI**: no separate install needed: run it with `npx supabase ...`
+  (as below). Or install it: macOS `brew install supabase/tap/supabase`,
+  Windows `scoop bucket add supabase https://github.com/supabase/scoop-bucket.git`
+  then `scoop install supabase`. A global `npm install -g supabase` is not supported.
+- **VS Code** (optional): a convenient editor; use its built-in terminal
+  (Terminal > New Terminal) to run the commands below.
 - **Git**, then get the code:
 
 ```bash
@@ -20,23 +25,23 @@ git checkout feat/unified-app
 ## 2. Start the backend with sample data
 
 ```bash
-supabase init            # first time only; answer "N" to the IDE questions
-supabase start           # first run downloads the containers (a few minutes)
-supabase db reset        # applies every migration, then supabase/seed.sql
+npx supabase init            # first time only; answer "N" to the IDE questions
+npx supabase start           # first run downloads the containers (a few minutes)
+npx supabase db reset        # applies every migration, then supabase/seed.sql
 ```
 
-`supabase start` prints the local URLs and keys. Keep the **API URL**
+`npx supabase start` prints the local URLs and keys. Keep the **API URL**
 (`http://127.0.0.1:54321`) and the **anon key** for the next step. Studio,
 the database browser, is at http://127.0.0.1:54323.
 
-Run `supabase db reset` again at any time to go back to a clean sample state.
+Run `npx supabase db reset` again at any time to go back to a clean sample state.
 
 ## 3. Start the payment functions
 
 ```bash
 cp supabase/functions/.env.example supabase/functions/.env
 # set APP_ORIGIN=http://localhost:5173 in that file; leave provider keys empty
-supabase functions serve --env-file supabase/functions/.env --no-verify-jwt
+npx supabase functions serve --env-file supabase/functions/.env --no-verify-jwt
 ```
 
 Leave it running in its own terminal. With demo mode on, wallet top-ups
@@ -117,5 +122,5 @@ PSQL_FLAGS="-h 127.0.0.1 -p 54322 -U postgres" tests/supabase/run.sh
 ## Never in production
 
 `supabase/seed.sql` creates accounts with a known password and switches on
-demo top-ups. It only runs on `supabase db reset` locally; `supabase db push`
+demo top-ups. It only runs on `npx supabase db reset` locally; `supabase db push`
 to a hosted project does not run it.
