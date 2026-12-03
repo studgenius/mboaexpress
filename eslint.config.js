@@ -6,6 +6,7 @@ module.exports = defineConfig([
   expoConfig,
   eslintPluginPrettierRecommended,
   {
-    ignores: ["dist/*"],
+    // web/ is the browser (Vite) app and has its own tooling.
+    ignores: ["dist/*", "web/**"],
   },
 ]);
