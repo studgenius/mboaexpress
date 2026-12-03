@@ -392,7 +392,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   }, [isAirport, userRegion, profile]);
 
   useEffect(() => {
-    if (country.payment_methods.length > 0 && !country.payment_methods.includes(payment)) setPayment(country.payment_methods[0]);
+    // The wallet is offered in every country, on top of the country's methods.
+    const allowed = [...country.payment_methods, 'MboaExpress Wallet'];
+    if (country.payment_methods.length > 0 && !allowed.includes(payment)) setPayment(country.payment_methods[0]);
   }, [country, payment]);
 
   const detectLocation = () => {
