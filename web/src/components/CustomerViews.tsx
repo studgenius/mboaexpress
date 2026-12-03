@@ -14,6 +14,7 @@ import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { BookingMap } from '@/components/BookingMap';
 import { useSavedPlaces } from '@/lib/use-saved-places';
 import { getEligibleRides, type EligibleRide } from '@/lib/services';
+import { estimateTrip, geocodeAddress, googleGeocodingEnabled, rememberCoordinates, type LatLng } from '@/lib/geo';
 
 type Category = 'daily' | 'private_driver' | 'airport' | 'travel_delivery';
 
@@ -267,10 +268,35 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     return assessJourney(pickup, destination, passengers);
   }, [isPrivateDriver, pickup, destination, passengers]);
 
-  const routeInfo = useMemo(
+  // Real coordinates for pickup/destination (GPS fix, landmark, or Google
+  // geocoding). Quotes are priced server-side from these (quote_trip).
+  const [tripCoords, setTripCoords] = useState<{ pickup: LatLng; destination: LatLng } | null>(null);
+  const [geoFailed, setGeoFailed] = useState(false);
+
+  useEffect(() => {
+    setTripCoords(null);
+    setGeoFailed(false);
+    if (!pickup.trim() || !destination.trim()) return;
+    let cancelled = false;
+    const t = window.setTimeout(async () => {
+      const [p, d] = await Promise.all([geocodeAddress(pickup, country.code), geocodeAddress(destination, country.code)]);
+      if (cancelled) return;
+      if (p && d) setTripCoords({ pickup: p, destination: d });
+      else setGeoFailed(true);
+    }, 500);
+    return () => { cancelled = true; window.clearTimeout(t); };
+  }, [pickup, destination, country.code]);
+
+  const baseRouteInfo = useMemo(
     () => (pickup.trim() && destination.trim() ? assessJourney(pickup, destination, passengers) : null),
     [pickup, destination, passengers],
   );
+  // assessJourney's distance is a guess; replace it with the real one when known.
+  const routeInfo = useMemo(() => {
+    if (!baseRouteInfo || !tripCoords) return baseRouteInfo;
+    const est = estimateTrip(tripCoords.pickup, tripCoords.destination);
+    return { ...baseRouteInfo, estimatedDistanceKm: est.distanceKm, estimatedDurationMin: est.durationMin, isIntercity: est.isIntercity };
+  }, [baseRouteInfo, tripCoords]);
 
   const journeyInsights = useMemo(() => {
     if (!isDaily || !routeInfo) return null;
@@ -303,15 +329,25 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   }, [eligibleRides, selectedRideId]);
 
   const fetchQuotes = useCallback(async () => {
-    if (!isDaily || !routeInfo) { setQuotes({}); setQuotesExpiresAt(null); setQuotesError(null); return; }
+    if (!isDaily || !routeInfo || !tripCoords) {
+      setQuotes({}); setQuotesExpiresAt(null);
+      setQuotesError(isDaily && geoFailed
+        ? (googleGeocodingEnabled
+          ? "We couldn't find one of these places on the map. Add the neighbourhood and city, or pick a suggestion."
+          : 'Pick a suggested place for both pickup and destination so we can price your trip.')
+        : null);
+      return;
+    }
     const reqId = ++quoteReqRef.current;
     setQuotesLoading(true); setQuotesError(null);
-    const { data, error } = await supabase.rpc('quote_rides', {
+    // The server computes distance and price from the coordinates.
+    const { data, error } = await supabase.rpc('quote_trip', {
       p_country_code: country.code,
-      p_distance_km: routeInfo.estimatedDistanceKm,
-      p_duration_min: routeInfo.estimatedDurationMin,
+      p_pickup_lat: tripCoords.pickup.lat,
+      p_pickup_lng: tripCoords.pickup.lng,
+      p_dest_lat: tripCoords.destination.lat,
+      p_dest_lng: tripCoords.destination.lng,
       p_passengers: passengers,
-      p_is_intercity: routeInfo.isIntercity,
     });
     if (reqId !== quoteReqRef.current) return;
     setQuotesLoading(false);
@@ -324,7 +360,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       if (t < minExp) minExp = t;
     }
     setQuotes(map); setQuotesExpiresAt(Number.isFinite(minExp) ? minExp : null);
-  }, [isDaily, routeInfo, country.code, passengers]);
+  }, [isDaily, routeInfo, tripCoords, geoFailed, country.code, passengers]);
 
   useEffect(() => { fetchQuotes(); }, [fetchQuotes]);
 
@@ -370,7 +406,13 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         const distance = Math.sqrt(Math.pow(airport.latitude - latitude, 2) + Math.pow(airport.longitude - longitude, 2));
         if (distance < minDist) { minDist = distance; nearest = airport; }
       }
-      if (nearest) { setUserRegion(nearest.region); setPickup(`${nearest.city}, ${nearest.region}`); }
+      if (nearest) {
+        setUserRegion(nearest.region);
+        // Keep the exact GPS position for pricing, not the nearest city.
+        const label = `Current location (${nearest.city})`;
+        rememberCoordinates(label, { lat: latitude, lng: longitude });
+        setPickup(label);
+      }
       setDetecting(false);
     }, () => setDetecting(false), { timeout: 10000 });
   };
@@ -459,7 +501,13 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         submittingRef.current = false;
         return;
       }
-      void data;
+      // Store where to pick the passenger up, for driver dispatch.
+      if (data && tripCoords) {
+        await supabase.from('ride_requests').update({
+          pickup_lat: tripCoords.pickup.lat, pickup_lng: tripCoords.pickup.lng,
+          destination_lat: tripCoords.destination.lat, destination_lng: tripCoords.destination.lng,
+        }).eq('id', data as string);
+      }
       if (isWallet) await refreshProfile();
       setStatus('Ride request sent! Finding your driver...');
       window.setTimeout(() => onNavigate('journey'), 1200);

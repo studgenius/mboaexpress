@@ -25,6 +25,7 @@
     "node_modules",
     "dist",
     "web",
-    "tests"
+    "tests",
+    "supabase"
   ]
 }

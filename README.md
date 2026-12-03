@@ -1,12 +1,19 @@
 # MboaExpress
 
-Ride-hailing for Cameroon, built to scale across Africa. This repository holds
-two apps that are being merged into one (see `docs/`):
+Ride-hailing for Cameroon, built to scale across Africa.
+
+**One app, one backend.** The product is the web app in `web/` (installable
+on phones as a PWA) running on a single Supabase backend. The native app's
+server-side pricing and verified-payment model were ported into it. See
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design, deploy order
+and roadmap.
 
 | Folder | What it is | Stack |
 | --- | --- | --- |
-| `/` (root) | **Native app** — iOS / Android / web via Expo | Expo 57, Expo Router (incl. API routes), Clerk, Neon Postgres, Stripe, Google Maps |
-| `web/` | **Web platform** (Cmr'Up / Njanga), originally generated with Bolt.new | Vite + React, Supabase (auth, Postgres + RLS, storage) |
+| `web/` | **The app**: passengers, drivers, owners, admins (Cmr'Up / Njanga UI) | Vite + React, Supabase (auth, Postgres + RLS, storage, Edge Functions) |
+| `db/migrations/` | Supabase schema, security, pricing | SQL, tested by `tests/supabase/run.sh` |
+| `supabase/functions/` | Mobile-money payment confirmation | Supabase Edge Function |
+| `/` (root) | **Native app** (kept; future native driver app) | Expo 57, Expo Router API routes, Clerk, Neon, Stripe, Google Maps |
 
 ## Native app (root)
 

@@ -7,6 +7,6 @@ module.exports = defineConfig([
   eslintPluginPrettierRecommended,
   {
     // web/ is the browser (Vite) app and has its own tooling.
-    ignores: ["dist/*", "web/**"],
+    ignores: ["dist/*", "web/**", "supabase/**"],
   },
 ]);

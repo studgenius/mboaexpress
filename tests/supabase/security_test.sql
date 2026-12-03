@@ -161,7 +161,7 @@ END $$;
 
 \echo '7. quotes: server-priced, single use, wallet checked atomically'
 DO $$ DECLARE q record; rid uuid; n_before int; BEGIN
-  SELECT * INTO q FROM quote_rides('CM', 6, 18, 1, false) WHERE service_type = 'standard';
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6950, 1) WHERE service_type = 'standard';
   IF q.total IS NULL OR q.total < 1500 THEN PERFORM t_fail('standard quote missing or below minimum'); END IF;
   rid := book_ride_from_quote(q.quote_id, 'Akwa', 'Bonapriso', 'Cash');
   IF (SELECT fare FROM ride_requests WHERE id = rid) <> q.total THEN PERFORM t_fail('booked fare differs from quote'); END IF;
@@ -171,7 +171,7 @@ DO $$ DECLARE q record; rid uuid; n_before int; BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'QUOTE_ALREADY_USED%' THEN RAISE; END IF;
   END;
-  SELECT * INTO q FROM quote_rides('CM', 180, 240, 1, true) WHERE service_type = 'intercity';
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 3.8480, 11.5021, 1) WHERE service_type = 'intercity';
   SELECT count(*) INTO n_before FROM ride_requests;
   BEGIN
     PERFORM book_ride_from_quote(q.quote_id, 'Douala', 'Yaoundé', 'Njanga Wallet');
@@ -218,6 +218,30 @@ SELECT t_as('00000000-0000-0000-0000-00000000000a');
 DO $$ BEGIN
   UPDATE profiles SET role = 'driver', provider_status = 'active' WHERE id = '00000000-0000-0000-0000-00000000000f';
   IF NOT FOUND THEN PERFORM t_fail('admin could not update a profile'); END IF;
+END $$;
+RESET ROLE;
+
+
+\echo '11. unified pricing: distance comes from coordinates, not the client'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ DECLARE q record; n int; BEGIN
+  -- Akwa -> Bonanjo (Douala), about 2 km straight line.
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0429, 9.6895, 1) WHERE service_type = 'standard';
+  IF q.total IS NULL THEN PERFORM t_fail('quote_trip returned no standard quote'); END IF;
+  IF q.distance_km < 2 OR q.distance_km > 3.5 THEN PERFORM t_fail('quote_trip distance off: ' || q.distance_km); END IF;
+  IF q.is_intercity THEN PERFORM t_fail('city trip flagged intercity'); END IF;
+  -- Douala -> Yaoundé is intercity and offers the intercity service.
+  SELECT count(*) INTO n FROM quote_trip('CM', 4.0511, 9.7043, 3.8480, 11.5021, 1) WHERE service_type = 'intercity';
+  IF n <> 1 THEN PERFORM t_fail('intercity trip has no intercity quote'); END IF;
+  BEGIN
+    PERFORM * FROM quote_rides('CM', 0.5, 1, 1, false);
+    PERFORM t_fail('client could still choose its own distance');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM * FROM quote_trip('CM', 4.05, 9.70, 4.05, 9.70, 1);
+    PERFORM t_fail('zero-length trip quoted');
+  EXCEPTION WHEN raise_exception THEN NULL; END;
 END $$;
 RESET ROLE;
 
