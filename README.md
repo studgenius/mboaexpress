@@ -8,6 +8,8 @@ server-side pricing and verified-payment model were ported into it. See
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design, deploy order
 and roadmap.
 
+**Try it locally with sample data:** see [`docs/LOCAL_DEV.md`](docs/LOCAL_DEV.md).
+
 | Folder | What it is | Stack |
 | --- | --- | --- |
 | `web/` | **The app**: passengers, drivers, owners, admins  | Vite + React, Supabase (auth, Postgres + RLS, storage, Edge Functions) |

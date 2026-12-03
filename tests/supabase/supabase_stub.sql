@@ -32,3 +32,21 @@ GRANT ALL ON ALL TABLES IN SCHEMA storage TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
+
+-- Columns and tables used by supabase/seed.sql (present in real Supabase).
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+ALTER TABLE auth.users
+  ADD COLUMN IF NOT EXISTS instance_id uuid,
+  ADD COLUMN IF NOT EXISTS aud text,
+  ADD COLUMN IF NOT EXISTS role text,
+  ADD COLUMN IF NOT EXISTS encrypted_password text,
+  ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz,
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz,
+  ADD COLUMN IF NOT EXISTS confirmation_token text,
+  ADD COLUMN IF NOT EXISTS email_change text,
+  ADD COLUMN IF NOT EXISTS email_change_token_new text,
+  ADD COLUMN IF NOT EXISTS recovery_token text;
+CREATE TABLE IF NOT EXISTS auth.identities (
+  id uuid PRIMARY KEY, user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE, provider_id text,
+  identity_data jsonb, provider text, last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz
+);

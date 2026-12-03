@@ -1,0 +1,126 @@
+-- Sample data for LOCAL DEVELOPMENT ONLY.
+-- `supabase db reset` runs this automatically after the migrations.
+-- Never run it on the production project: it creates accounts with a
+-- known password and turns on demo wallet top-ups.
+--
+-- Every account's password: MboaTest2026!
+--
+--   admin@mboa.test       admin      (admin console)
+--   amina@mboa.test       customer   (25 000 FCFA in wallet, ride history)
+--   paul@mboa.test        customer   (empty wallet, no rides)
+--   driver.eric@mboa.test driver     (approved, online, car)
+--   driver.joel@mboa.test driver     (approved, online, moto)
+--   driver.nadia@mboa.test driver    (onboarding: under review)
+--   owner.serge@mboa.test owner      (fleet owner)
+
+-- Demo mode: wallet top-ups are credited instantly, no payment provider needed.
+UPDATE public.app_settings SET value = 'true'::jsonb WHERE key = 'demo_wallet_topups';
+
+-- Approximate coordinates so trips between these landmarks can be priced
+-- without a Google key. For testing only: verify before launch.
+UPDATE public.cameroonian_locations AS l SET latitude = v.lat, longitude = v.lng
+FROM (VALUES
+  ('Aéroport International de Douala', 'Douala', 4.0061, 9.7195),
+  ('Akwa', 'Douala', 4.0511, 9.7043),
+  ('Bonanjo', 'Douala', 4.0429, 9.6895),
+  ('Bonapriso', 'Douala', 4.0300, 9.6950),
+  ('Marché Central', 'Douala', 4.0480, 9.7070),
+  ('Rond-point Deïdo', 'Douala', 4.0640, 9.7090),
+  ('Aéroport International de Yaoundé-Nsimalen', 'Yaoundé', 3.7226, 11.5533),
+  ('Poste Centrale', 'Yaoundé', 3.8667, 11.5167),
+  ('Bastos', 'Yaoundé', 3.8890, 11.5100),
+  ('Mvog-Mbi', 'Yaoundé', 3.8550, 11.5250),
+  ('Carrefour Warda', 'Yaoundé', 3.8700, 11.5130),
+  ('Marché Mokolo', 'Yaoundé', 3.8750, 11.5040)
+) AS v(name, city, lat, lng)
+WHERE l.name = v.name AND l.city = v.city;
+
+INSERT INTO public.cameroonian_locations (name, city, region, category, is_popular, latitude, longitude) VALUES
+  ('Bonamoussadi', 'Douala', 'Littoral', 'neighbourhood', true, 4.0900, 9.7400),
+  ('Makepe', 'Douala', 'Littoral', 'neighbourhood', true, 4.0780, 9.7550),
+  ('Carrefour Ndokoti', 'Douala', 'Littoral', 'landmark', true, 4.0450, 9.7330)
+ON CONFLICT (name, city) DO NOTHING;
+
+-- Test accounts. Inserting into auth.users fires handle_new_user, which
+-- creates each profile (roles other than admin come from the metadata).
+DO $$
+DECLARE
+  u record;
+BEGIN
+  FOR u IN SELECT * FROM (VALUES
+    ('a0000000-0000-4000-8000-000000000001'::uuid, 'admin@mboa.test',        'Admin MboaExpress', '+237690000001', 'customer'),
+    ('a0000000-0000-4000-8000-000000000002'::uuid, 'amina@mboa.test',        'Amina Ngo Bassa',   '+237690000002', 'customer'),
+    ('a0000000-0000-4000-8000-000000000003'::uuid, 'paul@mboa.test',         'Paul Fotso',        '+237690000003', 'customer'),
+    ('a0000000-0000-4000-8000-000000000004'::uuid, 'driver.eric@mboa.test',  'Eric Mbarga',       '+237690000004', 'driver'),
+    ('a0000000-0000-4000-8000-000000000005'::uuid, 'driver.joel@mboa.test',  'Joël Kamga',        '+237690000005', 'driver'),
+    ('a0000000-0000-4000-8000-000000000006'::uuid, 'driver.nadia@mboa.test', 'Nadia Essomba',     '+237690000006', 'driver'),
+    ('a0000000-0000-4000-8000-000000000007'::uuid, 'owner.serge@mboa.test',  'Serge Tchinda',     '+237690000007', 'owner')
+  ) AS t(id, email, full_name, phone, role)
+  LOOP
+    IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = u.id) THEN
+      INSERT INTO auth.users (
+        instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+        raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+        confirmation_token, email_change, email_change_token_new, recovery_token
+      ) VALUES (
+        '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
+        extensions.crypt('MboaTest2026!', extensions.gen_salt('bf')), now(),
+        '{"provider":"email","providers":["email"]}',
+        jsonb_build_object('full_name', u.full_name, 'phone', u.phone, 'role', u.role,
+                           'accepted_terms_version', '2026-12'),
+        now(), now(), '', '', '', ''
+      );
+      INSERT INTO auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+      VALUES (gen_random_uuid(), u.id, u.id::text,
+              jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
+              'email', now(), now(), now());
+    END IF;
+  END LOOP;
+END $$;
+
+-- Roles and states the app never lets users set for themselves.
+UPDATE public.profiles SET role = 'admin' WHERE id = 'a0000000-0000-4000-8000-000000000001';
+UPDATE public.profiles SET wallet_balance = 25000, city = 'Douala', region = 'Littoral'
+WHERE id = 'a0000000-0000-4000-8000-000000000002';
+UPDATE public.profiles SET provider_status = 'active', provider_quality_tier = 'verified', provider_activated_at = now(),
+                           is_online = true, rating = 4.8, total_trips = 132, vehicle_type = 'Car', vehicle_plate = 'LT 482 AB',
+                           city = 'Douala', region = 'Littoral'
+WHERE id = 'a0000000-0000-4000-8000-000000000004';
+UPDATE public.profiles SET provider_status = 'active', provider_quality_tier = 'verified', provider_activated_at = now(),
+                           is_online = true, rating = 4.6, total_trips = 87, vehicle_type = 'Moto', vehicle_plate = 'LT 117 MC',
+                           city = 'Douala', region = 'Littoral'
+WHERE id = 'a0000000-0000-4000-8000-000000000005';
+UPDATE public.profiles SET provider_status = 'under_review', vehicle_type = 'Car', city = 'Douala', region = 'Littoral'
+WHERE id = 'a0000000-0000-4000-8000-000000000006';
+
+-- Amina's top-up history matching her balance.
+INSERT INTO public.wallet_transactions (user_id, direction, method, amount, status, reference, description, created_at)
+VALUES ('a0000000-0000-4000-8000-000000000002', 'credit', 'MTN MoMo', 30000, 'completed', 'SEED-TOPUP-1', 'Top-up (demo mode)', now() - interval '10 days'),
+       ('a0000000-0000-4000-8000-000000000002', 'debit', 'MboaExpress Wallet', 5000, 'completed', 'SEED-RIDE-1', 'Ride: Akwa → Bonapriso', now() - interval '3 days')
+ON CONFLICT (reference) DO NOTHING;
+
+-- Ride history and one open request for drivers to accept.
+INSERT INTO public.ride_requests (
+  pickup, destination, vehicle_type, payment_method, fare, status, user_id, driver_id, driver_name,
+  service_type, payment_status, booking_mode, passenger_count,
+  pickup_lat, pickup_lng, destination_lat, destination_lng, created_at
+)
+SELECT * FROM (VALUES
+  ('Akwa, Douala', 'Bonapriso, Douala', 'standard', 'MboaExpress Wallet', 5000, 'completed',
+   'a0000000-0000-4000-8000-000000000002'::uuid, 'a0000000-0000-4000-8000-000000000004'::uuid, 'Eric Mbarga',
+   'standard', 'paid', 'single', 1, 4.0511, 9.7043, 4.0300, 9.6950, now() - interval '3 days'),
+  ('Bonamoussadi, Douala', 'Marché Central, Douala', 'moto', 'Cash', 2400, 'completed',
+   'a0000000-0000-4000-8000-000000000002'::uuid, 'a0000000-0000-4000-8000-000000000005'::uuid, 'Joël Kamga',
+   'moto', 'pay_on_arrival', 'single', 1, 4.0900, 9.7400, 4.0480, 9.7070, now() - interval '1 day'),
+  ('Rond-point Deïdo, Douala', 'Aéroport International de Douala, Douala', 'standard', 'Cash', 4800, 'searching',
+   'a0000000-0000-4000-8000-000000000002'::uuid, NULL::uuid, NULL,
+   'standard', 'pay_on_arrival', 'single', 2, 4.0640, 9.7090, 4.0061, 9.7195, now() - interval '5 minutes')
+) AS r
+WHERE NOT EXISTS (SELECT 1 FROM public.ride_requests WHERE user_id = 'a0000000-0000-4000-8000-000000000002');
+
+-- A review on Eric's completed trip.
+INSERT INTO public.ride_reviews (ride_id, driver_id, driver_name, reviewer_name, reviewer_id, rating, comment)
+SELECT id, driver_id, driver_name, 'Amina Ngo Bassa', user_id, 5, 'Très ponctuel, voiture propre.'
+FROM public.ride_requests
+WHERE user_id = 'a0000000-0000-4000-8000-000000000002' AND driver_id = 'a0000000-0000-4000-8000-000000000004'
+  AND NOT EXISTS (SELECT 1 FROM public.ride_reviews WHERE reviewer_id = 'a0000000-0000-4000-8000-000000000002');
