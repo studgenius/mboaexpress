@@ -130,6 +130,7 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
   const { profile } = useAuth();
   const [busy, setBusy] = useState(false);
   const [blockReason, setBlockReason] = useState('');
+  const [outcome, setOutcome] = useState<'accepted' | 'taken' | null>(null);
 
   const checkEligibility = async (): Promise<string | null> => {
     if (!profile) return 'Profile not loaded';
@@ -153,10 +154,17 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
     setBusy(true); setBlockReason('');
     const blocked = await checkEligibility();
     if (blocked) { setBlockReason(blocked); setBusy(false); return; }
-    await supabase.from('ride_requests').update({ status: 'accepted', driver_id: profile?.id, driver_name: profile?.full_name }).eq('id', req.id);
-    await supabase.from('driver_earnings').insert({ driver_id: profile?.id, amount: req.fare, payment_method: req.payment_method, description: `${req.pickup} → ${req.destination}` });
+    // Only succeeds if the ride is still open (another driver may have taken
+    // it): the database returns the row only when this driver got it.
+    const { data: claimed, error } = await supabase.from('ride_requests')
+      .update({ status: 'accepted', driver_id: profile?.id, driver_name: profile?.full_name })
+      .eq('id', req.id).eq('status', 'searching').is('driver_id', null)
+      .select('id').maybeSingle();
     setBusy(false);
-    onAccept();
+    if (error || !claimed) { setOutcome('taken'); return; }
+    // Earnings are recorded when the trip is completed, not on accept.
+    setOutcome('accepted');
+    window.setTimeout(onAccept, 800);
   };
   return (
     <div className="px-5 py-4 sm:px-6">
@@ -173,10 +181,11 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm font-semibold">{formatXaf(req.fare)}</span>
-          <button onClick={accept} disabled={busy} className="rounded-lg bg-[#0d7770] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0a6359] disabled:opacity-60">{busy ? '...' : 'Accept'}</button>
+          <button onClick={accept} disabled={busy || outcome !== null} className="rounded-lg bg-[#0d7770] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0a6359] disabled:cursor-not-allowed disabled:opacity-60">{busy ? '...' : outcome === 'accepted' ? 'Accepted ✓' : outcome === 'taken' ? 'Taken' : 'Accept'}</button>
         </div>
       </div>
       {blockReason && <div className="mt-3 flex items-start gap-2 rounded-lg bg-[#fff4ed] px-3 py-2 text-[11px] font-semibold text-[#be653e]"><ShieldCheck size={14} className="mt-0.5 shrink-0" />{blockReason}</div>}
+      {outcome === 'taken' && <div className="mt-3 rounded-lg bg-[#f5f8f8] px-3 py-2 text-[11px] font-semibold text-[#5d7a7d]">Another driver already took this ride.</div>}
     </div>
   );
 }
@@ -745,7 +754,13 @@ export function DriverNavigation() {
                   <Navigation size={16} /> Open in maps
                 </button>
                 <button onClick={async () => {
-                  await supabase.from('ride_requests').update({ status: 'completed' }).eq('id', activeRide.id);
+                  if (!profile) return;
+                  const { data: done } = await supabase.from('ride_requests').update({ status: 'completed' })
+                    .eq('id', activeRide.id).eq('driver_id', profile.id).select('id').maybeSingle();
+                  // Earnings are recorded once, when the trip is actually completed.
+                  if (done) {
+                    await supabase.from('driver_earnings').insert({ driver_id: profile.id, amount: activeRide.fare, payment_method: activeRide.payment_method, description: `${activeRide.pickup} → ${activeRide.destination}` });
+                  }
                   setActiveRide(null);
                 }} className="flex items-center justify-center gap-2 rounded-xl border border-[#e1e9e9] py-3 text-sm font-semibold text-[#0d7770] hover:bg-[#f5f8f8]">
                   <CheckCircle2 size={16} /> Complete trip
