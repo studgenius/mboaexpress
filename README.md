@@ -11,7 +11,7 @@ and roadmap.
 | Folder | What it is | Stack |
 | --- | --- | --- |
 | `web/` | **The app**: passengers, drivers, owners, admins (Cmr'Up / Njanga UI) | Vite + React, Supabase (auth, Postgres + RLS, storage, Edge Functions) |
-| `db/migrations/` | Supabase schema, security, pricing | SQL, tested by `tests/supabase/run.sh` |
+| `supabase/migrations/` | Supabase schema, security, pricing | SQL, tested by `tests/supabase/run.sh` |
 | `supabase/functions/` | Mobile-money payment confirmation | Supabase Edge Function |
 | `/` (root) | **Native app** (kept; future native driver app) | Expo 57, Expo Router API routes, Clerk, Neon, Stripe, Google Maps |
 
@@ -83,7 +83,7 @@ See `web/README.md`.
 
 - `db/neon/` — native app database (Neon). `000_reference_schema.sql` is a
   reconstruction for local testing only.
-- `db/migrations/` — web platform database (Supabase).
+- `supabase/migrations/` — web platform database (Supabase).
 - `web/legacy-build/` — the old committed Bolt build output, kept for reference.
 - Unused Expo-template components remain in `src/components/` (e.g.
   `animated-icon`, `app-tabs`, `web-badge`); they reference images that are not

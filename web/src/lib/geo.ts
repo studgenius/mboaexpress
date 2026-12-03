@@ -1,5 +1,5 @@
 // Turns typed addresses into coordinates so trips can be priced on the server
-// from real positions (see quote_trip in db/migrations). Order of sources:
+// from real positions (see quote_trip in supabase/migrations). Order of sources:
 //   1. coordinates the app already knows (GPS fix, saved landmark)
 //   2. Google Maps geocoding, when VITE_GOOGLE_MAPS_API_KEY is set
 // This replaces the random distances journey-ai.ts used to invent.

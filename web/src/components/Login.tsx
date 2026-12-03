@@ -52,7 +52,7 @@ export default function Login() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_30%,rgba(233,245,91,0.12),transparent_40%),radial-gradient(circle_at_75%_70%,rgba(45,160,140,0.18),transparent_40%)]" />
         <div className="relative flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e9f55b] text-[#0d2f35]"><Navigation size={22} strokeWidth={2.8} /></div>
-          <span className="font-display text-2xl font-semibold tracking-tight">Njanga</span>
+          <span className="font-display text-2xl font-semibold tracking-tight">MboaExpress</span>
         </div>
         <div className="relative max-w-md">
           <h1 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight lg:text-5xl">Move {country.name} forward.</h1>

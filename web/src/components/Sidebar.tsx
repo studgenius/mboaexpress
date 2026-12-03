@@ -117,7 +117,7 @@ export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignO
       <div className="mb-8 flex items-center justify-between px-2">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e9f55b] text-[#0d2f35]"><Navigation size={19} strokeWidth={2.8} /></div>
-          <span className="font-display text-[21px] font-semibold tracking-tight">Njanga</span>
+          <span className="font-display text-[21px] font-semibold tracking-tight">MboaExpress</span>
         </div>
         <button onClick={() => setMenuOpen(false)} className="lg:hidden"><X size={20} /></button>
       </div>

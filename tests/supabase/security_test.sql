@@ -245,4 +245,63 @@ DO $$ DECLARE q record; n int; BEGIN
 END $$;
 RESET ROLE;
 
+
+\echo '12. mobile money: settled only by the server, once, for the right amount'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; bal int; BEGIN
+  bal := (SELECT wallet_balance FROM profiles WHERE id = auth.uid());
+  r := start_payment('wallet_topup', 'mtn', '6 70 00 00 00', 3000);
+  IF r->>'phone' <> '237670000000' OR (r->>'demo')::boolean THEN PERFORM t_fail('start_payment normalisation/demo wrong'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> bal THEN PERFORM t_fail('balance changed before payment'); END IF;
+  INSERT INTO t_ids VALUES ('pay1', NULL) ON CONFLICT DO NOTHING;
+  UPDATE t_ids SET name = 'pay1:' || (r->>'reference') WHERE name = 'pay1';
+  BEGIN
+    PERFORM start_payment('wallet_topup', 'mtn', '12345', 3000);
+    PERFORM t_fail('invalid phone accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_PHONE%' THEN RAISE; END IF; END;
+  BEGIN
+    PERFORM settle_payment(r->>'reference', true, 3000, NULL);
+    PERFORM t_fail('client settled its own payment');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE payment_attempts SET status = 'success';
+    IF FOUND THEN PERFORM t_fail('client wrote payment_attempts'); END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM payment_attempts) THEN PERFORM t_fail('other user sees payment attempts'); END IF;
+END $$;
+RESET ROLE;
+DO $$ DECLARE ref text := (SELECT substr(name, 6) FROM t_ids WHERE name LIKE 'pay1:%'); bal int;
+  c uuid := '00000000-0000-0000-0000-00000000000c'; r jsonb; ref2 text; rid uuid; q record; BEGIN
+  bal := (SELECT wallet_balance FROM profiles WHERE id = c);
+  PERFORM payment_attempt_set_provider(ref, 'campay', 'cp-1', '{}');
+  IF (settle_payment(ref, true, 3000, NULL))->>'changed' <> 'true' THEN PERFORM t_fail('settle failed'); END IF;
+  IF (settle_payment(ref, true, 3000, NULL))->>'changed' <> 'false' THEN PERFORM t_fail('settled twice'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = c) <> bal + 3000 THEN PERFORM t_fail('top-up not credited exactly once'); END IF;
+
+  -- Provider reports a different amount: no credit.
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, false);
+  r := start_payment('wallet_topup', 'orange', '699999999', 2000);
+  ref2 := r->>'reference';
+  PERFORM settle_payment(ref2, true, 100, NULL);
+  IF (SELECT status FROM payment_attempts WHERE reference = ref2) <> 'failed' THEN PERFORM t_fail('amount mismatch accepted'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = c) <> bal + 3000 THEN PERFORM t_fail('mismatched amount credited'); END IF;
+  IF (SELECT status FROM wallet_transactions WHERE reference = ref2) <> 'failed' THEN PERFORM t_fail('ledger not marked failed'); END IF;
+
+  -- Pay a ride by mobile money.
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6950, 1) WHERE service_type = 'standard';
+  rid := book_ride_from_quote(q.quote_id, 'Akwa', 'Bonapriso', 'MTN MoMo');
+  r := start_payment('ride', 'mtn', '670000000', NULL, rid);
+  IF (r->>'amount')::int <> q.total THEN PERFORM t_fail('ride payment amount not the fare'); END IF;
+  PERFORM settle_payment(r->>'reference', true, q.total, NULL);
+  IF (SELECT payment_status FROM ride_requests WHERE id = rid) <> 'paid' THEN PERFORM t_fail('ride not marked paid'); END IF;
+  BEGIN
+    PERFORM start_payment('ride', 'mtn', '670000000', NULL, rid);
+    PERFORM t_fail('paid ride charged again');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'RIDE_NOT_PAYABLE%' THEN RAISE; END IF; END;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

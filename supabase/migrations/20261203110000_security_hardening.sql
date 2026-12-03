@@ -152,7 +152,7 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'INSUFFICIENT_WALLET_BALANCE'; END IF;
 
   INSERT INTO wallet_transactions (user_id, direction, method, amount, status, description, ride_id)
-  VALUES (p_user, 'debit', 'Njanga Wallet', p_amount, 'completed', left(p_description, 300), p_ride);
+  VALUES (p_user, 'debit', 'MboaExpress Wallet', p_amount, 'completed', left(p_description, 300), p_ride);
 
   UPDATE ride_requests SET payment_status = 'paid' WHERE id = p_ride;
 END;

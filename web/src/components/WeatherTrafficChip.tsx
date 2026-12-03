@@ -50,7 +50,7 @@ export function WeatherTrafficChip() {
     <div ref={ref} className="relative hidden md:block">
       <button
         onClick={() => setOpen(!open)}
-        title="Njanga AI forecast"
+        title="MboaExpress AI forecast"
         className="flex items-center gap-3 rounded-xl border border-[#e1e9e9] bg-white/70 py-1.5 pl-2.5 pr-3 transition hover:border-[#c6d6d5] hover:bg-white"
       >
         <span className="flex items-center gap-1.5">
@@ -66,7 +66,7 @@ export function WeatherTrafficChip() {
       {open && (
         <div className="absolute left-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-[#e1e9e9] bg-white shadow-2xl">
           <div className="flex items-center justify-between bg-[#0d2f35] px-4 py-2.5 text-white">
-            <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#e9f55b]"><Sparkles size={13} /> Njanga AI forecast</span>
+            <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#e9f55b]"><Sparkles size={13} /> MboaExpress AI forecast</span>
             <button onClick={() => setOpen(false)} className="text-white/60 hover:text-white"><X size={14} /></button>
           </div>
           <div className="space-y-3 p-4">

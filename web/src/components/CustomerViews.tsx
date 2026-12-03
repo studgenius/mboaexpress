@@ -15,6 +15,7 @@ import { BookingMap } from '@/components/BookingMap';
 import { useSavedPlaces } from '@/lib/use-saved-places';
 import { getEligibleRides, type EligibleRide } from '@/lib/services';
 import { estimateTrip, geocodeAddress, googleGeocodingEnabled, rememberCoordinates, type LatLng } from '@/lib/geo';
+import { operatorFor, startMobilePayment } from '@/lib/payments';
 
 type Category = 'daily' | 'private_driver' | 'airport' | 'travel_delivery';
 
@@ -51,7 +52,7 @@ function paymentDotColor(method: string): string {
 
 function paymentHint(method: string): string {
   const m = method.toLowerCase();
-  if (m.includes('wallet')) return 'Pay instantly from your Njanga balance';
+  if (m.includes('wallet')) return 'Pay instantly from your MboaExpress balance';
   if (m.includes('cash')) return 'Pay the driver directly at drop-off';
   return 'Approve the charge from your mobile money';
 }
@@ -187,7 +188,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-[#0d2f35]">Book with WhatsApp</p>
-          <p className="mt-0.5 text-xs text-[#5a8a70]">Book your Njanga ride directly through WhatsApp.</p>
+          <p className="mt-0.5 text-xs text-[#5a8a70]">Book your MboaExpress ride directly through WhatsApp.</p>
         </div>
         <button
           onClick={() => onNavigate('channels')}
@@ -509,8 +510,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         }).eq('id', data as string);
       }
       if (isWallet) await refreshProfile();
-      setStatus('Ride request sent! Finding your driver...');
-      window.setTimeout(() => onNavigate('journey'), 1200);
+      if (data && !(await payRideByMobileMoney(data as string))) { submittingRef.current = false; return; }
+      window.setTimeout(() => onNavigate('journey'), 1800);
       return;
     }
     const { data: inserted, error } = await supabase.from('ride_requests').insert({
@@ -538,11 +539,29 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       }
       await refreshProfile();
     }
-    setStatus('Ride request sent! Finding your driver...');
-    window.setTimeout(() => onNavigate('journey'), 1200);
+    if (!(await payRideByMobileMoney(inserted.id))) { submittingRef.current = false; return; }
+    window.setTimeout(() => onNavigate('journey'), 1800);
   };
 
-  const paymentOptions = useMemo(() => Array.from(new Set([...country.payment_methods, 'Njanga Wallet'])), [country]);
+  // MTN MoMo / Orange Money: ask the provider to collect this ride's fare. The
+  // ride is marked paid by the server once the provider confirms. Returns
+  // false only when the user must act (e.g. a wrong phone number).
+  const payRideByMobileMoney = async (rideId: string): Promise<boolean> => {
+    const operator = operatorFor(payment);
+    if (!operator) { setStatus('Ride request sent! Finding your driver...'); return true; }
+    try {
+      const started = await startMobilePayment({ purpose: 'ride', operator, phone: profile?.phone ?? '', ride_id: rideId });
+      if (started.action?.type === 'redirect') { window.location.assign(started.action.url); return true; }
+      const ussd = started.action?.type === 'approve_on_phone' && started.action.ussdCode ? ` (or dial ${started.action.ussdCode})` : '';
+      setStatus(`Ride requested. Approve the ${payment} payment on your phone${ussd}.`);
+      return true;
+    } catch (e) {
+      setStatus(`Ride requested, but the payment could not start: ${e instanceof Error ? e.message : 'please try again'}. Add a valid phone number in your profile or pay in cash.`);
+      return /INVALID_PHONE/.test(String(e)) ? false : true;
+    }
+  };
+
+  const paymentOptions = useMemo(() => Array.from(new Set([...country.payment_methods, 'MboaExpress Wallet'])), [country]);
   const isCash = /cash/i.test(payment);
   const isWallet = /wallet/i.test(payment);
   const walletBalance = profile?.wallet_balance ?? 0;
@@ -726,7 +745,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 )}
                 {!quotesError && quotesExpiresAt && (quotesExpired
                   ? <div className="flex items-center justify-between rounded-xl border border-[#f0d8a8] bg-[#fdf6e8] px-3.5 py-2.5 text-[11px] text-[#8a6d1f]"><span>Your fares have expired.</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0d2f35] px-2.5 py-1 text-[10px] font-semibold text-white">Refresh fares</button></div>
-                  : <p className="text-[10px] text-[#9aabad]">Live fares from Njanga · valid for {Math.max(0, Math.ceil((quotesExpiresAt - nowTick) / 1000))}s</p>)}
+                  : <p className="text-[10px] text-[#9aabad]">Live fares from MboaExpress · valid for {Math.max(0, Math.ceil((quotesExpiresAt - nowTick) / 1000))}s</p>)}
                 <div className="max-h-[360px] space-y-2.5 overflow-y-auto pr-1 no-scrollbar">
                 {eligibleRides.map((option) => {
                   const active = selectedRideId === option.id;
@@ -752,10 +771,10 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   <div className="rounded-xl border border-[#e1e9e9] bg-[#f7faf9] p-3.5">
                     <p className="mb-2 text-xs font-semibold text-[#0d2f35]">Professional driver for your trip</p>
                     <div className="grid grid-cols-2 gap-2">
-                      <button onClick={() => setDriverOption('driver_and_vehicle')} className={`rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition ${driverOption === 'driver_and_vehicle' ? 'border-[#0d8179] bg-[#f0faf7] text-[#0d7770]' : 'border-[#e1e9e9] text-[#759092] hover:border-[#9fbdbc]'}`}><CarFront size={15} className="mb-1 block" />Njanga vehicle</button>
+                      <button onClick={() => setDriverOption('driver_and_vehicle')} className={`rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition ${driverOption === 'driver_and_vehicle' ? 'border-[#0d8179] bg-[#f0faf7] text-[#0d7770]' : 'border-[#e1e9e9] text-[#759092] hover:border-[#9fbdbc]'}`}><CarFront size={15} className="mb-1 block" />MboaExpress vehicle</button>
                       <button onClick={() => setDriverOption('driver_only')} className={`rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition ${driverOption === 'driver_only' ? 'border-[#0d8179] bg-[#f0faf7] text-[#0d7770]' : 'border-[#e1e9e9] text-[#759092] hover:border-[#9fbdbc]'}`}><UserRound size={15} className="mb-1 block" />My vehicle</button>
                     </div>
-                    <p className="mt-2 text-[10px] text-[#9aabad]">{driverOption === 'driver_only' ? 'A professional Njanga driver will drive your own vehicle.' : 'Njanga provides both the professional driver and the vehicle.'}</p>
+                    <p className="mt-2 text-[10px] text-[#9aabad]">{driverOption === 'driver_only' ? 'A professional MboaExpress driver will drive your own vehicle.' : 'MboaExpress provides both the professional driver and the vehicle.'}</p>
                   </div>
                 )}
                 {selectedRideId === 'coride' && (
@@ -796,7 +815,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             <button onClick={() => setShowPayment(true)} disabled={!canOpenPayment} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0d2f35] py-3.5 text-sm font-semibold text-white transition hover:bg-[#174850] disabled:opacity-60">
               <Smartphone size={16} /> Choose payment · {formatCurrency(fare)}
             </button>
-            <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#8ba0a2]"><ShieldCheck size={13} className="text-[#0d8179]" /> Protected with Njanga Safety · Driver PIN verified before your trip starts</div>
+            <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#8ba0a2]"><ShieldCheck size={13} className="text-[#0d8179]" /> Protected with MboaExpress Safety · Driver PIN verified before your trip starts</div>
           </Card>
           )}
 
@@ -856,7 +875,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
               {isWallet && (
                 <div className={`mt-3 flex items-center justify-between rounded-xl border p-3.5 ${walletShort ? 'border-[#f0c8bd] bg-[#fdeeea]' : 'border-[#e8efee] bg-[#f0faf7]'}`}>
                   <div>
-                    <p className="text-[11px] font-semibold text-[#0d2f35]">Njanga Wallet balance</p>
+                    <p className="text-[11px] font-semibold text-[#0d2f35]">MboaExpress Wallet balance</p>
                     <p className="text-sm font-semibold text-[#0d7770]">{formatCurrency(walletBalance)}</p>
                   </div>
                   {walletShort
@@ -871,7 +890,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 {status ? <><Loader2 size={16} className="animate-spin" /> {status}</> : <>Confirm ride · {formatCurrency(fare)}</>}
               </button>
               {!canSubmit && !status && <p className="mt-2 text-center text-[11px] text-[#be653e]">{blockingReason}</p>}
-              <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#8ba0a2]"><ShieldCheck size={13} className="text-[#0d8179]" /> Protected with Njanga Safety · Driver PIN verified before your trip starts</div>
+              <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#8ba0a2]"><ShieldCheck size={13} className="text-[#0d8179]" /> Protected with MboaExpress Safety · Driver PIN verified before your trip starts</div>
             </div>
           </div>
         </div>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Wallet, Plus, Smartphone, Banknote, ArrowDownLeft, ArrowUpRight, ShieldCheck, Loader2, X, Check, Phone, ChevronRight } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
 import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country-config';
 import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
@@ -51,13 +51,13 @@ export function WalletCenter() {
 
   const methodCards = [
     ...mobileMethods.map((m) => ({ name: m, desc: 'Pay instantly from your mobile money account' })),
-    { name: 'Njanga Wallet', desc: 'Prepaid balance — top up once, ride cash-free' },
+    { name: 'MboaExpress Wallet', desc: 'Prepaid balance — top up once, ride cash-free' },
     { name: 'Cash', desc: 'Pay your driver directly, tell us your note for change' },
   ];
 
   return (
     <>
-      <PageHeader title="Wallet & payments" subtitle="Top up your Njanga Wallet, manage how you pay, and follow every transaction." />
+      <PageHeader title="Wallet & payments" subtitle="Top up your MboaExpress Wallet, manage how you pay, and follow every transaction." />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
@@ -66,7 +66,7 @@ export function WalletCenter() {
             <div className="relative bg-[#0d2f35] p-6 text-white">
               <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#e9f55b]/10" />
               <div className="pointer-events-none absolute -bottom-16 -right-4 h-48 w-48 rounded-full bg-[#0d7770]/25" />
-              <div className="relative flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#a8c5c6]"><Wallet size={14} /> Njanga Wallet</div>
+              <div className="relative flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#a8c5c6]"><Wallet size={14} /> MboaExpress Wallet</div>
               <p className="relative mt-3 font-display text-4xl font-semibold tracking-tight">{formatCurrency(balance)}</p>
               <p className="relative mt-1 text-xs text-[#8fb0b2]">Available balance</p>
               <button onClick={() => setTopUpOpen(true)} className="relative mt-5 flex items-center gap-2 rounded-xl bg-[#e9f55b] px-4 py-2.5 text-sm font-semibold text-[#0d2f35] transition hover:bg-[#dfec4b]"><Plus size={16} /> Add money</button>
@@ -148,19 +148,27 @@ function TopUpDrawer({ methods, onClose, onDone, formatCurrency }: { methods: st
     if (!canConfirm) return;
     setError('');
     setStep('processing');
-    const reference = `${method.replace(/\s+/g, '').toUpperCase().slice(0, 4)}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-    const { data, error: rpcError } = await supabase.rpc('wallet_topup', { p_amount: effectiveAmount, p_method: method, p_reference: reference });
-    if (rpcError) {
-      console.error('wallet topup failed', rpcError);
-      setError('We could not confirm your top-up. Please check the amount and try again.');
+    const operator = operatorFor(method);
+    if (!operator) { setError('Choose MTN MoMo or Orange Money.'); setStep('form'); return; }
+    let started;
+    try {
+      started = await startMobilePayment({ purpose: 'wallet_topup', operator, phone, amount: effectiveAmount });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'We could not start your top-up. Please try again.');
       setStep('form');
       return;
     }
-    // Real top-ups stay pending until the mobile-money provider confirms the
-    // payment (server-side); only demo mode credits immediately.
-    setPending((data as { status?: string } | null)?.status === 'pending');
+    // Hosted payment page (Notch Pay, Orange): the provider sends the user back.
+    if (started.action?.type === 'redirect') { window.location.assign(started.action.url); return; }
+    if (started.state === 'success') { setPending(false); setStep('done'); window.setTimeout(onDone, 1400); return; }
+
+    // Approve-on-phone (Campay, MTN, CamooPay): wait for the provider's answer.
+    setPending(true);
     setStep('done');
-    window.setTimeout(onDone, 1400);
+    const final = await waitForPayment(started.reference);
+    if (final === 'success') { setPending(false); window.setTimeout(onDone, 1400); }
+    else if (final === 'failed') { setError('The payment was declined or cancelled on your phone.'); setStep('form'); }
+    // still pending: leave the "approve on your phone" message; the webhook will credit it.
   };
 
   return (
@@ -182,7 +190,7 @@ function TopUpDrawer({ methods, onClose, onDone, formatCurrency }: { methods: st
             ) : (
               <>
                 <p className="text-base font-semibold text-[#0d2f35]">{formatCurrency(effectiveAmount)} added</p>
-                <p className="text-sm text-[#8ba0a2]">Your Njanga Wallet has been topped up successfully.</p>
+                <p className="text-sm text-[#8ba0a2]">Your MboaExpress Wallet has been topped up successfully.</p>
               </>
             )}
           </div>

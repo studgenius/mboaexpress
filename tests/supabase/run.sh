@@ -12,11 +12,11 @@ PSQL="psql ${PSQL_FLAGS:-} -X -q -v ON_ERROR_STOP=1"
 $PSQL -d postgres -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB" >/dev/null
 $PSQL -d "$DB" -f tests/supabase/supabase_stub.sql >/dev/null
 
-for f in db/migrations/*.sql; do
+for f in supabase/migrations/*.sql; do
   $PSQL -d "$DB" -f "$f" >/dev/null
 done
 # The new migrations must be safe to run twice.
-for f in db/migrations/2026120*.sql; do
+for f in supabase/migrations/2026120*.sql; do
   $PSQL -d "$DB" -f "$f" >/dev/null
 done
 echo "migrations applied (and re-applied) cleanly"

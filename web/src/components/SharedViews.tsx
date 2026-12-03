@@ -563,7 +563,7 @@ const GOVERNMENT_BOARDS: Record<string, { name: string; contact: string }> = {
   consumer_protection: { name: 'Consumer Protection Agency (CCPC)', contact: '+237 233 42 12 34' },
   municipal_council: { name: 'Yaoundé City Council', contact: '+237 222 23 02 44' },
   ministry_of_transport: { name: 'Ministry of Transport - Licensing Division', contact: '+237 222 23 24 25' },
-  internal_review: { name: 'Njanga Internal Review Board', contact: 'support@njanga.cm' },
+  internal_review: { name: 'MboaExpress Internal Review Board', contact: 'support@mboaexpress.com' },
 };
 
 export function AiComplaintRouter() {

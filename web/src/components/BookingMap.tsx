@@ -133,7 +133,7 @@ export function BookingMap({ pickup, destination, stage, distanceKm, durationMin
           )}
         </div>
         <div className="flex items-center justify-center gap-1.5 text-[10px] font-medium text-[#4c6b6a]">
-          <ShieldCheck size={12} className="text-[#0d8179]" /> Protected with Njanga Safety
+          <ShieldCheck size={12} className="text-[#0d8179]" /> Protected with MboaExpress Safety
         </div>
       </div>
     </div>

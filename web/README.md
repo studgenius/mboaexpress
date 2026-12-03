@@ -20,7 +20,7 @@ reference only).
 
 ## Database
 
-Migrations are in `../db/migrations` (Supabase). Two were added in this fix:
+Migrations are in `../supabase/migrations` (Supabase). Two were added in this fix:
 
 | Migration | What it does |
 | --- | --- |

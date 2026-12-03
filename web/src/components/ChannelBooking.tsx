@@ -41,7 +41,7 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
   const paymentMethod = country.payment_methods[0] ?? 'Cash';
 
   const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: nextId(), from: 'njanga', text: `Hi! I'm Njanga. Tell me your trip in one line, like:\n"Car from Bonamoussadi to Akwa".` },
+    { id: nextId(), from: 'njanga', text: `Hi! I'm MboaExpress. Tell me your trip in one line, like:\n"Car from Bonamoussadi to Akwa".` },
   ]);
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<ParsedTrip | null>(null);
@@ -129,7 +129,7 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
           <div className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25d366]"><MessageCircle size={20} /></div>
             <div className="flex-1">
-              <p className="text-sm font-semibold">Njanga on WhatsApp</p>
+              <p className="text-sm font-semibold">MboaExpress on WhatsApp</p>
               <p className="text-[11px] text-white/70">Typically replies instantly</p>
             </div>
             <span className="flex items-center gap-1 rounded-full bg-white/15 px-2 py-1 text-[10px] font-semibold"><Sparkles size={11} /> AI</span>
@@ -199,9 +199,9 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
 
           <Card className="p-5">
             <div className="mb-3 flex items-center gap-2.5"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0d7770] text-white"><Phone size={18} /></div><h3 className="text-sm font-semibold text-[#0d2f35]">Book by phone call</h3></div>
-            <p className="text-xs text-[#8ba0a2]">Prefer to talk? Call the Njanga voice line and an agent (or our voice assistant) books it for you.</p>
+            <p className="text-xs text-[#8ba0a2]">Prefer to talk? Call the MboaExpress voice line and an agent (or our voice assistant) books it for you.</p>
             <a href={`tel:${country.dial_code}657000000`} className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-[#0d2f35] py-3 text-sm font-semibold text-white transition hover:bg-[#174850]"><Phone size={16} /> {country.dial_code} 657 000 000</a>
-            <div className="mt-3 flex items-center gap-2 text-[10px] text-[#8ba0a2]"><ShieldCheck size={13} className="text-[#0d8179]" /> Every channel is protected with Njanga Safety and driver PIN verification</div>
+            <div className="mt-3 flex items-center gap-2 text-[10px] text-[#8ba0a2]"><ShieldCheck size={13} className="text-[#0d8179]" /> Every channel is protected with MboaExpress Safety and driver PIN verification</div>
           </Card>
         </div>
       </div>

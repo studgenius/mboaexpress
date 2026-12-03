@@ -264,7 +264,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <div className="flex items-center justify-between"><span className="text-[#8ba0a2]">Booked</span><span className="font-semibold">{formatRelative(ride.created_at)}</span></div>
             </div>
             <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#f5f8ed] p-3 text-[11px] text-[#50621b]">
-              <ShieldCheck size={15} className="shrink-0 text-[#68791f]" /> Your trip is protected with Njanga Safety. SOS available anytime.
+              <ShieldCheck size={15} className="shrink-0 text-[#68791f]" /> Your trip is protected with MboaExpress Safety. SOS available anytime.
             </div>
           </Card>
           {ride.booking_mode === 'hourly' && phase !== 'completed' && (

@@ -41,7 +41,7 @@ function Dashboard() {
   useEffect(() => {
     // Generate contextual notifications based on role
     const baseNotifs = [
-      { id: '1', title: 'Welcome to Njanga', desc: 'Your account is set up and ready to go.', time: '2m', read: false },
+      { id: '1', title: 'Welcome to MboaExpress', desc: 'Your account is set up and ready to go.', time: '2m', read: false },
       { id: '2', title: 'Safety reminder', desc: 'Always verify your driver before starting a ride.', time: '1h', read: false },
       { id: '3', title: 'New features available', desc: 'Check out the new language selector and notification settings.', time: '3h', read: true },
     ];

@@ -1,63 +1,41 @@
-// Supabase Edge Function: confirms wallet top-ups when the mobile-money
-// provider (MTN MoMo / Orange Money, directly or via an aggregator) calls back.
+// Provider callbacks: POST or GET /functions/v1/payment-webhook?provider=<id>
+// Deploy with --no-verify-jwt (providers do not send Supabase tokens).
 //
-// Deploy:  supabase functions deploy payment-webhook --no-verify-jwt
-// Secrets: supabase secrets set PAYMENT_WEBHOOK_SECRET=...
-// (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by the platform.)
-//
-// The browser creates a *pending* top-up with wallet_topup(amount, method,
-// reference); the provider is asked to collect that amount with the same
-// reference; this function settles it with wallet_confirm_topup, which credits
-// the wallet exactly once.
+// The callback is authenticated where the provider signs it, then used only
+// to find the attempt. The result comes from the provider's status API
+// (recheckAndSettle), so a forged callback cannot credit anything.
 
-import { parseConfirmation, verifySignature } from './verify.ts';
+import { database } from '../_shared/payments/db.ts';
+import { allProviders } from '../_shared/payments/providers.ts';
+import { recheckAndSettle } from '../_shared/payments/settle.ts';
 
+const env = (name: string) => Deno.env.get(name);
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 Deno.serve(async (request: Request) => {
-  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  const url = new URL(request.url);
+  const adapters = allProviders(env);
+  const adapter = adapters.find((a) => a.id === url.searchParams.get('provider'));
+  if (!adapter || !adapter.configured()) return json({ error: 'Unknown provider' }, 404);
 
-  const secret = Deno.env.get('PAYMENT_WEBHOOK_SECRET') ?? '';
-  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-  if (!secret || !supabaseUrl || !serviceKey) {
-    console.error('payment-webhook: missing configuration');
-    return json({ error: 'Not configured' }, 500);
-  }
+  const rawBody = request.method === 'GET' ? '' : await request.text();
+  const hint = await adapter.parseCallback({ rawBody, headers: request.headers, query: url.searchParams });
+  if (!hint) return json({ error: 'Invalid signature' }, 401);
 
-  const rawBody = await request.text();
-  if (!(await verifySignature(rawBody, request.headers.get('x-signature'), secret))) {
-    return json({ error: 'Invalid signature' }, 401);
-  }
+  const db = database(env);
+  const attempt = await db.findAttempt(adapter.id, hint);
+  if (!attempt) return json({ received: true, matched: false });
 
-  let payload: unknown;
   try {
-    payload = JSON.parse(rawBody);
-  } catch {
-    return json({ error: 'Invalid JSON' }, 400);
+    const state = await recheckAndSettle(attempt, {
+      adapters,
+      settle: (reference, success, amount, reason) =>
+        db.rpcService('settle_payment', { p_reference: reference, p_success: success, p_amount: amount, p_reason: reason }),
+    });
+    return json({ received: true, state });
+  } catch (error) {
+    console.error('payment-webhook: status check failed', error);
+    return json({ error: 'Status check failed' }, 502); // provider may retry
   }
-
-  const confirmation = parseConfirmation(payload);
-  if (!confirmation) {
-    // Not final yet (e.g. "pending"): acknowledge so the provider stops retrying.
-    return json({ received: true, changed: false });
-  }
-
-  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/wallet_confirm_topup`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-    },
-    body: JSON.stringify({ p_reference: confirmation.reference, p_success: confirmation.success }),
-  });
-
-  if (!response.ok) {
-    console.error('payment-webhook: confirm failed', response.status, await response.text());
-    return json({ error: 'Could not record payment' }, 502); // provider will retry
-  }
-
-  return json({ received: true, result: await response.json() });
 });
