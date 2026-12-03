@@ -76,8 +76,8 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'averification', label: 'Driver verification', icon: ShieldCheck },
         { id: 'apromotions', label: 'Promotions', icon: Tag },
         { id: 'aanalytics', label: 'Analytics', icon: BarChart3 },
-        { id: 'siem', label: 'SIEM Security', icon: Shield },
-        { id: 'aiscanner', label: 'AI Security Scanner', icon: Cpu },
+        { id: 'siem', label: 'Security Center', icon: Shield },
+        { id: 'aiscanner', label: 'Scans & isolation', icon: Cpu },
       ],
       secondary: [
         { id: 'complaintai', label: 'AI Complaint Router', icon: Building2 },

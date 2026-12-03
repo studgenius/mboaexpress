@@ -45,12 +45,6 @@ function Dashboard() {
       { id: '2', title: 'Safety reminder', desc: 'Always verify your driver before starting a ride.', time: '1h', read: false },
       { id: '3', title: 'New features available', desc: 'Check out the new language selector and notification settings.', time: '3h', read: true },
     ];
-    if (profile?.role === 'admin') {
-      baseNotifs.unshift(
-        { id: 'a1', title: 'SIEM Alert', desc: '2 critical security events detected. Review now.', time: '5m', read: false },
-        { id: 'a2', title: 'AI Sentinel', desc: 'Last scan found 5 anomalies. 1 user isolated.', time: '20m', read: false },
-      );
-    }
     if (profile?.role === 'driver') {
       baseNotifs.unshift(
         { id: 'd1', title: 'New ride request', desc: 'A passenger nearby needs a ride to Bastos.', time: '1m', read: false },
@@ -178,7 +172,7 @@ function Dashboard() {
                     <button onClick={() => { setActiveView('settings'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Settings size={16} /> Settings</button>
                     {role === 'admin' && (
                       <>
-                        <button onClick={() => { setActiveView('siem'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Shield size={16} /> SIEM Security</button>
+                        <button onClick={() => { setActiveView('siem'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Shield size={16} /> Security Center</button>
                         <button onClick={() => { setActiveView('aiscanner'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Cpu size={16} /> AI Security Scanner</button>
                       </>
                     )}

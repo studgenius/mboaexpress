@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, ArrowLeft, X, ChevronDown } from 'lucide-react';
+import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, ArrowLeft, X, ChevronDown } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { supabase } from '@/lib/supabase';
@@ -16,6 +16,7 @@ import { useSavedPlaces } from '@/lib/use-saved-places';
 import { getEligibleRides, type EligibleRide } from '@/lib/services';
 import { estimateTrip, geocodeAddress, googleGeocodingEnabled, rememberCoordinates, type LatLng } from '@/lib/geo';
 import { operatorFor, startMobilePayment } from '@/lib/payments';
+import { ServicePicker, setBookIntent, takeBookIntent, type ServiceKey } from '@/components/ServicePicker';
 
 type Category = 'daily' | 'private_driver' | 'airport' | 'travel_delivery';
 
@@ -100,13 +101,11 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const { places } = useSavedPlaces();
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there';
 
-  const quickOptions = [
-    { label: 'Ride', sub: 'Ride now', icon: <CarFront size={22} />, view: 'book', tint: 'bg-[#0F172A] text-[#FACC15]' },
-    { label: 'Schedule', sub: 'Book for later', icon: <Clock size={22} />, view: 'book', tint: 'bg-[#2563EB] text-white' },
-    { label: 'Airport / Intercity', sub: 'Airport & long distance', icon: <Plane size={22} />, view: 'book', tint: 'bg-[#047857] text-white' },
-    { label: 'Delivery', sub: 'Send a package', icon: <Package size={22} />, view: 'book', tint: 'bg-[#C2410C] text-white' },
-    { label: 'Co-Ride', sub: 'Share a ride', icon: <Users size={22} />, view: 'coride', tint: 'bg-[#854D0E] text-[#FACC15]' },
-  ];
+  const openService = (key: ServiceKey) => {
+    if (key === 'coride') { onNavigate('coride'); return; }
+    setBookIntent(key);
+    onNavigate('book');
+  };
 
   return (
     <>
@@ -127,22 +126,9 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
         <ChevronRight size={22} className="shrink-0 text-[#94A3B8] transition group-hover:translate-x-0.5 group-hover:text-[#047857]" />
       </button>
 
-      {/* Quick options */}
-      <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Quick options</p>
-      <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {quickOptions.map((qo) => (
-          <button
-            key={qo.label}
-            onClick={() => onNavigate(qo.view)}
-            className="flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-[#CBD5E1] hover:shadow-md"
-          >
-            <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${qo.tint}`}>{qo.icon}</div>
-            <div>
-              <p className="text-sm font-semibold text-[#0F172A]">{qo.label}</p>
-              <p className="text-[11px] text-[#64748B]">{qo.sub}</p>
-            </div>
-          </button>
-        ))}
+      {/* Services, grouped */}
+      <div className="mb-7">
+        <ServicePicker onSelect={openService} />
       </div>
 
       {/* Recent places */}
@@ -446,6 +432,16 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     if (cat === 'daily' || cat === 'airport') setVehicle('Car');
   };
 
+  // Open on the service the customer picked on the home screen.
+  useEffect(() => {
+    const intent = takeBookIntent();
+    if (!intent) return;
+    if (intent === 'schedule') { selectCategory('daily'); setScheduled(true); }
+    else if (intent === 'airport') selectCategory('airport');
+    else if (intent === 'delivery') selectCategory('travel_delivery');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const selectRide = (ride: EligibleRide) => {
     setSelectedRideId(ride.id);
     setRideChosen(true);
@@ -506,6 +502,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         const m = error.message || '';
         if (m.includes('QUOTE_EXPIRED')) { setStatus(''); setShowPayment(false); fetchQuotes(); }
         else if (m.includes('INSUFFICIENT_WALLET_BALANCE')) { setStatus('Your wallet balance is too low. Top up or pick another payment method.'); }
+        else if (m.includes('ACCOUNT_RESTRICTED')) { setStatus('Your account is under a security review. Please contact support.'); }
         else { setStatus(m.includes('QUOTE_ALREADY_USED') ? 'This ride was already booked' : m.includes('TOO_MANY_PASSENGERS') ? 'Too many passengers for this ride' : 'Could not send request'); }
         submittingRef.current = false;
         return;
@@ -535,7 +532,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       luggage_count: isAirport ? luggage : 0,
       cash_change_for: isCash && cashChangeFor ? parseInt(cashChangeFor, 10) : null,
     }).select('id').maybeSingle();
-    if (error || !inserted) { setStatus('Could not send request'); submittingRef.current = false; return; }
+    if (error || !inserted) { setStatus(error?.message?.includes('ACCOUNT_RESTRICTED') ? 'Your account is under a security review. Please contact support.' : 'Could not send request'); submittingRef.current = false; return; }
     if (isWallet) {
       // wallet_pay charges this ride's stored fare and marks it paid in one
       // server transaction (the browser can no longer set payment_status).
@@ -593,13 +590,13 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const canSubmit = stage === 'ready' && (!isDaily || (Boolean(selectedQuote) && !quotesExpired));
   const canOpenPayment = routeReady && rideStepDone;
 
-  const bookingModes: { key: string; label: string; sub: string; icon: React.ReactNode; tint: string; active: boolean; onClick: () => void }[] = [
-    { key: 'ride', label: 'Ride', sub: 'Ride now', icon: <CarFront size={22} />, tint: 'bg-[#0F172A] text-[#FACC15]', active: isDaily && !scheduled, onClick: () => { selectCategory('daily'); setScheduled(false); } },
-    { key: 'schedule', label: 'Schedule', sub: 'Book for later', icon: <Clock size={22} />, tint: 'bg-[#2563EB] text-white', active: isDaily && scheduled, onClick: () => { selectCategory('daily'); setScheduled(true); } },
-    { key: 'airport', label: 'Airport / Intercity', sub: 'Airport & long distance', icon: <Plane size={22} />, tint: 'bg-[#047857] text-white', active: isAirport, onClick: () => { selectCategory('airport'); setScheduled(false); } },
-    { key: 'delivery', label: 'Delivery', sub: 'Send a package', icon: <Package size={22} />, tint: 'bg-[#C2410C] text-white', active: isDelivery, onClick: () => { selectCategory('travel_delivery'); setScheduled(false); } },
-    { key: 'coride', label: 'Co-Ride', sub: 'Share a ride', icon: <Users size={22} />, tint: 'bg-[#854D0E] text-[#FACC15]', active: false, onClick: () => onNavigate('coride') },
-  ];
+  const activeService: ServiceKey | null = isDaily ? (scheduled ? 'schedule' : 'ride') : isAirport ? 'airport' : isDelivery ? 'delivery' : null;
+  const pickService = (key: ServiceKey) => {
+    if (key === 'coride') { onNavigate('coride'); return; }
+    if (key === 'ride' || key === 'schedule') { selectCategory('daily'); setScheduled(key === 'schedule'); return; }
+    selectCategory(key === 'airport' ? 'airport' : 'travel_delivery');
+    setScheduled(false);
+  };
   const blockingReason =
     isDaily && quotesExpired ? 'Your fare has expired. Refresh to continue'
     : isDaily && quotesError ? quotesError
@@ -643,18 +640,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           </div>
           <div>
             <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Choose a service</p>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {bookingModes.map((m) => (
-                <button key={m.key} onClick={m.onClick} className={`flex flex-col gap-3 rounded-2xl border bg-white p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md ${m.active ? 'border-[#0F172A] shadow-[0_6px_20px_rgba(13,47,53,0.12)]' : 'border-[#E2E8F0] hover:border-[#CBD5E1]'}`}>
-                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${m.tint}`}>{m.icon}</div>
-                  <div>
-                    <p className="text-sm font-semibold text-[#0F172A]">{m.label}</p>
-                    <p className="text-[11px] text-[#64748B]">{m.sub}</p>
-                  </div>
-                  {m.active && <span className="flex items-center gap-1 text-[10px] font-semibold text-[#047857]"><Check size={11} strokeWidth={3} /> Selected</span>}
-                </button>
-              ))}
-            </div>
+            <ServicePicker active={activeService} onSelect={pickService} />
           </div>
         </div>
         <div className="order-2 space-y-5">

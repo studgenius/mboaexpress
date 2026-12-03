@@ -114,3 +114,33 @@ See `docs/DATA_PROTECTION.md` and the full proposal document.
 | 2 | Native driver app on Supabase (Expo): background GPS, live driver locations, push notifications; dispatch by distance using `ride_requests.pickup_lat/lng` |
 | 3 | Road distances (Google Routes or self-hosted OSRM) in an Edge Function; server-side quotes for hourly, airport and delivery bookings |
 | 4 | Multi-country: one `countries` row + one payment adapter per market |
+
+## Security Center (SIEM)
+
+Migration `supabase/migrations/20261205100000_siem.sql`, UI in
+`web/src/components/SecurityViews.tsx`, AI analyst in
+`supabase/functions/siem-analyst` (+ `_shared/siem/analyst.ts`).
+
+- **Detection in the database**, so it cannot be bypassed from the app:
+  booking bursts, SQL/script injection probes, repeated payment failures, one
+  mobile-money number used by several accounts, large payments, wallet credit
+  spikes, Mobile Money PIN/OTP requests in trip chat, card numbers in chat or
+  complaints (masked before they are stored), role and provider-status changes.
+- **Scan** (`run_security_scan()`, hourly if pg_cron is enabled, or on demand):
+  statistical payment outliers (more than 3 standard deviations above the
+  30-day mean), dormant accounts that suddenly pay, stuck payments, overdue
+  deletion requests and retention, incidents not reported to the Authority,
+  demo top-ups switched on, too many admins, drivers without verified documents.
+- **Tamper-resistant log**: only `siem_log()` writes events; admins can change
+  an event's status, never its content, and cannot delete events. Identities
+  are masked (`e***@domain`, `••••1234`).
+- **Isolation is enforced**: an isolated account cannot book, pay, top up or
+  accept rides (`ACCOUNT_RESTRICTED`) until an admin releases it. Admins
+  cannot be isolated; every isolation and release is logged.
+- **AI analyst**: sends `security_report()` (counts and masked identities, with
+  ids and anything resembling an email or phone number removed) to Claude when
+  `ANTHROPIC_API_KEY` is set, and falls back to a rule-based briefing
+  otherwise. Thresholds live in `app_settings.siem_thresholds`.
+- Not covered yet: failed sign-ins (Supabase Auth keeps them in its own logs;
+  forward them with a log drain or Auth hook when going live) and network-level
+  protection (rate limiting, WAF) at the hosting layer.

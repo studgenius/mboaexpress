@@ -450,4 +450,118 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+\echo '16. security center: detectors, masking, tamper-proof log, isolation, scan and report'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000f1', 'eve@test', '{"full_name":"Eve"}'),
+  ('00000000-0000-0000-0000-0000000000f2', 'fay@test', '{"full_name":"Fay"}'),
+  ('00000000-0000-0000-0000-0000000000f3', 'gus@test', '{"full_name":"Gus"}');
+DO $$ DECLARE rid uuid; body text; i int; BEGIN
+  -- Booking burst: six bookings in a row -> one deduplicated event.
+  FOR i IN 1..7 LOOP
+    INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+    VALUES ('Akwa', 'Bonapriso', 'Car', 'standard', 2000, '00000000-0000-0000-0000-0000000000f1') RETURNING id INTO rid;
+  END LOOP;
+  IF (SELECT count(*) FROM siem_events WHERE event_type = 'suspicious_activity' AND user_id = '00000000-0000-0000-0000-0000000000f1') <> 1 THEN
+    PERFORM t_fail('booking burst not logged exactly once');
+  END IF;
+  IF (SELECT occurrences FROM siem_events WHERE event_type = 'suspicious_activity' AND user_id = '00000000-0000-0000-0000-0000000000f1') <> 2 THEN
+    PERFORM t_fail('repeat detections not merged into the open event');
+  END IF;
+  IF (SELECT user_email FROM siem_events WHERE user_id = '00000000-0000-0000-0000-0000000000f1' LIMIT 1) <> 'e***@test' THEN
+    PERFORM t_fail('email not masked in the log');
+  END IF;
+
+  -- Card numbers never reach disk; PIN requests are flagged.
+  INSERT INTO ride_messages (ride_id, sender_id, sender_role, body)
+  VALUES (rid, '00000000-0000-0000-0000-0000000000f1', 'customer', 'my card is 4111 1111 1111 1111 ok');
+  SELECT m.body INTO body FROM ride_messages m WHERE ride_id = rid ORDER BY created_at DESC LIMIT 1;
+  IF body LIKE '%4111 1111%' OR body NOT LIKE '%•••• 1111%' THEN PERFORM t_fail('card number stored in clear: ' || body); END IF;
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE event_type = 'pii_exposure' AND user_id = '00000000-0000-0000-0000-0000000000f1') THEN
+    PERFORM t_fail('card in chat not logged');
+  END IF;
+  INSERT INTO ride_messages (ride_id, sender_id, sender_role, body)
+  VALUES (rid, '00000000-0000-0000-0000-00000000000d', 'driver', 'Envoie-moi le code secret que tu viens de recevoir 4421');
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE event_type = 'fraud_scam' AND user_id = '00000000-0000-0000-0000-00000000000d' AND description NOT LIKE '%4421%') THEN
+    PERFORM t_fail('PIN scam not flagged (or code leaked into the log)');
+  END IF;
+  INSERT INTO ride_messages (ride_id, sender_id, sender_role, body)
+  VALUES (rid, '00000000-0000-0000-0000-0000000000f1', 'customer', 'I am at the gate near the pharmacy');
+  IF (SELECT count(*) FROM siem_events WHERE event_type = 'fraud_scam' AND user_id = '00000000-0000-0000-0000-0000000000f1') <> 0 THEN
+    PERFORM t_fail('ordinary message flagged');
+  END IF;
+
+  -- Injection probe in a booking form.
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+  VALUES ($q$x' OR '1'='1$q$, 'Akwa', 'Car', 'standard', 2000, '00000000-0000-0000-0000-0000000000f2');
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE event_type = 'sql_injection' AND user_id = '00000000-0000-0000-0000-0000000000f2') THEN
+    PERFORM t_fail('SQL injection probe not logged');
+  END IF;
+
+  -- One mobile money number shared by three accounts.
+  INSERT INTO payment_attempts (reference, user_id, purpose, amount, operator, phone, status) VALUES
+    ('SIEM-1', '00000000-0000-0000-0000-0000000000f1', 'wallet_topup', 1000, 'mtn', '237670000001', 'initiated'),
+    ('SIEM-2', '00000000-0000-0000-0000-0000000000f2', 'wallet_topup', 1000, 'mtn', '237670000001', 'initiated'),
+    ('SIEM-3', '00000000-0000-0000-0000-0000000000f3', 'wallet_topup', 1000, 'mtn', '237670000001', 'initiated');
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE event_type = 'fraud_scam' AND description LIKE '%••••0001%3 different accounts%') THEN
+    PERFORM t_fail('shared mobile money number not flagged with a masked number');
+  END IF;
+END $$;
+
+-- Ordinary users see nothing and cannot run admin functions.
+SELECT t_as('00000000-0000-0000-0000-0000000000f1');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM siem_events) THEN PERFORM t_fail('customer can read the security log'); END IF;
+  BEGIN PERFORM security_report(7); PERFORM t_fail('customer read the security report'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM run_security_scan(); PERFORM t_fail('customer ran a scan'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM isolate_user('00000000-0000-0000-0000-0000000000f2', 'x'); PERFORM t_fail('customer isolated someone'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+
+-- Admin: log is read-only except status; scan, report, isolation.
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ DECLARE eid uuid; r jsonb; iso uuid; BEGIN
+  BEGIN
+    INSERT INTO siem_events (event_type, severity, description) VALUES ('ai_anomaly', 'low', 'fake');
+    PERFORM t_fail('admin inserted a fake event');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  SELECT id INTO eid FROM siem_events WHERE event_type = 'sql_injection' LIMIT 1;
+  UPDATE siem_events SET status = 'resolved', description = 'nothing happened', severity = 'low' WHERE id = eid;
+  IF (SELECT description FROM siem_events WHERE id = eid) = 'nothing happened' THEN PERFORM t_fail('admin rewrote an event'); END IF;
+  IF (SELECT status FROM siem_events WHERE id = eid) <> 'resolved' THEN PERFORM t_fail('admin could not resolve an event'); END IF;
+  IF (SELECT resolved_by FROM siem_events WHERE id = eid) <> auth.uid() THEN PERFORM t_fail('resolver not recorded'); END IF;
+  DELETE FROM siem_events WHERE id = eid;
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE id = eid) THEN PERFORM t_fail('admin deleted an event'); END IF;
+
+  r := run_security_scan();
+  IF (r ->> 'score') IS NULL THEN PERFORM t_fail('scan returned no score'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM security_scans WHERE id = (r ->> 'scan_id')::uuid) THEN PERFORM t_fail('scan not recorded'); END IF;
+  r := security_report(7);
+  IF (r -> 'events' ->> 'open')::int < 3 OR jsonb_array_length(r -> 'riskiest_accounts') = 0 THEN PERFORM t_fail('report incomplete: ' || r::text); END IF;
+  IF r::text LIKE '%eve@test%' OR r::text LIKE '%237670000001%' THEN PERFORM t_fail('report leaks personal data'); END IF;
+
+  BEGIN PERFORM isolate_user(auth.uid(), 'x'); PERFORM t_fail('admin isolated self'); EXCEPTION WHEN OTHERS THEN NULL; END;
+  iso := isolate_user('00000000-0000-0000-0000-0000000000f1', 'Booking burst and card sharing', 'high');
+  IF NOT is_isolated('00000000-0000-0000-0000-0000000000f1') THEN PERFORM t_fail('isolation not recorded'); END IF;
+  PERFORM set_config('t.iso', iso::text, false);
+END $$;
+
+SELECT t_as('00000000-0000-0000-0000-0000000000f1');
+DO $$ BEGIN
+  BEGIN
+    INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+    VALUES ('Akwa', 'Deido', 'Car', 'standard', 2000, auth.uid());
+    PERFORM t_fail('isolated account booked a ride');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ BEGIN PERFORM release_user(current_setting('t.iso')::uuid); END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000f1');
+DO $$ BEGIN
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+  VALUES ('Akwa', 'Deido', 'Car', 'standard', 2000, auth.uid());
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

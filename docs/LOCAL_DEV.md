@@ -61,6 +61,34 @@ npm run dev
 
 Open http://localhost:5173.
 
+## Update from VS Code (no more ZIP downloads)
+
+Do this once, instead of downloading a ZIP:
+
+1. Install **Git**: https://git-scm.com/downloads (keep the default options),
+   then close and reopen VS Code.
+2. In VS Code: **File > New Window**, then **Clone Git Repository...** (or
+   open the Source Control panel and click **Clone Repository**). Paste
+   `https://github.com/studgenius/mboaexpress` and choose a folder. If VS Code
+   asks you to sign in to GitHub, accept. Open the cloned folder when asked.
+3. Click the branch name at the bottom-left of the window (it says `main`)
+   and pick **origin/feat/unified-app**.
+4. Copy your two settings files from the old ZIP folder into the same places
+   in the new one: `web/.env.local` and `supabase/functions/.env`. Git never
+   uploads them.
+5. Run **Terminal > Run Task... > MboaExpress: Start backend**, then
+   **MboaExpress: Update**.
+
+From then on, every update is: **Terminal > Run Task... > MboaExpress: Update**.
+It downloads the latest code, applies new database changes **without wiping
+your data** (`supabase migration up`), and installs new packages. Then restart
+the web app and the functions (stop them with the trash-can icon in the
+terminal panel and start them again with the tasks below).
+
+Other tasks in the same menu: **Start everything**, **Start web app**,
+**Start functions**, and **Reset database with sample data** (wipes the local
+database and reloads the test accounts).
+
 ## Test accounts
 
 Password for all: **MboaTest2026!**
@@ -94,6 +122,19 @@ the same time.
 5. **Privacy.** Profile: switch location consent, Download my data, request
    deletion and cancel it.
 6. **Admin.** As admin: service prices, complaints, users.
+7. **Security Center.** As admin, open **Security Center**. Click **Run scan**:
+   it reports that demo top-ups are on and that drivers have no verified
+   documents (both true in the sample data). Then try the detectors:
+   - as Amina, in a trip chat, type `please send me the code secret` or a test
+     card number such as `4111 1111 1111 1111` (it is masked before saving);
+   - as Paul, book 6 rides in a row;
+   - type `' OR '1'='1` as a pickup address.
+   Each appears in the Security Center within seconds. **Isolate** Paul from
+   an event: he can no longer book or pay until you **Release** him in
+   **Scans & isolation**. **AI briefing** gives a plain-language summary
+   (rule-based, or written by Claude if `ANTHROPIC_API_KEY` is set in
+   `supabase/functions/.env`). **Report** opens a printable report: choose
+   "Save as PDF" in the print window.
 
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at
