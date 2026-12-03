@@ -1,0 +1,224 @@
+-- Security tests for the web platform's Supabase schema.
+-- Run with tests/supabase/run.sh (applies every migration to a scratch DB).
+-- Each check raises 'FAIL: ...' on a regression; the script stops at the first.
+\set ON_ERROR_STOP on
+SET client_min_messages = warning;
+
+-- Users: C customer (asks for admin at signup!), O another customer,
+-- D and D2 drivers, X admin.
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-00000000000c', 'c@test', '{"full_name":"Cathy","role":"admin"}'),
+  ('00000000-0000-0000-0000-00000000000f', 'o@test', '{"full_name":"Omar","role":"customer"}'),
+  ('00000000-0000-0000-0000-00000000000d', 'd@test', '{"full_name":"Dan","role":"driver"}'),
+  ('00000000-0000-0000-0000-0000000000d2', 'd2@test', '{"full_name":"Dee","role":"driver"}'),
+  ('00000000-0000-0000-0000-00000000000a', 'x@test', '{"full_name":"Xavier"}');
+UPDATE profiles SET role = 'admin' WHERE id = '00000000-0000-0000-0000-00000000000a';
+
+CREATE OR REPLACE FUNCTION public.t_as(uid text) RETURNS void LANGUAGE sql AS $$
+  SELECT set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, false);
+$$;
+CREATE OR REPLACE FUNCTION public.t_fail(msg text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'FAIL: %', msg; END $$;
+GRANT EXECUTE ON FUNCTION public.t_as(text), public.t_fail(text) TO authenticated;
+
+\echo '1. signup cannot grant admin'
+DO $$ BEGIN
+  IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000c') <> 'customer' THEN
+    PERFORM t_fail('signup metadata role=admin was honoured');
+  END IF;
+  IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000d') <> 'driver' THEN
+    PERFORM t_fail('driver signup lost its role');
+  END IF;
+END $$;
+
+\echo '2. customers cannot edit protected profile fields'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN
+    UPDATE profiles SET role = 'admin' WHERE id = auth.uid();
+    PERFORM t_fail('self-promotion to admin allowed');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE profiles SET wallet_balance = 1000000 WHERE id = auth.uid();
+    PERFORM t_fail('self wallet edit allowed');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE profiles SET provider_status = 'active' WHERE id = auth.uid();
+    PERFORM t_fail('self provider activation allowed');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  UPDATE profiles SET full_name = 'Cathy N.', provider_status = 'under_review' WHERE id = auth.uid();
+  IF NOT FOUND THEN PERFORM t_fail('normal profile edit blocked'); END IF;
+END $$;
+
+\echo '3. top-ups stay pending until the provider confirms'
+DO $$ DECLARE r jsonb; BEGIN
+  r := wallet_topup(5000, 'MTN MoMo', 'REF-1');
+  IF r->>'status' <> 'pending' THEN PERFORM t_fail('top-up credited without payment'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 0 THEN PERFORM t_fail('balance changed on pending top-up'); END IF;
+  BEGIN
+    PERFORM wallet_confirm_topup('REF-1');
+    PERFORM t_fail('client could confirm its own top-up');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    INSERT INTO wallet_transactions (user_id, direction, amount) VALUES (auth.uid(), 'credit', 99999);
+    PERFORM t_fail('client wrote the ledger directly');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (wallet_confirm_topup('REF-1'))->>'changed' <> 'true' THEN PERFORM t_fail('server confirm failed'); END IF;
+  IF (wallet_confirm_topup('REF-1'))->>'changed' <> 'false' THEN PERFORM t_fail('top-up credited twice'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000c') <> 5000 THEN
+    PERFORM t_fail('confirmed top-up not credited');
+  END IF;
+END $$;
+
+\echo '4. ride money fields are server-controlled'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+CREATE TEMP TABLE IF NOT EXISTS t_ids (name text PRIMARY KEY, id uuid);
+GRANT ALL ON t_ids TO authenticated;
+DO $$ DECLARE rid uuid; rec ride_requests%ROWTYPE; BEGIN
+  INSERT INTO ride_requests (pickup, destination, fare, payment_method, payment_status, status, driver_id)
+  VALUES ('Akwa', 'Bonanjo', 3000, 'Njanga Wallet', 'paid', 'completed', '00000000-0000-0000-0000-00000000000d')
+  RETURNING * INTO rec;
+  IF rec.payment_status <> 'pending' OR rec.status <> 'searching' OR rec.driver_id IS NOT NULL
+     OR rec.user_id <> auth.uid() THEN
+    PERFORM t_fail('client insert kept forged status/payment/driver');
+  END IF;
+  INSERT INTO t_ids VALUES ('ride1', rec.id);
+  BEGIN
+    UPDATE ride_requests SET payment_status = 'paid' WHERE id = rec.id;
+    PERFORM t_fail('customer marked own ride paid');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE ride_requests SET fare = 1 WHERE id = rec.id;
+    PERFORM t_fail('customer changed fare');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM wallet_pay(1, 'cheap', rec.id);
+    PERFORM t_fail('wallet_pay accepted wrong amount');
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'AMOUNT_MISMATCH%' THEN RAISE; END IF;
+  END;
+  PERFORM wallet_pay(3000, 'Ride', rec.id);
+  IF (SELECT payment_status FROM ride_requests WHERE id = rec.id) <> 'paid' THEN PERFORM t_fail('wallet_pay did not mark paid'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 2000 THEN PERFORM t_fail('wallet not debited'); END IF;
+  BEGIN
+    PERFORM wallet_pay(3000, 'Ride', rec.id);
+    PERFORM t_fail('ride paid twice');
+  EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+
+\echo '5. ride visibility and driver claims'
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests) THEN PERFORM t_fail('customer sees another customer''s ride'); END IF;
+  BEGIN
+    PERFORM wallet_pay(3000, 'x', (SELECT id FROM t_ids WHERE name = 'ride1'));
+    PERFORM t_fail('paid for someone else''s ride');
+  EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+-- A second, unpaid open ride for the claim test.
+INSERT INTO ride_requests (pickup, destination, fare, user_id) VALUES ('Bastos', 'Mvog-Mbi', 2500, '00000000-0000-0000-0000-00000000000c')
+  RETURNING id AS ride2 \gset
+INSERT INTO t_ids VALUES ('ride2', :'ride2');
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+SET ROLE authenticated;
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  IF NOT EXISTS (SELECT 1 FROM ride_requests WHERE id = rid) THEN PERFORM t_fail('driver cannot see open ride'); END IF;
+  BEGIN
+    UPDATE ride_requests SET driver_id = '00000000-0000-0000-0000-0000000000d2' WHERE id = rid;
+    PERFORM t_fail('driver assigned someone else');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  UPDATE ride_requests SET driver_id = auth.uid(), driver_name = 'Dan', status = 'accepted' WHERE id = rid;
+  IF NOT FOUND THEN PERFORM t_fail('driver could not accept an open ride'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000d2');
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  UPDATE ride_requests SET driver_id = auth.uid(), status = 'accepted' WHERE id = rid;
+  IF FOUND THEN PERFORM t_fail('second driver stole an accepted ride'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+  IF NOT FOUND THEN PERFORM t_fail('assigned driver could not complete'); END IF;
+END $$;
+
+\echo '6. cancel refunds wallet rides; passengers can only cancel'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride1'); BEGIN
+  BEGIN
+    UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+    PERFORM t_fail('passenger completed own ride');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM cancel_ride(rid, 'changed my mind');
+  IF (SELECT status FROM ride_requests WHERE id = rid) <> 'cancelled' THEN PERFORM t_fail('cancel failed'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 5000 THEN PERFORM t_fail('wallet ride not refunded'); END IF;
+END $$;
+
+\echo '7. quotes: server-priced, single use, wallet checked atomically'
+DO $$ DECLARE q record; rid uuid; n_before int; BEGIN
+  SELECT * INTO q FROM quote_rides('CM', 6, 18, 1, false) WHERE service_type = 'standard';
+  IF q.total IS NULL OR q.total < 1500 THEN PERFORM t_fail('standard quote missing or below minimum'); END IF;
+  rid := book_ride_from_quote(q.quote_id, 'Akwa', 'Bonapriso', 'Cash');
+  IF (SELECT fare FROM ride_requests WHERE id = rid) <> q.total THEN PERFORM t_fail('booked fare differs from quote'); END IF;
+  BEGIN
+    PERFORM book_ride_from_quote(q.quote_id, 'Akwa', 'Bonapriso', 'Cash');
+    PERFORM t_fail('quote reused');
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'QUOTE_ALREADY_USED%' THEN RAISE; END IF;
+  END;
+  SELECT * INTO q FROM quote_rides('CM', 180, 240, 1, true) WHERE service_type = 'intercity';
+  SELECT count(*) INTO n_before FROM ride_requests;
+  BEGIN
+    PERFORM book_ride_from_quote(q.quote_id, 'Douala', 'Yaoundé', 'Njanga Wallet');
+    PERFORM t_fail('wallet booking without funds');
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'INSUFFICIENT_WALLET_BALANCE%' THEN RAISE; END IF;
+  END;
+  IF (SELECT count(*) FROM ride_requests) <> n_before THEN PERFORM t_fail('failed wallet booking left a ride behind'); END IF;
+END $$;
+
+\echo '8. SOS alerts are private'
+DO $$ BEGIN
+  INSERT INTO sos_alerts (user_id, user_name, latitude, longitude) VALUES (auth.uid(), 'Cathy', 4.05, 9.70);
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM sos_alerts) THEN PERFORM t_fail('other user sees SOS location'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM sos_alerts) THEN PERFORM t_fail('admin cannot see SOS'); END IF;
+END $$;
+
+\echo '9. reviews: only the passenger, deletable only by them or admins'
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  BEGIN
+    INSERT INTO ride_reviews (ride_id, driver_name, reviewer_name, rating) VALUES (rid, 'Dan', 'fake', 1);
+    PERFORM t_fail('stranger reviewed a ride');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  INSERT INTO ride_reviews (ride_id, driver_name, reviewer_name, rating) VALUES (rid, 'Dan', 'Cathy', 5);
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  DELETE FROM ride_reviews;
+  IF FOUND THEN PERFORM t_fail('stranger deleted a review'); END IF;
+END $$;
+
+\echo '10. admins can still manage users'
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ BEGIN
+  UPDATE profiles SET role = 'driver', provider_status = 'active' WHERE id = '00000000-0000-0000-0000-00000000000f';
+  IF NOT FOUND THEN PERFORM t_fail('admin could not update a profile'); END IF;
+END $$;
+RESET ROLE;
+
+\echo 'ALL SECURITY TESTS PASSED'
