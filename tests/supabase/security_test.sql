@@ -121,8 +121,11 @@ DO $$ BEGIN
   EXCEPTION WHEN raise_exception THEN NULL; END;
 END $$;
 RESET ROLE;
+-- Drivers must be approved and have a registered vehicle to see open rides.
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Car'
+WHERE id IN ('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-0000000000d2');
 -- A second, unpaid open ride for the claim test.
-INSERT INTO ride_requests (pickup, destination, fare, user_id) VALUES ('Bastos', 'Mvog-Mbi', 2500, '00000000-0000-0000-0000-00000000000c')
+INSERT INTO ride_requests (pickup, destination, vehicle_type, fare, user_id) VALUES ('Bastos', 'Mvog-Mbi', 'Car', 2500, '00000000-0000-0000-0000-00000000000c')
   RETURNING id AS ride2 \gset
 INSERT INTO t_ids VALUES ('ride2', :'ride2');
 SELECT t_as('00000000-0000-0000-0000-00000000000d');
@@ -363,5 +366,88 @@ DO $$ BEGIN
   IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-0000000000e1') <> 'customer' THEN PERFORM t_fail('admin granted at sign-up'); END IF;
   IF (SELECT count(*) FROM consents WHERE user_id = '00000000-0000-0000-0000-0000000000e1' AND granted) <> 2 THEN PERFORM t_fail('sign-up consent not recorded'); END IF;
 END $$;
+
+
+\echo '15. dispatch: vehicle matching, approval, luggage, earnings, profile privacy'
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000a1', 'moto@test', '{"full_name":"Moto Mo","role":"driver"}'),
+  ('00000000-0000-0000-0000-0000000000a2', 'novehicle@test', '{"full_name":"No Vehicle","role":"driver"}'),
+  ('00000000-0000-0000-0000-0000000000a3', 'pending@test', '{"full_name":"Pending Pat","role":"driver"}'),
+  ('00000000-0000-0000-0000-0000000000a4', 'rider@test', '{"full_name":"Rider Ray","phone":"+237690009999"}');
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Moto' WHERE id = '00000000-0000-0000-0000-0000000000a1';
+UPDATE profiles SET provider_status = 'active', vehicle_type = NULL WHERE id = '00000000-0000-0000-0000-0000000000a2';
+UPDATE profiles SET provider_status = 'under_review', vehicle_type = 'Car' WHERE id = '00000000-0000-0000-0000-0000000000a3';
+DO $$ BEGIN
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, passenger_count)
+  VALUES ('Akwa', 'Deido', 'Moto', 'moto', 1500, '00000000-0000-0000-0000-0000000000a4', 1),
+         ('Akwa', 'Bonapriso', 'Car', 'standard', 3000, '00000000-0000-0000-0000-0000000000a4', 2);
+  BEGIN
+    INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, luggage_count)
+    VALUES ('Airport', 'Akwa', 'Moto', 'airport', 8000, '00000000-0000-0000-0000-0000000000a4', 2);
+    PERFORM t_fail('moto airport ride with luggage accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOTO_NOT_ALLOWED_WITH_LUGGAGE%' THEN RAISE; END IF; END;
+  BEGIN
+    INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, passenger_count)
+    VALUES ('Akwa', 'Deido', 'Moto', 'moto', 1500, '00000000-0000-0000-0000-0000000000a4', 2);
+    PERFORM t_fail('moto with two passengers accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOTO_ONE_PASSENGER%' THEN RAISE; END IF; END;
+  -- Airport car with luggage is fine.
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, luggage_count)
+  VALUES ('Airport', 'Akwa', 'Car', 'airport', 8000, '00000000-0000-0000-0000-0000000000a4', 2);
+END $$;
+
+SELECT t_as('00000000-0000-0000-0000-0000000000a1');  -- moto driver
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM ride_requests WHERE service_type = 'moto' AND user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('moto driver cannot see moto request'); END IF;
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE service_type IN ('standard', 'airport') AND user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('moto driver sees car requests'); END IF;
+  UPDATE ride_requests SET driver_id = auth.uid(), status = 'accepted'
+  WHERE user_id = '00000000-0000-0000-0000-0000000000a4' AND service_type = 'standard';
+  IF FOUND THEN PERFORM t_fail('moto driver claimed a car ride'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000d');  -- car driver (Dan)
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE service_type = 'moto' AND user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('car driver sees moto request'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM ride_requests WHERE service_type = 'standard' AND user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('car driver cannot see car request'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000a2');  -- no vehicle registered
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('driver without vehicle sees requests'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000a3');  -- not approved
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('unapproved driver sees requests'); END IF;
+END $$;
+
+-- Earnings: no client writes; written once on completion, net of commission.
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+DO $$ DECLARE rid uuid; BEGIN
+  BEGIN
+    INSERT INTO driver_earnings (driver_id, amount) VALUES (auth.uid(), 999999);
+    PERFORM t_fail('driver invented earnings');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  SELECT id INTO rid FROM ride_requests WHERE user_id = '00000000-0000-0000-0000-0000000000a4' AND service_type = 'standard';
+  UPDATE ride_requests SET driver_id = auth.uid(), driver_name = 'Dan', status = 'accepted' WHERE id = rid;
+  IF NOT FOUND THEN PERFORM t_fail('car driver could not claim car ride'); END IF;
+  -- Dan now sees the rider's profile (trip partner); the moto driver does not.
+  IF NOT EXISTS (SELECT 1 FROM profiles WHERE id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('trip partner profile hidden'); END IF;
+  UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+  IF (SELECT count(*) FROM driver_earnings WHERE ride_id = rid) <> 1 THEN PERFORM t_fail('earning not recorded once'); END IF;
+  IF (SELECT amount FROM driver_earnings WHERE ride_id = rid) <> 2550 THEN PERFORM t_fail('earning not net of 15% commission'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000a1');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM profiles WHERE id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('stranger can read another profile (phone)'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public_driver_profiles WHERE id = '00000000-0000-0000-0000-00000000000d') THEN PERFORM t_fail('public driver list missing approved driver'); END IF;
+  IF EXISTS (SELECT 1 FROM public_driver_profiles WHERE id = '00000000-0000-0000-0000-0000000000a3') THEN PERFORM t_fail('public driver list shows unapproved driver'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000a4');  -- rider cannot complete own ride
+DO $$ BEGIN
+  BEGIN
+    UPDATE ride_requests SET status = 'completed' WHERE user_id = auth.uid() AND service_type = 'moto';
+    PERFORM t_fail('rider completed a ride');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
 
 \echo 'ALL SECURITY TESTS PASSED'

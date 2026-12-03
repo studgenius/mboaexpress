@@ -207,6 +207,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const { places, addPlace } = useSavedPlaces();
   const [category, setCategory] = useState<Category>('daily');
   const [vehicle, setVehicle] = useState<'Car' | 'Moto'>('Car');
+  const [luggage, setLuggage] = useState(0);
   const [motoPro, setMotoPro] = useState(false);
   const [helmetConfirmed, setHelmetConfirmed] = useState(false);
   const [pickup, setPickup] = useState('');
@@ -254,6 +255,11 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const isDaily = category === 'daily';
   const isPrivateDriver = category === 'private_driver';
   const isAirport = category === 'airport';
+  // Airport: a moto takes no luggage and one passenger.
+  const airportMotoAllowed = luggage === 0 && passengers <= 1;
+  useEffect(() => {
+    if (isAirport && !airportMotoAllowed && vehicle === 'Moto') setVehicle('Car');
+  }, [isAirport, airportMotoAllowed, vehicle]);
   const isDelivery = category === 'travel_delivery';
   const isMoto = isDaily && selectedRideId === 'moto';
   const isMotoPro = isMoto && motoPro;
@@ -437,7 +443,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     setCategory(cat); setStatus(''); setTripType(null); setPrivateScope(null); setSelectedAirport(null); setAirportDirection(null); setAiApplied(false);
     setScheduledTime(''); setScheduleDate(''); setScheduleSlot('');
     setSelectedRideId(''); setRideChosen(false);
-    if (cat === 'daily') setVehicle('Car');
+    if (cat === 'daily' || cat === 'airport') setVehicle('Car');
   };
 
   const selectRide = (ride: EligibleRide) => {
@@ -526,6 +532,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       airport_direction: isAirport ? airportDirection : null, trip_type: isPrivateDriver ? tripType : null, intercity_mode: isPrivateDriverIntercity ? 'private' : null,
       delivery_vehicle: isDelivery ? deliveryVehicle : null, moto_pro: isMotoPro, private_driver_scope: (isPrivateDriver || selectedRideId === 'private_driver') ? privateScope : null,
       pickup_landmark: landmark.trim() || null, pickup_note: pickupNote.trim() || null,
+      luggage_count: isAirport ? luggage : 0,
       cash_change_for: isCash && cashChangeFor ? parseInt(cashChangeFor, 10) : null,
     }).select('id').maybeSingle();
     if (error || !inserted) { setStatus('Could not send request'); submittingRef.current = false; return; }
@@ -793,7 +800,23 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           )}
 
           {/* Airport route details */}
-          {isAirport && selectedAirport && <Card className="p-5 sm:p-6"><SectionHeader step={3} title="Trip details" icon={<Plane size={16} />} />{airportDirection === 'pickup' ? <LocationAutocomplete label="DESTINATION" value={destination} onChange={setDestination} icon="destination" placeholder="Where are you going?" /> : <LocationAutocomplete label="PICKUP LOCATION" value={pickup} onChange={setPickup} icon="pickup" placeholder="Where should we pick you up?" />}<div className="mt-3 grid gap-3 sm:grid-cols-2"><input value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} placeholder="Flight number (optional)" className="rounded-xl border border-[#dce7e6] p-3 text-sm outline-none focus:border-[#0d8179]" /><input type="datetime-local" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className="rounded-xl border border-[#dce7e6] p-3 text-sm outline-none focus:border-[#0d8179]" /></div></Card>}
+          {isAirport && selectedAirport && <Card className="p-5 sm:p-6"><SectionHeader step={3} title="Trip details" icon={<Plane size={16} />} />{airportDirection === 'pickup' ? <LocationAutocomplete label="DESTINATION" value={destination} onChange={setDestination} icon="destination" placeholder="Where are you going?" /> : <LocationAutocomplete label="PICKUP LOCATION" value={pickup} onChange={setPickup} icon="pickup" placeholder="Where should we pick you up?" />}<div className="mt-3 grid gap-3 sm:grid-cols-2"><input value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} placeholder="Flight number (optional)" className="rounded-xl border border-[#dce7e6] p-3 text-sm outline-none focus:border-[#0d8179]" /><input type="datetime-local" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className="rounded-xl border border-[#dce7e6] p-3 text-sm outline-none focus:border-[#0d8179]" /></div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="flex items-center justify-between rounded-xl border border-[#dce7e6] p-3">
+                <span className="flex items-center gap-2 text-xs font-semibold text-[#45656a]"><Briefcase size={15} /> Luggage</span>
+                <span className="flex items-center gap-2">
+                  <button type="button" onClick={() => setLuggage(Math.max(0, luggage - 1))} disabled={luggage <= 0} className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#dce7e6] disabled:opacity-40">−</button>
+                  <span className="min-w-[18px] text-center text-sm font-semibold">{luggage}</span>
+                  <button type="button" onClick={() => { const n = Math.min(10, luggage + 1); setLuggage(n); setVehicle('Car'); }} disabled={luggage >= 10} className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#dce7e6] disabled:opacity-40">+</button>
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setVehicle('Car')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 p-3 text-xs font-semibold transition ${vehicle === 'Car' ? 'border-[#0d8179] bg-[#f0faf7] text-[#0d2f35]' : 'border-[#e1e9e9] text-[#45656a]'}`}><CarFront size={16} /> Car</button>
+                {airportMotoAllowed && <button type="button" onClick={() => setVehicle('Moto')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 p-3 text-xs font-semibold transition ${vehicle === 'Moto' ? 'border-[#0d8179] bg-[#f0faf7] text-[#0d2f35]' : 'border-[#e1e9e9] text-[#45656a]'}`}><Bike size={16} /> Moto</button>}
+              </div>
+            </div>
+            {!airportMotoAllowed && <p className="mt-2 text-[11px] text-[#708b8e]">Moto is not offered with luggage or more than one passenger.</p>}
+          </Card>}
 
           {/* Review & confirm */}
           {revealPayment && (

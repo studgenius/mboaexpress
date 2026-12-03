@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin } from 'lucide-react';
 import { buildJourneyInsights, estimateDistanceKm, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
@@ -48,6 +48,12 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
       setTodayEarnings((data ?? []).reduce((s, e) => s + e.amount, 0));
       setTripsToday(data?.length ?? 0);
     });
+  }, [profile]);
+
+  // Open requests this driver may take. The database only returns rides that
+  // match the driver's registered vehicle (moto vs car) once approved.
+  const loadRequests = useCallback(() => {
+    if (!profile) return;
     supabase.from('ride_requests').select('*').eq('status', 'searching').order('created_at', { ascending: false }).limit(10).then(({ data }) => {
       const requests = (data as RideRequest[]) ?? [];
       // Fetch airport regions for airport transfer requests
@@ -69,6 +75,20 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
       }
     });
   }, [profile]);
+
+  // Live: refresh when any ride changes (new request, taken by someone else),
+  // with a slow poll as a fallback if the live connection drops.
+  useEffect(() => {
+    if (!profile || !online) return;
+    loadRequests();
+    const channel = supabase.channel('driver-open-requests')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_requests' }, () => loadRequests())
+      .subscribe();
+    const poll = window.setInterval(loadRequests, 15000);
+    return () => { supabase.removeChannel(channel); window.clearInterval(poll); };
+  }, [profile, online, loadRequests]);
+
+  const noVehicle = !profile?.vehicle_type?.trim();
 
   const toggleOnline = async () => {
     const next = !online;
@@ -93,6 +113,15 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
           </div>
         </div>
       )}
+      {noVehicle && (
+        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#fff0e5] bg-[#fffaf6] p-4">
+          <CarFront size={20} className="mt-0.5 shrink-0 text-[#be653e]" />
+          <div>
+            <p className="text-sm font-semibold text-[#be653e]">Register your vehicle to receive requests</p>
+            <p className="mt-1 text-xs text-[#587478]">Add your vehicle type (Car or Moto) and plate in Profile. Moto requests go only to moto drivers, car requests only to car drivers.</p>
+          </div>
+        </div>
+      )}
       <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Earnings today" value={formatXaf(todayEarnings).replace(' XAF', '')} suffix="XAF" change="12%" trend="up" icon={<TrendingUp size={18} />} tint="teal" />
         <StatCard label="Trips today" value={String(tripsToday)} change="8%" trend="up" icon={<Navigation size={18} />} tint="lime" />
@@ -101,14 +130,14 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <SectionHeader title="Incoming requests" subtitle={online ? 'Accept to start the ride' : 'Go online to receive requests'} action={pending.length > 0 ? <span className="rounded-full bg-[#fff0e5] px-2 py-1 text-[10px] font-bold text-[#be653e]">{pending.length}</span> : undefined} />
+          <SectionHeader title="Incoming requests" subtitle={online ? `${profile?.vehicle_type ? `${profile.vehicle_type} requests near you` : 'Requests'} · updates live` : 'Go online to receive requests'} action={pending.length > 0 ? <span className="rounded-full bg-[#fff0e5] px-2 py-1 text-[10px] font-bold text-[#be653e]">{pending.length}</span> : undefined} />
           {!online ? (
             <EmptyState icon={<Power size={24} />} title="You're offline" subtitle="Go online to start receiving ride requests." />
           ) : pending.length === 0 ? (
             <EmptyState icon={<Navigation size={24} />} title="No requests right now" subtitle="New requests will appear here." />
           ) : (
             <div className="divide-y divide-[#edf1f1]">
-              {pending.map((req) => <RequestRow key={req.id} req={req} onAccept={() => onNavigate('requests')} />)}
+              {pending.map((req) => <RequestRow key={req.id} req={req} onAccept={() => onNavigate('navigation')} />)}
             </div>
           )}
         </Card>
@@ -757,10 +786,9 @@ export function DriverNavigation() {
                   if (!profile) return;
                   const { data: done } = await supabase.from('ride_requests').update({ status: 'completed' })
                     .eq('id', activeRide.id).eq('driver_id', profile.id).select('id').maybeSingle();
-                  // Earnings are recorded once, when the trip is actually completed.
-                  if (done) {
-                    await supabase.from('driver_earnings').insert({ driver_id: profile.id, amount: activeRide.fare, payment_method: activeRide.payment_method, description: `${activeRide.pickup} → ${activeRide.destination}` });
-                  }
+                  // The database records the driver's earning (net of
+                  // commission) when the ride becomes completed.
+                  if (!done) { window.alert('This trip could not be completed. Please try again.'); return; }
                   setActiveRide(null);
                 }} className="flex items-center justify-center gap-2 rounded-xl border border-[#e1e9e9] py-3 text-sm font-semibold text-[#0d7770] hover:bg-[#f5f8f8]">
                   <CheckCircle2 size={16} /> Complete trip

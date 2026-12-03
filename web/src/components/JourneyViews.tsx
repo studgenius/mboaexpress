@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Navigation, Bike, CarFront, Phone, Share2, ShieldCheck, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, SearchX } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
+import { operatorFor, waitForPayment } from '@/lib/payments';
 import { formatXaf, formatRelative } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import type { RideRequest, RideReview, AiDriverRanking, RideMessage, Profile } from '@/lib/types';
@@ -84,6 +85,21 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     window.addEventListener('focus', onFocus);
     return () => { supabase.removeChannel(channel); window.removeEventListener('focus', onFocus); };
   }, [user]);
+
+  // Mobile-money rides: ask the server (which asks the provider) until the
+  // payment is final, in case the provider's notification is slow or lost.
+  useEffect(() => {
+    if (!ride || ride.payment_status !== 'pending' || !operatorFor(ride.payment_method ?? '')) return;
+    let stop = false;
+    supabase.from('payment_attempts').select('reference').eq('ride_id', ride.id).eq('status', 'pending')
+      .order('created_at', { ascending: false }).limit(1).maybeSingle()
+      .then(async ({ data }) => {
+        if (!data || stop) return;
+        const state = await waitForPayment(data.reference as string);
+        if (!stop && state !== 'pending') setRide((r) => (r ? { ...r, payment_status: state === 'success' ? 'paid' : r.payment_status } : r));
+      });
+    return () => { stop = true; };
+  }, [ride?.id, ride?.payment_status, ride?.payment_method]);
 
   useEffect(() => {
     if (!ride?.driver_id) { setDriverProfile(null); return; }
@@ -423,7 +439,8 @@ export function TopDrivers() {
   useEffect(() => {
     Promise.all([
       supabase.from('ride_reviews').select('*'),
-      supabase.from('profiles').select('*').eq('role', 'driver'),
+      // Public view: name, rating, trips and vehicle only (no phone numbers).
+      supabase.from('public_driver_profiles').select('*'),
     ]).then(([reviewRes, driverRes]) => {
       const reviews = (reviewRes.data as RideReview[]) ?? [];
       const drivers = ((driverRes as { data: { id: string; full_name: string; total_trips: number; rating: number; vehicle_type?: string }[] })?.data) ?? [];
