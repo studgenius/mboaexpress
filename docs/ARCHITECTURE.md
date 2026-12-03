@@ -47,45 +47,64 @@ one backend, one account system, one booking and payment model.
 - The native app's Clerk + Neon stack covered only booking + card payment;
   its valuable logic (server pricing, verified payments) was ported, not lost.
 
-## Deploy order (production)
+## Deploy (production, Douala pilot)
 
-1. **Back up** the live Supabase project and export its schema
-   (`supabase db dump --schema public`). The live project was edited outside
-   the migration files; compare before applying.
-2. Apply, in order:
-   `20261203100000_reconstruct_missing_objects.sql`,
-   `20261203110000_security_hardening.sql`,
-   `20261203120000_unified_trip_pricing.sql`.
-3. Deploy the web app from this branch **at the same time** (it calls
-   `quote_trip` and `wallet_pay(p_ride_id)`; older builds call functions that
-   step 2 locks down).
-4. Set `VITE_GOOGLE_MAPS_API_KEY` (restricted to your domain), and add
-   coordinates to `cameroonian_locations` for popular landmarks.
-5. Choose the mobile-money aggregator, adapt
-   `supabase/functions/payment-webhook/verify.ts` to its signature format,
-   deploy the function, and register its URL with the provider.
-6. Keep `app_settings.demo_wallet_topups = false` in production.
+There are no real users yet (the old Bolt project held mock data), so
+production starts from a **new Supabase project**; nothing is migrated.
 
-Tests to run before each deploy:
+1. Create the project in the chosen region (see the data protection
+   proposal: Paris `eu-west-3` for the pilot, under a transfer authorisation).
+2. `supabase link --project-ref <ref>` then `supabase db push`: applies every
+   file in `supabase/migrations/` in order.
+3. Enable the `pg_cron` extension, then re-run
+   `20261204110000_privacy_compliance.sql` (or its final `DO` block) so the
+   daily privacy job is scheduled.
+4. Set the Edge Function secrets (template: `supabase/functions/.env.example`)
+   and deploy: `supabase functions deploy payment-collect payment-status` and
+   `supabase functions deploy payment-webhook --no-verify-jwt`.
+5. Register each provider's callback URL:
+   `https://<ref>.supabase.co/functions/v1/payment-webhook?provider=<id>`
+   (`campay`, `notchpay`, `mtn_momo`, `orange_money`, `camoo`).
+6. Deploy the web app (`web/`) with `VITE_SUPABASE_URL`,
+   `VITE_SUPABASE_ANON_KEY` and `VITE_GOOGLE_MAPS_API_KEY`.
+7. Create the first admin by hand (SQL editor:
+   `update profiles set role = 'admin' where id = '<user id>'`); nobody can
+   grant themselves admin from the app.
+8. Keep `app_settings.demo_wallet_topups = false`.
+
+Tests before each deploy:
 
 ```bash
-npm run test:server                                    # native server logic
-TEST_PSQL="-h localhost -U postgres" npm run test:server   # + real SQL
-PSQL_FLAGS="-h localhost -U postgres" tests/supabase/run.sh # schema security
+npm run test:server                                         # payments, pricing, auth
+TEST_PSQL="-h localhost -U postgres" npm run test:server        # + real SQL
+PSQL_FLAGS="-h localhost -U postgres" tests/supabase/run.sh     # schema security + privacy
 ```
 
-## Native app data (Neon → Supabase)
+## Mobile money
 
-The native app's users, drivers and rides live in Neon with Clerk ids. To
-consolidate:
+`payment-collect` validates and prices the payment in the database
+(`start_payment`), then asks the providers in `PAYMENT_PROVIDER_ORDER`
+(default `campay,notchpay,mtn_momo,orange_money,camoo`), moving to the next
+one if a provider fails. Only providers whose secrets are set are used.
+Callbacks (`payment-webhook`) are checked against each provider's signature
+where one is documented, but the result always comes from the provider's
+status API; `payment-status` lets the app poll. `settle_payment` credits the
+wallet or marks the ride paid once, and refuses a different amount.
 
-1. Export Neon `users`, `drivers`, `rides` to CSV.
-2. Invite each user to Supabase Auth by email (no passwords are migrated);
-   on first sign-in their profile is created by `handle_new_user`.
-3. Import `drivers` as driver profiles (role `driver`, `provider_status`
-   `pending` so they go through compliance).
-4. Import ride history into `ride_requests` with status `completed` and a
-   mapping table from Clerk id to Supabase user id.
+| Provider | How the payer approves | Callback check |
+| --- | --- | --- |
+| Campay | Prompt on the phone (USSD) | JWT `signature`, HS256 with the webhook key |
+| Notch Pay | Hosted payment page | `x-notch-signature`, HMAC-SHA256 of the body |
+| MTN MoMo (direct) | Prompt on the phone | Not signed: status re-read |
+| Orange Money (direct) | Orange payment page | `notif_token` match + status re-read |
+| CamooPay | Prompt on the phone | `sig`, HMAC-SHA256 with the API secret |
+
+Orange Money and CamooPay endpoint URLs come from their onboarding documents
+and are configuration, not code.
+
+## Data protection
+
+See `docs/DATA_PROTECTION.md` and the full proposal document.
 
 ## Roadmap after the merge
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Send, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { PrivacyControls } from '@/components/PrivacyControls';
 import { formatRelative } from '@/lib/utils';
 import { PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import type { SosAlert, Promotion, Complaint, NotificationPreference, AppLanguage, ComplaintRoute } from '@/lib/types';
@@ -154,22 +155,9 @@ export function Profile() {
         <Card>
           <div className="flex items-center gap-3 border-b border-[#edf1f1] p-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e7f4f0] text-[#0d7770]"><Lock size={20} /></div>
-            <div><h3 className="font-display text-base font-semibold">Privacy & data encryption</h3><p className="text-xs text-[#759092]">Your personal data is protected.</p></div>
+            <div><h3 className="font-display text-base font-semibold">Privacy & your data</h3><p className="text-xs text-[#759092]">Your rights under Cameroon's Law No. 2024/017.</p></div>
           </div>
-          <div className="divide-y divide-[#edf1f1]">
-            <div className="flex items-center justify-between px-5 py-4 sm:px-6">
-              <div><p className="text-sm font-semibold">Data encryption</p><p className="mt-0.5 text-xs text-[#8ba0a2]">Your personal data is encrypted at rest and in transit</p></div>
-              <span className="flex items-center gap-1.5 rounded-full bg-[#e0f3ed] px-3 py-1 text-xs font-semibold text-[#118370]"><Lock size={12} /> Active</span>
-            </div>
-            <div className="flex items-center justify-between px-5 py-4 sm:px-6">
-              <div><p className="text-sm font-semibold">Phone number privacy</p><p className="mt-0.5 text-xs text-[#8ba0a2]">Your number is hidden from drivers and passengers</p></div>
-              <span className="flex items-center gap-1.5 rounded-full bg-[#e0f3ed] px-3 py-1 text-xs font-semibold text-[#118370]"><ShieldCheck size={12} /> Protected</span>
-            </div>
-            <div className="flex items-center justify-between px-5 py-4 sm:px-6">
-              <div><p className="text-sm font-semibold">Location privacy</p><p className="mt-0.5 text-xs text-[#8ba0a2]">Precise location is only shared during active rides</p></div>
-              <span className="flex items-center gap-1.5 rounded-full bg-[#e0f3ed] px-3 py-1 text-xs font-semibold text-[#118370]"><MapPin size={12} /> Restricted</span>
-            </div>
-          </div>
+          <PrivacyControls />
         </Card>
       </div>
     </>

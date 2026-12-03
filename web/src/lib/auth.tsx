@@ -3,6 +3,9 @@ import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type { Profile, UserRole } from './types';
 
+/** Bump when the terms or privacy notice change; users are asked again. */
+export const PRIVACY_NOTICE_VERSION = '2026-12';
+
 interface AuthContextValue {
   user: User | null;
   profile: Profile | null;
@@ -65,7 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName, phone, role } },
+      // accepted_terms_version: the sign-up form requires the box; the database
+      // records it as consent rows when the account is created.
+      options: { data: { full_name: fullName, phone, role, accepted_terms_version: PRIVACY_NOTICE_VERSION } },
     });
     if (error) return { error: error.message };
     if (data.user) {

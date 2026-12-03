@@ -10,9 +10,9 @@ and roadmap.
 
 | Folder | What it is | Stack |
 | --- | --- | --- |
-| `web/` | **The app**: passengers, drivers, owners, admins (Cmr'Up / Njanga UI) | Vite + React, Supabase (auth, Postgres + RLS, storage, Edge Functions) |
+| `web/` | **The app**: passengers, drivers, owners, admins  | Vite + React, Supabase (auth, Postgres + RLS, storage, Edge Functions) |
 | `supabase/migrations/` | Supabase schema, security, pricing | SQL, tested by `tests/supabase/run.sh` |
-| `supabase/functions/` | Mobile-money payment confirmation | Supabase Edge Function |
+| `supabase/functions/` | Mobile money: collect, provider callbacks, status (Campay, Notch Pay, MTN, Orange, CamooPay) | Supabase Edge Functions |
 | `/` (root) | **Native app** (kept; future native driver app) | Expo 57, Expo Router API routes, Clerk, Neon, Stripe, Google Maps |
 
 ## Native app (root)

@@ -304,4 +304,64 @@ DO $$ DECLARE ref text := (SELECT substr(name, 6) FROM t_ids WHERE name LIKE 'pa
   EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'RIDE_NOT_PAYABLE%' THEN RAISE; END IF; END;
 END $$;
 
+
+\echo '13. privacy: consent log, export, deletion keeps records but removes identity, retention'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ DECLARE e jsonb; r jsonb; BEGIN
+  PERFORM record_consent('location', 'v1', true);
+  PERFORM record_consent('marketing', 'v1', false);
+  e := export_my_data();
+  IF e->'profiles'->0->>'full_name' IS NULL THEN PERFORM t_fail('export missing profile'); END IF;
+  IF jsonb_array_length(e->'ride_requests') < 1 THEN PERFORM t_fail('export missing rides'); END IF;
+  IF jsonb_array_length(e->'consents') <> 2 THEN PERFORM t_fail('export missing consents'); END IF;
+  r := request_account_deletion();
+  IF r->>'request_id' IS NULL THEN PERFORM t_fail('deletion request not recorded'); END IF;
+  BEGIN
+    PERFORM process_due_deletions('0 seconds');
+    PERFORM t_fail('client ran deletions');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM purge_expired_personal_data();
+    PERFORM t_fail('client ran purge');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  IF (export_my_data()->'profiles'->0->>'id') <> '00000000-0000-0000-0000-00000000000f' THEN PERFORM t_fail('export leaked another user'); END IF;
+  IF jsonb_array_length(export_my_data()->'consents') <> 0 THEN PERFORM t_fail('export shows others'' consents'); END IF;
+END $$;
+RESET ROLE;
+DO $$ DECLARE c uuid := '00000000-0000-0000-0000-00000000000c'; rides_before int; BEGIN
+  rides_before := (SELECT count(*) FROM ride_requests WHERE user_id = c);
+  -- Not yet due (7-day cooling-off): nothing happens.
+  IF process_due_deletions() <> 0 THEN PERFORM t_fail('deletion ran before the cooling-off period'); END IF;
+  IF process_due_deletions('0 seconds') <> 1 THEN PERFORM t_fail('due deletion not processed'); END IF;
+  IF (SELECT full_name FROM profiles WHERE id = c) <> 'Deleted user' THEN PERFORM t_fail('profile not anonymised'); END IF;
+  IF (SELECT phone FROM profiles WHERE id = c) <> '' THEN PERFORM t_fail('phone kept'); END IF;
+  IF EXISTS (SELECT 1 FROM payment_attempts WHERE user_id = c AND phone <> 'deleted') THEN PERFORM t_fail('payment phone kept'); END IF;
+  IF (SELECT count(*) FROM ride_requests WHERE user_id = c) <> rides_before THEN PERFORM t_fail('ride records were deleted'); END IF;
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE user_id = c AND pickup_lat IS NOT NULL) THEN PERFORM t_fail('trip coordinates kept'); END IF;
+
+  -- Retention: an old location goes, a fresh one stays.
+  INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES
+    ('00000000-0000-0000-0000-00000000000f', 4.05, 9.70, now() - interval '40 days')
+  ON CONFLICT (user_id) DO UPDATE SET updated_at = EXCLUDED.updated_at;
+  INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES
+    ('00000000-0000-0000-0000-00000000000d', 4.05, 9.70, now())
+  ON CONFLICT (user_id) DO UPDATE SET updated_at = EXCLUDED.updated_at;
+  PERFORM purge_expired_personal_data();
+  IF EXISTS (SELECT 1 FROM user_locations WHERE user_id = '00000000-0000-0000-0000-00000000000f') THEN PERFORM t_fail('expired location kept'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_locations WHERE user_id = '00000000-0000-0000-0000-00000000000d') THEN PERFORM t_fail('fresh location purged'); END IF;
+END $$;
+
+
+\echo '14. sign-up records terms consent and still refuses admin'
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000e1', 'e@test', '{"full_name":"Eve","role":"admin","accepted_terms_version":"2026-12"}');
+DO $$ BEGIN
+  IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-0000000000e1') <> 'customer' THEN PERFORM t_fail('admin granted at sign-up'); END IF;
+  IF (SELECT count(*) FROM consents WHERE user_id = '00000000-0000-0000-0000-0000000000e1' AND granted) <> 2 THEN PERFORM t_fail('sign-up consent not recorded'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

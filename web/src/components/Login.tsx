@@ -23,6 +23,7 @@ export default function Login() {
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [countries, setCountries] = useState<{ code: string; name: string; flag_emoji: string | null; payment_methods: string[] }[]>([]);
   const [showCountries, setShowCountries] = useState(false);
 
@@ -40,6 +41,7 @@ export default function Login() {
       const { error } = await signIn(email, password);
       if (error) setError(error);
     } else {
+      if (!acceptedTerms) { setError('Please accept the terms and privacy notice.'); setBusy(false); return; }
       const { error } = await signUp(email, password, fullName, phone, role);
       if (error) setError(error);
     }
@@ -123,6 +125,12 @@ export default function Login() {
               )}
               <Field icon={<Mail size={16} />} placeholder="Email address" type="email" value={email} onChange={setEmail} required />
               <Field icon={<Lock size={16} />} placeholder="Password" type="password" value={password} onChange={setPassword} required />
+              {mode === 'signup' && (
+                <label className="flex items-start gap-2 text-[11px] leading-snug text-[#5d7a7d]">
+                  <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-0.5" required />
+                  <span>I accept the terms of use and the privacy notice. MboaExpress processes my data to provide rides and payments, as described in the notice, under Cameroon's Law No. 2024/017.</span>
+                </label>
+              )}
 
               {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">{error}</p>}
 
