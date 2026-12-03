@@ -1,75 +1,65 @@
-import { neon } from "@neondatabase/serverless";
+import { authenticate } from "../../../../lib/server/auth";
+import { getSql } from "../../../../lib/server/db";
+import {
+  handle,
+  HttpError,
+  json,
+  readJson,
+  requirePositiveInt,
+  requireString,
+} from "../../../../lib/server/http";
+import { parseCoordinates, quoteTrip } from "../../../../lib/server/pricing";
+import { createPendingRide, driverExists } from "../../../../lib/server/rides";
 
+// Creates a ride in `pending` payment state. The fare is computed here; the
+// user id comes from the session. Client-sent fare_price, payment_status and
+// user_id (sent by older app builds) are ignored.
 export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const {
-      origin_address,
-      destination_address,
-      origin_latitude,
-      origin_longitude,
-      destination_latitude,
-      destination_longitude,
-      ride_time,
-      fare_price,
-      payment_status,
-      driver_id,
-      user_id,
-    } = body;
+  return handle("create ride", async () => {
+    const { userId } = await authenticate(request);
+    const body = await readJson(request);
 
+    const origin = parseCoordinates(body, "origin");
+    const destination = parseCoordinates(body, "destination");
+    const originAddress = requireString(body, "origin_address", 300);
+    const destinationAddress = requireString(body, "destination_address", 300);
+    const driverId = requirePositiveInt(body, "driver_id");
+
+    const rideTime = Number(body.ride_time);
+    const rideTimeMin = Number.isFinite(rideTime)
+      ? Math.min(1440, Math.max(1, Math.round(rideTime)))
+      : 1;
+
+    const quote = quoteTrip(origin, destination);
+
+    // If the app showed a price, refuse to charge a different one silently.
     if (
-      !origin_address ||
-      !destination_address ||
-      !origin_latitude ||
-      !origin_longitude ||
-      !destination_latitude ||
-      !destination_longitude ||
-      !ride_time ||
-      !fare_price ||
-      !payment_status ||
-      !driver_id ||
-      !user_id
+      body.expected_amount !== undefined &&
+      Number(body.expected_amount) !== quote.amount_minor
     ) {
-      return Response.json(
-        { error: "Missing required fields" },
-        { status: 400 },
-      );
+      throw new HttpError(409, "The fare has changed. Please review it.", quote);
     }
 
-    const sql = neon(`${process.env.DATABASE_URL}`);
+    const sql = getSql();
 
-    const response = await sql`
-      INSERT INTO rides ( 
-          origin_address, 
-          destination_address, 
-          origin_latitude, 
-          origin_longitude, 
-          destination_latitude, 
-          destination_longitude, 
-          ride_time, 
-          fare_price, 
-          payment_status, 
-          driver_id, 
-          user_id
-      ) VALUES (
-          ${origin_address},
-          ${destination_address},
-          ${origin_latitude},
-          ${origin_longitude},
-          ${destination_latitude},
-          ${destination_longitude},
-          ${ride_time},
-          ${fare_price},
-          ${payment_status},
-          ${driver_id},
-          ${user_id}
-      )
-      RETURNING *;
-    `;
+    if (!(await driverExists(sql, driverId))) {
+      throw new HttpError(404, "Driver not found.");
+    }
 
-    return Response.json({ data: response[0] }, { status: 201 });
-  } catch (error) {
-    console.error("Error inserting data into recent_rides:", error);
-    return Response.json({ error: "Internal Server Error" }, { status: 500 });
-  }
+    const ride = await createPendingRide(sql, {
+      userId,
+      driverId,
+      originAddress,
+      destinationAddress,
+      originLatitude: origin.latitude,
+      originLongitude: origin.longitude,
+      destinationLatitude: destination.latitude,
+      destinationLongitude: destination.longitude,
+      rideTimeMin,
+      fareMinor: quote.amount_minor,
+      currency: quote.currency,
+    });
+
+    return json({ data: { ...ride, quote } }, 201);
+  });
 }

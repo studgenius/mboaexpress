@@ -1,10 +1,57 @@
 import { useState, useEffect, useCallback } from "react";
 
+type TokenGetter = () => Promise<string | null | undefined>;
+
+let getAuthToken: TokenGetter | null = null;
+
+/**
+ * Registered once by the root layout (inside ClerkProvider). Every call to this
+ * app's own API routes (relative URLs) then carries the Clerk session token as
+ * `Authorization: Bearer ...`, which the routes verify server-side.
+ */
+export const setAuthTokenGetter = (getter: TokenGetter | null) => {
+  getAuthToken = getter;
+};
+
+export class ApiError extends Error {
+  status: number;
+  data?: unknown;
+
+  constructor(status: number, message: string, data?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data;
+  }
+}
+
 export const fetchAPI = async (url: string, options?: RequestInit) => {
-  const response = await fetch(url, options);
+  const headers: Record<string, string> = {
+    ...(options?.headers as Record<string, string> | undefined),
+  };
+
+  // Only our own API (relative URLs) gets the token, never third parties.
+  if (url.startsWith("/") && getAuthToken && !headers.Authorization) {
+    const token = await getAuthToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(url, { ...options, headers });
 
   if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`);
+    let body: { error?: unknown; data?: unknown } | undefined;
+    try {
+      body = await response.json();
+    } catch {
+      body = undefined;
+    }
+    throw new ApiError(
+      response.status,
+      typeof body?.error === "string"
+        ? body.error
+        : `HTTP error! status: ${response.status}`,
+      body?.data,
+    );
   }
 
   return response.json();

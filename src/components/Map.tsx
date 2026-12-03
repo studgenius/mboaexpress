@@ -12,7 +12,7 @@ import {
 
 import { MarkerData, Driver } from "../../types/type";
 import { icons } from "@/constants";
-import { useFetch } from "@/../lib/fetch";
+import { fetchAPI, useFetch } from "@/../lib/fetch";
 import MapViewDirections from "react-native-maps-directions";
 
 const Map = ({ fullScreen = false }: { fullScreen?: boolean }) => {
@@ -68,15 +68,53 @@ const Map = ({ fullScreen = false }: { fullScreen?: boolean }) => {
       return;
     }
 
-    calculateDriverTimes({
-      markers,
-      userLatitude,
-      userLongitude,
-      destinationLatitude,
-      destinationLongitude,
-    }).then((drivers) => {
-      setDrivers(drivers as MarkerData[]);
-    });
+    let cancelled = false;
+
+    const load = async () => {
+      const withTimes = await calculateDriverTimes({
+        markers,
+        userLatitude,
+        userLongitude,
+        destinationLatitude,
+        destinationLongitude,
+      });
+      // Directions can fail (no route); keep the previous list then instead of
+      // storing `undefined`, which crashed the booking screen.
+      if (!withTimes || cancelled) return;
+
+      // One server quote for the trip: the fare does not depend on the driver.
+      let quote: { amount: string; currency: string } | null = null;
+      try {
+        const response = await fetchAPI("/(api)/ride/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            origin_latitude: userLatitude,
+            origin_longitude: userLongitude,
+            destination_latitude: destinationLatitude,
+            destination_longitude: destinationLongitude,
+          }),
+        });
+        quote = response.data;
+      } catch (quoteError) {
+        console.warn("Could not get a fare quote:", quoteError);
+      }
+      if (cancelled) return;
+
+      setDrivers(
+        withTimes.map((driver) => ({
+          ...driver,
+          price: quote?.amount,
+          currency: quote?.currency,
+        })) as MarkerData[],
+      );
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
   }, [
     markers,
     destinationLatitude,

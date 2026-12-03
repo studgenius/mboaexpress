@@ -1,14 +1,11 @@
-import { neon } from "@neondatabase/serverless";
+import { authenticate } from "../../../lib/server/auth";
+import { getSql } from "../../../lib/server/db";
+import { handle, json } from "../../../lib/server/http";
+import { listDrivers } from "../../../lib/server/rides";
 
-export async function GET() {
-  try {
-    const sql = neon(process.env.DATABASE_URL!);
-
-    const response = await sql`SELECT * FROM drivers`;
-
-    return Response.json({ data: response });
-  } catch (error) {
-    console.log(error);
-    return Response.json({ error: error });
-  }
+export async function GET(request: Request) {
+  return handle("list drivers", async () => {
+    await authenticate(request);
+    return json({ data: await listDrivers(getSql()) });
+  });
 }

@@ -6,29 +6,27 @@ import { router } from "expo-router";
 
 import CustomButton from "./CustomButton";
 import { icons } from "@/constants";
+import { googleSSO } from "../lib/auth";
 
 const OAuth = () => {
   const { startSSOFlow } = useSSO();
 
+  // googleSSO (lib/auth.ts) activates the session and, for a first-time
+  // Google sign-up, creates the app's user row — previously Google users never
+  // got one.
   const handleGoogleSignIn = async () => {
-    try {
-      const { createdSessionId, setActive } = await startSSOFlow({
-        strategy: "oauth_google",
-      });
+    const result = await googleSSO(startSSOFlow);
 
-      if (createdSessionId) {
-        await setActive?.({
-          session: createdSessionId,
-        });
+    if (result.success) {
+      router.replace("/(root)/(tabs)/home");
+      return;
+    }
 
-        router.replace("/(root)/(tabs)/home");
-      }
-    } catch (error) {
-      console.error("Google OAuth error:", error);
-
+    // "no_session" means the user closed the Google window: stay quiet.
+    if (result.code !== "no_session") {
       Alert.alert(
         "Google Sign-In Failed",
-        "Unable to sign in with Google. Please try again.",
+        result.message || "Unable to sign in with Google. Please try again.",
       );
     }
   };

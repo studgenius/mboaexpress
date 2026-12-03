@@ -1,22 +1,33 @@
-import { useAuth } from "@clerk/expo";
 import { useStripe } from "@stripe/stripe-react-native";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Alert, Image, Text, View } from "react-native";
 import { ReactNativeModal } from "react-native-modal";
 
 import CustomButton from "@/../components/CustomButton";
 import { images } from "@/constants";
-import { fetchAPI } from "@/../lib/fetch";
+import { ApiError, fetchAPI } from "@/../lib/fetch";
+import { toMinorUnits } from "@/../lib/money";
 import { useLocationStore } from "@/../store";
 import { PaymentProps } from "@/../types/type";
+
+const jsonPost = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : "Something went wrong.";
 
 const Payment = ({
   fullName,
   email,
   amount,
+  currency,
   driverId,
   rideTime,
+  disabled,
 }: PaymentProps) => {
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
   const {
@@ -28,106 +39,123 @@ const Payment = ({
     destinationLongitude,
   } = useLocationStore();
 
-  const { userId } = useAuth();
-  const [success, setSuccess] = useState<boolean>(false);
+  const [success, setSuccess] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // Set inside confirmHandler, read after the sheet closes.
+  const rideIdRef = useRef<number | null>(null);
 
-  const openPaymentSheet = async () => {
-    await initializePaymentSheet();
+  // What the user sees on the sheet. The server charges its own computed fare
+  // and refuses (409) if it differs from this amount.
+  const amountMinor = toMinorUnits(Number(amount), currency);
 
-    const { error } = await presentPaymentSheet();
-
-    if (error) {
-      Alert.alert(`Error code: ${error.code}`, error.message);
-    } else {
-      setSuccess(true);
-    }
-  };
-
-  const initializePaymentSheet = async () => {
-    const { error } = await initPaymentSheet({
-      merchantDisplayName: "Example, Inc.",
+  const initializePaymentSheet = () =>
+    initPaymentSheet({
+      merchantDisplayName: "MboaExpress",
       intentConfiguration: {
-        mode: {
-          amount: parseInt(amount) * 100,
-          currencyCode: "eur",
-        },
+        mode: { amount: amountMinor, currencyCode: currency },
         confirmHandler: async (
-          paymentMethod,
-          shouldSavePaymentMethod,
+          _paymentMethod,
+          _shouldSavePaymentMethod,
           intentCreationCallback,
         ) => {
-          const { paymentIntent, customer } = await fetchAPI(
-            "/(api)/(stripe)/create",
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
+          try {
+            // 1. Create the ride (pending). The server prices it.
+            const { data: ride } = await fetchAPI(
+              "/(api)/ride/create",
+              jsonPost({
+                origin_address: userAddress,
+                destination_address: destinationAddress,
+                origin_latitude: userLatitude,
+                origin_longitude: userLongitude,
+                destination_latitude: destinationLatitude,
+                destination_longitude: destinationLongitude,
+                ride_time: Math.round(rideTime),
+                driver_id: driverId,
+                expected_amount: amountMinor,
+              }),
+            );
+            rideIdRef.current = ride.ride_id;
+
+            // 2. Get a PaymentIntent for that ride.
+            const { paymentIntent } = await fetchAPI(
+              "/(api)/(stripe)/create",
+              jsonPost({
+                ride_id: ride.ride_id,
                 name: fullName || email.split("@")[0],
-                email: email,
-                amount: amount,
-                paymentMethodId: paymentMethod.id,
+                email,
               }),
-            },
-          );
+            );
 
-          if (paymentIntent.client_secret) {
-            const { result } = await fetchAPI("/(api)/(stripe)/pay", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
+            // 3. The PaymentSheet confirms it on the device (incl. 3-D Secure).
+            intentCreationCallback({ clientSecret: paymentIntent.client_secret });
+          } catch (error) {
+            const fareChanged = error instanceof ApiError && error.status === 409;
+            intentCreationCallback({
+              error: {
+                code: "Failed",
+                message: fareChanged
+                  ? "The fare has changed. Go back and choose your driver again to see the new price."
+                  : messageOf(error),
               },
-              body: JSON.stringify({
-                payment_method_id: paymentMethod.id,
-                payment_intent_id: paymentIntent.id,
-                customer_id: customer,
-                client_secret: paymentIntent.client_secret,
-              }),
             });
-
-            if (result.client_secret) {
-              await fetchAPI("/(api)/ride/create", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  origin_address: userAddress,
-                  destination_address: destinationAddress,
-                  origin_latitude: userLatitude,
-                  origin_longitude: userLongitude,
-                  destination_latitude: destinationLatitude,
-                  destination_longitude: destinationLongitude,
-                  ride_time: rideTime.toFixed(0),
-                  fare_price: parseInt(amount) * 100,
-                  payment_status: "paid",
-                  driver_id: driverId,
-                  user_id: userId,
-                }),
-              });
-
-              intentCreationCallback({
-                clientSecret: result.client_secret,
-              });
-            }
           }
         },
       },
       returnURL: "mboaexpress://book-ride",
     });
 
-    if (!error) {
-      // setLoading(true);
+  const openPaymentSheet = async () => {
+    if (busy) return;
+    setBusy(true);
+    rideIdRef.current = null;
+
+    try {
+      const init = await initializePaymentSheet();
+      if (init.error) {
+        Alert.alert("Payment unavailable", init.error.message);
+        return;
+      }
+
+      const { error } = await presentPaymentSheet();
+      if (error) {
+        if (String(error.code) !== "Canceled") {
+          Alert.alert(`Error code: ${error.code}`, error.message);
+        }
+        return;
+      }
+
+      // The sheet says it worked; the server double-checks with Stripe before
+      // the ride is recorded as paid.
+      const rideId = rideIdRef.current;
+      if (rideId === null) throw new Error("Missing ride reference.");
+
+      const { data } = await fetchAPI(
+        "/(api)/(stripe)/pay",
+        jsonPost({ ride_id: rideId }),
+      );
+
+      if (data.payment_status === "paid") {
+        setSuccess(true);
+      } else {
+        Alert.alert(
+          "Payment processing",
+          "Your payment is being processed. The ride will show as paid in your rides once it is confirmed.",
+        );
+      }
+    } catch (error) {
+      Alert.alert("Payment error", messageOf(error));
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
     <>
       <CustomButton
-        title="Confirm Ride"
-        className="my-10"
+        title={busy ? "Processing..." : "Confirm Ride"}
+        className={`my-10 ${disabled || busy ? "opacity-50" : ""}`}
         onPress={openPaymentSheet}
+        disabled={disabled || busy}
       />
 
       <ReactNativeModal

@@ -1,56 +1,83 @@
-# Welcome to your Expo app 👋
+# MboaExpress
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Ride-hailing for Cameroon, built to scale across Africa. This repository holds
+two apps that are being merged into one (see `docs/`):
 
-## Get started
+| Folder | What it is | Stack |
+| --- | --- | --- |
+| `/` (root) | **Native app** — iOS / Android / web via Expo | Expo 57, Expo Router (incl. API routes), Clerk, Neon Postgres, Stripe, Google Maps |
+| `web/` | **Web platform** (Cmr'Up / Njanga), originally generated with Bolt.new | Vite + React, Supabase (auth, Postgres + RLS, storage) |
 
-1. Install dependencies
+## Native app (root)
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+### Run it
 
 ```bash
-npm run reset-project
+npm install
+cp .env.example .env      # fill in the keys
+npx expo start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Before deploying the API routes, apply the database migration once:
 
-### Other setup steps
+```bash
+psql "$DATABASE_URL" -f db/neon/001_ride_payments.sql
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### How a booking works
 
-## Learn more
+1. **Home → Find ride.** The user picks a destination (Google Places). The map
+   lists drivers from `GET /driver` and asks `POST /ride/quote` for the fare.
+2. **Book ride.** The screen shows the server's quote. *Confirm Ride* opens the
+   Stripe PaymentSheet.
+3. **Pay.** When the user pays, the app calls `POST /ride/create` (the server
+   prices the trip and stores a *pending* ride), then `POST /create` for a
+   Stripe PaymentIntent for exactly that ride. The PaymentSheet confirms it on
+   the device, including 3-D Secure.
+4. **Confirm.** The app calls `POST /pay`; the server asks Stripe whether the
+   PaymentIntent really succeeded for the right amount, then marks the ride
+   `paid`. The Stripe webhook (`POST /webhook`) does the same if the app was
+   closed.
 
-To learn more about developing your project with Expo, look at the following resources:
+### API routes (`src/app/(api)`)
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Every route except the webhook requires `Authorization: Bearer <Clerk session
+token>`; `lib/fetch.ts` adds it automatically. The user id always comes from
+the verified token, never from the request body.
 
-## Join the community
+| Route | Purpose |
+| --- | --- |
+| `POST /user` | Create the app user row for the signed-in user (idempotent) |
+| `GET /driver` | Driver list (public profile fields only) |
+| `POST /ride/quote` | Server fare quote for a trip |
+| `POST /ride/create` | Create a pending ride, priced on the server |
+| `GET /ride/:userId` | The signed-in user's rides (own rides only) |
+| `POST /create` | Stripe PaymentIntent for one of the user's pending rides |
+| `POST /pay` | Verify the ride's payment with Stripe and record it |
+| `POST /webhook` | Stripe webhook (signature-verified) |
 
-Join our community of developers creating universal apps.
+Server code lives in `lib/server/` (never imported by screens):
+`auth.ts` + `clerk-session.ts` (token verification), `pricing.ts` (tariff),
+`rides.ts` (all SQL), `payments.ts` (Stripe rules).
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+### Tests
+
+```bash
+npm run test:server
+# also run the SQL against a throwaway local Postgres:
+TEST_PSQL="-h localhost -U postgres" npm run test:server
+```
+
+## Web platform (`web/`)
+
+See `web/README.md`.
+
+## Repository notes
+
+- `db/neon/` — native app database (Neon). `000_reference_schema.sql` is a
+  reconstruction for local testing only.
+- `db/migrations/` — web platform database (Supabase).
+- `web/legacy-build/` — the old committed Bolt build output, kept for reference.
+- Unused Expo-template components remain in `src/components/` (e.g.
+  `animated-icon`, `app-tabs`, `web-badge`); they reference images that are not
+  in the repo and no screen imports them.

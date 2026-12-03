@@ -9,7 +9,7 @@ import { Ride } from "../../../../types/type";
 const Rides = () => {
   const { user } = useUser();
   const { data: recentRides, loading } = useFetch<Ride[]>(
-    `/(api)/ride/${user?.id}`,
+    user?.id ? `/(api)/ride/${user.id}` : null,
   );
   return (
     <SafeAreaView>
