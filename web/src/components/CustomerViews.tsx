@@ -479,14 +479,15 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     }).select('id').maybeSingle();
     if (error || !inserted) { setStatus('Could not send request'); submittingRef.current = false; return; }
     if (isWallet) {
-      const { error: payError } = await supabase.rpc('wallet_pay', { p_amount: fare, p_description: `Ride: ${finalPickup} → ${finalDestination}` });
+      // wallet_pay charges this ride's stored fare and marks it paid in one
+      // server transaction (the browser can no longer set payment_status).
+      const { error: payError } = await supabase.rpc('wallet_pay', { p_amount: fare, p_description: `Ride: ${finalPickup} → ${finalDestination}`, p_ride_id: inserted.id });
       if (payError) {
         const short = /insufficient/i.test(payError.message || '');
         setStatus(short ? 'Your wallet balance is too low. Top up or pick another payment method.' : 'Could not charge your wallet');
         submittingRef.current = false;
         return;
       }
-      await supabase.from('ride_requests').update({ payment_status: 'paid' }).eq('id', inserted.id);
       await refreshProfile();
     }
     setStatus('Ride request sent! Finding your driver...');

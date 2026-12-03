@@ -138,6 +138,7 @@ function TopUpDrawer({ methods, onClose, onDone, formatCurrency }: { methods: st
   const [phone, setPhone] = useState('');
   const [step, setStep] = useState<'form' | 'processing' | 'done'>('form');
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
 
   const effectiveAmount = custom ? parseInt(custom, 10) || 0 : amount;
   const phoneValid = phone.replace(/\D/g, '').length >= 8;
@@ -148,13 +149,16 @@ function TopUpDrawer({ methods, onClose, onDone, formatCurrency }: { methods: st
     setError('');
     setStep('processing');
     const reference = `${method.replace(/\s+/g, '').toUpperCase().slice(0, 4)}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-    const { error: rpcError } = await supabase.rpc('wallet_topup', { p_amount: effectiveAmount, p_method: method, p_reference: reference });
+    const { data, error: rpcError } = await supabase.rpc('wallet_topup', { p_amount: effectiveAmount, p_method: method, p_reference: reference });
     if (rpcError) {
       console.error('wallet topup failed', rpcError);
       setError('We could not confirm your top-up. Please check the amount and try again.');
       setStep('form');
       return;
     }
+    // Real top-ups stay pending until the mobile-money provider confirms the
+    // payment (server-side); only demo mode credits immediately.
+    setPending((data as { status?: string } | null)?.status === 'pending');
     setStep('done');
     window.setTimeout(onDone, 1400);
   };
@@ -170,8 +174,17 @@ function TopUpDrawer({ methods, onClose, onDone, formatCurrency }: { methods: st
         {step === 'done' ? (
           <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#eaf6ee] text-[#3f8f5f]"><Check size={28} strokeWidth={3} /></div>
-            <p className="text-base font-semibold text-[#0d2f35]">{formatCurrency(effectiveAmount)} added</p>
-            <p className="text-sm text-[#8ba0a2]">Your Njanga Wallet has been topped up successfully.</p>
+            {pending ? (
+              <>
+                <p className="text-base font-semibold text-[#0d2f35]">{formatCurrency(effectiveAmount)} top-up requested</p>
+                <p className="text-sm text-[#8ba0a2]">Approve the payment on your phone. Your balance updates as soon as {method} confirms it.</p>
+              </>
+            ) : (
+              <>
+                <p className="text-base font-semibold text-[#0d2f35]">{formatCurrency(effectiveAmount)} added</p>
+                <p className="text-sm text-[#8ba0a2]">Your Njanga Wallet has been topped up successfully.</p>
+              </>
+            )}
           </div>
         ) : (
           <div className="space-y-5 p-5">
