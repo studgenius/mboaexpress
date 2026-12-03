@@ -7,9 +7,9 @@ import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner } from '
 import type { SiemEvent, SecurityScan, IsolatedUser } from '@/lib/types';
 
 const SEVERITY_COLORS: Record<string, string> = {
-  low: 'bg-[#e0f3ed] text-[#118370]',
-  medium: 'bg-[#fff8e0] text-[#b8860b]',
-  high: 'bg-[#fff0e5] text-[#be653e]',
+  low: 'bg-[#D1FAE5] text-[#065F46]',
+  medium: 'bg-[#FFFBEB] text-[#B45309]',
+  high: 'bg-[#FFF7ED] text-[#C2410C]',
   critical: 'bg-red-50 text-red-600',
 };
 
@@ -108,8 +108,8 @@ export function SiemDashboard() {
     <>
       <PageHeader title="SIEM Security Center" subtitle="Real-time security event monitoring and threat detection." action={
         <div className="flex gap-2">
-          <button onClick={generateReport} className="flex items-center gap-2 rounded-xl border border-[#e1e9e9] px-4 py-2.5 text-xs font-semibold text-[#0d7770] hover:bg-[#f5f8f8]"><FileText size={15} /> Report</button>
-          <button onClick={seedDemoEvents} className="flex items-center gap-2 rounded-xl bg-[#0d7770] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0a6359]"><Activity size={15} /> Simulate</button>
+          <button onClick={generateReport} className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] px-4 py-2.5 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]"><FileText size={15} /> Report</button>
+          <button onClick={seedDemoEvents} className="flex items-center gap-2 rounded-xl bg-[#047857] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#065F46]"><Activity size={15} /> Simulate</button>
         </div>
       } />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -122,7 +122,7 @@ export function SiemDashboard() {
 
       <div className="mb-5 flex flex-wrap gap-2">
         {['all', 'critical', 'high', 'medium', 'low'].map((s) => (
-          <button key={s} onClick={() => setFilter(s)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition ${filter === s ? 'bg-[#0d2f35] text-white' : 'border border-[#e1e9e9] text-[#759092] hover:bg-[#f5f8f8]'}`}>{s}</button>
+          <button key={s} onClick={() => setFilter(s)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition ${filter === s ? 'bg-[#0F172A] text-white' : 'border border-[#E2E8F0] text-[#64748B] hover:bg-[#F8FAFC]'}`}>{s}</button>
         ))}
       </div>
 
@@ -131,7 +131,7 @@ export function SiemDashboard() {
         {loading ? <Spinner /> : events.length === 0 ? (
           <EmptyState icon={<Shield size={24} />} title="No security events" subtitle="The system is clean. Click 'Simulate' to generate test events." />
         ) : (
-          <div className="divide-y divide-[#edf1f1]">
+          <div className="divide-y divide-[#F1F5F9]">
             {events.map((evt) => {
               const Icon = EVENT_ICONS[evt.event_type] ?? Shield;
               return (
@@ -143,8 +143,8 @@ export function SiemDashboard() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold capitalize">{evt.event_type.replace(/_/g, ' ')}</p>
-                        <p className="mt-0.5 text-xs text-[#587478]">{evt.description}</p>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] text-[#9aabad]">
+                        <p className="mt-0.5 text-xs text-[#475569]">{evt.description}</p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] text-[#94A3B8]">
                           <span>{formatRelative(evt.created_at)}</span>
                           {evt.ip_address && <span>· IP: {evt.ip_address}</span>}
                           {evt.user_email && <span>· {evt.user_email}</span>}
@@ -156,11 +156,11 @@ export function SiemDashboard() {
                       <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${SEVERITY_COLORS[evt.severity]}`}>{evt.severity}</span>
                       {evt.status === 'logged' ? (
                         <div className="flex gap-1">
-                          <button onClick={() => updateStatus(evt.id, 'investigating')} className="rounded-lg bg-[#fff8e0] px-2 py-1 text-[10px] font-semibold text-[#b8860b] hover:bg-[#fff0cc]">Investigate</button>
-                          <button onClick={() => updateStatus(evt.id, 'resolved')} className="rounded-lg bg-[#e0f3ed] px-2 py-1 text-[10px] font-semibold text-[#118370] hover:bg-[#c8e4dc]">Resolve</button>
+                          <button onClick={() => updateStatus(evt.id, 'investigating')} className="rounded-lg bg-[#FFFBEB] px-2 py-1 text-[10px] font-semibold text-[#B45309] hover:bg-[#FFFBEB]">Investigate</button>
+                          <button onClick={() => updateStatus(evt.id, 'resolved')} className="rounded-lg bg-[#D1FAE5] px-2 py-1 text-[10px] font-semibold text-[#065F46] hover:bg-[#A7F3D0]">Resolve</button>
                         </div>
                       ) : (
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${evt.status === 'resolved' ? 'bg-[#e0f3ed] text-[#118370]' : evt.status === 'escalated' ? 'bg-red-50 text-red-600' : 'bg-[#fff8e0] text-[#b8860b]'}`}>{evt.status}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${evt.status === 'resolved' ? 'bg-[#D1FAE5] text-[#065F46]' : evt.status === 'escalated' ? 'bg-red-50 text-red-600' : 'bg-[#FFFBEB] text-[#B45309]'}`}>{evt.status}</span>
                       )}
                     </div>
                   </div>
@@ -276,7 +276,7 @@ export function AiSecurityScanner() {
   return (
     <>
       <PageHeader title="Agentic AI Security Scanner" subtitle="Autonomous AI that scans for threats, isolates suspicious users, and takes rapid action." action={
-        <button onClick={runScan} disabled={scanning} className="flex items-center gap-2 rounded-xl bg-[#0d7770] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0a6359] disabled:opacity-60">
+        <button onClick={runScan} disabled={scanning} className="flex items-center gap-2 rounded-xl bg-[#047857] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#065F46] disabled:opacity-60">
           {scanning ? <Loader2 size={15} className="animate-spin" /> : <Scan size={15} />} {scanning ? 'Scanning...' : 'Run full scan'}
         </button>
       } />
@@ -284,16 +284,16 @@ export function AiSecurityScanner() {
       {scanning && (
         <Card className="mb-6 p-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#e0f3ed] text-[#0d7770]">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#047857]">
               <Cpu size={24} className="animate-pulse" />
             </div>
             <div className="flex-1">
               <p className="text-sm font-semibold">{scanStatus}</p>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#e1e9e9]">
-                <div className="h-full rounded-full bg-[#0d7770] transition-all duration-500" style={{ width: `${scanProgress}%` }} />
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                <div className="h-full rounded-full bg-[#047857] transition-all duration-500" style={{ width: `${scanProgress}%` }} />
               </div>
             </div>
-            <span className="text-sm font-bold text-[#0d7770]">{scanProgress}%</span>
+            <span className="text-sm font-bold text-[#047857]">{scanProgress}%</span>
           </div>
         </Card>
       )}
@@ -311,7 +311,7 @@ export function AiSecurityScanner() {
           {loading ? <Spinner /> : isolated.length === 0 ? (
             <EmptyState icon={<ShieldCheck size={24} />} title="No isolated users" subtitle="All users are in good standing." />
           ) : (
-            <div className="divide-y divide-[#edf1f1]">
+            <div className="divide-y divide-[#F1F5F9]">
               {isolated.map((u) => (
                 <div key={u.id} className="px-5 py-4 sm:px-6">
                   <div className="flex items-start justify-between gap-3">
@@ -319,15 +319,15 @@ export function AiSecurityScanner() {
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600"><Ban size={18} /></div>
                       <div>
                         <p className="text-sm font-semibold">{u.user_name}</p>
-                        <p className="mt-0.5 text-xs text-[#587478]">{u.reason}</p>
-                        <div className="mt-1 flex items-center gap-2 text-[10px] text-[#9aabad]">
+                        <p className="mt-0.5 text-xs text-[#475569]">{u.reason}</p>
+                        <div className="mt-1 flex items-center gap-2 text-[10px] text-[#94A3B8]">
                           <span>{formatRelative(u.isolated_at)}</span>
                           <span>· by {u.isolated_by === 'ai' ? 'AI Sentinel' : 'Admin'}</span>
                           <span className={`rounded-full px-1.5 py-0.5 font-bold uppercase ${SEVERITY_COLORS[u.severity]}`}>{u.severity}</span>
                         </div>
                       </div>
                     </div>
-                    <button onClick={() => releaseUser(u.id)} className="shrink-0 rounded-lg bg-[#e0f3ed] px-3 py-1.5 text-[10px] font-semibold text-[#118370] hover:bg-[#c8e4dc]">Release</button>
+                    <button onClick={() => releaseUser(u.id)} className="shrink-0 rounded-lg bg-[#D1FAE5] px-3 py-1.5 text-[10px] font-semibold text-[#065F46] hover:bg-[#A7F3D0]">Release</button>
                   </div>
                 </div>
               ))}
@@ -340,25 +340,25 @@ export function AiSecurityScanner() {
           {loading ? <Spinner /> : scans.length === 0 ? (
             <EmptyState icon={<Scan size={24} />} title="No scans yet" subtitle="Run a full scan to see results here." />
           ) : (
-            <div className="divide-y divide-[#edf1f1]">
+            <div className="divide-y divide-[#F1F5F9]">
               {scans.map((s) => (
                 <div key={s.id} className="px-5 py-4 sm:px-6">
                   <div className="flex items-start justify-between">
                     <div className="flex items-start gap-3">
-                      <div className={`flex h-10 w-10 items-center justify-center rounded-full ${s.status === 'completed' ? 'bg-[#e0f3ed] text-[#118370]' : 'bg-[#fff8e0] text-[#b8860b]'}`}>
+                      <div className={`flex h-10 w-10 items-center justify-center rounded-full ${s.status === 'completed' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FFFBEB] text-[#B45309]'}`}>
                         {s.status === 'completed' ? <CheckCircle2 size={18} /> : <Loader2 size={18} className="animate-spin" />}
                       </div>
                       <div>
                         <p className="text-sm font-semibold capitalize">{s.scan_type.replace(/_/g, ' ')}</p>
-                        <p className="mt-0.5 text-xs text-[#587478]">{s.anomalies_found} anomalies · {s.actions_taken} actions · {s.users_isolated} isolated</p>
-                        <p className="mt-0.5 text-[10px] text-[#9aabad]">{formatRelative(s.started_at)}</p>
+                        <p className="mt-0.5 text-xs text-[#475569]">{s.anomalies_found} anomalies · {s.actions_taken} actions · {s.users_isolated} isolated</p>
+                        <p className="mt-0.5 text-[10px] text-[#94A3B8]">{formatRelative(s.started_at)}</p>
                       </div>
                     </div>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${s.status === 'completed' ? 'bg-[#e0f3ed] text-[#118370]' : 'bg-[#fff8e0] text-[#b8860b]'}`}>{s.status}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${s.status === 'completed' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FFFBEB] text-[#B45309]'}`}>{s.status}</span>
                   </div>
                   {s.ai_summary && (
-                    <div className="mt-2 flex items-start gap-2 rounded-lg bg-[#f7f9f8] p-2.5 text-[11px] text-[#587478]">
-                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#0d7770] text-[8px] font-bold text-white">AI</div>
+                    <div className="mt-2 flex items-start gap-2 rounded-lg bg-[#F8FAFC] p-2.5 text-[11px] text-[#475569]">
+                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#047857] text-[8px] font-bold text-white">AI</div>
                       {s.ai_summary}
                     </div>
                   )}
@@ -372,7 +372,7 @@ export function AiSecurityScanner() {
       {scans[0]?.findings && scans[0].findings.length > 0 && (
         <Card className="mt-5">
           <SectionHeader title="Latest scan findings" subtitle="Detailed AI analysis from the most recent scan" />
-          <div className="divide-y divide-[#edf1f1]">
+          <div className="divide-y divide-[#F1F5F9]">
             {scans[0].findings.map((f, i) => (
               <div key={i} className="px-5 py-4 sm:px-6">
                 <div className="flex items-start justify-between gap-3">
@@ -382,8 +382,8 @@ export function AiSecurityScanner() {
                     </div>
                     <div>
                       <p className="text-sm font-semibold">{f.title}</p>
-                      <p className="mt-0.5 text-xs text-[#587478]">{f.description}</p>
-                      <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-[#0d7770]"><Zap size={12} /> {f.action}</p>
+                      <p className="mt-0.5 text-xs text-[#475569]">{f.description}</p>
+                      <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-[#047857]"><Zap size={12} /> {f.action}</p>
                     </div>
                   </div>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${SEVERITY_COLORS[f.severity] ?? SEVERITY_COLORS.low}`}>{f.severity}</span>

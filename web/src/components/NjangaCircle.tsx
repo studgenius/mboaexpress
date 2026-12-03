@@ -75,39 +75,39 @@ export function NjangaCircle() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
           <Card className="p-0">
-            <div className="flex items-center justify-between border-b border-[#eef2f2] px-5 py-4">
+            <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-4">
               <SectionHeader title="Trusted contacts" subtitle="People we alert on your behalf in an emergency." />
               {!showForm && (
-                <button onClick={() => setShowForm(true)} className="flex shrink-0 items-center gap-2 rounded-xl bg-[#0d2f35] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#174850]"><UserPlus size={15} /> Add contact</button>
+                <button onClick={() => setShowForm(true)} className="flex shrink-0 items-center gap-2 rounded-xl bg-[#0F172A] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#1E293B]"><UserPlus size={15} /> Add contact</button>
               )}
             </div>
 
             {showForm && (
-              <div className="space-y-3 border-b border-[#eef2f2] bg-[#f7faf9] p-5">
+              <div className="space-y-3 border-b border-[#F1F5F9] bg-[#F8FAFC] p-5">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#9aabad]">Full name</label>
-                    <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Marie Ngono" className="w-full rounded-xl border border-[#dce7e6] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0d8179]" />
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Full name</label>
+                    <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Marie Ngono" className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#9aabad]">Relationship</label>
-                    <select value={relationship} onChange={(e) => setRelationship(e.target.value)} className="w-full rounded-xl border border-[#dce7e6] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0d8179]">
+                    <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Relationship</label>
+                    <select value={relationship} onChange={(e) => setRelationship(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]">
                       {RELATIONSHIPS.map((r) => <option key={r}>{r}</option>)}
                     </select>
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#9aabad]">Phone number</label>
-                  <div className="flex items-center gap-2 rounded-xl border border-[#dce7e6] bg-white px-3 focus-within:border-[#0d8179]">
-                    <Phone size={15} className="text-[#9aabad]" />
-                    <span className="text-sm font-medium text-[#45656a]">{country.dial_code}</span>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Phone number</label>
+                  <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 focus-within:border-[#047857]">
+                    <Phone size={15} className="text-[#94A3B8]" />
+                    <span className="text-sm font-medium text-[#334155]">{country.dial_code}</span>
                     <input value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d\s]/g, ''))} inputMode="tel" placeholder="6 12 34 56 78" className="flex-1 bg-transparent py-2.5 text-sm outline-none" />
                   </div>
                 </div>
-                {error && <p className="flex items-center gap-1.5 text-xs font-medium text-[#c9483a]"><AlertCircle size={13} /> {error}</p>}
+                {error && <p className="flex items-center gap-1.5 text-xs font-medium text-[#DC2626]"><AlertCircle size={13} /> {error}</p>}
                 <div className="flex gap-2">
-                  <button onClick={addContact} disabled={saving} className="flex items-center gap-2 rounded-xl bg-[#0d7770] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0b665f] disabled:opacity-60">{saving ? <><Loader2 size={15} className="animate-spin" /> Saving...</> : <><CheckCircle2 size={15} /> Save contact</>}</button>
-                  <button onClick={resetForm} className="rounded-xl border border-[#dce7e6] px-4 py-2.5 text-sm font-semibold text-[#45656a] transition hover:bg-white">Cancel</button>
+                  <button onClick={addContact} disabled={saving} className="flex items-center gap-2 rounded-xl bg-[#047857] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-60">{saving ? <><Loader2 size={15} className="animate-spin" /> Saving...</> : <><CheckCircle2 size={15} /> Save contact</>}</button>
+                  <button onClick={resetForm} className="rounded-xl border border-[#E2E8F0] px-4 py-2.5 text-sm font-semibold text-[#334155] transition hover:bg-white">Cancel</button>
                 </div>
               </div>
             )}
@@ -117,22 +117,22 @@ export function NjangaCircle() {
             ) : contacts.length === 0 ? (
               <div className="p-6"><EmptyState icon={<Users size={22} />} title="Your circle is empty" subtitle="Add the people you trust so they can look out for you on every ride." /></div>
             ) : (
-              <ul className="divide-y divide-[#eef2f2]">
+              <ul className="divide-y divide-[#F1F5F9]">
                 {contacts.map((c) => (
                   <li key={c.id} className="flex items-center gap-3 px-5 py-4">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e7f4f0] text-sm font-bold text-[#0d7770]">{c.name.charAt(0).toUpperCase()}</div>
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#ECFDF5] text-sm font-bold text-[#047857]">{c.name.charAt(0).toUpperCase()}</div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-semibold text-[#0d2f35]">{c.name}</p>
-                        {c.is_primary && <span className="flex items-center gap-1 rounded-full bg-[#fff7e0] px-2 py-0.5 text-[10px] font-bold text-[#b58a1a]"><Star size={10} fill="currentColor" /> Primary</span>}
+                        <p className="truncate text-sm font-semibold text-[#0F172A]">{c.name}</p>
+                        {c.is_primary && <span className="flex items-center gap-1 rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-bold text-[#B45309]"><Star size={10} fill="currentColor" /> Primary</span>}
                       </div>
-                      <p className="mt-0.5 text-[11px] text-[#8ba0a2]">{c.relationship} · {c.phone}</p>
+                      <p className="mt-0.5 text-[11px] text-[#64748B]">{c.relationship} · {c.phone}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                      {busyId === c.id ? <Loader2 size={16} className="animate-spin text-[#9aabad]" /> : (
+                      {busyId === c.id ? <Loader2 size={16} className="animate-spin text-[#94A3B8]" /> : (
                         <>
-                          {!c.is_primary && <button onClick={() => makePrimary(c.id)} title="Make primary" className="rounded-lg p-2 text-[#9aabad] transition hover:bg-[#fff7e0] hover:text-[#b58a1a]"><Star size={16} /></button>}
-                          <button onClick={() => removeContact(c.id)} title="Remove" className="rounded-lg p-2 text-[#9aabad] transition hover:bg-[#fdeeea] hover:text-[#c9483a]"><Trash2 size={16} /></button>
+                          {!c.is_primary && <button onClick={() => makePrimary(c.id)} title="Make primary" className="rounded-lg p-2 text-[#94A3B8] transition hover:bg-[#FFFBEB] hover:text-[#B45309]"><Star size={16} /></button>}
+                          <button onClick={() => removeContact(c.id)} title="Remove" className="rounded-lg p-2 text-[#94A3B8] transition hover:bg-[#FEF2F2] hover:text-[#DC2626]"><Trash2 size={16} /></button>
                         </>
                       )}
                     </div>
@@ -145,19 +145,19 @@ export function NjangaCircle() {
 
         <div className="space-y-4">
           <Card className="overflow-hidden p-0">
-            <div className="relative bg-[#0d2f35] p-5 text-white">
-              <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-[#e9f55b]/10" />
-              <div className="relative flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#a8c5c6]"><Heart size={14} /> How it works</div>
-              <ul className="relative mt-3 space-y-3 text-xs leading-relaxed text-[#cfe0e0]">
-                <li className="flex gap-2.5"><Share2 size={15} className="mt-0.5 shrink-0 text-[#e9f55b]" /> Share any active ride so your circle can follow your route live.</li>
-                <li className="flex gap-2.5"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-[#e9f55b]" /> If you trigger an SOS, your circle is alerted alongside the authorities.</li>
-                <li className="flex gap-2.5"><Star size={15} className="mt-0.5 shrink-0 text-[#e9f55b]" /> Your primary contact is reached first, then the rest of your circle.</li>
+            <div className="relative bg-[#0F172A] p-5 text-white">
+              <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-[#FACC15]/10" />
+              <div className="relative flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#CBD5E1]"><Heart size={14} /> How it works</div>
+              <ul className="relative mt-3 space-y-3 text-xs leading-relaxed text-[#CBD5E1]">
+                <li className="flex gap-2.5"><Share2 size={15} className="mt-0.5 shrink-0 text-[#FACC15]" /> Share any active ride so your circle can follow your route live.</li>
+                <li className="flex gap-2.5"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-[#FACC15]" /> If you trigger an SOS, your circle is alerted alongside the authorities.</li>
+                <li className="flex gap-2.5"><Star size={15} className="mt-0.5 shrink-0 text-[#FACC15]" /> Your primary contact is reached first, then the rest of your circle.</li>
               </ul>
             </div>
           </Card>
           <Card className="p-5">
-            <p className="text-sm font-semibold text-[#0d2f35]">{contacts.length} {contacts.length === 1 ? 'person' : 'people'} in your circle</p>
-            <p className="mt-1 text-xs leading-relaxed text-[#8ba0a2]">We recommend adding at least two trusted contacts. Only you can see and manage this list, and {profile?.full_name ?? 'you'} stay{profile?.full_name ? 's' : ''} in control at all times.</p>
+            <p className="text-sm font-semibold text-[#0F172A]">{contacts.length} {contacts.length === 1 ? 'person' : 'people'} in your circle</p>
+            <p className="mt-1 text-xs leading-relaxed text-[#64748B]">We recommend adding at least two trusted contacts. Only you can see and manage this list, and {profile?.full_name ?? 'you'} stay{profile?.full_name ? 's' : ''} in control at all times.</p>
           </Card>
         </div>
       </div>

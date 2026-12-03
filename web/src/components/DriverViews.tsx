@@ -100,25 +100,25 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
   return (
     <>
       <PageHeader title={`Hello, ${profile?.full_name?.split(' ')[0] ?? 'Driver'}`} subtitle={profile?.vehicle_type ? `${profile.vehicle_type}${profile.vehicle_plate ? ` · ${profile.vehicle_plate}` : ''}` : 'Ready to drive?'} action={
-        <button onClick={toggleOnline} className={`flex w-fit items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white transition ${online ? 'bg-[#ef754d] hover:bg-[#d9603a]' : 'bg-[#0d7770] hover:bg-[#0a6359]'}`}>
+        <button onClick={toggleOnline} className={`flex w-fit items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white transition ${online ? 'bg-[#F97316] hover:bg-[#EA580C]' : 'bg-[#047857] hover:bg-[#065F46]'}`}>
           <Power size={17} /> {online ? 'Go offline' : 'Go online'}
         </button>
       } />
       {profile?.provider_status && !['active', 'approved'].includes(profile.provider_status) && (
-        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#fff0e5] bg-[#fffaf6] p-4">
-          <ShieldCheck size={20} className="mt-0.5 shrink-0 text-[#be653e]" />
+        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#FFF7ED] bg-[#FFF7ED] p-4">
+          <ShieldCheck size={20} className="mt-0.5 shrink-0 text-[#C2410C]" />
           <div>
-            <p className="text-sm font-semibold capitalize text-[#be653e]">Provider compliance: {profile.provider_status.replace(/_/g, ' ')}</p>
-            <p className="mt-1 text-xs text-[#587478]">You must complete onboarding and receive admin approval before accepting rides. Visit Provider onboarding to continue.</p>
+            <p className="text-sm font-semibold capitalize text-[#C2410C]">Provider compliance: {profile.provider_status.replace(/_/g, ' ')}</p>
+            <p className="mt-1 text-xs text-[#475569]">You must complete onboarding and receive admin approval before accepting rides. Visit Provider onboarding to continue.</p>
           </div>
         </div>
       )}
       {noVehicle && (
-        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#fff0e5] bg-[#fffaf6] p-4">
-          <CarFront size={20} className="mt-0.5 shrink-0 text-[#be653e]" />
+        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#FFF7ED] bg-[#FFF7ED] p-4">
+          <CarFront size={20} className="mt-0.5 shrink-0 text-[#C2410C]" />
           <div>
-            <p className="text-sm font-semibold text-[#be653e]">Register your vehicle to receive requests</p>
-            <p className="mt-1 text-xs text-[#587478]">Add your vehicle type (Car or Moto) and plate in Profile. Moto requests go only to moto drivers, car requests only to car drivers.</p>
+            <p className="text-sm font-semibold text-[#C2410C]">Register your vehicle to receive requests</p>
+            <p className="mt-1 text-xs text-[#475569]">Add your vehicle type (Car or Moto) and plate in Profile. Moto requests go only to moto drivers, car requests only to car drivers.</p>
           </div>
         </div>
       )}
@@ -130,25 +130,25 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <SectionHeader title="Incoming requests" subtitle={online ? `${profile?.vehicle_type ? `${profile.vehicle_type} requests near you` : 'Requests'} · updates live` : 'Go online to receive requests'} action={pending.length > 0 ? <span className="rounded-full bg-[#fff0e5] px-2 py-1 text-[10px] font-bold text-[#be653e]">{pending.length}</span> : undefined} />
+          <SectionHeader title="Incoming requests" subtitle={online ? `${profile?.vehicle_type ? `${profile.vehicle_type} requests near you` : 'Requests'} · updates live` : 'Go online to receive requests'} action={pending.length > 0 ? <span className="rounded-full bg-[#FFF7ED] px-2 py-1 text-[10px] font-bold text-[#C2410C]">{pending.length}</span> : undefined} />
           {!online ? (
             <EmptyState icon={<Power size={24} />} title="You're offline" subtitle="Go online to start receiving ride requests." />
           ) : pending.length === 0 ? (
             <EmptyState icon={<Navigation size={24} />} title="No requests right now" subtitle="New requests will appear here." />
           ) : (
-            <div className="divide-y divide-[#edf1f1]">
+            <div className="divide-y divide-[#F1F5F9]">
               {pending.map((req) => <RequestRow key={req.id} req={req} onAccept={() => onNavigate('navigation')} />)}
             </div>
           )}
         </Card>
         <Card className="p-5">
           <h3 className="font-display text-base font-semibold">Today's earnings</h3>
-          <p className="mt-0.5 text-xs text-[#8ba0a2]">Track your income in real time.</p>
+          <p className="mt-0.5 text-xs text-[#64748B]">Track your income in real time.</p>
           <div className="mt-5 flex h-36 items-end gap-2">
-            {[32, 46, 38, 55, 68, 48, 76, 64, 89, 70, 82, 94].map((h, i) => <div key={i} className="flex-1 rounded-t-sm bg-[#c8e4dc] transition hover:bg-[#0d7770]" style={{ height: `${h}%` }} />)}
+            {[32, 46, 38, 55, 68, 48, 76, 64, 89, 70, 82, 94].map((h, i) => <div key={i} className="flex-1 rounded-t-sm bg-[#A7F3D0] transition hover:bg-[#047857]" style={{ height: `${h}%` }} />)}
           </div>
-          <div className="mt-3 flex justify-between text-[10px] text-[#9aabad]"><span>6AM</span><span>9AM</span><span>12PM</span><span>3PM</span><span>6PM</span></div>
-          <button onClick={() => onNavigate('earnings')} className="mt-5 w-full rounded-xl border border-[#e1e9e9] py-2.5 text-xs font-semibold text-[#0d7770] hover:bg-[#f5f8f8]">View full earnings →</button>
+          <div className="mt-3 flex justify-between text-[10px] text-[#94A3B8]"><span>6AM</span><span>9AM</span><span>12PM</span><span>3PM</span><span>6PM</span></div>
+          <button onClick={() => onNavigate('earnings')} className="mt-5 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">View full earnings →</button>
         </Card>
       </div>
     </>
@@ -199,22 +199,22 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
     <div className="px-5 py-4 sm:px-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f5f8f8] text-[#0d7770]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">
             {req.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}
           </div>
           <div>
             <p className="text-sm font-semibold">{req.pickup} → {req.destination}</p>
-            <p className="mt-0.5 text-[11px] text-[#8ba0a2]">{req.payment_method} · {formatRelative(req.created_at)}{req.service_type ? ` · ${req.service_type.replace(/_/g, ' ')}` : ''}</p>
-            {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-[#0d7770]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ')}</span></p>}
+            <p className="mt-0.5 text-[11px] text-[#64748B]">{req.payment_method} · {formatRelative(req.created_at)}{req.service_type ? ` · ${req.service_type.replace(/_/g, ' ')}` : ''}</p>
+            {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-[#047857]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ')}</span></p>}
           </div>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm font-semibold">{formatXaf(req.fare)}</span>
-          <button onClick={accept} disabled={busy || outcome !== null} className="rounded-lg bg-[#0d7770] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0a6359] disabled:cursor-not-allowed disabled:opacity-60">{busy ? '...' : outcome === 'accepted' ? 'Accepted ✓' : outcome === 'taken' ? 'Taken' : 'Accept'}</button>
+          <button onClick={accept} disabled={busy || outcome !== null} className="rounded-lg bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60">{busy ? '...' : outcome === 'accepted' ? 'Accepted ✓' : outcome === 'taken' ? 'Taken' : 'Accept'}</button>
         </div>
       </div>
-      {blockReason && <div className="mt-3 flex items-start gap-2 rounded-lg bg-[#fff4ed] px-3 py-2 text-[11px] font-semibold text-[#be653e]"><ShieldCheck size={14} className="mt-0.5 shrink-0" />{blockReason}</div>}
-      {outcome === 'taken' && <div className="mt-3 rounded-lg bg-[#f5f8f8] px-3 py-2 text-[11px] font-semibold text-[#5d7a7d]">Another driver already took this ride.</div>}
+      {blockReason && <div className="mt-3 flex items-start gap-2 rounded-lg bg-[#FFF7ED] px-3 py-2 text-[11px] font-semibold text-[#C2410C]"><ShieldCheck size={14} className="mt-0.5 shrink-0" />{blockReason}</div>}
+      {outcome === 'taken' && <div className="mt-3 rounded-lg bg-[#F8FAFC] px-3 py-2 text-[11px] font-semibold text-[#475569]">Another driver already took this ride.</div>}
     </div>
   );
 }
@@ -248,17 +248,17 @@ export function DriverEarnings() {
         {loading ? <Spinner /> : earnings.length === 0 ? (
           <EmptyState icon={<TrendingUp size={24} />} title="No earnings yet" subtitle="Accepted rides will show income here." />
         ) : (
-          <div className="divide-y divide-[#edf1f1]">
+          <div className="divide-y divide-[#F1F5F9]">
             {earnings.map((e) => (
               <div key={e.id} className="flex items-center justify-between px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e0f3ed] text-[#118370]"><ArrowUpRight size={16} /></div>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#D1FAE5] text-[#065F46]"><ArrowUpRight size={16} /></div>
                   <div>
                     <p className="text-sm font-semibold">{e.description}</p>
-                    <p className="mt-0.5 text-[11px] text-[#8ba0a2]">{formatRelative(e.created_at)} · {e.payment_method}</p>
+                    <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(e.created_at)} · {e.payment_method}</p>
                   </div>
                 </div>
-                <span className="text-sm font-semibold text-[#118370]">+{formatXaf(e.amount)}</span>
+                <span className="text-sm font-semibold text-[#065F46]">+{formatXaf(e.amount)}</span>
               </div>
             ))}
           </div>
@@ -291,18 +291,18 @@ export function DriverWallet() {
       <PageHeader title="Wallet" subtitle="Track your balance across payment methods." />
       <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
         <Card className="overflow-hidden">
-          <div className="bg-gradient-to-br from-[#0d2f35] to-[#174850] p-6 text-white">
-            <p className="text-xs text-[#a8c5c6]">Available balance</p>
+          <div className="bg-gradient-to-br from-[#0F172A] to-[#1E293B] p-6 text-white">
+            <p className="text-xs text-[#CBD5E1]">Available balance</p>
             <p className="mt-2 font-display text-4xl font-semibold">{formatXaf(total)}</p>
             <div className="mt-6 flex items-center justify-between">
-              <span className="flex items-center gap-2 text-xs text-[#a8c5c6]"><Wallet size={14} /> Driver wallet</span>
-              <span className="text-xs text-[#a8c5c6]">{profile?.full_name}</span>
+              <span className="flex items-center gap-2 text-xs text-[#CBD5E1]"><Wallet size={14} /> Driver wallet</span>
+              <span className="text-xs text-[#CBD5E1]">{profile?.full_name}</span>
             </div>
           </div>
-          <div className="grid grid-cols-3 divide-x divide-[#edf1f1]">
-            <WalletBreakdown label="MTN MoMo" amount={momo} color="bg-[#ffcc00]" textColor="text-[#1a1a1a]" />
+          <div className="grid grid-cols-3 divide-x divide-[#F1F5F9]">
+            <WalletBreakdown label="MTN MoMo" amount={momo} color="bg-[#ffcc00]" textColor="text-[#0F172A]" />
             <WalletBreakdown label="Orange Money" amount={orange} color="bg-[#ff7900]" textColor="text-white" />
-            <WalletBreakdown label="Cash" amount={cash} color="bg-[#e0f3ed]" textColor="text-[#118370]" />
+            <WalletBreakdown label="Cash" amount={cash} color="bg-[#D1FAE5]" textColor="text-[#065F46]" />
           </div>
         </Card>
         <Card>
@@ -310,17 +310,17 @@ export function DriverWallet() {
           {loading ? <Spinner /> : earnings.length === 0 ? (
             <EmptyState icon={<Wallet size={24} />} title="No activity" subtitle="Your wallet movements will appear here." />
           ) : (
-            <div className="divide-y divide-[#edf1f1]">
+            <div className="divide-y divide-[#F1F5F9]">
               {earnings.slice(0, 8).map((e) => (
                 <div key={e.id} className="flex items-center justify-between px-5 py-3.5 sm:px-6">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e0f3ed] text-[#118370]"><ArrowDownRight size={15} /></div>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#D1FAE5] text-[#065F46]"><ArrowDownRight size={15} /></div>
                     <div>
                       <p className="text-xs font-semibold">{e.description}</p>
-                      <p className="text-[10px] text-[#9aabad]">{formatRelative(e.created_at)} · {e.payment_method}</p>
+                      <p className="text-[10px] text-[#94A3B8]">{formatRelative(e.created_at)} · {e.payment_method}</p>
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-[#118370]">+{formatXaf(e.amount)}</span>
+                  <span className="text-xs font-semibold text-[#065F46]">+{formatXaf(e.amount)}</span>
                 </div>
               ))}
             </div>
@@ -335,7 +335,7 @@ function WalletBreakdown({ label, amount, color, textColor }: { label: string; a
   return (
     <div className="p-4 text-center">
       <div className={`mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-full ${color} ${textColor}`}><Smartphone size={15} /></div>
-      <p className="text-[10px] text-[#8ba0a2]">{label}</p>
+      <p className="text-[10px] text-[#64748B]">{label}</p>
       <p className="mt-1 text-xs font-semibold">{formatXaf(amount)}</p>
     </div>
   );
@@ -390,14 +390,14 @@ export function DriverHourlyRates() {
       <PageHeader title="Hourly rates & discounts" subtitle="Set your base rate and discounts for longer bookings." />
       <div className="mx-auto max-w-lg">
         <Card className="p-6">
-          <div className="mb-5 flex items-center gap-3 rounded-xl bg-[#f0faf7] p-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0d7770] text-white"><Clock size={16} /></div>
-            <p className="text-xs text-[#45656a]">Customers can book you for 1-12 hours. Longer bookings get bigger discounts.</p>
+          <div className="mb-5 flex items-center gap-3 rounded-xl bg-[#ECFDF5] p-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#047857] text-white"><Clock size={16} /></div>
+            <p className="text-xs text-[#334155]">Customers can book you for 1-12 hours. Longer bookings get bigger discounts.</p>
           </div>
           <div className="space-y-4">
             <div>
-              <span className="mb-1.5 block text-[11px] font-semibold text-[#708b8e]">BASE HOURLY RATE (XAF)</span>
-              <input type="number" min={500} step={100} value={baseRate} onChange={(e) => setBaseRate(Number(e.target.value))} className="w-full rounded-xl border border-[#dce7e6] bg-[#fbfcfc] py-3 px-3 text-sm outline-none focus:border-[#0d8179]" />
+              <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">BASE HOURLY RATE (XAF)</span>
+              <input type="number" min={500} step={100} value={baseRate} onChange={(e) => setBaseRate(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]" />
             </div>
             <div className="grid grid-cols-3 gap-3">
               <DiscountField label="2h discount" value={disc2} onChange={setDisc2} />
@@ -405,21 +405,21 @@ export function DriverHourlyRates() {
               <DiscountField label="8h (½ day)" value={disc8} onChange={setDisc8} />
             </div>
           </div>
-          <div className="mt-5 rounded-xl bg-[#f7f9f8] p-4">
-            <p className="mb-2 text-[11px] font-semibold text-[#708b8e]">PREVIEW</p>
+          <div className="mt-5 rounded-xl bg-[#F8FAFC] p-4">
+            <p className="mb-2 text-[11px] font-semibold text-[#64748B]">PREVIEW</p>
             {[1, 2, 4, 8].map((h) => {
               const disc = h >= 8 ? disc8 : h >= 4 ? disc4 : h >= 2 ? disc2 : 0;
               const total = Math.round(baseRate * h * (1 - disc / 100));
               return (
                 <div key={h} className="flex items-center justify-between py-1.5 text-xs">
-                  <span className="text-[#759092]">{h}h booking{h >= 8 ? ' (½ day)' : ''}</span>
-                  <span className="font-semibold">{formatXaf(total)}{disc > 0 && <span className="ml-1.5 rounded bg-[#e9f55b]/30 px-1.5 py-0.5 text-[10px] text-[#526213]">-{disc}%</span>}</span>
+                  <span className="text-[#64748B]">{h}h booking{h >= 8 ? ' (½ day)' : ''}</span>
+                  <span className="font-semibold">{formatXaf(total)}{disc > 0 && <span className="ml-1.5 rounded bg-[#FACC15]/30 px-1.5 py-0.5 text-[10px] text-[#854D0E]">-{disc}%</span>}</span>
                 </div>
               );
             })}
           </div>
-          <button onClick={save} disabled={busy} className="mt-5 w-full rounded-xl bg-[#0d2f35] py-3.5 text-sm font-semibold text-white hover:bg-[#174850] disabled:opacity-60">{busy ? 'Saving...' : 'Save rates'}</button>
-          {msg && <p className={`mt-3 flex items-center gap-2 text-sm font-semibold ${msg.includes('Could') ? 'text-red-600' : 'text-[#0d7770]'}`}>{msg.includes('Could') ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
+          <button onClick={save} disabled={busy} className="mt-5 w-full rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60">{busy ? 'Saving...' : 'Save rates'}</button>
+          {msg && <p className={`mt-3 flex items-center gap-2 text-sm font-semibold ${msg.includes('Could') ? 'text-red-600' : 'text-[#047857]'}`}>{msg.includes('Could') ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
         </Card>
       </div>
     </>
@@ -429,8 +429,8 @@ export function DriverHourlyRates() {
 function DiscountField({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
   return (
     <div>
-      <span className="mb-1.5 block text-[11px] font-semibold text-[#708b8e]">{label.toUpperCase()} (%)</span>
-      <input type="number" min={0} max={50} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full rounded-xl border border-[#dce7e6] bg-[#fbfcfc] py-3 px-3 text-sm outline-none focus:border-[#0d8179]" />
+      <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">{label.toUpperCase()} (%)</span>
+      <input type="number" min={0} max={50} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]" />
     </div>
   );
 }
@@ -482,27 +482,27 @@ export function DriverExtensions() {
         {loading ? <Spinner /> : extensions.length === 0 ? (
           <EmptyState icon={<Clock size={24} />} title="No extension requests" subtitle="Customers can request extra hours from the active ride screen." />
         ) : (
-          <div className="divide-y divide-[#edf1f1]">
+          <div className="divide-y divide-[#F1F5F9]">
             {extensions.map((ext) => {
               const ride = rides[ext.ride_id];
               return (
                 <div key={ext.id} className="px-5 py-4 sm:px-6">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#fff8e0] text-[#b8860b]"><Clock size={18} /></div>
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FFFBEB] text-[#B45309]"><Clock size={18} /></div>
                       <div>
                         <p className="text-sm font-semibold">+{ext.requested_hours}h extension</p>
-                        <p className="mt-0.5 text-[11px] text-[#8ba0a2]">{ride ? `${ride.pickup} · ${ride.payment_method}` : 'Hourly booking'} · {formatRelative(ext.created_at)}</p>
+                        <p className="mt-0.5 text-[11px] text-[#64748B]">{ride ? `${ride.pickup} · ${ride.payment_method}` : 'Hourly booking'} · {formatRelative(ext.created_at)}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       {ext.status === 'pending' ? (
                         <>
-                          <button onClick={() => respond(ext, true)} disabled={busyId === ext.id} className="rounded-lg bg-[#0d7770] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0a6359] disabled:opacity-60"><CheckCircle2 size={14} className="mr-1 inline" /> Accept</button>
-                          <button onClick={() => respond(ext, false)} disabled={busyId === ext.id} className="rounded-lg border border-[#e1e9e9] px-3 py-2 text-xs font-semibold text-[#be653e] hover:bg-[#fff0e5] disabled:opacity-60"><X size={14} className="mr-1 inline" /> Decline</button>
+                          <button onClick={() => respond(ext, true)} disabled={busyId === ext.id} className="rounded-lg bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] disabled:opacity-60"><CheckCircle2 size={14} className="mr-1 inline" /> Accept</button>
+                          <button onClick={() => respond(ext, false)} disabled={busyId === ext.id} className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs font-semibold text-[#C2410C] hover:bg-[#FFF7ED] disabled:opacity-60"><X size={14} className="mr-1 inline" /> Decline</button>
                         </>
                       ) : (
-                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${ext.status === 'accepted' ? 'bg-[#e0f3ed] text-[#118370]' : 'bg-[#fff0e5] text-[#be653e]'}`}>{ext.status}</span>
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${ext.status === 'accepted' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FFF7ED] text-[#C2410C]'}`}>{ext.status}</span>
                       )}
                     </div>
                   </div>
@@ -567,15 +567,15 @@ export function DriverMessages() {
           {rides.length === 0 ? (
             <EmptyState icon={<MessageSquare size={24} />} title="No active chats" subtitle="Accepted rides will appear here." />
           ) : (
-            <div className="divide-y divide-[#edf1f1]">
+            <div className="divide-y divide-[#F1F5F9]">
               {rides.map((ride) => (
-                <button key={ride.id} onClick={() => setSelectedRide(ride)} className={`flex w-full items-center gap-3 px-5 py-3.5 text-left transition hover:bg-[#f5f8f8] ${selectedRide?.id === ride.id ? 'bg-[#f0faf7]' : ''}`}>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e9f55b] text-sm font-bold text-[#0d2f35]">{ride.pickup.charAt(0)}</div>
+                <button key={ride.id} onClick={() => setSelectedRide(ride)} className={`flex w-full items-center gap-3 px-5 py-3.5 text-left transition hover:bg-[#F8FAFC] ${selectedRide?.id === ride.id ? 'bg-[#ECFDF5]' : ''}`}>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]">{ride.pickup.charAt(0)}</div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{ride.pickup}</p>
-                    <p className="truncate text-[11px] text-[#8ba0a2]">{formatRelative(ride.created_at)} · {ride.payment_method}</p>
+                    <p className="truncate text-[11px] text-[#64748B]">{formatRelative(ride.created_at)} · {ride.payment_method}</p>
                   </div>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${ride.status === 'completed' ? 'bg-[#f0eeee] text-[#8a7272]' : 'bg-[#e0f3ed] text-[#118370]'}`}>{ride.status}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${ride.status === 'completed' ? 'bg-[#F1F5F9] text-[#64748B]' : 'bg-[#D1FAE5] text-[#065F46]'}`}>{ride.status}</span>
                 </button>
               ))}
             </div>
@@ -586,35 +586,35 @@ export function DriverMessages() {
             <EmptyState icon={<MessageSquare size={24} />} title="Select a ride" subtitle="Choose a ride to start messaging the customer." />
           ) : (
             <>
-              <div className="flex items-center gap-3 border-b border-[#edf1f1] p-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e9f55b] text-sm font-bold text-[#0d2f35]">{selectedRide.pickup.charAt(0)}</div>
+              <div className="flex items-center gap-3 border-b border-[#F1F5F9] p-4">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]">{selectedRide.pickup.charAt(0)}</div>
                 <div>
                   <p className="text-sm font-semibold">{selectedRide.pickup} → {selectedRide.destination}</p>
-                  <p className="text-[11px] text-[#8ba0a2]">{formatXaf(selectedRide.fare)} · {selectedRide.payment_method}</p>
+                  <p className="text-[11px] text-[#64748B]">{formatXaf(selectedRide.fare)} · {selectedRide.payment_method}</p>
                 </div>
               </div>
               <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4">
                 {messages.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center text-center">
-                    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f5f8f8] text-[#9aabad]"><MessageSquare size={22} /></div>
-                    <p className="text-sm font-semibold text-[#45656a]">No messages yet</p>
-                    <p className="mt-1 text-xs text-[#9aabad]">Start the conversation with your customer.</p>
+                    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAFC] text-[#94A3B8]"><MessageSquare size={22} /></div>
+                    <p className="text-sm font-semibold text-[#334155]">No messages yet</p>
+                    <p className="mt-1 text-xs text-[#94A3B8]">Start the conversation with your customer.</p>
                   </div>
                 ) : messages.map((msg) => {
                   const mine = msg.sender_role === 'driver';
                   return (
                     <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`max-w-[75%] rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'bg-[#0d7770] text-white' : 'bg-[#f0f4f4] text-[#102b32]'}`}>
+                      <div className={`max-w-[75%] rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#0F172A]'}`}>
                         <p className="whitespace-pre-wrap break-words">{msg.body}</p>
-                        <p className={`mt-1 text-[10px] ${mine ? 'text-[#a8c5c6]' : 'text-[#9aabad]'}`}>{new Date(msg.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>
+                        <p className={`mt-1 text-[10px] ${mine ? 'text-[#CBD5E1]' : 'text-[#94A3B8]'}`}>{new Date(msg.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>
                       </div>
                     </div>
                   );
                 })}
               </div>
-              <div className="flex items-center gap-2 border-t border-[#edf1f1] p-3">
-                <input value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); }} placeholder="Type a message..." className="flex-1 rounded-full border border-[#dce7e6] bg-[#fbfcfc] px-4 py-2.5 text-sm outline-none focus:border-[#0d8179]" />
-                <button onClick={send} disabled={busy || !body.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0d7770] text-white transition hover:bg-[#0a6359] disabled:opacity-50"><Send size={17} /></button>
+              <div className="flex items-center gap-2 border-t border-[#F1F5F9] p-3">
+                <input value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); }} placeholder="Type a message..." className="flex-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-sm outline-none focus:border-[#047857]" />
+                <button onClick={send} disabled={busy || !body.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white transition hover:bg-[#065F46] disabled:opacity-50"><Send size={17} /></button>
               </div>
             </>
           )}
@@ -644,21 +644,21 @@ export function DriverTripHistory() {
         {loading ? <Spinner /> : trips.length === 0 ? (
           <EmptyState icon={<Navigation size={24} />} title="No trips yet" subtitle="Your completed rides will appear here." />
         ) : (
-          <div className="divide-y divide-[#edf1f1]">
+          <div className="divide-y divide-[#F1F5F9]">
             {trips.map((trip) => (
               <div key={trip.id} className="flex items-center justify-between px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f5f8f8] text-[#0d7770]">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">
                     {trip.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}
                   </div>
                   <div>
                     <p className="text-sm font-semibold">{trip.pickup} → {trip.destination}</p>
-                    <p className="mt-0.5 text-[11px] text-[#8ba0a2]">{formatRelative(trip.created_at)} · {trip.service_type ?? 'standard'} · {trip.payment_method}</p>
+                    <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(trip.created_at)} · {trip.service_type ?? 'standard'} · {trip.payment_method}</p>
                   </div>
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-semibold">{formatXaf(trip.fare)}</p>
-                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${trip.status === 'completed' ? 'bg-[#e0f3ed] text-[#118370]' : trip.status === 'searching' ? 'bg-[#fff0e5] text-[#be653e]' : 'bg-[#f0eeee] text-[#8a7272]'}`}>{trip.status}</span>
+                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${trip.status === 'completed' ? 'bg-[#D1FAE5] text-[#065F46]' : trip.status === 'searching' ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{trip.status}</span>
                 </div>
               </div>
             ))}
@@ -697,21 +697,21 @@ export function DriverRatings() {
         {loading ? <Spinner /> : reviews.length === 0 ? (
           <EmptyState icon={<Star size={24} />} title="No reviews yet" subtitle="Passenger reviews will appear here after completed trips." />
         ) : (
-          <div className="divide-y divide-[#edf1f1]">
+          <div className="divide-y divide-[#F1F5F9]">
             {reviews.map((r) => (
               <div key={r.id} className="px-5 py-4 sm:px-6">
                 <div className="flex items-start justify-between">
                   <div>
                     <p className="text-sm font-semibold">{r.reviewer_name}</p>
-                    <p className="mt-0.5 text-[11px] text-[#8ba0a2]">{formatRelative(r.created_at)}</p>
+                    <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(r.created_at)}</p>
                   </div>
                   <div className="flex items-center gap-0.5">
                     {Array.from({ length: 5 }, (_, i) => (
-                      <Star key={i} size={14} className={i < r.rating ? 'text-[#edb938]' : 'text-[#dce7e6]'} fill="currentColor" />
+                      <Star key={i} size={14} className={i < r.rating ? 'text-[#F59E0B]' : 'text-[#E2E8F0]'} fill="currentColor" />
                     ))}
                   </div>
                 </div>
-                {r.comment && <p className="mt-2 text-xs text-[#587478]">{r.comment}</p>}
+                {r.comment && <p className="mt-2 text-xs text-[#475569]">{r.comment}</p>}
               </div>
             ))}
           </div>
@@ -744,28 +744,28 @@ export function DriverNavigation() {
       ) : (
         <div className="mx-auto max-w-lg">
           <Card className="overflow-hidden">
-            <div className="relative h-[280px] bg-[#e6efeb]">
+            <div className="relative h-[280px] bg-[#ECFDF5]">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_35%,rgba(125,175,150,.28),transparent_21%),radial-gradient(circle_at_75%_65%,rgba(125,175,150,.24),transparent_20%)]" />
               <div className="absolute left-[5%] top-[48%] h-[3px] w-[90%] rotate-[17deg] bg-white/70" />
               <div className="absolute left-[40%] top-[-10%] h-[120%] w-[4px] rotate-[31deg] bg-white/70" />
-              <div className="absolute left-[20%] top-[30%] flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#0c8179] text-white shadow-lg">
+              <div className="absolute left-[20%] top-[30%] flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#047857] text-white shadow-lg">
                 <div className="h-2 w-2 animate-ping rounded-full bg-white" />
               </div>
-              <div className="absolute right-[15%] bottom-[25%] flex h-7 w-7 items-center justify-center rounded-full bg-[#ef754d] text-white shadow-lg">
+              <div className="absolute right-[15%] bottom-[25%] flex h-7 w-7 items-center justify-center rounded-full bg-[#F97316] text-white shadow-lg">
                 <Navigation size={14} />
               </div>
-              <div className="absolute bottom-3 left-3 rounded-lg bg-white/90 px-3 py-2 text-[10px] font-medium text-[#486568] shadow-sm">
+              <div className="absolute bottom-3 left-3 rounded-lg bg-white/90 px-3 py-2 text-[10px] font-medium text-[#475569] shadow-sm">
                 <p className="font-semibold">Estimated arrival</p>
-                <p className="text-[#0d7770]">12 min · 3.4 km</p>
+                <p className="text-[#047857]">12 min · 3.4 km</p>
               </div>
             </div>
             <div className="p-5">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-semibold">{activeRide.pickup} → {activeRide.destination}</p>
-                  <p className="mt-0.5 text-[11px] text-[#8ba0a2]">{activeRide.service_type ?? 'standard'} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}</p>
+                  <p className="mt-0.5 text-[11px] text-[#64748B]">{activeRide.service_type ?? 'standard'} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}</p>
                 </div>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${activeRide.status === 'in_progress' ? 'bg-[#e0f3ed] text-[#118370]' : 'bg-[#fff8e0] text-[#b8860b]'}`}>{activeRide.status.replace('_', ' ')}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${activeRide.status === 'in_progress' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FFFBEB] text-[#B45309]'}`}>{activeRide.status.replace('_', ' ')}</span>
               </div>
               <div className="mt-4">
                 {(() => {
@@ -779,7 +779,7 @@ export function DriverNavigation() {
                 })()}
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3">
-                <button className="flex items-center justify-center gap-2 rounded-xl bg-[#0d7770] py-3 text-sm font-semibold text-white hover:bg-[#0a6359]">
+                <button className="flex items-center justify-center gap-2 rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white hover:bg-[#065F46]">
                   <Navigation size={16} /> Open in maps
                 </button>
                 <button onClick={async () => {
@@ -790,7 +790,7 @@ export function DriverNavigation() {
                   // commission) when the ride becomes completed.
                   if (!done) { window.alert('This trip could not be completed. Please try again.'); return; }
                   setActiveRide(null);
-                }} className="flex items-center justify-center gap-2 rounded-xl border border-[#e1e9e9] py-3 text-sm font-semibold text-[#0d7770] hover:bg-[#f5f8f8]">
+                }} className="flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#047857] hover:bg-[#F8FAFC]">
                   <CheckCircle2 size={16} /> Complete trip
                 </button>
               </div>

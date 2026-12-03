@@ -3,7 +3,7 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { font-family: 'DM Sans', sans-serif; color: #102b32; background: #f6f8f9; font-synthesis: none; }
+:root { font-family: 'DM Sans', sans-serif; color: #0F172A; background: #F8FAFC; font-synthesis: none; }
 .font-display { font-family: 'Space Grotesk', sans-serif; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; -webkit-tap-highlight-color: transparent; }
@@ -30,3 +30,12 @@ button { -webkit-user-select: none; user-select: none; }
 /* Hide scrollbar but keep functionality */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Icons: one consistent weight, never squashed inside flex rows */
+svg.lucide { stroke-width: 1.75; flex-shrink: 0; vertical-align: middle; }
+
+/* Clear keyboard focus in the brand colour */
+:focus-visible { outline: 2px solid #047857; outline-offset: 2px; }
+
+/* Soft, modern card elevation */
+.shadow-card { box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06); }

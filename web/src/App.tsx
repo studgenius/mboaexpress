@@ -113,15 +113,15 @@ function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f8f9] text-[#102b32]">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
       <Sidebar activeView={activeView} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); }} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onSignOut={signOut} />
       {menuOpen && <div className="fixed inset-0 z-20 bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} />}
       <main className="lg:ml-[248px]">
-        <header className="flex h-[60px] items-center justify-between border-b border-[#e1e9e9] bg-white/80 px-4 backdrop-blur-md sm:h-[78px] sm:px-8 lg:px-10">
+        <header className="flex h-[60px] items-center justify-between border-b border-[#E2E8F0] bg-white/80 px-4 backdrop-blur-md sm:h-[78px] sm:px-8 lg:px-10">
           <div className="flex items-center gap-4">
-            <button className="rounded-lg p-2 hover:bg-[#f0f4f4] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
+            <button className="rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
             <div>
-              <p className="hidden text-xs font-medium text-[#759092] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+              <p className="hidden text-xs font-medium text-[#64748B] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
               <h1 className="mt-0.5 font-display text-base font-semibold tracking-tight capitalize sm:text-xl">{activeView === 'home' ? (role === 'customer' ? 'Home' : 'Dashboard') : activeView.replace(/([A-Z])/g, ' $1').trim()}</h1>
             </div>
             <WeatherTrafficChip />
@@ -129,61 +129,61 @@ function Dashboard() {
           <div className="flex items-center gap-3">
             {/* Notifications */}
             <div ref={notifRef} className="relative">
-              <button onClick={() => setNotifOpen(!notifOpen)} className="relative rounded-xl border border-[#e1e9e9] p-2.5 text-[#45656a] hover:bg-[#f5f8f8]">
+              <button onClick={() => setNotifOpen(!notifOpen)} className="relative rounded-xl border border-[#E2E8F0] p-2.5 text-[#334155] hover:bg-[#F8FAFC]">
                 <Bell size={18} />
-                {unreadCount > 0 && <span className="absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ef754d] px-1 text-[9px] font-bold text-white">{unreadCount}</span>}
+                {unreadCount > 0 && <span className="absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F97316] px-1 text-[9px] font-bold text-white">{unreadCount}</span>}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-[#e1e9e9] bg-white shadow-2xl">
-                  <div className="flex items-center justify-between border-b border-[#edf1f1] p-4">
+                <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl">
+                  <div className="flex items-center justify-between border-b border-[#F1F5F9] p-4">
                     <p className="text-sm font-semibold">Notifications</p>
-                    <button onClick={() => setNotifOpen(false)} className="text-[#9aabad] hover:text-[#45656a]"><X size={16} /></button>
+                    <button onClick={() => setNotifOpen(false)} className="text-[#94A3B8] hover:text-[#334155]"><X size={16} /></button>
                   </div>
                   <div className="max-h-80 overflow-y-auto">
                     {notifications.map((n) => (
-                      <div key={n.id} className={`flex items-start gap-3 border-b border-[#edf1f1] p-4 transition hover:bg-[#f5f8f8] ${!n.read ? 'bg-[#f0faf7]' : ''}`}>
-                        {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#0d7770]" />}
+                      <div key={n.id} className={`flex items-start gap-3 border-b border-[#F1F5F9] p-4 transition hover:bg-[#F8FAFC] ${!n.read ? 'bg-[#ECFDF5]' : ''}`}>
+                        {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#047857]" />}
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-semibold">{n.title}</p>
-                          <p className="mt-0.5 text-xs text-[#759092]">{n.desc}</p>
-                          <p className="mt-1 text-[10px] text-[#9aabad]">{n.time} ago</p>
+                          <p className="mt-0.5 text-xs text-[#64748B]">{n.desc}</p>
+                          <p className="mt-1 text-[10px] text-[#94A3B8]">{n.time} ago</p>
                         </div>
                       </div>
                     ))}
                   </div>
-                  <button onClick={() => { setActiveView('settings'); setNotifOpen(false); }} className="w-full border-t border-[#edf1f1] p-3 text-xs font-semibold text-[#0d7770] hover:bg-[#f5f8f8]">Manage notification preferences</button>
+                  <button onClick={() => { setActiveView('settings'); setNotifOpen(false); }} className="w-full border-t border-[#F1F5F9] p-3 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">Manage notification preferences</button>
                 </div>
               )}
             </div>
 
-            <div className="h-8 w-px bg-[#e1e9e9]" />
+            <div className="h-8 w-px bg-[#E2E8F0]" />
 
             {/* User Dropdown */}
             <div ref={dropdownRef} className="relative">
-              <button onClick={() => setDropdownOpen(!dropdownOpen)} className="flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-[#f5f8f8]">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#d7e9e6] text-xs font-semibold text-[#0d5a59]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
-                <span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{profile.full_name}</span><span className="block text-[10px] capitalize text-[#759092]">{role}</span></span>
-                <ChevronDown size={15} className={`text-[#759092] transition ${dropdownOpen ? 'rotate-180' : ''}`} />
+              <button onClick={() => setDropdownOpen(!dropdownOpen)} className="flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-[#F8FAFC]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E2E8F0] text-xs font-semibold text-[#064E3B]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
+                <span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{profile.full_name}</span><span className="block text-[10px] capitalize text-[#64748B]">{role}</span></span>
+                <ChevronDown size={15} className={`text-[#64748B] transition ${dropdownOpen ? 'rotate-180' : ''}`} />
               </button>
               {dropdownOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-[#e1e9e9] bg-white shadow-2xl">
-                  <div className="border-b border-[#edf1f1] p-4">
+                <div className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl">
+                  <div className="border-b border-[#F1F5F9] p-4">
                     <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#d7e9e6] text-sm font-semibold text-[#0d5a59]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
-                      <div className="min-w-0"><p className="truncate text-sm font-semibold">{profile.full_name}</p><p className="text-[10px] capitalize text-[#759092]">{role}</p></div>
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E2E8F0] text-sm font-semibold text-[#064E3B]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
+                      <div className="min-w-0"><p className="truncate text-sm font-semibold">{profile.full_name}</p><p className="text-[10px] capitalize text-[#64748B]">{role}</p></div>
                     </div>
                   </div>
                   <div className="p-2">
-                    <button onClick={() => { setActiveView('profile'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#45656a] hover:bg-[#f5f8f8]"><UserRound size={16} /> Profile</button>
-                    <button onClick={() => { setActiveView('settings'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#45656a] hover:bg-[#f5f8f8]"><Settings size={16} /> Settings</button>
+                    <button onClick={() => { setActiveView('profile'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><UserRound size={16} /> Profile</button>
+                    <button onClick={() => { setActiveView('settings'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Settings size={16} /> Settings</button>
                     {role === 'admin' && (
                       <>
-                        <button onClick={() => { setActiveView('siem'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#45656a] hover:bg-[#f5f8f8]"><Shield size={16} /> SIEM Security</button>
-                        <button onClick={() => { setActiveView('aiscanner'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#45656a] hover:bg-[#f5f8f8]"><Cpu size={16} /> AI Security Scanner</button>
+                        <button onClick={() => { setActiveView('siem'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Shield size={16} /> SIEM Security</button>
+                        <button onClick={() => { setActiveView('aiscanner'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Cpu size={16} /> AI Security Scanner</button>
                       </>
                     )}
-                    <button onClick={() => { setActiveView('complaintai'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#45656a] hover:bg-[#f5f8f8]"><Building2 size={16} /> AI Complaint Router</button>
-                    <div className="my-1 h-px bg-[#edf1f1]" />
+                    <button onClick={() => { setActiveView('complaintai'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Building2 size={16} /> AI Complaint Router</button>
+                    <div className="my-1 h-px bg-[#F1F5F9]" />
                     <button onClick={signOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"><LogOut size={16} /> Sign out</button>
                   </div>
                 </div>
@@ -201,7 +201,7 @@ function Dashboard() {
 
 function AppInner() {
   const { user, loading } = useAuth();
-  if (loading) return <div className="flex min-h-screen items-center justify-center bg-[#f6f8f9]"><Spinner /></div>;
+  if (loading) return <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]"><Spinner /></div>;
   if (!user) return <Login />;
   return <Dashboard />;
 }

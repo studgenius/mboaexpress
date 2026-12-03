@@ -45,9 +45,9 @@ function paymentDotColor(method: string): string {
   if (m.includes('airtel')) return 'bg-[#e40000]';
   if (m.includes('moov')) return 'bg-[#0a5cb8]';
   if (m.includes('free')) return 'bg-[#c8102e]';
-  if (m.includes('wallet')) return 'bg-[#0d7770]';
+  if (m.includes('wallet')) return 'bg-[#047857]';
   if (m.includes('cash')) return 'bg-[#5a7d5a]';
-  return 'bg-[#9aabad]';
+  return 'bg-[#94A3B8]';
 }
 
 function paymentHint(method: string): string {
@@ -59,35 +59,35 @@ function paymentHint(method: string): string {
 
 function AiJourneyPanel({ assessment, onApply, formatCurrency }: { assessment: JourneyAssessment; onApply: () => void; formatCurrency: (v: number) => string }) {
   return (
-    <div className="mb-4 overflow-hidden rounded-2xl border border-[#e7f0f5] bg-gradient-to-br from-[#f8fbff] to-[#eef5fb]">
-      <div className="flex items-center gap-2.5 bg-[#e7f0f5] px-4 py-2.5">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2c6f9a] text-white"><Sparkles size={15} /></div>
-        <p className="text-xs font-bold uppercase tracking-wider text-[#2c6f9a]">AI Journey Assessment</p>
-        <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#2c6f9a]">{Math.round(assessment.confidence * 100)}% confidence</span>
+    <div className="mb-4 overflow-hidden rounded-2xl border border-[#EFF6FF] bg-gradient-to-br from-[#EFF6FF] to-[#EFF6FF]">
+      <div className="flex items-center gap-2.5 bg-[#EFF6FF] px-4 py-2.5">
+        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2563EB] text-white"><Sparkles size={15} /></div>
+        <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">AI Journey Assessment</p>
+        <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#2563EB]">{Math.round(assessment.confidence * 100)}% confidence</span>
       </div>
       <div className="p-4">
         <div className="mb-3 flex flex-wrap gap-2">
-          <span className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${assessment.isIntercity ? 'bg-[#f5ede0] text-[#8a6520]' : 'bg-[#e7f4f0] text-[#0d7770]'}`}>
+          <span className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${assessment.isIntercity ? 'bg-[#f5ede0] text-[#8a6520]' : 'bg-[#ECFDF5] text-[#047857]'}`}>
             {assessment.isIntercity ? <Route size={13} /> : <Building2 size={13} />}
             {assessment.isIntercity ? 'Intercity journey' : 'City journey'}
           </span>
-          <span className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#45656a]"><Map size={13} /> ~{assessment.estimatedDistanceKm} km</span>
-          <span className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#45656a]"><Clock size={13} /> ~{assessment.estimatedDurationMin} min</span>
-          <span className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#45656a]"><TrendingUp size={13} /> {formatCurrency(assessment.fareRange.min)}–{formatCurrency(assessment.fareRange.max)}</span>
+          <span className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#334155]"><Map size={13} /> ~{assessment.estimatedDistanceKm} km</span>
+          <span className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#334155]"><Clock size={13} /> ~{assessment.estimatedDurationMin} min</span>
+          <span className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#334155]"><TrendingUp size={13} /> {formatCurrency(assessment.fareRange.min)}–{formatCurrency(assessment.fareRange.max)}</span>
         </div>
         <div className="mb-3 space-y-1.5">
           {assessment.aiReasoning.map((reason, i) => (
-            <div key={i} className="flex items-start gap-2 text-[11px] text-[#45656a]"><CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[#2c6f9a]" /><span>{reason}</span></div>
+            <div key={i} className="flex items-start gap-2 text-[11px] text-[#334155]"><CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[#2563EB]" /><span>{reason}</span></div>
           ))}
         </div>
         {assessment.safetyNotes.length > 0 && (
-          <div className="mb-3 rounded-lg bg-[#fffaf6] p-3">
+          <div className="mb-3 rounded-lg bg-[#FFF7ED] p-3">
             {assessment.safetyNotes.map((note, i) => (
-              <div key={i} className="flex items-start gap-2 text-[11px] text-[#be653e]"><AlertTriangle size={13} className="mt-0.5 shrink-0" /><span>{note}</span></div>
+              <div key={i} className="flex items-start gap-2 text-[11px] text-[#C2410C]"><AlertTriangle size={13} className="mt-0.5 shrink-0" /><span>{note}</span></div>
             ))}
           </div>
         )}
-        <button onClick={onApply} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2c6f9a] py-2.5 text-xs font-semibold text-white transition hover:bg-[#245a80]"><Wand2 size={14} /> Apply AI recommendation</button>
+        <button onClick={onApply} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] py-2.5 text-xs font-semibold text-white transition hover:bg-[#1D4ED8]"><Wand2 size={14} /> Apply AI recommendation</button>
       </div>
     </div>
   );
@@ -101,11 +101,11 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there';
 
   const quickOptions = [
-    { label: 'Ride', sub: 'Ride now', icon: <CarFront size={22} />, view: 'book', tint: 'bg-[#0d2f35] text-[#e9f55b]' },
-    { label: 'Schedule', sub: 'Book for later', icon: <Clock size={22} />, view: 'book', tint: 'bg-[#2c6f9a] text-white' },
-    { label: 'Airport / Intercity', sub: 'Airport & long distance', icon: <Plane size={22} />, view: 'book', tint: 'bg-[#0d7770] text-white' },
-    { label: 'Delivery', sub: 'Send a package', icon: <Package size={22} />, view: 'book', tint: 'bg-[#be653e] text-white' },
-    { label: 'Co-Ride', sub: 'Share a ride', icon: <Users size={22} />, view: 'coride', tint: 'bg-[#526213] text-[#e9f55b]' },
+    { label: 'Ride', sub: 'Ride now', icon: <CarFront size={22} />, view: 'book', tint: 'bg-[#0F172A] text-[#FACC15]' },
+    { label: 'Schedule', sub: 'Book for later', icon: <Clock size={22} />, view: 'book', tint: 'bg-[#2563EB] text-white' },
+    { label: 'Airport / Intercity', sub: 'Airport & long distance', icon: <Plane size={22} />, view: 'book', tint: 'bg-[#047857] text-white' },
+    { label: 'Delivery', sub: 'Send a package', icon: <Package size={22} />, view: 'book', tint: 'bg-[#C2410C] text-white' },
+    { label: 'Co-Ride', sub: 'Share a ride', icon: <Users size={22} />, view: 'coride', tint: 'bg-[#854D0E] text-[#FACC15]' },
   ];
 
   return (
@@ -115,31 +115,31 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
       {/* Dominant search card */}
       <button
         onClick={() => onNavigate('book')}
-        className="group mb-7 flex w-full items-center gap-4 rounded-2xl border border-[#dce7e6] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#9fbdbc] hover:shadow-md sm:p-6"
+        className="group mb-7 flex w-full items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1] hover:shadow-md sm:p-6"
       >
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#e9f55b] text-[#0d2f35]">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#FACC15] text-[#0F172A]">
           <Search size={26} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-display text-lg font-semibold text-[#0d2f35]">Where are you going?</p>
-          <p className="mt-0.5 text-xs text-[#8ba0a2]">Enter a destination to see available rides</p>
+          <p className="font-display text-lg font-semibold text-[#0F172A]">Where are you going?</p>
+          <p className="mt-0.5 text-xs text-[#64748B]">Enter a destination to see available rides</p>
         </div>
-        <ChevronRight size={22} className="shrink-0 text-[#9aabad] transition group-hover:translate-x-0.5 group-hover:text-[#0d7770]" />
+        <ChevronRight size={22} className="shrink-0 text-[#94A3B8] transition group-hover:translate-x-0.5 group-hover:text-[#047857]" />
       </button>
 
       {/* Quick options */}
-      <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[#9aabad]">Quick options</p>
+      <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Quick options</p>
       <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {quickOptions.map((qo) => (
           <button
             key={qo.label}
             onClick={() => onNavigate(qo.view)}
-            className="flex flex-col gap-3 rounded-2xl border border-[#e1e9e9] bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-[#9fbdbc] hover:shadow-md"
+            className="flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-[#CBD5E1] hover:shadow-md"
           >
             <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${qo.tint}`}>{qo.icon}</div>
             <div>
-              <p className="text-sm font-semibold text-[#0d2f35]">{qo.label}</p>
-              <p className="text-[11px] text-[#8ba0a2]">{qo.sub}</p>
+              <p className="text-sm font-semibold text-[#0F172A]">{qo.label}</p>
+              <p className="text-[11px] text-[#64748B]">{qo.sub}</p>
             </div>
           </button>
         ))}
@@ -147,52 +147,52 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
 
       {/* Recent places */}
       <div className="mb-7">
-        <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[#9aabad]">Recent places</p>
+        <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Recent places</p>
         {places.length > 0 ? (
-          <div className="overflow-hidden rounded-2xl border border-[#e1e9e9] bg-white">
+          <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
             {places.map((p, i) => (
               <button
                 key={p.id}
                 onClick={() => onNavigate('book')}
-                className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-[#f5f8f8] ${i > 0 ? 'border-t border-[#eef2f1]' : ''}`}
+                className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-[#F8FAFC] ${i > 0 ? 'border-t border-[#F1F5F9]' : ''}`}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#f0f4f4] text-[#0d7770]">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F1F5F9] text-[#047857]">
                   {p.type === 'home' ? <Home size={16} /> : p.type === 'work' ? <Briefcase size={16} /> : <MapPin size={16} />}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-[#0d2f35]">{p.label}</p>
-                  <p className="truncate text-[11px] text-[#9aabad]">{p.address}</p>
+                  <p className="truncate text-sm font-semibold text-[#0F172A]">{p.label}</p>
+                  <p className="truncate text-[11px] text-[#94A3B8]">{p.address}</p>
                 </div>
-                <ChevronRight size={18} className="shrink-0 text-[#c3d0cf]" />
+                <ChevronRight size={18} className="shrink-0 text-[#CBD5E1]" />
               </button>
             ))}
           </div>
         ) : (
           <button
             onClick={() => onNavigate('book')}
-            className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-[#d6e2e0] bg-[#f7faf9] px-4 py-5 text-left transition hover:border-[#9fbdbc]"
+            className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 py-5 text-left transition hover:border-[#CBD5E1]"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#9aabad]"><MapPin size={16} /></div>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#94A3B8]"><MapPin size={16} /></div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-[#45656a]">No recent places yet</p>
-              <p className="text-[11px] text-[#8ba0a2]">Places you save or book will show up here for quick access.</p>
+              <p className="text-sm font-semibold text-[#334155]">No recent places yet</p>
+              <p className="text-[11px] text-[#64748B]">Places you save or book will show up here for quick access.</p>
             </div>
           </button>
         )}
       </div>
 
       {/* Book with WhatsApp */}
-      <div className="flex items-center gap-4 rounded-2xl border border-[#cdead7] bg-[#f2fbf5] p-5">
+      <div className="flex items-center gap-4 rounded-2xl border border-[#cdead7] bg-[#ECFDF5] p-5">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#25d366] text-white">
           <MessageCircle size={24} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-[#0d2f35]">Book with WhatsApp</p>
+          <p className="text-sm font-semibold text-[#0F172A]">Book with WhatsApp</p>
           <p className="mt-0.5 text-xs text-[#5a8a70]">Book your MboaExpress ride directly through WhatsApp.</p>
         </div>
         <button
           onClick={() => onNavigate('channels')}
-          className="shrink-0 rounded-xl bg-[#0d2f35] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#174850]"
+          className="shrink-0 rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
         >
           Continue on WhatsApp
         </button>
@@ -594,11 +594,11 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const canOpenPayment = routeReady && rideStepDone;
 
   const bookingModes: { key: string; label: string; sub: string; icon: React.ReactNode; tint: string; active: boolean; onClick: () => void }[] = [
-    { key: 'ride', label: 'Ride', sub: 'Ride now', icon: <CarFront size={22} />, tint: 'bg-[#0d2f35] text-[#e9f55b]', active: isDaily && !scheduled, onClick: () => { selectCategory('daily'); setScheduled(false); } },
-    { key: 'schedule', label: 'Schedule', sub: 'Book for later', icon: <Clock size={22} />, tint: 'bg-[#2c6f9a] text-white', active: isDaily && scheduled, onClick: () => { selectCategory('daily'); setScheduled(true); } },
-    { key: 'airport', label: 'Airport / Intercity', sub: 'Airport & long distance', icon: <Plane size={22} />, tint: 'bg-[#0d7770] text-white', active: isAirport, onClick: () => { selectCategory('airport'); setScheduled(false); } },
-    { key: 'delivery', label: 'Delivery', sub: 'Send a package', icon: <Package size={22} />, tint: 'bg-[#be653e] text-white', active: isDelivery, onClick: () => { selectCategory('travel_delivery'); setScheduled(false); } },
-    { key: 'coride', label: 'Co-Ride', sub: 'Share a ride', icon: <Users size={22} />, tint: 'bg-[#526213] text-[#e9f55b]', active: false, onClick: () => onNavigate('coride') },
+    { key: 'ride', label: 'Ride', sub: 'Ride now', icon: <CarFront size={22} />, tint: 'bg-[#0F172A] text-[#FACC15]', active: isDaily && !scheduled, onClick: () => { selectCategory('daily'); setScheduled(false); } },
+    { key: 'schedule', label: 'Schedule', sub: 'Book for later', icon: <Clock size={22} />, tint: 'bg-[#2563EB] text-white', active: isDaily && scheduled, onClick: () => { selectCategory('daily'); setScheduled(true); } },
+    { key: 'airport', label: 'Airport / Intercity', sub: 'Airport & long distance', icon: <Plane size={22} />, tint: 'bg-[#047857] text-white', active: isAirport, onClick: () => { selectCategory('airport'); setScheduled(false); } },
+    { key: 'delivery', label: 'Delivery', sub: 'Send a package', icon: <Package size={22} />, tint: 'bg-[#C2410C] text-white', active: isDelivery, onClick: () => { selectCategory('travel_delivery'); setScheduled(false); } },
+    { key: 'coride', label: 'Co-Ride', sub: 'Share a ride', icon: <Users size={22} />, tint: 'bg-[#854D0E] text-[#FACC15]', active: false, onClick: () => onNavigate('coride') },
   ];
   const blockingReason =
     isDaily && quotesExpired ? 'Your fare has expired. Refresh to continue'
@@ -621,17 +621,17 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
 
   return (
     <>
-      <button onClick={() => onNavigate('home')} className="mb-4 inline-flex items-center gap-1.5 rounded-lg border border-[#e1e9e9] px-3 py-2 text-xs font-semibold text-[#45656a] transition hover:border-[#9fbdbc] hover:bg-[#fafcfc]"><ArrowLeft size={14} /> Back to home</button>
+      <button onClick={() => onNavigate('home')} className="mb-4 inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs font-semibold text-[#334155] transition hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"><ArrowLeft size={14} /> Back to home</button>
       <PageHeader title="Book a ride" subtitle="Tell us where you are going. We will find the right way to get you there." />
 
       <div className="mb-5 flex items-center gap-1 overflow-x-auto no-scrollbar pb-1">
         {flowSteps.map((s, i) => (
           <div key={s.label} className="flex shrink-0 items-center gap-1">
-            <span className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${s.done ? 'bg-[#0d7770] text-white' : s.current ? 'bg-[#0d2f35] text-white' : 'bg-[#eef3f2] text-[#8ba0a2]'}`}>
+            <span className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${s.done ? 'bg-[#047857] text-white' : s.current ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#64748B]'}`}>
               {s.done ? <Check size={12} strokeWidth={3} /> : <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/25 text-[9px]">{i + 1}</span>}
               {s.label}
             </span>
-            {i < flowSteps.length - 1 && <span className={`h-px w-4 shrink-0 ${s.done ? 'bg-[#0d7770]' : 'bg-[#dce7e6]'}`} />}
+            {i < flowSteps.length - 1 && <span className={`h-px w-4 shrink-0 ${s.done ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`} />}
           </div>
         ))}
       </div>
@@ -642,16 +642,16 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             <BookingMap pickup={pickup} destination={destination} stage={stage} distanceKm={routeInfo?.estimatedDistanceKm} durationMin={routeInfo?.estimatedDurationMin} detecting={detecting} onUseCurrentLocation={detectLocation} />
           </div>
           <div>
-            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[#9aabad]">Choose a service</p>
+            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Choose a service</p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {bookingModes.map((m) => (
-                <button key={m.key} onClick={m.onClick} className={`flex flex-col gap-3 rounded-2xl border bg-white p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md ${m.active ? 'border-[#0d2f35] shadow-[0_6px_20px_rgba(13,47,53,0.12)]' : 'border-[#e1e9e9] hover:border-[#9fbdbc]'}`}>
+                <button key={m.key} onClick={m.onClick} className={`flex flex-col gap-3 rounded-2xl border bg-white p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md ${m.active ? 'border-[#0F172A] shadow-[0_6px_20px_rgba(13,47,53,0.12)]' : 'border-[#E2E8F0] hover:border-[#CBD5E1]'}`}>
                   <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${m.tint}`}>{m.icon}</div>
                   <div>
-                    <p className="text-sm font-semibold text-[#0d2f35]">{m.label}</p>
-                    <p className="text-[11px] text-[#8ba0a2]">{m.sub}</p>
+                    <p className="text-sm font-semibold text-[#0F172A]">{m.label}</p>
+                    <p className="text-[11px] text-[#64748B]">{m.sub}</p>
                   </div>
-                  {m.active && <span className="flex items-center gap-1 text-[10px] font-semibold text-[#0d7770]"><Check size={11} strokeWidth={3} /> Selected</span>}
+                  {m.active && <span className="flex items-center gap-1 text-[10px] font-semibold text-[#047857]"><Check size={11} strokeWidth={3} /> Selected</span>}
                 </button>
               ))}
             </div>
@@ -665,46 +665,46 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
               <LocationAutocomplete label="PICKUP LOCATION" value={pickup} onChange={setPickup} icon="pickup" placeholder="Carrefour, market, station or landmark" showGeolocate onGeolocate={detectLocation} detecting={detecting} excludeValue={destination} />
               <LocationAutocomplete label="DESTINATION" value={destination} onChange={setDestination} icon="destination" placeholder="Where should we take you?" excludeValue={pickup} />
               {scheduled && (
-                <div className="space-y-3 rounded-xl border border-[#e8efee] bg-[#f7faf9] p-3.5">
-                  <div className="flex items-center gap-2 text-[11px] font-semibold text-[#0d7770]"><CalendarDays size={14} /> When should we pick you up?</div>
+                <div className="space-y-3 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-3.5">
+                  <div className="flex items-center gap-2 text-[11px] font-semibold text-[#047857]"><CalendarDays size={14} /> When should we pick you up?</div>
                   <div>
-                    <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[#9aabad]">Date</span>
-                    <input type="date" value={scheduleDate} min={todayStr} onChange={(e) => pickDate(e.target.value)} className="w-full rounded-lg border border-[#dce7e6] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#0d8179]" />
+                    <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Date</span>
+                    <input type="date" value={scheduleDate} min={todayStr} onChange={(e) => pickDate(e.target.value)} className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#047857]" />
                   </div>
                   <div>
-                    <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[#9aabad]">Time slot</span>
+                    <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Time slot</span>
                     <div className="relative">
-                      <Clock size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9aabad]" />
-                      <select value={scheduleSlot} onChange={(e) => pickSlot(e.target.value)} className="w-full appearance-none rounded-lg border border-[#dce7e6] bg-white py-2.5 pl-9 pr-9 text-sm font-semibold text-[#0d2f35] outline-none transition focus:border-[#0d8179]">
+                      <Clock size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+                      <select value={scheduleSlot} onChange={(e) => pickSlot(e.target.value)} className="w-full appearance-none rounded-lg border border-[#E2E8F0] bg-white py-2.5 pl-9 pr-9 text-sm font-semibold text-[#0F172A] outline-none transition focus:border-[#047857]">
                         <option value="">Select a pickup time</option>
                         {TIME_SLOTS.map((slot) => (
                           <option key={slot} value={slot}>{slot}</option>
                         ))}
                       </select>
-                      <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#9aabad]" />
+                      <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
                     </div>
                   </div>
-                  {scheduleDate && scheduleSlot && <p className="text-[10px] font-semibold text-[#5a8a84]">Pickup set for {new Date(`${scheduleDate}T${scheduleSlot}`).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>}
+                  {scheduleDate && scheduleSlot && <p className="text-[10px] font-semibold text-[#475569]">Pickup set for {new Date(`${scheduleDate}T${scheduleSlot}`).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>}
                 </div>
               )}
             </div>
             {!isAirport && (
               <div className="mt-3">
                 {!showLandmark && !landmark && !pickupNote ? (
-                  <button onClick={() => setShowLandmark(true)} className="flex items-center gap-1.5 text-xs font-semibold text-[#0d7770] hover:underline"><MapPin size={13} /> No exact address? Add a landmark</button>
+                  <button onClick={() => setShowLandmark(true)} className="flex items-center gap-1.5 text-xs font-semibold text-[#047857] hover:underline"><MapPin size={13} /> No exact address? Add a landmark</button>
                 ) : (
-                  <div className="space-y-2.5 rounded-xl border border-[#e8efee] bg-[#f7faf9] p-3.5">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold text-[#0d7770]"><MapPin size={14} /> Help your driver find you</div>
-                    <input value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Nearby landmark (e.g. behind Total Station)" className="w-full rounded-lg border border-[#dce7e6] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0d8179]" />
-                    <textarea value={pickupNote} onChange={(e) => setPickupNote(e.target.value)} rows={2} placeholder="Extra instructions (e.g. yellow gate, beside the pharmacy)" className="w-full rounded-lg border border-[#dce7e6] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0d8179]" />
-                    <p className="text-[10px] text-[#9aabad]">Your driver sees this along with your pickup pin.</p>
+                  <div className="space-y-2.5 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-3.5">
+                    <div className="flex items-center gap-2 text-[11px] font-semibold text-[#047857]"><MapPin size={14} /> Help your driver find you</div>
+                    <input value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Nearby landmark (e.g. behind Total Station)" className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
+                    <textarea value={pickupNote} onChange={(e) => setPickupNote(e.target.value)} rows={2} placeholder="Extra instructions (e.g. yellow gate, beside the pharmacy)" className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
+                    <p className="text-[10px] text-[#94A3B8]">Your driver sees this along with your pickup pin.</p>
                   </div>
                 )}
               </div>
             )}
             {places.length > 0 && (
               <div className="mt-4">
-                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#9aabad]">Saved spots</p>
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Saved spots</p>
                 <div className="flex flex-wrap gap-2">
                 {places.map((place) => {
                   const usePlace = () => {
@@ -715,18 +715,18 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                       setShowLandmark(true);
                     }
                   };
-                  return <button key={place.id} onClick={usePlace} title={place.landmark ? `Landmark: ${place.landmark}` : undefined} className="flex items-center gap-1.5 rounded-lg border border-[#e1e9e9] px-2.5 py-2 text-[11px] font-semibold text-[#45656a] transition hover:border-[#0d8179] hover:bg-[#f0faf7]"><Home size={13} className="text-[#0d7770]" /> {place.label}{place.landmark && <MapPin size={11} className="text-[#9aabad]" />}</button>;
+                  return <button key={place.id} onClick={usePlace} title={place.landmark ? `Landmark: ${place.landmark}` : undefined} className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-[11px] font-semibold text-[#334155] transition hover:border-[#047857] hover:bg-[#ECFDF5]"><Home size={13} className="text-[#047857]" /> {place.label}{place.landmark && <MapPin size={11} className="text-[#94A3B8]" />}</button>;
                 })}
                 </div>
               </div>
             )}
             {pickup && (
               <div className="mt-4">
-                {!showSavePlace ? <button onClick={() => setShowSavePlace(true)} className="text-xs font-semibold text-[#0d7770] hover:underline">+ Save this pickup location</button> : (
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#f5f8f8] p-3">
-                    <input value={savePlaceLabel} onChange={(e) => setSavePlaceLabel(e.target.value)} placeholder="Name this place" className="min-w-[130px] flex-1 rounded-lg border border-[#dce7e6] bg-white px-3 py-2 text-xs outline-none focus:border-[#0d8179]" />
-                    <select value={savePlaceType} onChange={(e) => setSavePlaceType(e.target.value as 'home' | 'work' | 'other')} className="rounded-lg border border-[#dce7e6] bg-white px-2 py-2 text-xs"><option value="home">Home</option><option value="work">Work</option><option value="other">Other</option></select>
-                    <button onClick={savePlace} className="rounded-lg bg-[#0d7770] px-3 py-2 text-xs font-semibold text-white">Save</button>
+                {!showSavePlace ? <button onClick={() => setShowSavePlace(true)} className="text-xs font-semibold text-[#047857] hover:underline">+ Save this pickup location</button> : (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#F8FAFC] p-3">
+                    <input value={savePlaceLabel} onChange={(e) => setSavePlaceLabel(e.target.value)} placeholder="Name this place" className="min-w-[130px] flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs outline-none focus:border-[#047857]" />
+                    <select value={savePlaceType} onChange={(e) => setSavePlaceType(e.target.value as 'home' | 'work' | 'other')} className="rounded-lg border border-[#E2E8F0] bg-white px-2 py-2 text-xs"><option value="home">Home</option><option value="work">Work</option><option value="other">Other</option></select>
+                    <button onClick={savePlace} className="rounded-lg bg-[#047857] px-3 py-2 text-xs font-semibold text-white">Save</button>
                   </div>
                 )}
               </div>
@@ -739,83 +739,83 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             <SectionHeader step={2} title="Choose your ride" icon={<CarFront size={16} />} />
             {isDaily && (
               <div className="space-y-3">
-                <div className="flex items-center justify-between rounded-xl bg-[#0d2f35] px-4 py-3 text-white">
+                <div className="flex items-center justify-between rounded-xl bg-[#0F172A] px-4 py-3 text-white">
                   <div className="flex min-w-0 items-center gap-2 text-[11px]">
-                    <span className="flex min-w-0 items-center gap-1 truncate"><span className="h-2 w-2 shrink-0 rounded-full bg-[#e9f55b]" /><span className="truncate">{pickup || 'Pickup'}</span></span>
-                    <ChevronRight size={13} className="shrink-0 text-[#7fa0a2]" />
-                    <span className="flex min-w-0 items-center gap-1 truncate"><MapPin size={12} className="shrink-0 text-[#ef754d]" /><span className="truncate">{destination || 'Destination'}</span></span>
+                    <span className="flex min-w-0 items-center gap-1 truncate"><span className="h-2 w-2 shrink-0 rounded-full bg-[#FACC15]" /><span className="truncate">{pickup || 'Pickup'}</span></span>
+                    <ChevronRight size={13} className="shrink-0 text-[#64748B]" />
+                    <span className="flex min-w-0 items-center gap-1 truncate"><MapPin size={12} className="shrink-0 text-[#F97316]" /><span className="truncate">{destination || 'Destination'}</span></span>
                   </div>
                   {routeInfo && <span className="ml-2 flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-[10px] font-semibold">~{routeInfo.estimatedDistanceKm} km · {routeInfo.estimatedDurationMin} min</span>}
                 </div>
-                <p className="text-[11px] font-semibold text-[#708b8e]">{eligibleRides.length} ride option{eligibleRides.length === 1 ? '' : 's'} available for this route</p>
+                <p className="text-[11px] font-semibold text-[#64748B]">{eligibleRides.length} ride option{eligibleRides.length === 1 ? '' : 's'} available for this route</p>
                 {journeyInsights && <JourneyInsightsPanel insights={journeyInsights} audience="customer" />}
                 {quotesError && (
-                  <div className="flex items-center justify-between rounded-xl border border-[#f0c8bd] bg-[#fdeeea] px-3.5 py-2.5 text-[11px] text-[#c9483a]"><span>{quotesError}</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0d2f35] px-2.5 py-1 text-[10px] font-semibold text-white">Retry</button></div>
+                  <div className="flex items-center justify-between rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[11px] text-[#DC2626]"><span>{quotesError}</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0F172A] px-2.5 py-1 text-[10px] font-semibold text-white">Retry</button></div>
                 )}
                 {!quotesError && quotesExpiresAt && (quotesExpired
-                  ? <div className="flex items-center justify-between rounded-xl border border-[#f0d8a8] bg-[#fdf6e8] px-3.5 py-2.5 text-[11px] text-[#8a6d1f]"><span>Your fares have expired.</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0d2f35] px-2.5 py-1 text-[10px] font-semibold text-white">Refresh fares</button></div>
-                  : <p className="text-[10px] text-[#9aabad]">Live fares from MboaExpress · valid for {Math.max(0, Math.ceil((quotesExpiresAt - nowTick) / 1000))}s</p>)}
+                  ? <div className="flex items-center justify-between rounded-xl border border-[#f0d8a8] bg-[#FFFBEB] px-3.5 py-2.5 text-[11px] text-[#8a6d1f]"><span>Your fares have expired.</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0F172A] px-2.5 py-1 text-[10px] font-semibold text-white">Refresh fares</button></div>
+                  : <p className="text-[10px] text-[#94A3B8]">Live fares from MboaExpress · valid for {Math.max(0, Math.ceil((quotesExpiresAt - nowTick) / 1000))}s</p>)}
                 <div className="max-h-[360px] space-y-2.5 overflow-y-auto pr-1 no-scrollbar">
                 {eligibleRides.map((option) => {
                   const active = selectedRideId === option.id;
                   const Icon = RIDE_ICONS[option.iconName];
                   const q = quotes[option.serviceType];
                   const priced = Boolean(q);
-                  return <button key={option.id} onClick={() => selectRide(option)} disabled={!priced} className={`relative flex w-full items-center gap-3.5 rounded-2xl border-2 p-4 text-left transition ${active ? 'border-[#0d8179] bg-[#f0faf7] shadow-[0_6px_20px_rgba(13,119,112,0.12)]' : 'border-[#e1e9e9] hover:border-[#9fbdbc] hover:bg-[#fafcfc]'} ${!priced ? 'cursor-not-allowed opacity-60' : ''}`}>
-                    <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${active ? 'bg-[#0d7770] text-white' : 'bg-[#f0f4f4] text-[#0d7770]'}`}><Icon size={21} /></div>
+                  return <button key={option.id} onClick={() => selectRide(option)} disabled={!priced} className={`relative flex w-full items-center gap-3.5 rounded-2xl border-2 p-4 text-left transition ${active ? 'border-[#047857] bg-[#ECFDF5] shadow-[0_6px_20px_rgba(13,119,112,0.12)]' : 'border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'} ${!priced ? 'cursor-not-allowed opacity-60' : ''}`}>
+                    <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${active ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#047857]'}`}><Icon size={21} /></div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2"><p className="text-sm font-semibold text-[#0d2f35]">{option.label}</p>{option.badge && <span className="rounded-full bg-[#fff0e5] px-2 py-0.5 text-[9px] font-bold text-[#be653e]">{option.badge}</span>}</div>
-                      <p className="mt-0.5 text-[11px] text-[#8ba0a2]">{option.description}</p>
+                      <div className="flex items-center gap-2"><p className="text-sm font-semibold text-[#0F172A]">{option.label}</p>{option.badge && <span className="rounded-full bg-[#FFF7ED] px-2 py-0.5 text-[9px] font-bold text-[#C2410C]">{option.badge}</span>}</div>
+                      <p className="mt-0.5 text-[11px] text-[#64748B]">{option.description}</p>
                       <div className="mt-1.5 flex items-center gap-2.5 text-[10px] font-semibold">
-                        <span className="flex items-center gap-1 text-[#5a9a72]"><span className="h-1.5 w-1.5 rounded-full bg-[#5fd08a]" /> {option.etaText}</span>
-                        <span className="flex items-center gap-1 text-[#708b8e]"><Users size={11} /> {option.capacity} {option.capacity === 1 ? 'seat' : 'seats'}</span>
+                        <span className="flex items-center gap-1 text-[#5a9a72]"><span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" /> {option.etaText}</span>
+                        <span className="flex items-center gap-1 text-[#64748B]"><Users size={11} /> {option.capacity} {option.capacity === 1 ? 'seat' : 'seats'}</span>
                       </div>
                     </div>
-                    <span className="shrink-0 text-right">{priced ? <><strong className="block text-lg font-bold leading-none text-[#0d2f35]">{formatCurrency(q.total)}</strong><small className="text-[10px] text-[#9aabad]">total fare</small></> : <span className="text-[11px] text-[#9aabad]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
-                    {active && <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#0d7770] text-white"><Check size={12} strokeWidth={3} /></span>}
+                    <span className="shrink-0 text-right">{priced ? <><strong className="block text-lg font-bold leading-none text-[#0F172A]">{formatCurrency(q.total)}</strong><small className="text-[10px] text-[#94A3B8]">total fare</small></> : <span className="text-[11px] text-[#94A3B8]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
+                    {active && <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#047857] text-white"><Check size={12} strokeWidth={3} /></span>}
                   </button>;
                 })}
                 </div>
                 {selectedRideId === 'private_driver' && (
-                  <div className="rounded-xl border border-[#e1e9e9] bg-[#f7faf9] p-3.5">
-                    <p className="mb-2 text-xs font-semibold text-[#0d2f35]">Professional driver for your trip</p>
+                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+                    <p className="mb-2 text-xs font-semibold text-[#0F172A]">Professional driver for your trip</p>
                     <div className="grid grid-cols-2 gap-2">
-                      <button onClick={() => setDriverOption('driver_and_vehicle')} className={`rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition ${driverOption === 'driver_and_vehicle' ? 'border-[#0d8179] bg-[#f0faf7] text-[#0d7770]' : 'border-[#e1e9e9] text-[#759092] hover:border-[#9fbdbc]'}`}><CarFront size={15} className="mb-1 block" />MboaExpress vehicle</button>
-                      <button onClick={() => setDriverOption('driver_only')} className={`rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition ${driverOption === 'driver_only' ? 'border-[#0d8179] bg-[#f0faf7] text-[#0d7770]' : 'border-[#e1e9e9] text-[#759092] hover:border-[#9fbdbc]'}`}><UserRound size={15} className="mb-1 block" />My vehicle</button>
+                      <button onClick={() => setDriverOption('driver_and_vehicle')} className={`rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition ${driverOption === 'driver_and_vehicle' ? 'border-[#047857] bg-[#ECFDF5] text-[#047857]' : 'border-[#E2E8F0] text-[#64748B] hover:border-[#CBD5E1]'}`}><CarFront size={15} className="mb-1 block" />MboaExpress vehicle</button>
+                      <button onClick={() => setDriverOption('driver_only')} className={`rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition ${driverOption === 'driver_only' ? 'border-[#047857] bg-[#ECFDF5] text-[#047857]' : 'border-[#E2E8F0] text-[#64748B] hover:border-[#CBD5E1]'}`}><UserRound size={15} className="mb-1 block" />My vehicle</button>
                     </div>
-                    <p className="mt-2 text-[10px] text-[#9aabad]">{driverOption === 'driver_only' ? 'A professional MboaExpress driver will drive your own vehicle.' : 'MboaExpress provides both the professional driver and the vehicle.'}</p>
+                    <p className="mt-2 text-[10px] text-[#94A3B8]">{driverOption === 'driver_only' ? 'A professional MboaExpress driver will drive your own vehicle.' : 'MboaExpress provides both the professional driver and the vehicle.'}</p>
                   </div>
                 )}
                 {selectedRideId === 'coride' && (
-                  <div className="flex items-start gap-2 rounded-xl border border-[#e6efc9] bg-[#f8fbe9] p-3.5 text-[11px] text-[#526213]"><Users size={14} className="mt-0.5 shrink-0" /><span>You will be matched with compatible passengers heading the same way. The fare is shared, saving you up to 30%.</span></div>
+                  <div className="flex items-start gap-2 rounded-xl border border-[#FEF9C3] bg-[#FEF9C3] p-3.5 text-[11px] text-[#854D0E]"><Users size={14} className="mt-0.5 shrink-0" /><span>You will be matched with compatible passengers heading the same way. The fare is shared, saving you up to 30%.</span></div>
                 )}
-                {isMoto && <div className="rounded-xl border border-[#e1e9e9] bg-[#fffaf6] px-4 py-3"><div className="flex items-center justify-between"><div className="flex items-center gap-2.5"><Shield size={16} className="text-[#2c6f9a]" /><div><p className="text-xs font-semibold">Moto Pro</p><p className="text-[10px] text-[#8ba0a2]">Verified driver · helmets required for driver and passenger</p></div></div><button onClick={() => { const next = !motoPro; setMotoPro(next); if (!next) setHelmetConfirmed(false); }} className={`relative h-6 w-11 rounded-full ${motoPro ? 'bg-[#2c6f9a]' : 'bg-[#dce7e6]'}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${motoPro ? 'left-[22px]' : 'left-0.5'}`} /></button></div>{motoPro && <button onClick={() => setHelmetConfirmed(!helmetConfirmed)} className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-[#dce7e6] bg-white px-3 py-2.5 text-left"><span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 ${helmetConfirmed ? 'border-[#2c6f9a] bg-[#2c6f9a]' : 'border-[#9aabad]'}`}>{helmetConfirmed && <Check size={11} className="text-white" strokeWidth={3} />}</span><span className="text-[11px] font-medium text-[#45656a]">I understand the driver will provide a helmet and I will wear one for the whole trip.</span></button>}</div>}
-                <div className="flex items-center gap-3 pt-2"><span className="text-[11px] font-semibold text-[#708b8e]">PASSENGERS</span><button onClick={() => setPassengers(Math.max(1, passengers - 1))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#dce7e6] disabled:opacity-40" disabled={passengers <= 1}>−</button><span className="min-w-[20px] text-center text-sm font-semibold">{passengers}</span><button onClick={() => setPassengers(Math.min(maxPassengers, passengers + 1))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#dce7e6] disabled:opacity-40" disabled={passengers >= maxPassengers}>+</button><span className="text-[10px] text-[#9aabad]">{isMoto ? 'Moto carries 1 passenger only' : selectedRideId === 'coride' ? 'Co-Ride seats up to 2' : 'Up to 4 · fare adjusts to distance'}</span></div>
+                {isMoto && <div className="rounded-xl border border-[#E2E8F0] bg-[#FFF7ED] px-4 py-3"><div className="flex items-center justify-between"><div className="flex items-center gap-2.5"><Shield size={16} className="text-[#2563EB]" /><div><p className="text-xs font-semibold">Moto Pro</p><p className="text-[10px] text-[#64748B]">Verified driver · helmets required for driver and passenger</p></div></div><button onClick={() => { const next = !motoPro; setMotoPro(next); if (!next) setHelmetConfirmed(false); }} className={`relative h-6 w-11 rounded-full ${motoPro ? 'bg-[#2563EB]' : 'bg-[#E2E8F0]'}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${motoPro ? 'left-[22px]' : 'left-0.5'}`} /></button></div>{motoPro && <button onClick={() => setHelmetConfirmed(!helmetConfirmed)} className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-left"><span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 ${helmetConfirmed ? 'border-[#2563EB] bg-[#2563EB]' : 'border-[#94A3B8]'}`}>{helmetConfirmed && <Check size={11} className="text-white" strokeWidth={3} />}</span><span className="text-[11px] font-medium text-[#334155]">I understand the driver will provide a helmet and I will wear one for the whole trip.</span></button>}</div>}
+                <div className="flex items-center gap-3 pt-2"><span className="text-[11px] font-semibold text-[#64748B]">PASSENGERS</span><button onClick={() => setPassengers(Math.max(1, passengers - 1))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] disabled:opacity-40" disabled={passengers <= 1}>−</button><span className="min-w-[20px] text-center text-sm font-semibold">{passengers}</span><button onClick={() => setPassengers(Math.min(maxPassengers, passengers + 1))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] disabled:opacity-40" disabled={passengers >= maxPassengers}>+</button><span className="text-[10px] text-[#94A3B8]">{isMoto ? 'Moto carries 1 passenger only' : selectedRideId === 'coride' ? 'Co-Ride seats up to 2' : 'Up to 4 · fare adjusts to distance'}</span></div>
               </div>
             )}
-            {isPrivateDriver && <div className="space-y-4">{aiAssessment && <AiJourneyPanel assessment={aiAssessment} onApply={applyAiRecommendation} formatCurrency={formatCurrency} />}<div className="flex gap-2"><button onClick={() => setDriverOption('driver_and_vehicle')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${driverOption === 'driver_and_vehicle' ? 'bg-[#f0e7f5] text-[#7a3d9a]' : 'bg-[#f5f8f8] text-[#759092]'}`}><CarFront size={14} className="mr-1 inline" />Driver + vehicle</button><button onClick={() => setDriverOption('driver_only')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${driverOption === 'driver_only' ? 'bg-[#f0e7f5] text-[#7a3d9a]' : 'bg-[#f5f8f8] text-[#759092]'}`}><UserRound size={14} className="mr-1 inline" />Driver only</button></div><div className="flex flex-wrap gap-2">{(isPrivateDriverCity ? CITY_TRIP_TYPES : INTERCITY_TRIP_TYPES).map((tt) => <button key={tt.id} onClick={() => { setTripType(tt.id); if (tt.id === 'hourly') setHours(1); if (tt.id === 'full_day') setHours(12); if (tt.id === 'multi_day') setHours(24); }} className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${tripType === tt.id ? 'border-[#7a3d9a] bg-[#f0e7f5] text-[#7a3d9a]' : 'border-[#e1e9e9] text-[#759092]'}`}>{tt.icon}{tt.label}</button>)}</div></div>}
-            {isAirport && <div className="space-y-3">{!airportDirection ? <div className="grid grid-cols-2 gap-3"><button onClick={() => setAirportDirection('pickup')} className="rounded-xl border-2 border-[#e1e9e9] p-4 text-center hover:border-[#2c6f9a]"><PlaneLanding size={25} className="mx-auto mb-2 text-[#2c6f9a]" /><p className="text-xs font-semibold">Pickup from airport</p></button><button onClick={() => setAirportDirection('dropoff')} className="rounded-xl border-2 border-[#e1e9e9] p-4 text-center hover:border-[#2c6f9a]"><PlaneTakeoff size={25} className="mx-auto mb-2 text-[#2c6f9a]" /><p className="text-xs font-semibold">Dropoff at airport</p></button></div> : !selectedAirport ? <><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9aabad]" /><input value={airportSearch} onChange={(e) => setAirportSearch(e.target.value)} placeholder="Search airport" className="w-full rounded-xl border border-[#dce7e6] py-3 pl-9 text-sm outline-none focus:border-[#0d8179]" /></div>{airportsLoading ? <Spinner /> : <div className="max-h-48 space-y-2 overflow-y-auto">{sortedAirports.map((airport) => <button key={airport.id} onClick={() => setSelectedAirport(airport)} className="flex w-full items-center gap-3 rounded-xl border border-[#e1e9e9] p-3 text-left hover:border-[#0d8179]"><Plane size={17} className="text-[#2c6f9a]" /><div><p className="text-xs font-semibold">{airport.name}</p><p className="text-[10px] text-[#9aabad]">{airport.city} · {airport.iata_code}</p></div></button>)}</div>}</> : <div className="rounded-xl bg-[#e7f0f5] p-3 text-xs font-semibold text-[#2c6f9a]"><Plane size={15} className="mr-2 inline" />{selectedAirport.name} · {selectedAirport.iata_code}</div>}</div>}
-            {isDelivery && <div className="space-y-3"><textarea value={packageDesc} onChange={(e) => setPackageDesc(e.target.value)} placeholder="What are you sending? Size, weight, contents..." rows={2} className="w-full rounded-xl border border-[#dce7e6] p-3 text-sm outline-none focus:border-[#0d8179]" /><div className="grid grid-cols-2 gap-2"><button onClick={() => setDeliveryVehicle('moto')} className={`rounded-xl border p-3 text-left ${deliveryVehicle === 'moto' ? 'border-[#0d8179] bg-[#e7f4f0]' : 'border-[#e1e9e9]'}`}><Bike size={18} className="text-[#0d7770]" /><p className="mt-1 text-xs font-semibold">Moto delivery</p><p className="text-[10px] text-[#9aabad]">Small packages</p></button><button onClick={() => setDeliveryVehicle('car')} className={`rounded-xl border p-3 text-left ${deliveryVehicle === 'car' ? 'border-[#0d8179] bg-[#e7f4f0]' : 'border-[#e1e9e9]'}`}><CarFront size={18} className="text-[#0d7770]" /><p className="mt-1 text-xs font-semibold">Car delivery</p><p className="text-[10px] text-[#9aabad]">Larger items</p></button></div></div>}
+            {isPrivateDriver && <div className="space-y-4">{aiAssessment && <AiJourneyPanel assessment={aiAssessment} onApply={applyAiRecommendation} formatCurrency={formatCurrency} />}<div className="flex gap-2"><button onClick={() => setDriverOption('driver_and_vehicle')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${driverOption === 'driver_and_vehicle' ? 'bg-[#F5F3FF] text-[#7C3AED]' : 'bg-[#F8FAFC] text-[#64748B]'}`}><CarFront size={14} className="mr-1 inline" />Driver + vehicle</button><button onClick={() => setDriverOption('driver_only')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${driverOption === 'driver_only' ? 'bg-[#F5F3FF] text-[#7C3AED]' : 'bg-[#F8FAFC] text-[#64748B]'}`}><UserRound size={14} className="mr-1 inline" />Driver only</button></div><div className="flex flex-wrap gap-2">{(isPrivateDriverCity ? CITY_TRIP_TYPES : INTERCITY_TRIP_TYPES).map((tt) => <button key={tt.id} onClick={() => { setTripType(tt.id); if (tt.id === 'hourly') setHours(1); if (tt.id === 'full_day') setHours(12); if (tt.id === 'multi_day') setHours(24); }} className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${tripType === tt.id ? 'border-[#7C3AED] bg-[#F5F3FF] text-[#7C3AED]' : 'border-[#E2E8F0] text-[#64748B]'}`}>{tt.icon}{tt.label}</button>)}</div></div>}
+            {isAirport && <div className="space-y-3">{!airportDirection ? <div className="grid grid-cols-2 gap-3"><button onClick={() => setAirportDirection('pickup')} className="rounded-xl border-2 border-[#E2E8F0] p-4 text-center hover:border-[#2563EB]"><PlaneLanding size={25} className="mx-auto mb-2 text-[#2563EB]" /><p className="text-xs font-semibold">Pickup from airport</p></button><button onClick={() => setAirportDirection('dropoff')} className="rounded-xl border-2 border-[#E2E8F0] p-4 text-center hover:border-[#2563EB]"><PlaneTakeoff size={25} className="mx-auto mb-2 text-[#2563EB]" /><p className="text-xs font-semibold">Dropoff at airport</p></button></div> : !selectedAirport ? <><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" /><input value={airportSearch} onChange={(e) => setAirportSearch(e.target.value)} placeholder="Search airport" className="w-full rounded-xl border border-[#E2E8F0] py-3 pl-9 text-sm outline-none focus:border-[#047857]" /></div>{airportsLoading ? <Spinner /> : <div className="max-h-48 space-y-2 overflow-y-auto">{sortedAirports.map((airport) => <button key={airport.id} onClick={() => setSelectedAirport(airport)} className="flex w-full items-center gap-3 rounded-xl border border-[#E2E8F0] p-3 text-left hover:border-[#047857]"><Plane size={17} className="text-[#2563EB]" /><div><p className="text-xs font-semibold">{airport.name}</p><p className="text-[10px] text-[#94A3B8]">{airport.city} · {airport.iata_code}</p></div></button>)}</div>}</> : <div className="rounded-xl bg-[#EFF6FF] p-3 text-xs font-semibold text-[#2563EB]"><Plane size={15} className="mr-2 inline" />{selectedAirport.name} · {selectedAirport.iata_code}</div>}</div>}
+            {isDelivery && <div className="space-y-3"><textarea value={packageDesc} onChange={(e) => setPackageDesc(e.target.value)} placeholder="What are you sending? Size, weight, contents..." rows={2} className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" /><div className="grid grid-cols-2 gap-2"><button onClick={() => setDeliveryVehicle('moto')} className={`rounded-xl border p-3 text-left ${deliveryVehicle === 'moto' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><Bike size={18} className="text-[#047857]" /><p className="mt-1 text-xs font-semibold">Moto delivery</p><p className="text-[10px] text-[#94A3B8]">Small packages</p></button><button onClick={() => setDeliveryVehicle('car')} className={`rounded-xl border p-3 text-left ${deliveryVehicle === 'car' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><CarFront size={18} className="text-[#047857]" /><p className="mt-1 text-xs font-semibold">Car delivery</p><p className="text-[10px] text-[#94A3B8]">Larger items</p></button></div></div>}
           </Card>
           )}
 
           {/* Airport route details */}
-          {isAirport && selectedAirport && <Card className="p-5 sm:p-6"><SectionHeader step={3} title="Trip details" icon={<Plane size={16} />} />{airportDirection === 'pickup' ? <LocationAutocomplete label="DESTINATION" value={destination} onChange={setDestination} icon="destination" placeholder="Where are you going?" /> : <LocationAutocomplete label="PICKUP LOCATION" value={pickup} onChange={setPickup} icon="pickup" placeholder="Where should we pick you up?" />}<div className="mt-3 grid gap-3 sm:grid-cols-2"><input value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} placeholder="Flight number (optional)" className="rounded-xl border border-[#dce7e6] p-3 text-sm outline-none focus:border-[#0d8179]" /><input type="datetime-local" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className="rounded-xl border border-[#dce7e6] p-3 text-sm outline-none focus:border-[#0d8179]" /></div>
+          {isAirport && selectedAirport && <Card className="p-5 sm:p-6"><SectionHeader step={3} title="Trip details" icon={<Plane size={16} />} />{airportDirection === 'pickup' ? <LocationAutocomplete label="DESTINATION" value={destination} onChange={setDestination} icon="destination" placeholder="Where are you going?" /> : <LocationAutocomplete label="PICKUP LOCATION" value={pickup} onChange={setPickup} icon="pickup" placeholder="Where should we pick you up?" />}<div className="mt-3 grid gap-3 sm:grid-cols-2"><input value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} placeholder="Flight number (optional)" className="rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" /><input type="datetime-local" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className="rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" /></div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="flex items-center justify-between rounded-xl border border-[#dce7e6] p-3">
-                <span className="flex items-center gap-2 text-xs font-semibold text-[#45656a]"><Briefcase size={15} /> Luggage</span>
+              <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] p-3">
+                <span className="flex items-center gap-2 text-xs font-semibold text-[#334155]"><Briefcase size={15} /> Luggage</span>
                 <span className="flex items-center gap-2">
-                  <button type="button" onClick={() => setLuggage(Math.max(0, luggage - 1))} disabled={luggage <= 0} className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#dce7e6] disabled:opacity-40">−</button>
+                  <button type="button" onClick={() => setLuggage(Math.max(0, luggage - 1))} disabled={luggage <= 0} className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E2E8F0] disabled:opacity-40">−</button>
                   <span className="min-w-[18px] text-center text-sm font-semibold">{luggage}</span>
-                  <button type="button" onClick={() => { const n = Math.min(10, luggage + 1); setLuggage(n); setVehicle('Car'); }} disabled={luggage >= 10} className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#dce7e6] disabled:opacity-40">+</button>
+                  <button type="button" onClick={() => { const n = Math.min(10, luggage + 1); setLuggage(n); setVehicle('Car'); }} disabled={luggage >= 10} className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E2E8F0] disabled:opacity-40">+</button>
                 </span>
               </div>
               <div className="flex gap-2">
-                <button type="button" onClick={() => setVehicle('Car')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 p-3 text-xs font-semibold transition ${vehicle === 'Car' ? 'border-[#0d8179] bg-[#f0faf7] text-[#0d2f35]' : 'border-[#e1e9e9] text-[#45656a]'}`}><CarFront size={16} /> Car</button>
-                {airportMotoAllowed && <button type="button" onClick={() => setVehicle('Moto')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 p-3 text-xs font-semibold transition ${vehicle === 'Moto' ? 'border-[#0d8179] bg-[#f0faf7] text-[#0d2f35]' : 'border-[#e1e9e9] text-[#45656a]'}`}><Bike size={16} /> Moto</button>}
+                <button type="button" onClick={() => setVehicle('Car')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 p-3 text-xs font-semibold transition ${vehicle === 'Car' ? 'border-[#047857] bg-[#ECFDF5] text-[#0F172A]' : 'border-[#E2E8F0] text-[#334155]'}`}><CarFront size={16} /> Car</button>
+                {airportMotoAllowed && <button type="button" onClick={() => setVehicle('Moto')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 p-3 text-xs font-semibold transition ${vehicle === 'Moto' ? 'border-[#047857] bg-[#ECFDF5] text-[#0F172A]' : 'border-[#E2E8F0] text-[#334155]'}`}><Bike size={16} /> Moto</button>}
               </div>
             </div>
-            {!airportMotoAllowed && <p className="mt-2 text-[11px] text-[#708b8e]">Moto is not offered with luggage or more than one passenger.</p>}
+            {!airportMotoAllowed && <p className="mt-2 text-[11px] text-[#64748B]">Moto is not offered with luggage or more than one passenger.</p>}
           </Card>}
 
           {/* Review & confirm */}
@@ -829,93 +829,93 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
               <SummaryRow label="Ride" value={vehicleLabel} />
               {scheduled && scheduledTime && <SummaryRow label="Pickup time" value={new Date(scheduledTime).toLocaleString()} />}
               {!isDelivery && <SummaryRow label="Passengers" value={String(passengers)} />}
-              <div className="mt-1 space-y-2 rounded-xl bg-[#f7f9f8] p-3.5">
+              <div className="mt-1 space-y-2 rounded-xl bg-[#F8FAFC] p-3.5">
                 {isDaily
-                  ? <div className="flex items-center justify-between text-[11px] text-[#708b8e]"><span>Distance & time</span><span className="font-semibold text-[#45656a]">~{routeInfo?.estimatedDistanceKm ?? '—'} km · {routeInfo?.estimatedDurationMin ?? '—'} min</span></div>
-                  : <><div className="flex items-center justify-between text-[11px] text-[#708b8e]"><span>Base fare</span><span className="font-semibold text-[#45656a]">{formatCurrency(baseFare)}</span></div><div className="flex items-center justify-between text-[11px] text-[#708b8e]"><span>Distance & time</span><span className="font-semibold text-[#45656a]">Included</span></div></>}
-                {discount > 0 && <div className="flex items-center justify-between text-[11px] text-[#526213]"><span>Duration discount</span><span className="font-semibold">−{discount}%</span></div>}
-                <div className="flex items-center justify-between border-t border-[#e6ecec] pt-2"><span className="text-xs font-semibold text-[#0d2f35]">Total {isDaily ? 'fixed fare' : 'estimate'}</span><span className="font-display text-lg font-semibold text-[#0d2f35]">{formatCurrency(fare)}</span></div>
+                  ? <div className="flex items-center justify-between text-[11px] text-[#64748B]"><span>Distance & time</span><span className="font-semibold text-[#334155]">~{routeInfo?.estimatedDistanceKm ?? '—'} km · {routeInfo?.estimatedDurationMin ?? '—'} min</span></div>
+                  : <><div className="flex items-center justify-between text-[11px] text-[#64748B]"><span>Base fare</span><span className="font-semibold text-[#334155]">{formatCurrency(baseFare)}</span></div><div className="flex items-center justify-between text-[11px] text-[#64748B]"><span>Distance & time</span><span className="font-semibold text-[#334155]">Included</span></div></>}
+                {discount > 0 && <div className="flex items-center justify-between text-[11px] text-[#854D0E]"><span>Duration discount</span><span className="font-semibold">−{discount}%</span></div>}
+                <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2"><span className="text-xs font-semibold text-[#0F172A]">Total {isDaily ? 'fixed fare' : 'estimate'}</span><span className="font-display text-lg font-semibold text-[#0F172A]">{formatCurrency(fare)}</span></div>
               </div>
             </div>
-            <button onClick={() => setShowPayment(true)} disabled={!canOpenPayment} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0d2f35] py-3.5 text-sm font-semibold text-white transition hover:bg-[#174850] disabled:opacity-60">
+            <button onClick={() => setShowPayment(true)} disabled={!canOpenPayment} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-60">
               <Smartphone size={16} /> Choose payment · {formatCurrency(fare)}
             </button>
-            <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#8ba0a2]"><ShieldCheck size={13} className="text-[#0d8179]" /> Protected with MboaExpress Safety · Driver PIN verified before your trip starts</div>
+            <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#64748B]"><ShieldCheck size={13} className="text-[#047857]" /> Protected with MboaExpress Safety · Driver PIN verified before your trip starts</div>
           </Card>
           )}
 
           {!routeReady && (
-            <div className="rounded-2xl border border-dashed border-[#d6e2e0] bg-[#f7faf9] p-5 text-center">
-              <p className="text-sm font-semibold text-[#45656a]">Enter your pickup and destination</p>
-              <p className="mt-1 text-xs text-[#8ba0a2]">The next steps unlock once we know where you are heading.</p>
+            <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-5 text-center">
+              <p className="text-sm font-semibold text-[#334155]">Enter your pickup and destination</p>
+              <p className="mt-1 text-xs text-[#64748B]">The next steps unlock once we know where you are heading.</p>
             </div>
           )}
           {routeReady && !revealPayment && (
-            <div className="rounded-2xl border border-dashed border-[#d6e2e0] bg-[#f7faf9] p-5 text-center">
-              <p className="text-sm font-semibold text-[#45656a]">Choose your ride to continue</p>
-              <p className="mt-1 text-xs text-[#8ba0a2]">Pick an option above and payment will appear next.</p>
+            <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-5 text-center">
+              <p className="text-sm font-semibold text-[#334155]">Choose your ride to continue</p>
+              <p className="mt-1 text-xs text-[#64748B]">Pick an option above and payment will appear next.</p>
             </div>
           )}
         </div>
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#dfe9e7] bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(13,47,53,0.10)] backdrop-blur-md safe-bottom xl:hidden"><div className="mx-auto flex max-w-lg items-center justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#9aabad]">{vehicleLabel}</p><p className="font-display text-xl font-semibold text-[#0d2f35]">{formatCurrency(fare)}</p></div><button onClick={() => setShowPayment(true)} disabled={!!status || !canOpenPayment} className="flex-1 rounded-xl bg-[#0d2f35] py-3 text-sm font-semibold text-white disabled:opacity-60">{status || 'Choose payment'}</button></div></div><div className="h-20 xl:hidden" />
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(13,47,53,0.10)] backdrop-blur-md safe-bottom xl:hidden"><div className="mx-auto flex max-w-lg items-center justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">{vehicleLabel}</p><p className="font-display text-xl font-semibold text-[#0F172A]">{formatCurrency(fare)}</p></div><button onClick={() => setShowPayment(true)} disabled={!!status || !canOpenPayment} className="flex-1 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white disabled:opacity-60">{status || 'Choose payment'}</button></div></div><div className="h-20 xl:hidden" />
       {showPayment && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0d2f35]/50 backdrop-blur-sm sm:items-center sm:p-4" onClick={closePayment}>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-4" onClick={closePayment}>
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-            <div className="flex items-center justify-between border-b border-[#eef2f1] px-5 py-4">
-              <div className="flex items-center gap-2.5"><span className="text-[#0d7770]"><Smartphone size={18} /></span><h3 className="text-base font-semibold text-[#0d2f35]">How would you like to pay?</h3></div>
-              <button onClick={closePayment} className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9aabad] transition hover:bg-[#f0f4f4]"><X size={18} /></button>
+            <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-4">
+              <div className="flex items-center gap-2.5"><span className="text-[#047857]"><Smartphone size={18} /></span><h3 className="text-base font-semibold text-[#0F172A]">How would you like to pay?</h3></div>
+              <button onClick={closePayment} className="flex h-8 w-8 items-center justify-center rounded-lg text-[#94A3B8] transition hover:bg-[#F1F5F9]"><X size={18} /></button>
             </div>
             <div className="max-h-[62vh] overflow-y-auto px-5 py-4">
-              <div className="mb-4 flex items-center justify-between rounded-xl border border-[#dbeeea] bg-[#f0faf7] px-4 py-3">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5a8a84]">Total to pay</span>
-                <span className="text-lg font-bold text-[#0d2f35]">{formatCurrency(fare)}</span>
+              <div className="mb-4 flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#ECFDF5] px-4 py-3">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#475569]">Total to pay</span>
+                <span className="text-lg font-bold text-[#0F172A]">{formatCurrency(fare)}</span>
               </div>
               <div className="space-y-2">
                 {paymentOptions.map((method) => {
                   const selected = payment === method;
                   return (
-                    <button key={method} onClick={() => setPayment(method)} className={`flex w-full items-center gap-3 rounded-xl border-2 p-3.5 text-left transition ${selected ? 'border-[#0d8179] bg-[#f0faf7] shadow-[0_4px_14px_rgba(13,119,112,0.1)]' : 'border-[#e1e9e9] hover:border-[#9fbdbc] hover:bg-[#fafcfc]'}`}>
-                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-white' : 'bg-[#f5f8f8]'}`}><span className={`h-3 w-3 rounded-full ${paymentDotColor(method)}`} /></span>
+                    <button key={method} onClick={() => setPayment(method)} className={`flex w-full items-center gap-3 rounded-xl border-2 p-3.5 text-left transition ${selected ? 'border-[#047857] bg-[#ECFDF5] shadow-[0_4px_14px_rgba(13,119,112,0.1)]' : 'border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'}`}>
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-white' : 'bg-[#F8FAFC]'}`}><span className={`h-3 w-3 rounded-full ${paymentDotColor(method)}`} /></span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-[#0d2f35]">{method}</p>
-                        <p className="text-[10px] text-[#9aabad]">{paymentHint(method)}</p>
+                        <p className="text-sm font-semibold text-[#0F172A]">{method}</p>
+                        <p className="text-[10px] text-[#94A3B8]">{paymentHint(method)}</p>
                       </div>
-                      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-[#0d7770] bg-[#0d7770]' : 'border-[#cdd9d8]'}`}>{selected && <Check size={12} className="text-white" strokeWidth={3} />}</span>
+                      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-[#047857] bg-[#047857]' : 'border-[#CBD5E1]'}`}>{selected && <Check size={12} className="text-white" strokeWidth={3} />}</span>
                     </button>
                   );
                 })}
               </div>
               {isCash && (
-                <div className="mt-3 rounded-xl border border-[#e8efee] bg-[#f7faf9] p-3.5">
-                  <p className="text-[11px] font-semibold text-[#0d7770]">Need change?</p>
-                  <p className="mt-0.5 text-[10px] text-[#8ba0a2]">Tell your driver which note you'll pay with so they bring the right change.</p>
+                <div className="mt-3 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-3.5">
+                  <p className="text-[11px] font-semibold text-[#047857]">Need change?</p>
+                  <p className="mt-0.5 text-[10px] text-[#64748B]">Tell your driver which note you'll pay with so they bring the right change.</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {[1000, 2000, 5000, 10000].map((n) => (
-                      <button key={n} onClick={() => setCashChangeFor(cashChangeFor === String(n) ? '' : String(n))} className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${cashChangeFor === String(n) ? 'border-[#0d8179] bg-[#f0faf7] text-[#0d2f35]' : 'border-[#dce7e6] text-[#45656a] hover:border-[#9fbdbc]'}`}>{formatCurrency(n)}</button>
+                      <button key={n} onClick={() => setCashChangeFor(cashChangeFor === String(n) ? '' : String(n))} className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${cashChangeFor === String(n) ? 'border-[#047857] bg-[#ECFDF5] text-[#0F172A]' : 'border-[#E2E8F0] text-[#334155] hover:border-[#CBD5E1]'}`}>{formatCurrency(n)}</button>
                     ))}
                   </div>
                 </div>
               )}
               {isWallet && (
-                <div className={`mt-3 flex items-center justify-between rounded-xl border p-3.5 ${walletShort ? 'border-[#f0c8bd] bg-[#fdeeea]' : 'border-[#e8efee] bg-[#f0faf7]'}`}>
+                <div className={`mt-3 flex items-center justify-between rounded-xl border p-3.5 ${walletShort ? 'border-[#FECACA] bg-[#FEF2F2]' : 'border-[#F1F5F9] bg-[#ECFDF5]'}`}>
                   <div>
-                    <p className="text-[11px] font-semibold text-[#0d2f35]">MboaExpress Wallet balance</p>
-                    <p className="text-sm font-semibold text-[#0d7770]">{formatCurrency(walletBalance)}</p>
+                    <p className="text-[11px] font-semibold text-[#0F172A]">MboaExpress Wallet balance</p>
+                    <p className="text-sm font-semibold text-[#047857]">{formatCurrency(walletBalance)}</p>
                   </div>
                   {walletShort
-                    ? <button onClick={() => onNavigate('wallet')} className="rounded-lg bg-[#0d2f35] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#174850]">Top up</button>
-                    : <span className="flex items-center gap-1 text-[10px] font-semibold text-[#3f8f5f]"><CheckCircle2 size={13} /> Covers this ride</span>}
+                    ? <button onClick={() => onNavigate('wallet')} className="rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#1E293B]">Top up</button>
+                    : <span className="flex items-center gap-1 text-[10px] font-semibold text-[#16A34A]"><CheckCircle2 size={13} /> Covers this ride</span>}
                 </div>
               )}
-              {walletShort && <p className="mt-1.5 text-[11px] text-[#c9483a]">Your balance is too low for this ride. Add money to pay with your wallet.</p>}
+              {walletShort && <p className="mt-1.5 text-[11px] text-[#DC2626]">Your balance is too low for this ride. Add money to pay with your wallet.</p>}
             </div>
-            <div className="border-t border-[#eef2f1] px-5 py-4">
-              <button onClick={submit} disabled={!!status || !canSubmit} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0d2f35] py-3.5 text-sm font-semibold text-white transition hover:bg-[#174850] disabled:opacity-60">
+            <div className="border-t border-[#F1F5F9] px-5 py-4">
+              <button onClick={submit} disabled={!!status || !canSubmit} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-60">
                 {status ? <><Loader2 size={16} className="animate-spin" /> {status}</> : <>Confirm ride · {formatCurrency(fare)}</>}
               </button>
-              {!canSubmit && !status && <p className="mt-2 text-center text-[11px] text-[#be653e]">{blockingReason}</p>}
-              <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#8ba0a2]"><ShieldCheck size={13} className="text-[#0d8179]" /> Protected with MboaExpress Safety · Driver PIN verified before your trip starts</div>
+              {!canSubmit && !status && <p className="mt-2 text-center text-[11px] text-[#C2410C]">{blockingReason}</p>}
+              <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#64748B]"><ShieldCheck size={13} className="text-[#047857]" /> Protected with MboaExpress Safety · Driver PIN verified before your trip starts</div>
             </div>
           </div>
         </div>
@@ -927,9 +927,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
 function SectionHeader({ step, title, icon }: { step: number; title: string; icon: React.ReactNode }) {
   return (
     <div className="mb-4 flex items-center gap-2.5">
-      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0d2f35] text-[11px] font-bold text-white">{step}</span>
-      <span className="text-[#0d7770]">{icon}</span>
-      <h3 className="text-sm font-semibold text-[#0d2f35]">{title}</h3>
+      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-white">{step}</span>
+      <span className="text-[#047857]">{icon}</span>
+      <h3 className="text-sm font-semibold text-[#0F172A]">{title}</h3>
     </div>
   );
 }
@@ -937,8 +937,8 @@ function SectionHeader({ step, title, icon }: { step: number; title: string; ico
 function SummaryRow({ label, value, valueClass = '' }: { label: string; value: string; valueClass?: string }) {
   return (
     <div className="flex items-start justify-between gap-2">
-      <span className="text-[11px] font-medium text-[#9aabad]">{label}</span>
-      <span className={`max-w-[60%] truncate text-right text-xs font-semibold text-[#0d2f35] ${valueClass}`}>{value}</span>
+      <span className="text-[11px] font-medium text-[#94A3B8]">{label}</span>
+      <span className={`max-w-[60%] truncate text-right text-xs font-semibold text-[#0F172A] ${valueClass}`}>{value}</span>
     </div>
   );
 }
@@ -1013,11 +1013,11 @@ export function FindCoRides() {
             placeholder="e.g. Akwa, Douala"
           />
           <div className="flex gap-2">
-            <button onClick={handleSearch} disabled={!pickup.trim() && !destination.trim()} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0d2f35] py-3 text-sm font-semibold text-white transition hover:bg-[#174850] disabled:opacity-60">
+            <button onClick={handleSearch} disabled={!pickup.trim() && !destination.trim()} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-60">
               <Search size={16} /> Find matching co-rides
             </button>
             {searched && (
-              <button onClick={resetSearch} className="rounded-xl border border-[#dce7e6] px-4 py-3 text-sm font-semibold text-[#759092] transition hover:bg-[#f5f8f8]">Reset</button>
+              <button onClick={resetSearch} className="rounded-xl border border-[#E2E8F0] px-4 py-3 text-sm font-semibold text-[#64748B] transition hover:bg-[#F8FAFC]">Reset</button>
             )}
           </div>
         </div>
@@ -1033,7 +1033,7 @@ export function FindCoRides() {
         </Card>
       ) : (
         <>
-          <div className="mb-4 flex items-center gap-2 rounded-xl bg-[#e7f4f0] px-4 py-3 text-xs font-semibold text-[#0d7770]">
+          <div className="mb-4 flex items-center gap-2 rounded-xl bg-[#ECFDF5] px-4 py-3 text-xs font-semibold text-[#047857]">
             <Sparkles size={15} />
             AI found {matches.length} co-ride{matches.length > 1 ? 's' : ''} matching your route
           </div>
@@ -1045,33 +1045,33 @@ export function FindCoRides() {
                   <div className="mb-2 flex items-start justify-between">
                     <div>
                       <p className="text-sm font-semibold">{cr.pickup} → {cr.destination}</p>
-                      <p className="mt-1 text-xs text-[#8ba0a2]">by {cr.owner_name} · {cr.vehicle_info}</p>
+                      <p className="mt-1 text-xs text-[#64748B]">by {cr.owner_name} · {cr.vehicle_info}</p>
                     </div>
-                    <span className="rounded-lg bg-[#e7f4f0] px-2 py-1 text-[10px] font-semibold text-[#0d7770]">{cr.available_seats} seats left</span>
+                    <span className="rounded-lg bg-[#ECFDF5] px-2 py-1 text-[10px] font-semibold text-[#047857]">{cr.available_seats} seats left</span>
                   </div>
-                  <div className="mb-3 flex items-center gap-2 rounded-lg bg-[#f5f8f8] px-3 py-2 text-[10px] font-medium text-[#0d7770]">
+                  <div className="mb-3 flex items-center gap-2 rounded-lg bg-[#F8FAFC] px-3 py-2 text-[10px] font-medium text-[#047857]">
                     <Sparkles size={12} className="shrink-0" />
                     {match.reason}
                   </div>
-                  <div className="flex items-center gap-4 text-xs text-[#759092]">
+                  <div className="flex items-center gap-4 text-xs text-[#64748B]">
                     <span className="flex items-center gap-1"><Clock3 size={13} /> {timeUntil(cr.departure_time)}</span>
                     <span className="flex items-center gap-1"><Users size={13} /> {cr.total_seats} total</span>
                   </div>
-                  <div className="mt-4 flex items-center justify-between border-t border-[#edf1f1] pt-4">
-                    <span className="font-display text-lg font-semibold">{formatCurrency(cr.price_per_seat)}<span className="text-[11px] font-normal text-[#9aabad]"> /seat</span></span>
+                  <div className="mt-4 flex items-center justify-between border-t border-[#F1F5F9] pt-4">
+                    <span className="font-display text-lg font-semibold">{formatCurrency(cr.price_per_seat)}<span className="text-[11px] font-normal text-[#94A3B8]"> /seat</span></span>
                     {bookingId === cr.id ? (
                       <div className="flex items-center gap-2">
-                        <select value={seats} onChange={(e) => setSeats(Number(e.target.value))} className="rounded-lg border border-[#dce7e6] px-2 py-1.5 text-xs outline-none">
+                        <select value={seats} onChange={(e) => setSeats(Number(e.target.value))} className="rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-xs outline-none">
                           {Array.from({ length: cr.available_seats }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
                         </select>
-                        <select value={payment} onChange={(e) => setPayment(e.target.value)} className="rounded-lg border border-[#dce7e6] px-2 py-1.5 text-xs outline-none">
+                        <select value={payment} onChange={(e) => setPayment(e.target.value)} className="rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-xs outline-none">
                           {country.payment_methods.map((m) => <option key={m}>{m}</option>)}
                         </select>
-                        <button onClick={() => book(cr)} className="rounded-lg bg-[#0d7770] px-3 py-1.5 text-xs font-semibold text-white">Confirm</button>
-                        <button onClick={() => setBookingId(null)} className="text-xs text-[#9aabad]">Cancel</button>
+                        <button onClick={() => book(cr)} className="rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white">Confirm</button>
+                        <button onClick={() => setBookingId(null)} className="text-xs text-[#94A3B8]">Cancel</button>
                       </div>
                     ) : (
-                      <button onClick={() => { setBookingId(cr.id); setSeats(1); setMsg(''); }} className="rounded-lg bg-[#0d2f35] px-4 py-2 text-xs font-semibold text-white">Book seat</button>
+                      <button onClick={() => { setBookingId(cr.id); setSeats(1); setMsg(''); }} className="rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white">Book seat</button>
                     )}
                   </div>
                 </Card>
@@ -1080,7 +1080,7 @@ export function FindCoRides() {
           </div>
         </>
       )}
-      {msg && <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-[#0d7770]"><CheckCircle2 size={16} /> {msg}</p>}
+      {msg && <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-[#047857]"><CheckCircle2 size={16} /> {msg}</p>}
     </>
   );
 }
@@ -1105,22 +1105,22 @@ export function TripHistory() {
         {loading ? <Spinner /> : trips.length === 0 ? (
           <EmptyState icon={<Clock3 size={24} />} title="No trips yet" subtitle="Your ride history will appear here." />
         ) : (
-          <div className="divide-y divide-[#edf1f1]">
+          <div className="divide-y divide-[#F1F5F9]">
             {trips.map((trip) => (
               <div key={trip.id} className="flex items-center justify-between px-5 py-4 sm:px-6">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f5f8f8] text-[#0d7770]">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">
                     {trip.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}
                   </div>
                   <div>
                     <p className="text-sm font-semibold">{trip.pickup} → {trip.destination}</p>
-                    <p className="mt-0.5 text-[11px] text-[#8ba0a2]">{formatRelative(trip.created_at)} · {trip.payment_method}{trip.driver_name ? ` · ${trip.driver_name}` : ''}</p>
-                    {trip.service_type && trip.service_type !== 'standard' && <span className="mt-1 inline-block rounded-md bg-[#f0f4f4] px-1.5 py-0.5 text-[10px] font-semibold capitalize text-[#45656a]">{trip.service_type.replace(/_/g, ' ')}</span>}
+                    <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(trip.created_at)} · {trip.payment_method}{trip.driver_name ? ` · ${trip.driver_name}` : ''}</p>
+                    {trip.service_type && trip.service_type !== 'standard' && <span className="mt-1 inline-block rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold capitalize text-[#334155]">{trip.service_type.replace(/_/g, ' ')}</span>}
                   </div>
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-semibold">{formatCurrency(trip.fare)}</p>
-                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${trip.status === 'completed' ? 'bg-[#e0f3ed] text-[#118370]' : trip.status === 'searching' ? 'bg-[#fff0e5] text-[#be653e]' : 'bg-[#f0eeee] text-[#8a7272]'}`}>{trip.status}</span>
+                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${trip.status === 'completed' ? 'bg-[#D1FAE5] text-[#065F46]' : trip.status === 'searching' ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{trip.status}</span>
                 </div>
               </div>
             ))}

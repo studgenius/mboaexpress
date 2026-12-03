@@ -138,7 +138,7 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
           <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto bg-[#e5ddd5] p-4">
             {messages.map((m) => (
               <div key={m.id} className={`flex ${m.from === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[80%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-sm ${m.from === 'user' ? 'rounded-br-md bg-[#dcf8c6] text-[#0d2f35]' : 'rounded-bl-md bg-white text-[#233]'}`}>
+                <div className={`max-w-[80%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-sm ${m.from === 'user' ? 'rounded-br-md bg-[#dcf8c6] text-[#0F172A]' : 'rounded-bl-md bg-white text-[#233]'}`}>
                   {m.text}
                   {m.options && (
                     <div className="mt-2.5 flex gap-2">
@@ -147,26 +147,26 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
                           key={opt.vehicle}
                           onClick={() => selectVehicle(opt.vehicle)}
                           disabled={busy || !pending}
-                          className="flex flex-1 items-center gap-2 rounded-xl border border-[#c9e6b8] bg-[#f2fbe9] px-3 py-2 text-left transition hover:border-[#25d366] disabled:opacity-50"
+                          className="flex flex-1 items-center gap-2 rounded-xl border border-[#c9e6b8] bg-[#FEF9C3] px-3 py-2 text-left transition hover:border-[#25d366] disabled:opacity-50"
                         >
-                          {opt.vehicle === 'Moto' ? <Bike size={16} className="text-[#be653e]" /> : <CarFront size={16} className="text-[#0d7770]" />}
-                          <span><span className="block text-xs font-semibold text-[#0d2f35]">{opt.label}</span><span className="block text-[10px] text-[#6b8a6b]">{opt.sub}</span></span>
+                          {opt.vehicle === 'Moto' ? <Bike size={16} className="text-[#C2410C]" /> : <CarFront size={16} className="text-[#047857]" />}
+                          <span><span className="block text-xs font-semibold text-[#0F172A]">{opt.label}</span><span className="block text-[10px] text-[#6b8a6b]">{opt.sub}</span></span>
                         </button>
                       ))}
                     </div>
                   )}
                   {m.trackAction && (
-                    <button onClick={() => onNavigate('journey')} className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#075e54] py-2 text-xs font-semibold text-white transition hover:bg-[#0a7166]"><Route size={14} /> Track my ride</button>
+                    <button onClick={() => onNavigate('journey')} className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#075e54] py-2 text-xs font-semibold text-white transition hover:bg-[#065F46]"><Route size={14} /> Track my ride</button>
                   )}
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="border-t border-[#e1e9e9] bg-white px-3 py-2.5">
+          <div className="border-t border-[#E2E8F0] bg-white px-3 py-2.5">
             <div className="mb-2 flex gap-2 overflow-x-auto no-scrollbar">
               {suggestions.map((s) => (
-                <button key={s} onClick={() => handleSend(s)} disabled={busy} className="shrink-0 rounded-full border border-[#dce7e6] bg-[#f7faf9] px-3 py-1.5 text-[11px] font-medium text-[#45656a] transition hover:border-[#25d366] disabled:opacity-50">{s}</button>
+                <button key={s} onClick={() => handleSend(s)} disabled={busy} className="shrink-0 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[11px] font-medium text-[#334155] transition hover:border-[#25d366] disabled:opacity-50">{s}</button>
               ))}
             </div>
             <div className="flex items-center gap-2">
@@ -175,9 +175,9 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') handleSend(); }}
                 placeholder="Type your trip, e.g. Car from A to B"
-                className="flex-1 rounded-full border border-[#dce7e6] bg-[#f7faf9] px-4 py-2.5 text-sm outline-none focus:border-[#25d366]"
+                className="flex-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-sm outline-none focus:border-[#25d366]"
               />
-              <button onClick={() => handleSend()} disabled={busy || !input.trim()} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25d366] text-white transition hover:bg-[#1fb757] disabled:opacity-50"><Send size={17} /></button>
+              <button onClick={() => handleSend()} disabled={busy || !input.trim()} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25d366] text-white transition hover:bg-[#10B981] disabled:opacity-50"><Send size={17} /></button>
             </div>
           </div>
         </Card>
@@ -185,23 +185,23 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
         {/* USSD + phone */}
         <div className="space-y-5">
           <Card className="p-5">
-            <div className="mb-3 flex items-center gap-2.5"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0d2f35] text-[#e9f55b]"><Hash size={18} /></div><h3 className="text-sm font-semibold text-[#0d2f35]">Book by USSD</h3></div>
-            <p className="text-xs text-[#8ba0a2]">Works on any phone — no internet needed. On your keypad, dial:</p>
-            <div className="my-3 rounded-xl border border-dashed border-[#c6d6d5] bg-[#f7faf9] py-3 text-center font-display text-2xl font-semibold tracking-wide text-[#0d2f35]">*126*7#</div>
-            <ol className="space-y-2 text-[11px] text-[#45656a]">
-              <li className="flex gap-2"><span className="font-bold text-[#0d7770]">1.</span> Choose your pickup neighbourhood</li>
-              <li className="flex gap-2"><span className="font-bold text-[#0d7770]">2.</span> Choose your destination</li>
-              <li className="flex gap-2"><span className="font-bold text-[#0d7770]">3.</span> Pick Car or Moto and confirm the fare</li>
-              <li className="flex gap-2"><span className="font-bold text-[#0d7770]">4.</span> Get an SMS with your driver's name and plate</li>
+            <div className="mb-3 flex items-center gap-2.5"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F172A] text-[#FACC15]"><Hash size={18} /></div><h3 className="text-sm font-semibold text-[#0F172A]">Book by USSD</h3></div>
+            <p className="text-xs text-[#64748B]">Works on any phone — no internet needed. On your keypad, dial:</p>
+            <div className="my-3 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] py-3 text-center font-display text-2xl font-semibold tracking-wide text-[#0F172A]">*126*7#</div>
+            <ol className="space-y-2 text-[11px] text-[#334155]">
+              <li className="flex gap-2"><span className="font-bold text-[#047857]">1.</span> Choose your pickup neighbourhood</li>
+              <li className="flex gap-2"><span className="font-bold text-[#047857]">2.</span> Choose your destination</li>
+              <li className="flex gap-2"><span className="font-bold text-[#047857]">3.</span> Pick Car or Moto and confirm the fare</li>
+              <li className="flex gap-2"><span className="font-bold text-[#047857]">4.</span> Get an SMS with your driver's name and plate</li>
             </ol>
-            <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#f3f6f0] px-3 py-2 text-[10px] font-medium text-[#526213]"><Signal size={13} /> Ideal for basic phones and low-data areas</div>
+            <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#FEF9C3] px-3 py-2 text-[10px] font-medium text-[#854D0E]"><Signal size={13} /> Ideal for basic phones and low-data areas</div>
           </Card>
 
           <Card className="p-5">
-            <div className="mb-3 flex items-center gap-2.5"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0d7770] text-white"><Phone size={18} /></div><h3 className="text-sm font-semibold text-[#0d2f35]">Book by phone call</h3></div>
-            <p className="text-xs text-[#8ba0a2]">Prefer to talk? Call the MboaExpress voice line and an agent (or our voice assistant) books it for you.</p>
-            <a href={`tel:${country.dial_code}657000000`} className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-[#0d2f35] py-3 text-sm font-semibold text-white transition hover:bg-[#174850]"><Phone size={16} /> {country.dial_code} 657 000 000</a>
-            <div className="mt-3 flex items-center gap-2 text-[10px] text-[#8ba0a2]"><ShieldCheck size={13} className="text-[#0d8179]" /> Every channel is protected with MboaExpress Safety and driver PIN verification</div>
+            <div className="mb-3 flex items-center gap-2.5"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#047857] text-white"><Phone size={18} /></div><h3 className="text-sm font-semibold text-[#0F172A]">Book by phone call</h3></div>
+            <p className="text-xs text-[#64748B]">Prefer to talk? Call the MboaExpress voice line and an agent (or our voice assistant) books it for you.</p>
+            <a href={`tel:${country.dial_code}657000000`} className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B]"><Phone size={16} /> {country.dial_code} 657 000 000</a>
+            <div className="mt-3 flex items-center gap-2 text-[10px] text-[#64748B]"><ShieldCheck size={13} className="text-[#047857]" /> Every channel is protected with MboaExpress Safety and driver PIN verification</div>
           </Card>
         </div>
       </div>
