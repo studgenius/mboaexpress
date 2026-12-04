@@ -105,7 +105,7 @@ function Dashboard() {
       case 'profile': return <Profile onNavigate={setActiveView} />;
       case 'safety': return <SafetyCenter onNavigate={setActiveView} />;
       case 'support': return <Support />;
-      case 'complaints': return <ComplaintsView />;
+      case 'complaints': return <ComplaintsView onNavigate={setActiveView} />;
       case 'settings': return <SettingsView />;
       default: return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : <OwnerHome onNavigate={setActiveView} />;
     }

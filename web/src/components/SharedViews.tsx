@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
-import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Send, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users } from 'lucide-react';
+import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Send, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users, UserRound, Wallet, ShieldAlert, Car, MessageSquare, Plus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { PrivacyControls } from '@/components/PrivacyControls';
 import { useCountry } from '@/lib/country-config';
 import { contactsFor } from '@/lib/emergency-contacts';
+import { shortRoute } from '@/components/RouteStops';
 import { formatRelative } from '@/lib/utils';
 import { PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import type { SosAlert, Promotion, Complaint, NotificationPreference, AppLanguage, ComplaintRoute } from '@/lib/types';
@@ -413,16 +414,34 @@ export function Promotions() {
   );
 }
 
-export function ComplaintsView() {
+const COMPLAINT_CATEGORIES: { id: Complaint['category']; label: string; hint: string; icon: typeof AlertCircle }[] = [
+  { id: 'trip', label: 'Trip', hint: 'Route, delay, cancellation', icon: Navigation },
+  { id: 'driver', label: 'Driver', hint: 'Behaviour, driving', icon: UserRound },
+  { id: 'payment', label: 'Payment', hint: 'Fare, refund, wallet', icon: Wallet },
+  { id: 'safety', label: 'Safety', hint: 'Felt unsafe, incident', icon: ShieldAlert },
+  { id: 'vehicle', label: 'Vehicle', hint: 'Condition, wrong car', icon: Car },
+  { id: 'general', label: 'Other', hint: 'Lost item, app, other', icon: MessageSquare },
+];
+const COMPLAINT_STATUS: Record<Complaint['status'], { label: string; cls: string; step: number }> = {
+  open: { label: 'Received', cls: 'bg-[#FFF7ED] text-[#C2410C]', step: 0 },
+  investigating: { label: 'In review', cls: 'bg-[#FFFBEB] text-[#B45309]', step: 1 },
+  resolved: { label: 'Resolved', cls: 'bg-[#D1FAE5] text-[#065F46]', step: 2 },
+  closed: { label: 'Closed', cls: 'bg-[#F1F5F9] text-[#475569]', step: 2 },
+};
+
+export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => void }) {
   const { user, profile } = useAuth();
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [trips, setTrips] = useState<{ id: string; pickup: string; destination: string; created_at: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<Complaint['category']>('general');
+  const [category, setCategory] = useState<Complaint['category'] | null>(null);
+  const [rideId, setRideId] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [filter, setFilter] = useState<'all' | 'active' | 'done'>('all');
 
   const load = () => {
     supabase.from('complaints').select('*').eq('user_id', user?.id ?? '').order('created_at', { ascending: false }).then(({ data }) => {
@@ -431,55 +450,143 @@ export function ComplaintsView() {
     });
   };
   useEffect(load, [user]);
+  useEffect(() => {
+    if (!user) return;
+    supabase.from('ride_requests').select('id, pickup, destination, created_at').or(`user_id.eq.${user.id},driver_id.eq.${user.id}`)
+      .order('created_at', { ascending: false }).limit(10).then(({ data }) => setTrips((data as typeof trips) ?? []));
+  }, [user]);
 
+  const reset = () => { setSubject(''); setDescription(''); setCategory(null); setRideId(''); };
   const submit = async () => {
+    if (!category) return;
     setBusy(true); setMsg('');
     const { error } = await supabase.from('complaints').insert({
-      user_id: user?.id, user_name: profile?.full_name ?? 'User', subject, description, category,
+      user_id: user?.id, user_name: profile?.full_name ?? 'User', subject: subject.trim(), description: description.trim(), category, ride_id: rideId || null,
     });
     setBusy(false);
-    if (error) { setMsg('Could not submit complaint'); return; }
-    setMsg('Complaint submitted! We will review it shortly.');
-    setSubject(''); setDescription(''); setCategory('general'); setShowForm(false);
+    if (error) { setMsg('Could not submit your complaint. Please try again.'); return; }
+    setMsg('Complaint received. We usually reply within 48 hours.');
+    reset(); setShowForm(false);
     load();
-    window.setTimeout(() => setMsg(''), 3000);
+    window.setTimeout(() => setMsg(''), 5000);
   };
 
   if (loading) return <Spinner />;
 
+  const counts = {
+    active: complaints.filter((c) => c.status === 'open' || c.status === 'investigating').length,
+    done: complaints.filter((c) => c.status === 'resolved' || c.status === 'closed').length,
+  };
+  const shown = complaints.filter((c) => filter === 'all' || (filter === 'active' ? COMPLAINT_STATUS[c.status].step < 2 : COMPLAINT_STATUS[c.status].step === 2));
+  const field = 'w-full rounded-xl border border-[#E2E8F0] bg-white p-3 text-sm outline-none transition focus:border-[#047857] focus:ring-4 focus:ring-[#047857]/10';
+  const fieldLabel = 'mb-1.5 block text-xs font-semibold text-[#334155]';
+
   return (
     <>
-      <PageHeader title="Complaints" subtitle="Report issues and track their resolution." action={
-        <button onClick={() => setShowForm(!showForm)} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#1E293B]"><AlertCircle size={16} /> {showForm ? 'Cancel' : 'New complaint'}</button>
+      <PageHeader title="Complaints" subtitle="Tell us what went wrong. We read every report and reply here." action={
+        !showForm && <button onClick={() => setShowForm(true)} className="flex w-fit items-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(4,120,87,0.25)] hover:bg-[#065F46]"><Plus size={16} /> New complaint</button>
       } />
-      {msg && <p className={`mb-4 flex items-center gap-2 text-sm font-semibold ${msg.includes('Could') ? 'text-red-600' : 'text-[#047857]'}`}>{msg.includes('Could') ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
+      {msg && <p role="status" className={`mb-4 flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${msg.startsWith('Could') ? 'bg-[#FEF2F2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{msg.startsWith('Could') ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
+
       {showForm && (
-        <Card className="mb-5 p-5">
-          <div className="space-y-3">
-            <div><span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">SUBJECT</span><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Brief title" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]" /></div>
-            <div><span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">CATEGORY</span><select value={category} onChange={(e) => setCategory(e.target.value as Complaint['category'])} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]"><option value="general">General</option><option value="driver">Driver</option><option value="trip">Trip</option><option value="payment">Payment</option><option value="safety">Safety</option><option value="vehicle">Vehicle</option></select></div>
-            <div><span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">DESCRIPTION</span><textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Tell us what happened..." rows={3} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm outline-none focus:border-[#047857]" /></div>
+        <Card className="mb-6 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-4 sm:px-6">
+            <div><h3 className="font-display text-base font-semibold">New complaint</h3><p className="text-xs text-[#64748B]">Takes about a minute</p></div>
+            <button onClick={() => { setShowForm(false); reset(); }} className="rounded-full bg-[#F1F5F9] p-2 text-[#475569] hover:bg-[#E2E8F0]" aria-label="Close"><X size={16} /></button>
           </div>
-          <button onClick={submit} disabled={busy || !subject || !description} className="mt-4 w-full rounded-xl bg-[#047857] py-3.5 text-sm font-semibold text-white hover:bg-[#065F46] disabled:opacity-60">{busy ? 'Submitting...' : 'Submit complaint'}</button>
+          <div className="space-y-5 p-5 sm:p-6">
+            <fieldset>
+              <legend className={fieldLabel}>What is it about?</legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {COMPLAINT_CATEGORIES.map(({ id, label, hint, icon: Icon }) => {
+                  const on = category === id;
+                  return (
+                    <button key={id} type="button" aria-pressed={on} onClick={() => setCategory(id)} className={`flex items-start gap-3 rounded-2xl border p-3 text-left transition ${on ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'}`}>
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${on ? 'bg-[#FACC15] text-[#0F172A]' : id === 'safety' ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#ECFDF5] text-[#047857]'}`}><Icon size={17} /></span>
+                      <span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className={`block text-[11px] ${on ? 'text-white/70' : 'text-[#64748B]'}`}>{hint}</span></span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            {category === 'safety' && (
+              <div className="flex items-start gap-3 rounded-2xl bg-[#FEF2F2] p-4 ring-1 ring-[#FECACA]">
+                <Siren size={18} className="mt-0.5 shrink-0 text-[#DC2626]" />
+                <p className="text-xs leading-relaxed text-[#7F1D1D]"><strong>In danger now?</strong> Call the police on <a href="tel:117" className="font-bold underline">117</a> or use SOS in the Safety center. This form is for reporting after the fact.{onNavigate && <> <button onClick={() => onNavigate('safety')} className="font-semibold underline">Open Safety center</button></>}</p>
+              </div>
+            )}
+
+            {category && (
+              <>
+                {trips.length > 0 && (
+                  <label className="block"><span className={fieldLabel}>Which trip? <span className="font-normal text-[#94A3B8]">(optional)</span></span>
+                    <select value={rideId} onChange={(e) => setRideId(e.target.value)} className={field}>
+                      <option value="">Not about a specific trip</option>
+                      {trips.map((t) => <option key={t.id} value={t.id}>{shortRoute(t.pickup, t.destination)} · {new Date(t.created_at).toLocaleDateString()}</option>)}
+                    </select>
+                  </label>
+                )}
+                <label className="block"><span className={fieldLabel}>Subject</span>
+                  <input value={subject} onChange={(e) => setSubject(e.target.value.slice(0, 120))} placeholder="e.g. Driver asked for more than the fare" className={field} />
+                </label>
+                <label className="block"><span className={fieldLabel}>What happened?</span>
+                  <textarea value={description} onChange={(e) => setDescription(e.target.value.slice(0, 2000))} rows={4} placeholder="When and where it happened, the plate number if you have it, and what you would like us to do." className={field} />
+                  <span className="mt-1 flex justify-between text-[11px] text-[#94A3B8]"><span>Never include card numbers or your Mobile Money PIN.</span><span>{description.length}/2000</span></span>
+                </label>
+                <button onClick={submit} disabled={busy || !subject.trim() || description.trim().length < 10} className="w-full rounded-xl bg-[#047857] py-3.5 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50">{busy ? 'Sending…' : 'Send complaint'}</button>
+              </>
+            )}
+          </div>
         </Card>
       )}
-      {complaints.length === 0 ? (
-        <Card><EmptyState icon={<AlertCircle size={24} />} title="No complaints filed" subtitle="Your complaints and their status will appear here." /></Card>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {complaints.map((c) => (
-            <Card key={c.id} className="p-5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm font-semibold">{c.subject}</p>
-                  <p className="mt-0.5 text-[11px] text-[#64748B]">{c.category} · {formatRelative(c.created_at)}</p>
-                </div>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${c.status === 'open' ? 'bg-[#FFF7ED] text-[#C2410C]' : c.status === 'investigating' ? 'bg-[#FFFBEB] text-[#B45309]' : c.status === 'resolved' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{c.status}</span>
-              </div>
-              <p className="mt-3 text-xs text-[#475569]">{c.description}</p>
-              {c.admin_response && <div className="mt-3 rounded-lg bg-[#F8FAFC] p-2.5 text-[11px] text-[#334155]"><strong>Admin response:</strong> {c.admin_response}</div>}
-            </Card>
+
+      {complaints.length > 0 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {([['all', `All · ${complaints.length}`], ['active', `In progress · ${counts.active}`], ['done', `Resolved · ${counts.done}`]] as const).map(([key, text]) => (
+            <button key={key} onClick={() => setFilter(key)} className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${filter === key ? 'bg-[#0F172A] text-white' : 'bg-white text-[#475569] ring-1 ring-[#E2E8F0] hover:bg-[#F8FAFC]'}`}>{text}</button>
           ))}
+        </div>
+      )}
+
+      {complaints.length === 0 ? (
+        !showForm && <Card><EmptyState icon={<CheckCircle2 size={24} />} title="No complaints" subtitle="If something goes wrong on a trip, report it here and follow our reply." /></Card>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {shown.map((c) => {
+            const cat = COMPLAINT_CATEGORIES.find((x) => x.id === c.category) ?? COMPLAINT_CATEGORIES[5];
+            const st = COMPLAINT_STATUS[c.status];
+            const Icon = cat.icon;
+            return (
+              <Card key={c.id} className="p-5">
+                <div className="flex items-start gap-3">
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${c.category === 'safety' ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#ECFDF5] text-[#047857]'}`}><Icon size={18} /></span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-[#0F172A]">{c.subject}</p>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${st.cls}`}>{st.label}</span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-[#64748B]">{cat.label} · {formatRelative(c.created_at)}</p>
+                  </div>
+                </div>
+                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#475569]">{c.description}</p>
+                <ol className="mt-4 grid grid-cols-3 gap-1.5" aria-label={`Status: ${st.label}`}>
+                  {['Received', 'In review', 'Resolved'].map((label, i) => (
+                    <li key={label}>
+                      <span className={`block h-1.5 rounded-full ${i <= st.step ? (st.step === 2 ? 'bg-[#047857]' : 'bg-[#F59E0B]') : 'bg-[#E2E8F0]'}`} />
+                      <span className={`mt-1 block text-[10px] ${i <= st.step ? 'font-semibold text-[#334155]' : 'text-[#94A3B8]'}`}>{label}</span>
+                    </li>
+                  ))}
+                </ol>
+                {c.admin_response && (
+                  <div className="mt-4 flex gap-2.5 rounded-2xl bg-[#F8FAFC] p-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[10px] font-bold text-[#FACC15]">ME</span>
+                    <div><p className="text-[11px] font-semibold text-[#0F172A]">MboaExpress support</p><p className="mt-0.5 text-xs leading-relaxed text-[#334155]">{c.admin_response}</p></div>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
         </div>
       )}
     </>

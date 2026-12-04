@@ -83,6 +83,10 @@ export interface RideRequest {
   driver_id: string | null;
   service_type?: ServiceType;
   flight_number?: string | null;
+  flight_time?: string | null;
+  flight_international?: boolean | null;
+  luggage_count?: number | null;
+  intercity_mode?: string | null;
   scheduled_time?: string | null;
   passenger_count?: number;
   package_description?: string | null;

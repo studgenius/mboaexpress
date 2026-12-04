@@ -9,6 +9,7 @@ import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner } from '
 import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { LiveMap } from '@/components/LiveMap';
+import { FlightPopup } from '@/components/FlightPopup';
 
 interface HourlyExtension {
   id: string;
@@ -206,7 +207,14 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
           </div>
           <div>
             <RouteLine pickup={req.pickup} destination={req.destination} />
-            <p className="mt-0.5 text-[11px] text-[#64748B]">{req.payment_method} · {formatRelative(req.created_at)}{req.service_type ? ` · ${req.service_type.replace(/_/g, ' ')}` : ''}</p>
+            <p className="mt-0.5 text-[11px] text-[#64748B]">{req.payment_method} · {formatRelative(req.created_at)} · {rideTypeLabel(req.vehicle_type, req.service_type)}</p>
+            {(req.flight_number || req.luggage_count || req.scheduled_time) && (
+              <p className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                {req.flight_number && <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[#1D4ED8]">✈ {req.flight_number}</span>}
+                {req.luggage_count ? <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.luggage_count} bag{req.luggage_count > 1 ? 's' : ''}</span> : null}
+                {req.scheduled_time && <span className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[#B45309]">{new Date(req.scheduled_time).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
+              </p>
+            )}
             {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-[#047857]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ')}</span></p>}
           </div>
         </div>
@@ -730,6 +738,7 @@ export function DriverNavigation() {
   const [pin, setPin] = useState('');
   const [pinMsg, setPinMsg] = useState<{ tone: 'error' | 'ok'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showFlight, setShowFlight] = useState(false);
 
   const load = useCallback(() => {
     if (!profile) return;
@@ -739,6 +748,15 @@ export function DriverNavigation() {
     });
   }, [profile]);
   useEffect(() => { load(); }, [load]);
+
+  // Airport trip with a flight number: show the flight briefing once per ride.
+  const flightRideId = activeRide?.flight_number ? activeRide.id : null;
+  useEffect(() => {
+    if (!flightRideId) return;
+    const key = `mboa.flightSeen.${flightRideId}`;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { /* storage unavailable */ }
+    setShowFlight(true);
+  }, [flightRideId]);
 
   if (loading) return <Spinner />;
 
@@ -790,7 +808,13 @@ export function DriverNavigation() {
             </div>
             <div className="p-5">
               <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} />
-              <p className="mt-3 text-[11px] text-[#64748B]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}</p>
+              <p className="mt-3 text-[11px] text-[#64748B]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}{activeRide.luggage_count ? ` · ${activeRide.luggage_count} bag${activeRide.luggage_count > 1 ? 's' : ''}` : ''}</p>
+              {activeRide.flight_number && (
+                <button onClick={() => setShowFlight(true)} className="mt-3 flex w-full items-center justify-between rounded-xl bg-[#EFF6FF] px-3 py-2.5 text-left text-xs font-semibold text-[#1D4ED8] hover:bg-[#DBEAFE]">
+                  <span>✈ Flight {activeRide.flight_number} · status and when to be there</span><span>Open</span>
+                </button>
+              )}
+              {showFlight && activeRide.flight_number && <FlightPopup rideId={activeRide.id} flightNumber={activeRide.flight_number} onClose={() => setShowFlight(false)} />}
               <div className="mt-4">
                 {(() => {
                   const st = activeRide.service_type ?? 'standard';

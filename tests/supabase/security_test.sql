@@ -704,4 +704,74 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM ride_pins WHERE ride_id = '00000000-0000-0000-0000-0000000000bb') THEN PERFORM t_fail('PIN kept after the trip'); END IF;
 END $$;
 
+\echo '19. airport and intercity trips: server-priced, airport side forced, rules checked; flight info for the trip only'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-0000000000e9', 'ava@test', '{"full_name":"Ava"}');
+SELECT t_as('00000000-0000-0000-0000-0000000000e9');
+SET ROLE authenticated;
+DO $$ DECLARE q record; ap airports; rid uuid; r ride_requests; BEGIN
+  SELECT * INTO ap FROM airports WHERE iata_code = 'DLA';
+  -- Direct insert of an airport ride (fare chosen by the app) is refused.
+  BEGIN
+    INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+    VALUES ('DLA', 'Akwa', 'Car', 'airport', 1, auth.uid());
+    PERFORM t_fail('client-priced airport ride accepted');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- Other direct inserts cannot go under the minimum fare.
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+  VALUES ('Akwa', 'Deido', 'Car', 'delivery', 1, auth.uid()) RETURNING id INTO rid;
+  IF (SELECT fare FROM ride_requests WHERE id = rid) < 1000 THEN PERFORM t_fail('1 XAF delivery accepted'); END IF;
+
+  -- Pickup at DLA to Akwa: priced by the server, airport side forced.
+  SELECT * INTO q FROM quote_trip('CM', ap.latitude, ap.longitude, 4.0511, 9.7043, 1) WHERE service_type = 'airport';
+  rid := book_special_trip(q.quote_id, 'airport', 'somewhere fake', 'Akwa, Douala', 0, 0, 4.0511, 9.7043, 'Cash', 1,
+                           now() + interval '2 hours', 2, ap.id, 'pickup', ' af 946 ', now() + interval '90 minutes', true);
+  SELECT * INTO r FROM ride_requests WHERE id = rid;
+  IF r.fare <> q.total OR r.service_type <> 'airport' THEN PERFORM t_fail('airport ride not priced from the quote'); END IF;
+  IF r.pickup NOT LIKE '%(DLA)' OR r.pickup_lat <> ap.latitude THEN PERFORM t_fail('airport side not forced to the airport: ' || r.pickup); END IF;
+  IF r.flight_number <> 'AF946' OR r.luggage_count <> 2 THEN PERFORM t_fail('flight or luggage not stored'); END IF;
+  IF (flight_lookup_context(rid) ->> 'airport_iata') <> 'DLA' THEN PERFORM t_fail('passenger cannot read flight context'); END IF;
+
+  -- A short quote cannot be used for a long trip.
+  SELECT * INTO q FROM quote_trip('CM', ap.latitude, ap.longitude, 4.0511, 9.7043, 1) WHERE service_type = 'airport';
+  BEGIN
+    PERFORM book_special_trip(q.quote_id, 'airport', 'x', 'Yaoundé', 0, 0, 3.8480, 11.5021, 'Cash', 1, NULL, 0, ap.id, 'pickup');
+    PERFORM t_fail('quote reused for a different trip');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'QUOTE_MISMATCH%' THEN RAISE; END IF; END;
+  -- Bad flight number, moto with luggage.
+  BEGIN
+    PERFORM book_special_trip(q.quote_id, 'airport', 'x', 'Akwa', 0, 0, 4.0511, 9.7043, 'Cash', 1, NULL, 0, ap.id, 'pickup', 'HELLO WORLD');
+    PERFORM t_fail('invalid flight number accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_FLIGHT_NUMBER%' THEN RAISE; END IF; END;
+  SELECT * INTO q FROM quote_trip('CM', ap.latitude, ap.longitude, 4.0511, 9.7043, 1) WHERE service_type = 'moto';
+  BEGIN
+    PERFORM book_special_trip(q.quote_id, 'airport', 'x', 'Akwa', 0, 0, 4.0511, 9.7043, 'Cash', 1, NULL, 1, ap.id, 'pickup');
+    PERFORM t_fail('moto with luggage accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOTO_NOT_ALLOWED%' THEN RAISE; END IF; END;
+
+  -- Intercity Douala -> Yaoundé needs a time and an intercity quote.
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 3.8480, 11.5021, 2) WHERE service_type = 'intercity';
+  BEGIN
+    PERFORM book_special_trip(q.quote_id, 'intercity', 'Akwa, Douala', 'Bastos, Yaoundé', 4.0511, 9.7043, 3.8480, 11.5021, 'Cash', 2);
+    PERFORM t_fail('intercity without a time accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TIME_REQUIRED%' THEN RAISE; END IF; END;
+  rid := book_special_trip(q.quote_id, 'intercity', 'Akwa, Douala', 'Bastos, Yaoundé', 4.0511, 9.7043, 3.8480, 11.5021, 'Cash', 2, now() + interval '1 day', 3);
+  SELECT * INTO r FROM ride_requests WHERE id = rid;
+  IF r.intercity_mode <> 'private' OR r.fare <> q.total OR r.luggage_count <> 3 THEN PERFORM t_fail('intercity booking wrong'); END IF;
+  -- An in-city quote cannot be booked as intercity.
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6900, 1) WHERE service_type = 'standard';
+  BEGIN
+    PERFORM book_special_trip(q.quote_id, 'intercity', 'Akwa', 'Bonapriso', 4.0511, 9.7043, 4.0300, 9.6900, 'Cash', 1, now() + interval '1 day');
+    PERFORM t_fail('city trip booked as intercity');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_INTERCITY%' THEN RAISE; END IF; END;
+  PERFORM set_config('t.flight_ride', (SELECT id::text FROM ride_requests WHERE flight_number = 'AF946' AND user_id = auth.uid()), false);
+END $$;
+-- A stranger cannot read the flight context; the cache is service-only.
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  BEGIN PERFORM flight_lookup_context(current_setting('t.flight_ride')::uuid); PERFORM t_fail('stranger read flight context'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM flight_cache_get('AF946', current_date); PERFORM t_fail('client read the flight cache'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

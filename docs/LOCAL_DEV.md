@@ -156,6 +156,17 @@ the same time.
    real texts set `SMS_PROVIDER=orange` (or `twilio`, or `orange,twilio` for a
    fallback) and the matching keys in `supabase/functions/.env`.
 
+11. **Airport transfer.** As Amina, open **Book a ride > Airport & intercity**,
+   choose **Pick me up at the airport** (DLA is preselected), enter an
+   address, flight `AF 946`, a landing time, and press **Use … as pickup
+   time**. The price comes from the server. As Eric, accept: the request shows
+   ✈ AF946 and the bag count, and **Current trip** opens a flight pop-up with
+   when to be at arrivals (live status if `FLIGHT_API=aviationstack` and a key
+   are set; written by Claude if `ANTHROPIC_API_KEY` is set).
+12. **Intercity.** Switch to **Intercity**, tap **Yaoundé**, pick a date and
+   time: a fixed server price appears. Two addresses in the same city are
+   refused with a link to book a normal ride.
+
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at
 https://demo.campay.net, put its credentials in `supabase/functions/.env`

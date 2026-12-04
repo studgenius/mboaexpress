@@ -179,3 +179,23 @@ Migration `20261206110000_trip_pin_and_sos_sms.sql`.
   (Cameroon sender `tel:+2370000`), Twilio, or `log` for testing; a comma list
   falls back in order. Results are stored in `sos_notifications` (no phone
   numbers).
+
+## Airport, intercity and flight details
+
+Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
+`web/src/components/SpecialTripPanel.tsx` and `FlightPopup.tsx`, function
+`supabase/functions/flight-info` (+ `_shared/flights/flights.ts`).
+
+- Airport and intercity trips are priced by `quote_trip` and booked with
+  `book_special_trip()`, which forces the airport side to the airport's real
+  name and position, checks the quote matches the trip (±1 km), the flight
+  number format, the time window and moto rules. Intercity needs a departure
+  time and an intercity-distance quote. The app can no longer insert these
+  rides directly, and other direct inserts cannot go below the minimum fare.
+- Timing advice: pickup at arrivals = landing + 45 min (international) or
+  25 min (domestic); drop-off = 3 h (international) or 1 h 30 (domestic)
+  before departure, minus the drive and 15 min.
+- Flight pop-up (driver, also passenger/admin): `flight_lookup_context()`
+  checks the caller is on the ride; AviationStack gives live status when
+  configured (cached 10 min per flight/day); Claude writes the briefing when
+  `ANTHROPIC_API_KEY` is set, rules otherwise. Only flight facts are sent.
