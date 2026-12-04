@@ -3,6 +3,8 @@ import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Send, 
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { PrivacyControls } from '@/components/PrivacyControls';
+import { useCountry } from '@/lib/country-config';
+import { contactsFor } from '@/lib/emergency-contacts';
 import { formatRelative } from '@/lib/utils';
 import { PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import type { SosAlert, Promotion, Complaint, NotificationPreference, AppLanguage, ComplaintRoute } from '@/lib/types';
@@ -90,6 +92,9 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
 
 export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { user, profile } = useAuth();
+  const { country } = useCountry();
+  const emergency = contactsFor(country.code);
+  const quickDial = emergency.contacts.filter((c) => c.kind === 'police' || c.kind === 'gendarmerie' || c.kind === 'fire');
   const [showSos, setShowSos] = useState(false);
   const [sosActive, setSosActive] = useState(false);
   const [sosStatus, setSosStatus] = useState('');
@@ -97,118 +102,149 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
   const [loadingAlerts, setLoadingAlerts] = useState(true);
   const [circleCount, setCircleCount] = useState(0);
 
-  useEffect(() => {
-    supabase.from('emergency_contacts').select('id', { count: 'exact', head: true }).then(({ count }) => setCircleCount(count ?? 0));
-  }, []);
-
-  useEffect(() => {
+  const loadAlerts = () =>
     supabase.from('sos_alerts').select('*').order('created_at', { ascending: false }).limit(5).then(({ data }) => {
       setAlerts((data as SosAlert[]) ?? []);
       setLoadingAlerts(false);
     });
+
+  useEffect(() => {
+    supabase.from('emergency_contacts').select('id', { count: 'exact', head: true }).then(({ count }) => setCircleCount(count ?? 0));
+    loadAlerts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Records the alert with the phone's real position (or none) for the
+  // MboaExpress safety team. It does not call the police: the screen tells
+  // the person to dial the emergency number themselves.
   const triggerSos = async () => {
     setShowSos(true);
     setSosActive(true);
-    setSosStatus('Acquiring your location...');
-    await new Promise((r) => window.setTimeout(r, 800));
-    setSosStatus('AI analyzing risk level...');
-    await new Promise((r) => window.setTimeout(r, 1000));
-    const stations = 'Central Police Station Yaoundé, Commissariat Bastos, Gendarmerie Mvan';
-    const analysis = 'High priority: User triggered SOS during active trip. Nearest police stations notified. Risk level: Elevated. Recommend immediate dispatch.';
-    setSosStatus('Notifying nearby police stations...');
-    await new Promise((r) => window.setTimeout(r, 800));    const { error } = await supabase.from('sos_alerts').insert({
-      user_id: user?.id, user_name: profile?.full_name ?? 'User',
-      latitude: 3.8480, longitude: 11.5021, location_name: 'Yaoundé, Cameroon',
-      status: 'active', ai_analysis: analysis, notified_stations: stations,
+    setSosStatus('Getting your location…');
+    const position = await new Promise<GeolocationPosition | null>((resolve) => {
+      if (!('geolocation' in navigator)) { resolve(null); return; }
+      navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
     });
-    if (error) { setSosStatus('Failed to send SOS. Please call 117.'); setSosActive(false); return; }
-    setSosStatus(circleCount > 0 ? `SOS sent! 3 police stations and your ${circleCount} Ubuntu Circle contact${circleCount === 1 ? '' : 's'} were notified.` : 'SOS sent! 3 police stations notified near your location.');
+    setSosStatus('Sending your alert…');
+    const lat = position ? Number(position.coords.latitude.toFixed(5)) : null;
+    const lng = position ? Number(position.coords.longitude.toFixed(5)) : null;
+    const { error } = await supabase.from('sos_alerts').insert({
+      user_id: user?.id, user_name: profile?.full_name ?? 'User',
+      latitude: lat, longitude: lng,
+      location_name: position ? `GPS ${lat}, ${lng} (±${Math.round(position.coords.accuracy)} m)` : 'Location not shared',
+      status: 'active',
+      ai_analysis: position ? 'SOS from the app with live position.' : 'SOS from the app without position: call the user back.',
+      notified_stations: 'MboaExpress safety team',
+    });
     setSosActive(false);
-    supabase.from('sos_alerts').select('*').order('created_at', { ascending: false }).limit(5).then(({ data }) => setAlerts((data as SosAlert[]) ?? []));
+    if (error) { setSosStatus('Your alert could not be sent. Call the police now.'); return; }
+    setSosStatus(position ? 'Alert sent with your location to the MboaExpress safety team.' : 'Alert sent, but without your location. Turn on location if you can.');
+    loadAlerts();
   };
+
+  const tools = [
+    { key: 'share', icon: <Navigation size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Share my trip', text: 'Send your live trip to family or friends from the Current ride screen.', action: 'Open current ride', go: () => onNavigate('journey') },
+    { key: 'circle', icon: <Users size={22} />, tint: 'bg-[#F5F3FF] text-[#7C3AED]', title: 'Ubuntu Circle', text: circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} looking out for you.` : 'Add trusted people to contact first if you need help.', action: 'Manage my circle', go: () => onNavigate('circle') },
+    { key: 'call', icon: <Phone size={22} />, tint: 'bg-[#FFF7ED] text-[#C2410C]', title: 'Call driver', text: 'Reach your driver from the Current ride screen once a driver accepts.', action: 'Open current ride', go: () => onNavigate('journey') },
+  ];
+
+  const checklist = ['Match the plate and car before you get in', 'Share your trip with someone you trust', 'Wear your seatbelt, or a helmet on a moto', 'Pay in the app or the fare shown, nothing more'];
 
   return (
     <>
-      <PageHeader title="Safety center" subtitle="Your safety is our priority." />
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card className="p-5">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-red-600"><Siren size={22} /></div>
-          <h3 className="font-display text-base font-semibold">AI Emergency SOS</h3>
-          <p className="mt-1 text-xs text-[#64748B]">AI pinpoints your location and instantly notifies the nearest police stations.</p>
-          <button onClick={triggerSos} className="mt-4 w-full rounded-xl bg-red-600 py-2.5 text-xs font-semibold text-white hover:bg-red-700">Activate SOS</button>
-        </Card>
-        <Card className="p-5">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Navigation size={22} /></div>
-          <h3 className="font-display text-base font-semibold">Share my trip</h3>
-          <p className="mt-1 text-xs text-[#64748B]">Let family or friends follow your ride in real time via a secure link.</p>
-          <button className="mt-4 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">Share trip</button>
-        </Card>
-        <Card className="p-5">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED]"><Users size={22} /></div>
-          <h3 className="font-display text-base font-semibold">Ubuntu Circle</h3>
-          <p className="mt-1 text-xs text-[#64748B]">{circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} looking out for you.` : 'Add trusted people who are alerted first if you need help.'}</p>
-          <button onClick={() => onNavigate('circle')} className="mt-4 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">Manage my circle</button>
-        </Card>
-        <Card className="p-5">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#FFF7ED] text-[#C2410C]"><Phone size={22} /></div>
-          <h3 className="font-display text-base font-semibold">Call driver</h3>
-          <p className="mt-1 text-xs text-[#64748B]">Contact your driver directly through the app without sharing your number.</p>
-          <button className="mt-4 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">Call now</button>
-        </Card>
+      <PageHeader title="Safety center" subtitle="Help in one tap, and the habits that keep every trip safe." />
+
+      {/* Emergency */}
+      <section className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#7F1D1D] p-6 text-white shadow-card sm:p-8">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#DC2626]/30 blur-3xl" aria-hidden="true" />
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#DC2626] text-white shadow-[0_0_0_6px_rgba(220,38,38,0.25)]"><Siren size={26} /></div>
+            <div>
+              <h2 className="font-display text-xl font-bold sm:text-2xl">In danger right now?</h2>
+              <p className="mt-1 max-w-md text-sm text-[#CBD5E1]">Call the police first. Then press SOS so our safety team gets your location.</p>
+            </div>
+          </div>
+          <button onClick={triggerSos} className="flex items-center justify-center gap-2 rounded-2xl bg-[#DC2626] px-8 py-4 text-base font-bold text-white shadow-[0_10px_30px_rgba(220,38,38,0.45)] transition hover:bg-[#B91C1C]">
+            <Siren size={20} /> Send SOS
+          </button>
+        </div>
+        <div className="relative mt-6 grid gap-2.5 sm:grid-cols-3">
+          {quickDial.map((c) => (
+            <a key={c.id} href={`tel:${c.dial}`} className="flex items-center justify-between rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/15 transition hover:bg-white/15">
+              <span><span className="block text-xs text-[#CBD5E1]">{c.label}</span>{c.note && <span className="block text-[10px] text-[#94A3B8]">{c.note}</span>}</span>
+              <span className="flex items-center gap-2 font-display text-2xl font-bold">{c.number}<Phone size={16} className="text-[#FACC15]" /></span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* Tools (same icons as before) */}
+      <div className="mb-6 grid gap-4 md:grid-cols-3">
+        {tools.map((t) => (
+          <button key={t.key} onClick={t.go} className="group flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-5 text-left shadow-card transition hover:-translate-y-0.5 hover:border-[#CBD5E1]">
+            <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${t.tint}`}>{t.icon}</div>
+            <h3 className="font-display text-base font-semibold text-[#0F172A]">{t.title}</h3>
+            <p className="mt-1 flex-1 text-xs leading-relaxed text-[#64748B]">{t.text}</p>
+            <span className="mt-4 flex items-center gap-1 text-xs font-semibold text-[#047857]">{t.action} <ChevronRight size={14} className="transition group-hover:translate-x-0.5" /></span>
+          </button>
+        ))}
       </div>
-      <div className="mt-5">
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <Card className="p-5 sm:p-6">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={20} /></div>
+            <div><h3 className="font-display text-base font-semibold">Before every ride</h3><p className="text-xs text-[#64748B]">Four checks that take ten seconds</p></div>
+          </div>
+          <ol className="space-y-2.5">
+            {checklist.map((item, i) => (
+              <li key={item} className="flex items-start gap-3 rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-sm text-[#334155]">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-[#FACC15]">{i + 1}</span>{item}
+              </li>
+            ))}
+          </ol>
+          <button onClick={() => onNavigate('support')} className="mt-4 flex items-center gap-1 text-xs font-semibold text-[#047857] hover:underline">More safety answers in Help & support <ChevronRight size={14} /></button>
+        </Card>
+
         <Card>
-          <SectionHeader title="Recent SOS alerts" subtitle="AI-powered alerts sent to nearby police stations." />
+          <SectionHeader title="Your SOS alerts" subtitle="Alerts you have sent and their status" />
           {loadingAlerts ? <Spinner /> : alerts.length === 0 ? (
-            <EmptyState icon={<ShieldCheck size={24} />} title="No SOS alerts" subtitle="Your safety alerts will appear here." />
+            <EmptyState icon={<ShieldCheck size={24} />} title="No alerts" subtitle="We hope it stays that way." />
           ) : (
             <div className="divide-y divide-[#F1F5F9]">
               {alerts.map((a) => (
-                <div key={a.id} className="px-5 py-4 sm:px-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className={`flex h-9 w-9 items-center justify-center rounded-full ${a.status === 'active' ? 'bg-red-50 text-red-600' : 'bg-[#D1FAE5] text-[#065F46]'}`}><Siren size={16} /></div>
-                      <div>
-                        <p className="text-sm font-semibold">{a.location_name}</p>
-                        <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(a.created_at)} · {a.notified_stations.split(',').length} stations notified</p>
-                      </div>
+                <div key={a.id} className="flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${a.status === 'active' ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#D1FAE5] text-[#065F46]'}`}><Siren size={16} /></div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{a.location_name}</p>
+                      <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(a.created_at)} · {a.notified_stations || 'MboaExpress safety team'}</p>
                     </div>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${a.status === 'active' ? 'bg-red-50 text-red-600' : 'bg-[#D1FAE5] text-[#065F46]'}`}>{a.status}</span>
                   </div>
-                  {a.ai_analysis && (
-                    <div className="mt-2 flex items-start gap-2 rounded-lg bg-[#F8FAFC] p-2.5 text-[11px] text-[#475569]">
-                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#047857] text-[8px] font-bold text-white">AI</div>
-                      {a.ai_analysis}
-                    </div>
-                  )}
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${a.status === 'active' ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#D1FAE5] text-[#065F46]'}`}>{a.status}</span>
                 </div>
               ))}
             </div>
           )}
         </Card>
       </div>
+
       {showSos && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/60 backdrop-blur-sm sm:items-center sm:p-5">
-          <div className="w-full max-w-md rounded-t-3xl bg-white p-6 text-center shadow-2xl sm:rounded-3xl">
-            <button onClick={() => setShowSos(false)} className="absolute right-4 top-4 rounded-full bg-[#F1F5F9] p-2 text-[#475569] hover:bg-[#E2E8F0]"><X size={18} /></button>
-            <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${sosActive ? 'bg-red-50' : 'bg-[#D1FAE5]'}`}>
-              {sosActive ? <Loader2 size={32} className="animate-spin text-red-600" /> : <CheckCircle2 size={32} className="text-[#065F46]" />}
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/60 backdrop-blur-sm sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="SOS">
+          <div className="relative w-full max-w-md rounded-t-3xl bg-white p-6 text-center shadow-2xl sm:rounded-3xl">
+            <button onClick={() => setShowSos(false)} className="absolute right-4 top-4 rounded-full bg-[#F1F5F9] p-2 text-[#475569] hover:bg-[#E2E8F0]" aria-label="Close"><X size={18} /></button>
+            <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${sosActive ? 'bg-[#FEF2F2]' : 'bg-[#D1FAE5]'}`}>
+              {sosActive ? <Loader2 size={32} className="animate-spin text-[#DC2626]" /> : <CheckCircle2 size={32} className="text-[#065F46]" />}
             </div>
-            <h2 className="font-display text-xl font-semibold">AI Emergency SOS</h2>
-            <p className="mt-2 text-sm text-[#64748B]">{sosStatus}</p>
-            {sosActive && (
-              <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[#C2410C]"><MapPin size={14} className="animate-pulse" /> Sharing your live location with AI...</div>
-            )}
-            {!sosActive && sosStatus.includes('SOS sent') && (
-              <div className="mt-4 rounded-xl bg-[#FEF9C3] p-3 text-left text-[11px] text-[#854D0E]">
-                <p className="font-semibold">Notified stations:</p>
-                <p className="mt-1">Central Police Station Yaoundé</p>
-                <p>Commissariat Bastos</p>
-                <p>Gendarmerie Mvan</p>
-              </div>
-            )}
+            <h2 className="font-display text-xl font-semibold">SOS</h2>
+            <p className="mt-2 text-sm text-[#475569]" role="status" aria-live="polite">{sosStatus}</p>
+            {sosActive && <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[#C2410C]"><MapPin size={14} className="animate-pulse" /> Using your phone's location</div>}
+            <div className="mt-5 grid gap-2">
+              {quickDial.slice(0, 2).map((c) => (
+                <a key={c.id} href={`tel:${c.dial}`} className="flex items-center justify-center gap-2 rounded-xl bg-[#DC2626] py-3 text-sm font-bold text-white hover:bg-[#B91C1C]"><Phone size={16} /> Call {c.label.split(' (')[0]} · {c.number}</a>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -216,7 +252,23 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
   );
 }
 
+const SAFETY_FAQS: { q: string; a: string }[] = [
+  { q: 'How do I know I am getting into the right vehicle?', a: 'Before you get in, check that the plate number, the vehicle type and the driver’s name match what the app shows. Ask the driver to say your name rather than giving it yourself. Never get into a car or onto a moto that does not match.' },
+  { q: 'Should I tell someone about my trip?', a: 'Yes, especially at night or on long trips. Share your trip from the Current ride screen, or tell someone in your Ubuntu Circle where you are going and when you expect to arrive.' },
+  { q: 'Someone asked for my Mobile Money PIN or a code I received. What should I do?', a: 'Never share it. MboaExpress and its drivers will never ask for your Mobile Money PIN, password or the code sent to you by SMS. If anyone asks, end the conversation and report it from Complaints: our security team is alerted automatically.' },
+  { q: 'The driver asks for more money than the fare shown. Do I have to pay?', a: 'No. The fare is fixed before you confirm. Pay only the amount in the app, or through the app. If a driver insists, pay nothing extra, note the plate and report it after the trip.' },
+  { q: 'How do I ride a moto-taxi safely?', a: 'Always wear a helmet and keep it fastened. One passenger per moto, no heavy luggage, hold on firmly and keep both feet on the footrests. Do not use your phone while riding. If the driver rides dangerously, ask to stop in a busy, lit place and end the trip.' },
+  { q: 'Is it safe to travel at night?', a: 'Wait indoors until the app shows the driver has arrived, share your trip with someone you trust, and sit in the back seat of a car. Prefer well-lit pickup points such as a shop, a pharmacy or a petrol station.' },
+  { q: 'What should I do in an emergency during a trip?', a: 'If you are in danger, call the police (117) or the gendarmerie (113) first. Then press SOS in the Safety center so our safety team gets your location. If you can, ask the driver to stop in a public place and get out.' },
+  { q: 'What does my driver see about me?', a: 'Your name, pickup and destination. Your phone number and other contact details are only shown to the driver of your current trip, while the trip is under way.' },
+  { q: 'I left something in the vehicle. How do I get it back?', a: 'Send a complaint as soon as possible with the date, the route and what you lost. We contact the driver for you and arrange how to get it back.' },
+  { q: 'How do I report a safety problem after the trip?', a: 'Use Complaints and choose a safety category. Describe what happened, when and where. For a crime, also report it to the police or gendarmerie.' },
+];
+
 export function Support() {
+  const { country } = useCountry();
+  const emergency = contactsFor(country.code);
+  const [open, setOpen] = useState<number | null>(0);
   const [messages, setMessages] = useState<{ from: 'me' | 'support'; text: string }[]>([
     { from: 'support', text: 'Hello! How can we help you today?' },
   ]);
@@ -231,23 +283,57 @@ export function Support() {
 
   return (
     <>
-      <PageHeader title="Support" subtitle="We're here to help." />
-      <div className="mx-auto max-w-lg">
-        <Card className="overflow-hidden">
-          <div className="flex h-72 flex-col">
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
-              {messages.map((m, i) => (
-                <div key={i} className={`flex ${m.from === 'me' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm ${m.from === 'me' ? 'bg-[#0F172A] text-white' : 'bg-[#F8FAFC] text-[#334155]'}`}>{m.text}</div>
-                </div>
-              ))}
-            </div>
-            <div className="flex gap-2 border-t border-[#F1F5F9] p-3">
-              <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder="Type a message..." className="flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-2.5 px-3 text-sm outline-none focus:border-[#047857]" />
-              <button onClick={send} className="flex items-center justify-center rounded-xl bg-[#0F172A] px-4 text-white hover:bg-[#1E293B]"><Send size={17} /></button>
-            </div>
+      <PageHeader title="Help & support" subtitle="Answers to common safety questions, emergency numbers, and a chat with our team." />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <Card>
+          <SectionHeader title="Safety on public transport" subtitle="Rides, moto-taxis and co-rides" />
+          <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">
+            {SAFETY_FAQS.map((f, i) => (
+              <div key={f.q}>
+                <button onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left sm:px-6">
+                  <span className="text-sm font-semibold text-[#0F172A]">{f.q}</span>
+                  <ChevronRight size={16} className={`shrink-0 text-[#94A3B8] transition-transform ${open === i ? 'rotate-90' : ''}`} />
+                </button>
+                {open === i && <p className="px-5 pb-4 text-sm leading-relaxed text-[#475569] sm:px-6">{f.a}</p>}
+              </div>
+            ))}
           </div>
         </Card>
+
+        <div className="space-y-5">
+          <Card>
+            <SectionHeader title={`Emergency numbers · ${emergency.country}`} subtitle="Free to call from any phone" />
+            <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">
+              {emergency.contacts.map((c) => (
+                <a key={c.id} href={`tel:${c.dial}`} className="flex items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-[#F8FAFC] sm:px-6">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-[#0F172A]">{c.label}</span>
+                    {c.note && <span className="block text-[11px] text-[#64748B]">{c.note}</span>}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 rounded-xl bg-[#FEF2F2] px-3 py-1.5 font-display text-sm font-bold text-[#B91C1C]"><Phone size={14} /> {c.number}</span>
+                </a>
+              ))}
+            </div>
+            {emergency.medicalNote && <p className="border-t border-[#F1F5F9] px-5 py-3 text-[11px] leading-relaxed text-[#64748B] sm:px-6">{emergency.medicalNote}</p>}
+          </Card>
+
+          <Card className="overflow-hidden">
+            <SectionHeader title="Chat with us" subtitle="For trips, payments and your account" />
+            <div className="flex h-72 flex-col border-t border-[#F1F5F9]">
+              <div className="flex-1 space-y-3 overflow-y-auto p-4">
+                {messages.map((m, i) => (
+                  <div key={i} className={`flex ${m.from === 'me' ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${m.from === 'me' ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#334155]'}`}>{m.text}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex gap-2 border-t border-[#F1F5F9] p-3">
+                <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder="Type a message…" aria-label="Message" className="flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
+                <button onClick={send} className="flex items-center justify-center rounded-xl bg-[#047857] px-4 text-white hover:bg-[#065F46]" aria-label="Send"><Send size={17} /></button>
+              </div>
+            </div>
+          </Card>
+        </div>
       </div>
     </>
   );

@@ -936,7 +936,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 {status ? <><Loader2 size={16} className="animate-spin" /> {status}</> : <>Confirm ride · {formatCurrency(fare)}</>}
               </button>
               {!canSubmit && !status && <p className="mt-2 text-center text-[11px] text-[#C2410C]">{blockingReason}</p>}
-              <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#64748B]"><ShieldCheck size={13} className="text-[#047857]" /> Protected with MboaExpress Safety · Driver PIN verified before your trip starts</div>
+              <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#64748B]"><ShieldCheck size={13} className="text-[#047857]" /> Fixed fare · Verified drivers · SOS in the Safety center</div>
             </div>
           </div>
         </div>

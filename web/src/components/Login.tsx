@@ -16,7 +16,7 @@ const roles: { id: UserRole; label: string; desc: string; icon: typeof CarFront 
 
 const features = [
   { icon: Wallet, title: 'Fixed fare', text: 'Know the price before you confirm.' },
-  { icon: BadgeCheck, title: 'Verified drivers', text: 'Checked documents and a trip PIN.' },
+  { icon: BadgeCheck, title: 'Verified drivers', text: 'Licence and ID checked before they drive.' },
   { icon: Bike, title: 'Car or moto', text: 'Pick the ride that fits your trip.' },
 ];
 

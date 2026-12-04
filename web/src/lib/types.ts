@@ -211,8 +211,8 @@ export interface SosAlert {
   id: string;
   user_id: string;
   user_name: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   location_name: string;
   status: string;
   ai_analysis: string;
