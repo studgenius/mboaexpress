@@ -1,25 +1,33 @@
 import { useState, useEffect } from 'react';
-import { CarFront, Bike, Users, ArrowRight, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe } from 'lucide-react';
+import { CarFront, Bike, Users, ArrowRight, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe, Eye, EyeOff, Check, BadgeCheck, Wallet, ChevronDown } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { Logo } from '@/components/Logo';
+import { Logo, LogoMark } from '@/components/Logo';
 import { useCountry } from '@/lib/country-config';
 import type { UserRole } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 
-const roles: { id: UserRole; label: string; desc: string; icon: typeof CarFront; tint: string }[] = [
-  { id: 'customer', label: 'Customer', desc: 'Book rides and co-rides', icon: Users, tint: 'border-teal-500 bg-teal-50 text-teal-700' },
-  { id: 'driver', label: 'Driver', desc: 'Accept trips and earn', icon: Bike, tint: 'border-amber-500 bg-amber-50 text-amber-700' },
-  { id: 'owner', label: 'Private owner', desc: 'Offer co-riding seats', icon: CarFront, tint: 'border-orange-500 bg-orange-50 text-orange-700' },
-  { id: 'admin', label: 'Admin', desc: 'Manage the platform', icon: ShieldCheck, tint: 'border-violet-500 bg-violet-50 text-violet-700' },
+// Administrator accounts are granted by an existing admin, never chosen at
+// sign-up (the database also refuses it).
+const roles: { id: UserRole; label: string; desc: string; icon: typeof CarFront }[] = [
+  { id: 'customer', label: 'Passenger', desc: 'Book rides', icon: Users },
+  { id: 'driver', label: 'Driver', desc: 'Drive and earn', icon: Bike },
+  { id: 'owner', label: 'Private owner', desc: 'Share seats', icon: CarFront },
+];
+
+const features = [
+  { icon: Wallet, title: 'Fixed fare', text: 'Know the price before you confirm.' },
+  { icon: BadgeCheck, title: 'Verified drivers', text: 'Checked documents and a trip PIN.' },
+  { icon: Bike, title: 'Car or moto', text: 'Pick the ride that fits your trip.' },
 ];
 
 export default function Login() {
   const { signIn, signUp } = useAuth();
-  const { country, setCountryCode, formatCurrency } = useCountry();
+  const { country, setCountryCode } = useCountry();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [role, setRole] = useState<UserRole>('customer');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
@@ -33,6 +41,8 @@ export default function Login() {
       if (data) setCountries(data as { code: string; name: string; flag_emoji: string | null; payment_methods: string[] }[]);
     });
   }, []);
+
+  const switchMode = (m: 'signin' | 'signup') => { setMode(m); setError(''); };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,34 +59,66 @@ export default function Login() {
     setBusy(false);
   };
 
+  const chip = (m: string) =>
+    m === 'MTN MoMo' ? 'bg-[#FFCC00] text-[#0F172A]' : m === 'Orange Money' ? 'bg-[#FF7900] text-white' : 'bg-white/10 text-white ring-1 ring-white/15';
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#0F172A] lg:flex-row">
-      <div className="relative flex flex-1 flex-col justify-between overflow-hidden p-8 text-white lg:p-12">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_30%,rgba(233,245,91,0.12),transparent_40%),radial-gradient(circle_at_75%_70%,rgba(45,160,140,0.18),transparent_40%)]" />
-        <div className="relative">
-          <Logo size={52} mode="loop" tone="dark" textClassName="text-3xl" />
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] lg:flex-row">
+      {/* Brand side */}
+      <section className="relative overflow-hidden bg-[#0F172A] px-6 py-7 text-white lg:flex lg:w-[52%] lg:flex-col lg:justify-between lg:px-14 lg:py-12">
+        {/* Decorative: a huge, faint road M and two soft glows */}
+        <div className="pointer-events-none absolute -bottom-24 -right-24 hidden opacity-[0.07] lg:block" aria-hidden="true"><LogoMark size={620} mode="static" tone="dark" title="" /></div>
+        <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[#047857]/25 blur-3xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute bottom-0 right-1/3 h-72 w-72 rounded-full bg-[#FACC15]/10 blur-3xl" aria-hidden="true" />
+
+        <div className="relative flex items-center justify-between">
+          <Logo size={50} mode="loop" tone="dark" textClassName="text-[26px] lg:text-3xl" />
         </div>
-        <div className="relative max-w-md">
-          <h1 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight lg:text-5xl">Move {country.name} forward.</h1>
-          <p className="mt-4 text-base text-[#CBD5E1]">One platform for riders, drivers, and private owners. Daily transport, private driver, airport, travel & delivery — built for local payments.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            {country.payment_methods.map((m) => {
-              const cls = m === 'MTN MoMo' ? 'bg-[#ffcc00] text-[#0F172A]' : m === 'Orange Money' ? 'bg-[#ff7900] text-white' : m === 'Cash' ? 'bg-white/10 text-white' : 'bg-white/10 text-white';
-              return <span key={m} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${cls}`}>{m}</span>;
-            })}
+
+        <div className="relative mt-8 hidden max-w-xl lg:mt-0 lg:block">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#E2E8F0] ring-1 ring-white/15">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#FACC15]" /> Starting in Douala
+          </span>
+          <h1 className="mt-5 font-display text-5xl font-bold leading-[1.05] tracking-tight xl:text-6xl">
+            Move {country.name}<br /><span className="text-[#FACC15]">forward.</span>
+          </h1>
+          <p className="mt-5 max-w-md text-base leading-relaxed text-[#CBD5E1]">
+            Rides, airport trips, co-rides and deliveries in one app, paid the way you already pay.
+          </p>
+
+          <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            {features.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10 backdrop-blur">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FACC15] text-[#0F172A]"><Icon size={18} /></span>
+                <p className="mt-3 text-sm font-semibold">{title}</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">{text}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8 flex flex-wrap items-center gap-2.5">
+            <span className="mr-1 text-xs font-medium text-[#94A3B8]">Pay with</span>
+            {country.payment_methods.map((m) => <span key={m} className={`rounded-lg px-3 py-1.5 text-xs font-bold ${chip(m)}`}>{m}</span>)}
           </div>
         </div>
-        <p className="relative text-xs text-[#475569]">Trusted by drivers across {country.name}.</p>
-      </div>
 
-      <div className="flex flex-1 items-center justify-center bg-[#F8FAFC] p-6 lg:p-10">
-        <div className="w-full max-w-md">
-          {/* Country selector */}
-          {countries.length > 1 && (
-            <div className="mb-4 flex justify-end">
-              <div className="relative">
-                <button onClick={() => setShowCountries(!showCountries)} className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC]">
-                  <Globe size={14} /> {country.flag_emoji} {country.name} <ArrowRight size={12} className={`transition ${showCountries ? 'rotate-90' : ''}`} />
+        <p className="relative mt-10 hidden items-center gap-2 text-xs text-[#94A3B8] lg:flex">
+          <ShieldCheck size={15} className="text-[#34D399]" /> Your personal data is protected under Cameroon's Law No. 2024/017.
+        </p>
+      </section>
+
+      {/* Form side */}
+      <section className="flex flex-1 items-start justify-center px-5 py-8 sm:items-center sm:px-8 lg:py-12">
+        <div className="w-full max-w-[440px]">
+          <div className="mb-6 flex items-start justify-between gap-4">
+            <div>
+              <h2 className="font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
+              <p className="mt-1.5 text-sm text-[#64748B]">{mode === 'signin' ? 'Sign in to book or drive.' : 'It takes less than a minute.'}</p>
+            </div>
+            {countries.length > 1 && (
+              <div className="relative shrink-0">
+                <button onClick={() => setShowCountries(!showCountries)} aria-expanded={showCountries} className="flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] shadow-sm transition hover:bg-[#F8FAFC]">
+                  <Globe size={14} /> {country.flag_emoji} {country.name} <ChevronDown size={13} className={`transition ${showCountries ? 'rotate-180' : ''}`} />
                 </button>
                 {showCountries && (
                   <div className="absolute right-0 top-full z-50 mt-1 w-48 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-lg">
@@ -88,82 +130,113 @@ export default function Login() {
                   </div>
                 )}
               </div>
-            </div>
-          )}
-          <div className="mb-6 flex gap-1 rounded-xl bg-white p-1 shadow-sm">
+            )}
+          </div>
+
+          <div role="tablist" className="mb-5 grid grid-cols-2 rounded-2xl bg-[#E2E8F0]/70 p-1">
             {(['signin', 'signup'] as const).map((m) => (
-              <button key={m} onClick={() => { setMode(m); setError(''); }} className={`flex-1 rounded-lg py-2.5 text-sm font-semibold transition ${mode === m ? 'bg-[#0F172A] text-white' : 'text-[#64748B] hover:text-[#0F172A]'}`}>
+              <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`rounded-xl py-2.5 text-sm font-semibold transition ${mode === m ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B] hover:text-[#0F172A]'}`}>
                 {m === 'signin' ? 'Sign in' : 'Create account'}
               </button>
             ))}
           </div>
 
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-[0_8px_30px_rgba(20,60,65,0.06)] sm:p-7">
-            {mode === 'signup' && (
-              <>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#64748B]">I am a...</p>
-                <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {roles.map((r) => {
-                    const Icon = r.icon;
-                    return (
-                      <button key={r.id} type="button" onClick={() => setRole(r.id)} className={`rounded-xl border p-3 text-center transition ${role === r.id ? r.tint : 'border-[#E2E8F0] text-[#64748B] hover:border-[#CBD5E1]'}`}>
-                        <Icon size={20} className="mx-auto" />
-                        <span className="mt-1.5 block text-xs font-semibold">{r.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
+          <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-card sm:p-7">
+            <form onSubmit={submit} className="space-y-4">
+              {mode === 'signup' && (
+                <fieldset>
+                  <legend className="mb-2 text-xs font-semibold text-[#334155]">I want to</legend>
+                  <div className="grid grid-cols-3 gap-2">
+                    {roles.map((r) => {
+                      const Icon = r.icon;
+                      const on = role === r.id;
+                      return (
+                        <button key={r.id} type="button" aria-pressed={on} onClick={() => setRole(r.id)} className={`relative rounded-2xl border p-3 text-center transition ${on ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'}`}>
+                          {on && <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#FACC15] text-[#0F172A]"><Check size={10} strokeWidth={3} /></span>}
+                          <Icon size={20} className={`mx-auto ${on ? 'text-[#FACC15]' : 'text-[#047857]'}`} />
+                          <span className="mt-1.5 block text-xs font-semibold">{r.label}</span>
+                          <span className={`block text-[10px] ${on ? 'text-white/70' : 'text-[#64748B]'}`}>{r.desc}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
 
-            <form onSubmit={submit} className="space-y-3">
               {mode === 'signup' && (
                 <>
-                  <Field icon={<User size={16} />} placeholder="Full name" value={fullName} onChange={setFullName} required />
-                  <Field icon={<Phone size={16} />} placeholder="Phone number" value={phone} onChange={setPhone} required />
+                  <Field label="Full name" icon={<User size={16} />} placeholder="Amina Ngo" value={fullName} onChange={setFullName} autoComplete="name" required />
+                  <Field label="Phone (Mobile Money)" icon={<Phone size={16} />} placeholder="6XX XX XX XX" value={phone} onChange={setPhone} type="tel" autoComplete="tel" required />
                 </>
               )}
-              <Field icon={<Mail size={16} />} placeholder="Email address" type="email" value={email} onChange={setEmail} required />
-              <Field icon={<Lock size={16} />} placeholder="Password" type="password" value={password} onChange={setPassword} required />
+              <Field label="Email" icon={<Mail size={16} />} placeholder="you@example.com" type="email" value={email} onChange={setEmail} autoComplete="email" required />
+              <Field
+                label="Password"
+                icon={<Lock size={16} />}
+                placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={setPassword}
+                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                required
+                trailing={
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="flex h-8 w-8 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9]" aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                }
+              />
+
               {mode === 'signup' && (
-                <label className="flex items-start gap-2 text-[11px] leading-snug text-[#475569]">
-                  <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-0.5" required />
-                  <span>I accept the terms of use and the privacy notice. MboaExpress processes my data to provide rides and payments, as described in the notice, under Cameroon's Law No. 2024/017.</span>
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-[#F8FAFC] p-3 text-xs leading-relaxed text-[#475569]">
+                  <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#047857]" required />
+                  <span>I accept the terms of use and the privacy notice. MboaExpress uses my data to provide rides and payments, under Cameroon's Law No. 2024/017.</span>
                 </label>
               )}
 
-              {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">{error}</p>}
+              {error && <p role="alert" className="rounded-xl bg-[#FEF2F2] px-3 py-2.5 text-xs font-medium text-[#B91C1C]">{error}</p>}
 
-              <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-60">
+              <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#047857] py-3.5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(4,120,87,0.25)] transition hover:bg-[#065F46] disabled:opacity-60">
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <>{mode === 'signin' ? 'Sign in' : 'Create account'} <ArrowRight size={17} /></>}
               </button>
             </form>
 
-            <p className="mt-5 text-center text-xs text-[#94A3B8]">
-              {mode === 'signin' ? "Don't have an account? " : 'Already have an account? '}
-              <button onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(''); }} className="font-semibold text-[#047857] hover:underline">
-                {mode === 'signin' ? 'Sign up' : 'Sign in'}
+            <p className="mt-5 text-center text-xs text-[#64748B]">
+              {mode === 'signin' ? "New to MboaExpress? " : 'Already have an account? '}
+              <button onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')} className="font-semibold text-[#047857] hover:underline">
+                {mode === 'signin' ? 'Create an account' : 'Sign in'}
               </button>
             </p>
           </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2 lg:hidden">
+            {country.payment_methods.map((m) => <span key={m} className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${m === 'MTN MoMo' ? 'bg-[#FFCC00] text-[#0F172A]' : m === 'Orange Money' ? 'bg-[#FF7900] text-white' : 'bg-[#E2E8F0] text-[#334155]'}`}>{m}</span>)}
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
 
-function Field({ icon, placeholder, value, onChange, type = 'text', required }: { icon: React.ReactNode; placeholder: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean }) {
+function Field({ label, icon, placeholder, value, onChange, type = 'text', required, autoComplete, trailing }: {
+  label: string; icon: React.ReactNode; placeholder: string; value: string; onChange: (v: string) => void;
+  type?: string; required?: boolean; autoComplete?: string; trailing?: React.ReactNode;
+}) {
   return (
-    <div className="relative">
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]">{icon}</span>
-      <input
-        type={type}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-10 pr-3 text-sm outline-none transition focus:border-[#047857]"
-      />
-    </div>
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-semibold text-[#334155]">{label}</span>
+      <span className="relative block">
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8]">{icon}</span>
+        <input
+          type={type}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          required={required}
+          autoComplete={autoComplete}
+          className={`w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-10 text-sm text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#047857] focus:bg-white focus:ring-4 focus:ring-[#047857]/10 ${trailing ? 'pr-11' : 'pr-3'}`}
+        />
+        {trailing && <span className="absolute right-1.5 top-1/2 -translate-y-1/2">{trailing}</span>}
+      </span>
+    </label>
   );
 }
