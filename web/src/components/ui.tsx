@@ -71,36 +71,43 @@ export function Spinner() {
  * One counter for every "fewer / more" choice (passengers, luggage, hours,
  * seats). Large touch targets, keyboard friendly, announces the new value.
  */
-export function NumberStepper({ label, value, min, max, onChange, step = 1, icon, unit, hint, compact = false }: {
+export function NumberStepper({ label, value, min, max, onChange, step = 1, icon, unit, hint, compact = false, inline = false }: {
   label: string; value: number; min: number; max: number; onChange: (n: number) => void;
-  step?: number; icon?: React.ReactNode; unit?: (n: number) => string; hint?: string; compact?: boolean;
+  step?: number; icon?: React.ReactNode; unit?: (n: number) => string; hint?: string;
+  compact?: boolean;   // no card border
+  inline?: boolean;    // label and buttons on one line (only where there is room)
 }) {
   const clamp = (n: number) => Math.min(max, Math.max(min, n));
   const set = (n: number) => { const c = clamp(n); if (c !== value) onChange(c); };
   const btn = 'mbx-strong flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#0F172A] transition hover:border-[#047857] hover:bg-[#ECFDF5] active:scale-95 disabled:cursor-not-allowed disabled:border-[#F1F5F9] disabled:bg-[#F8FAFC] disabled:text-[#CBD5E1] disabled:hover:bg-[#F8FAFC]';
+  const title = (
+    <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#334155]">
+      {icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F1F5F9] text-[#475569]">{icon}</span>}
+      <span className="truncate">{label}</span>
+    </span>
+  );
+  const controls = (
+    <div
+      role="group"
+      aria-label={label}
+      className={`flex items-center gap-2 ${inline ? 'shrink-0' : 'w-full justify-between'}`}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); set(value + step); }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); set(value - step); }
+      }}
+    >
+      <button type="button" className={btn} onClick={() => set(value - step)} disabled={value <= min} aria-label={`Decrease ${label.toLowerCase()}`}><Minus size={16} /></button>
+      <output aria-live="polite" className={`text-center font-display text-lg font-bold tabular-nums text-[#0F172A] ${inline ? 'min-w-[44px]' : 'min-w-0 flex-1 truncate'}`}>
+        {unit ? unit(value) : value}
+      </output>
+      <button type="button" className={btn} onClick={() => set(value + step)} disabled={value >= max} aria-label={`Increase ${label.toLowerCase()}`}><Plus size={16} /></button>
+    </div>
+  );
   return (
     <div className={compact ? '' : 'rounded-2xl border border-[#E2E8F0] bg-white p-3'}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#334155]">
-          {icon && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F1F5F9] text-[#475569]">{icon}</span>}
-          <span className="truncate">{label}</span>
-        </span>
-        <div
-          role="group"
-          aria-label={label}
-          className="flex shrink-0 items-center gap-1.5"
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); set(value + step); }
-            if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); set(value - step); }
-          }}
-        >
-          <button type="button" className={btn} onClick={() => set(value - step)} disabled={value <= min} aria-label={`Decrease ${label.toLowerCase()}`}><Minus size={16} strokeWidth={2.5} /></button>
-          <output aria-live="polite" className="min-w-[44px] text-center font-display text-lg font-bold tabular-nums text-[#0F172A]">
-            {unit ? unit(value) : value}
-          </output>
-          <button type="button" className={btn} onClick={() => set(value + step)} disabled={value >= max} aria-label={`Increase ${label.toLowerCase()}`}><Plus size={16} strokeWidth={2.5} /></button>
-        </div>
-      </div>
+      {inline
+        ? <div className="flex items-center justify-between gap-3">{title}{controls}</div>
+        : <div className="space-y-2.5">{title}{controls}</div>}
       {hint && <p className="mt-2 text-[11px] text-[#64748B]">{hint}</p>}
     </div>
   );

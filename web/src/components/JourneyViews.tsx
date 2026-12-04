@@ -337,7 +337,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <div className="flex items-center gap-2 text-sm font-semibold text-[#047857]"><Clock size={16} /> Hourly booking controls</div>
               <p className="mt-1 text-xs text-[#64748B]">Approved duration: <strong className="text-[#334155]">{ride.approved_hours ?? ride.requested_hours ?? 1}h</strong>. You can request more time up to 12h per day.</p>
               <div className="mt-3 space-y-3">
-                <NumberStepper label="Extra time" icon={<Clock size={16} />} value={extensionHours} min={1} max={Math.max(1, 12 - (ride.approved_hours ?? ride.requested_hours ?? 1))} onChange={setExtensionHours} unit={(n) => `+${n} h`} />
+                <NumberStepper inline label="Extra time" icon={<Clock size={16} />} value={extensionHours} min={1} max={Math.max(1, 12 - (ride.approved_hours ?? ride.requested_hours ?? 1))} onChange={setExtensionHours} unit={(n) => `+${n} h`} />
                 <button onClick={requestExtension} disabled={extensionBusy || ride.extension_status === 'pending'} className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#047857] py-2.5 text-sm font-semibold text-white hover:bg-[#065F46] disabled:opacity-60"><Plus size={15} /> {ride.extension_status === 'pending' ? 'Waiting for the driver' : `Ask for ${extensionHours} more hour${extensionHours > 1 ? 's' : ''}`}</button>
               </div>
               {ride.extension_status === 'accepted' && <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#D1FAE5] px-3 py-2 text-[11px] font-semibold text-[#065F46]"><CheckCircle2 size={14} /> Driver accepted your extension. New total: {(ride.approved_hours ?? 1) + (ride.extension_requested_hours ?? 0)}h.</div>}
