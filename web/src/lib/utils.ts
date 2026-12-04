@@ -28,6 +28,7 @@ export const timeUntil = (iso: string) => {
 export function rideTypeLabel(vehicleType: string | null | undefined, serviceType?: string | null): string {
   const v = (vehicleType ?? '').toLowerCase();
   const s = (serviceType ?? '').toLowerCase();
+  if (s.startsWith('deluxe')) return s === 'deluxe_suv' ? 'Deluxe · SUV' : s === 'deluxe_van' ? 'Deluxe · Van' : 'Deluxe · Sedan';
   if (s.includes('airport')) return /moto|bike/.test(v) ? 'Airport · Moto' : 'Airport · Car';
   if (s.includes('delivery')) return 'Delivery';
   if (v.includes('coride') || s.includes('coride')) return 'Co-ride';

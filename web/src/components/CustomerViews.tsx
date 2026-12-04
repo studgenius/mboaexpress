@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown } from 'lucide-react';
+import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown, Crown } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { supabase } from '@/lib/supabase';
@@ -20,6 +20,7 @@ import { operatorFor, startMobilePayment } from '@/lib/payments';
 import { ServicePicker, setBookIntent, takeBookIntent, type ServiceKey } from '@/components/ServicePicker';
 import { DOUALA_CENTER, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
+import { useMembership } from '@/lib/premium';
 
 type Category = 'daily' | 'private_driver' | 'airport' | 'travel_delivery';
 
@@ -103,6 +104,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const { profile } = useAuth();
   const { places } = useSavedPlaces();
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there';
+  const { active: deluxeMember } = useMembership();
 
   const openService = (key: ServiceKey) => {
     if (key === 'coride') { onNavigate('coride'); return; }
@@ -128,6 +130,18 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
         </div>
         <ChevronRight size={22} className="shrink-0 text-[#94A3B8] transition group-hover:translate-x-0.5 group-hover:text-[#047857]" />
       </button>
+
+      {/* Deluxe: only for premium members */}
+      {deluxeMember && (
+        <button onClick={() => onNavigate('deluxe')} className="group mb-7 flex w-full items-center gap-4 rounded-2xl bg-gradient-to-r from-[#0F172A] to-[#1E293B] p-5 text-left text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FACC15] text-[#0F172A]"><Crown size={22} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-base font-semibold">Book a Deluxe ride</span>
+            <span className="block text-xs text-[#CBD5E1]">Chauffeur, luxury vehicle, booked ahead</span>
+          </span>
+          <ChevronRight size={20} className="shrink-0 text-[#FACC15] transition group-hover:translate-x-0.5" />
+        </button>
+      )}
 
       {/* Services, grouped */}
       <div className="mb-7">

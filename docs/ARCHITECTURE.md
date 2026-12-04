@@ -199,3 +199,19 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
   checks the caller is on the ride; AviationStack gives live status when
   configured (cached 10 min per flight/day); Claude writes the briefing when
   `ANTHROPIC_API_KEY` is set, rules otherwise. Only flight facts are sent.
+
+## Deluxe (premium membership)
+
+- Standard services stay as they are. Deluxe (executive sedan, luxury SUV,
+  luxury van) is visible and bookable only for members.
+- `premium_memberships` (one row per user). `enroll_premium(plan)` debits the
+  wallet and extends `expires_at`; no automatic renewal. Prices live in
+  `app_settings.premium` (monthly, yearly, stop fee, minimum notice).
+- `quote_rides` returns Deluxe prices only when `is_premium(auth.uid())`.
+  Deluxe rides can only be created by `book_deluxe_trip` (a trigger refuses
+  any other insert): member check, quote check, 45 min to 90 days ahead,
+  occasion/amenity lists, up to 3 stops at a fixed fee each. Details go in
+  `ride_requests.deluxe_details`.
+- Chauffeurs: `profiles.deluxe_approved` is set only by an admin through
+  `set_deluxe_driver` (logged in the Security Center); `driver_can_take`
+  hides Deluxe requests from other drivers.

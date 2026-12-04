@@ -774,4 +774,56 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+\echo '20. Deluxe: members only, paid from the wallet, booked ahead, approved drivers only'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000d7', 'vip@test', '{"full_name":"Vera"}'),
+  ('00000000-0000-0000-0000-0000000000d8', 'chauffeur@test', '{"full_name":"Chris","role":"driver"}');
+UPDATE profiles SET wallet_balance = 20000 WHERE id = '00000000-0000-0000-0000-0000000000d7';
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Car' WHERE id = '00000000-0000-0000-0000-0000000000d8';
+SELECT t_as('00000000-0000-0000-0000-0000000000d7');
+SET ROLE authenticated;
+DO $$ DECLARE n int; q record; rid uuid; BEGIN
+  SELECT count(*) INTO n FROM quote_trip('CM', 4.0511, 9.7043, 4.0061, 9.7193, 1) WHERE service_type LIKE 'deluxe%';
+  IF n <> 0 THEN PERFORM t_fail('non-member saw Deluxe prices'); END IF;
+  BEGIN PERFORM enroll_premium('yearly'); PERFORM t_fail('yearly plan without enough wallet money'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INSUFFICIENT_WALLET_BALANCE%' THEN RAISE; END IF; END;
+  PERFORM enroll_premium('monthly');
+  IF NOT is_premium() THEN PERFORM t_fail('membership not active after paying'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 5000 THEN PERFORM t_fail('membership not debited from the wallet'); END IF;
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0061, 9.7193, 1) WHERE service_type = 'deluxe_sedan';
+  IF q.quote_id IS NULL THEN PERFORM t_fail('member sees no Deluxe price'); END IF;
+  BEGIN
+    PERFORM book_ride_from_quote(q.quote_id, 'Akwa', 'Airport', 'Cash');
+    PERFORM t_fail('Deluxe booked without book_deluxe_trip');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM book_deluxe_trip(q.quote_id, 'Akwa', 'DLA', 4.0511, 9.7043, 4.0061, 9.7193, 'Cash', now() + interval '10 minutes');
+    PERFORM t_fail('Deluxe booked less than 45 min ahead');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'BOOK_AHEAD%' THEN RAISE; END IF; END;
+  rid := book_deluxe_trip(q.quote_id, 'Akwa', 'DLA', 4.0511, 9.7043, 4.0061, 9.7193, 'Cash', now() + interval '2 hours',
+                          2, 3, 'wedding', ARRAY['water', 'meet_greet'], 'Mr & Mrs Ngo', ARRAY['Église Saint-Pierre', ' '], 'Decorated car please');
+  IF (SELECT fare FROM ride_requests WHERE id = rid) <> q.total + 3000 THEN PERFORM t_fail('stop fee not added once'); END IF;
+  IF (SELECT deluxe_details ->> 'sign_name' FROM ride_requests WHERE id = rid) <> 'Mr & Mrs Ngo' THEN PERFORM t_fail('Deluxe details not saved'); END IF;
+  BEGIN
+    PERFORM book_deluxe_trip(q.quote_id, 'Akwa', 'DLA', 4.0511, 9.7043, 4.0061, 9.7193, 'Cash', now() + interval '2 hours', 1, 0, 'other', ARRAY['champagne']);
+    PERFORM t_fail('unknown amenity accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_AMENITY%' AND SQLERRM NOT LIKE 'QUOTE_ALREADY_USED%' THEN RAISE; END IF; END;
+  PERFORM set_config('t.deluxe_ride', rid::text, false);
+END $$;
+
+-- Only Deluxe-approved drivers see it; drivers cannot approve themselves.
+SELECT t_as('00000000-0000-0000-0000-0000000000d8');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE id = current_setting('t.deluxe_ride')::uuid) THEN PERFORM t_fail('unapproved driver sees a Deluxe request'); END IF;
+  UPDATE profiles SET deluxe_approved = true WHERE id = auth.uid();
+  IF (SELECT deluxe_approved FROM profiles WHERE id = auth.uid()) THEN PERFORM t_fail('driver approved themselves for Deluxe'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ BEGIN PERFORM set_deluxe_driver('00000000-0000-0000-0000-0000000000d8', true, 'Mercedes E-Class, black'); END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000d8');
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM ride_requests WHERE id = current_setting('t.deluxe_ride')::uuid) THEN PERFORM t_fail('approved Deluxe driver cannot see the request'); END IF;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

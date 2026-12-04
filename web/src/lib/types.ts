@@ -1,6 +1,6 @@
 export type UserRole = 'customer' | 'driver' | 'owner' | 'admin';
 export type VehicleType = 'Moto' | 'Taxi' | 'Car';
-export type ServiceType = 'standard' | 'coride' | 'moto' | 'moto_pro' | 'private_driver_city' | 'private_driver_intercity' | 'airport' | 'intercity' | 'intercity_shared' | 'delivery';
+export type ServiceType = 'standard' | 'coride' | 'moto' | 'moto_pro' | 'private_driver_city' | 'private_driver_intercity' | 'airport' | 'intercity' | 'intercity_shared' | 'delivery' | 'deluxe_sedan' | 'deluxe_suv' | 'deluxe_van';
 export type TripType = 'one_way' | 'round_trip' | 'hourly' | 'full_day' | 'return_later' | 'multi_day';
 
 export interface JourneyAssessment {
@@ -35,6 +35,8 @@ export interface Profile {
   provider_status?: ComplianceStatus;
   provider_activated_at?: string | null;
   provider_quality_tier?: ProviderQualityTier;
+  deluxe_approved?: boolean;
+  deluxe_vehicle?: string | null;
 }
 
 export interface WalletTransaction {
@@ -59,6 +61,8 @@ export interface SavedPlace {
   type: 'home' | 'work' | 'other';
   created_at: string;
 }
+
+export interface DeluxeDetails { occasion?: string; amenities?: string[]; sign_name?: string | null; stops?: string[]; stop_fee?: number }
 
 export interface RideRequest {
   id: string;
@@ -86,6 +90,7 @@ export interface RideRequest {
   flight_time?: string | null;
   flight_international?: boolean | null;
   luggage_count?: number | null;
+  deluxe_details?: DeluxeDetails | null;
   intercity_mode?: string | null;
   scheduled_time?: string | null;
   passenger_count?: number;

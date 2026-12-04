@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Map, Users, CarFront, TrendingUp, DollarSign, Star, ShieldCheck, AlertTriangle, CheckCircle2, X, BarChart3, Tag, Navigation, Bike, Plane, Route, Package, Briefcase, Clock } from 'lucide-react';
+import { Map, Users, CarFront, TrendingUp, DollarSign, Star, ShieldCheck, AlertTriangle, CheckCircle2, X, BarChart3, Tag, Navigation, Bike, Plane, Route, Package, Briefcase, Clock, Crown } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatXaf, formatRelative } from '@/lib/utils';
@@ -93,46 +93,70 @@ export function AdminHome() {
 export function AdminDrivers() {
   const [drivers, setDrivers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'all' | 'online' | 'offline'>('all');
+  const [filter, setFilter] = useState<'all' | 'online' | 'offline' | 'deluxe'>('all');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [vehicle, setVehicle] = useState('');
+  const [msg, setMsg] = useState('');
 
-  useEffect(() => {
-    supabase.from('profiles').select('*').eq('role', 'driver').order('created_at', { ascending: false }).then(({ data }) => {
-      setDrivers((data as Profile[]) ?? []);
-      setLoading(false);
-    });
-  }, []);
+  const load = () => supabase.from('profiles').select('*').eq('role', 'driver').order('created_at', { ascending: false }).then(({ data }) => {
+    setDrivers((data as Profile[]) ?? []);
+    setLoading(false);
+  });
+  useEffect(() => { load(); }, []);
+
+  // Deluxe chauffeurs are approved by an admin only (set_deluxe_driver, logged in the Security Center).
+  const setDeluxe = async (driver: Profile, approved: boolean) => {
+    const { error } = await supabase.rpc('set_deluxe_driver', { p_driver: driver.id, p_approved: approved, p_vehicle: approved ? vehicle.trim() || null : null });
+    setMsg(error ? 'Could not update Deluxe status.' : approved ? `${driver.full_name} can now take Deluxe rides.` : `${driver.full_name} no longer takes Deluxe rides.`);
+    setEditing(null); setVehicle('');
+    load();
+  };
 
   if (loading) return <Spinner />;
-  const filtered = filter === 'all' ? drivers : filter === 'online' ? drivers.filter((d) => d.is_online) : drivers.filter((d) => !d.is_online);
+  const filtered = filter === 'all' ? drivers : filter === 'online' ? drivers.filter((d) => d.is_online) : filter === 'deluxe' ? drivers.filter((d) => d.deluxe_approved) : drivers.filter((d) => !d.is_online);
 
   return (
     <>
       <PageHeader title="Drivers" subtitle="Manage all registered drivers on the platform." />
-      <div className="mb-5 flex gap-2">
-        {(['all', 'online', 'offline'] as const).map((f) => (
+      <div className="mb-5 flex flex-wrap gap-2">
+        {(['all', 'online', 'offline', 'deluxe'] as const).map((f) => (
           <button key={f} onClick={() => setFilter(f)} className={`rounded-xl border px-3 py-2 text-xs font-semibold capitalize transition ${filter === f ? 'border-[#047857] bg-[#047857] text-white' : 'border-[#E2E8F0] text-[#64748B] hover:border-[#CBD5E1]'}`}>{f}</button>
         ))}
       </div>
+      {msg && <p role="status" className={`mb-4 flex items-center gap-2 text-sm font-semibold ${msg.startsWith('Could') ? 'text-red-600' : 'text-[#047857]'}`}>{msg.startsWith('Could') ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
       <Card>
         {filtered.length === 0 ? (
           <EmptyState icon={<CarFront size={24} />} title="No drivers found" subtitle="Registered drivers will appear here." />
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
             {filtered.map((driver) => (
-              <div key={driver.id} className="flex items-center justify-between px-5 py-4 sm:px-6">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]">{driver.full_name?.charAt(0).toUpperCase() ?? '?'}</div>
-                  <div>
-                    <p className="text-sm font-semibold">{driver.full_name}</p>
-                    <p className="text-[11px] text-[#64748B]">{driver.vehicle_type ?? 'No vehicle'} · {driver.vehicle_plate ?? 'No plate'} · {driver.total_trips ?? 0} trips</p>
+              <div key={driver.id} className="px-5 py-4 sm:px-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]">{driver.full_name?.charAt(0).toUpperCase() ?? '?'}</div>
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-sm font-semibold">{driver.full_name}{driver.deluxe_approved && <span className="inline-flex items-center gap-1 rounded-full bg-[#0F172A] px-2 py-0.5 text-[10px] font-semibold text-[#FACC15]"><Crown size={10} /> Deluxe</span>}</p>
+                      <p className="truncate text-[11px] text-[#64748B]">{driver.deluxe_vehicle ?? driver.vehicle_type ?? 'No vehicle'} · {driver.vehicle_plate ?? 'No plate'} · {driver.total_trips ?? 0} trips</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1 text-xs text-[#64748B]"><Star size={12} className="text-[#F59E0B]" fill="currentColor" /> {driver.rating?.toFixed(1) ?? '5.0'}</div>
+                    <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${driver.is_online ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${driver.is_online ? 'bg-[#065F46]' : 'bg-[#64748B]'}`} /> {driver.is_online ? 'Online' : 'Offline'}
+                    </span>
+                    {driver.deluxe_approved ? (
+                      <button onClick={() => setDeluxe(driver, false)} className="rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-[11px] font-semibold text-[#64748B] hover:bg-[#FEF2F2] hover:text-[#B91C1C]">Remove Deluxe</button>
+                    ) : (
+                      <button onClick={() => { setEditing(editing === driver.id ? null : driver.id); setVehicle(''); }} className="flex items-center gap-1 rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-[11px] font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"><Crown size={12} className="text-[#B45309]" /> Approve Deluxe</button>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1 text-xs text-[#64748B]"><Star size={12} className="text-[#F59E0B]" fill="currentColor" /> {driver.rating?.toFixed(1) ?? '5.0'}</div>
-                  <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${driver.is_online ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${driver.is_online ? 'bg-[#065F46]' : 'bg-[#64748B]'}`} /> {driver.is_online ? 'Online' : 'Offline'}
-                  </span>
-                </div>
+                {editing === driver.id && (
+                  <div className="mt-3 flex flex-col gap-2 rounded-xl bg-[#F8FAFC] p-3 sm:flex-row sm:items-center">
+                    <input value={vehicle} onChange={(e) => setVehicle(e.target.value.slice(0, 80))} placeholder="Deluxe vehicle, e.g. Mercedes-Benz E-Class (black)" className="flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs outline-none focus:border-[#047857]" />
+                    <button onClick={() => setDeluxe(driver, true)} disabled={!vehicle.trim()} className="rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Approve</button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

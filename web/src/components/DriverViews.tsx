@@ -10,6 +10,7 @@ import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { LiveMap } from '@/components/LiveMap';
 import { FlightPopup } from '@/components/FlightPopup';
+import { DeluxeDetails } from '@/components/DeluxeViews';
 
 interface HourlyExtension {
   id: string;
@@ -215,6 +216,7 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
                 {req.scheduled_time && <span className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[#B45309]">{new Date(req.scheduled_time).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
               </p>
             )}
+            {req.deluxe_details && <div className="mt-1.5"><DeluxeDetails details={req.deluxe_details} /></div>}
             {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-[#047857]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ')}</span></p>}
           </div>
         </div>
@@ -814,6 +816,7 @@ export function DriverNavigation() {
                   <span>✈ Flight {activeRide.flight_number} · status and when to be there</span><span>Open</span>
                 </button>
               )}
+              {activeRide.deluxe_details && <div className="mt-3"><DeluxeDetails details={activeRide.deluxe_details} /></div>}
               {showFlight && activeRide.flight_number && <FlightPopup rideId={activeRide.id} flightNumber={activeRide.flight_number} onClose={() => setShowFlight(false)} />}
               <div className="mt-4">
                 {(() => {

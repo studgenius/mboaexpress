@@ -166,6 +166,13 @@ the same time.
 12. **Intercity.** Switch to **Intercity**, tap **Yaoundé**, pick a date and
    time: a fixed server price appears. Two addresses in the same city are
    refused with a link to book a normal ride.
+13. **Deluxe (premium).** As Amina, open **Deluxe** in the sidebar: no prices
+   are shown until she joins. Choose Monthly (15,000 XAF) and **Join**: her
+   wallet goes from 25,000 to 10,000 XAF. Now book: occasion, pickup and
+   destination, a time at least 45 minutes ahead, an extra stop (+3,000 XAF),
+   amenities. Eric (an approved Deluxe chauffeur) sees the request with a gold
+   Deluxe box; Joël does not. As admin, **Drivers > Approve Deluxe** adds a
+   chauffeur. Booking Deluxe again needs a reset (her wallet is lower).
 
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at

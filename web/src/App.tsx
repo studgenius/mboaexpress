@@ -14,6 +14,7 @@ import { OwnerHome, MyCoRides, CreateCoRide, OwnerBookings } from '@/components/
 import { Profile, SafetyCenter, Support, SettingsView, Promotions, ComplaintsView, AiComplaintRouter } from '@/components/SharedViews';
 import { ActiveJourney, TopDrivers } from '@/components/JourneyViews';
 import { AdminHome, AdminDrivers, AdminPassengers, AdminTrips, AdminPricing, AdminComplaints, AdminVerification, AdminPromotions, AdminAnalytics } from '@/components/AdminViews';
+import { DeluxePage } from '@/components/DeluxeViews';
 import { SiemDashboard, AiSecurityScanner } from '@/components/SecurityViews';
 import DriverRegistration from '@/components/DriverRegistration';
 import ProviderOnboarding, { ProviderSafetyCenter, ProviderQuality } from '@/components/ProviderOnboarding';
@@ -71,6 +72,7 @@ function Dashboard() {
       case 'journey': return <ActiveJourney onNavigate={setActiveView} />;
       case 'topdrivers': return <TopDrivers />;
       case 'coride': return <FindCoRides />;
+      case 'deluxe': return <DeluxePage onNavigate={setActiveView} />;
       case 'channels': return <ChannelBooking onNavigate={setActiveView} />;
       case 'wallet': return role === 'driver' ? <DriverWallet /> : <WalletCenter />;
       case 'circle': return <UbuntuCircle />;

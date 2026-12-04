@@ -8,7 +8,7 @@
 --   admin@mboa.test       admin      (admin console)
 --   amina@mboa.test       customer   (25 000 FCFA in wallet, ride history)
 --   paul@mboa.test        customer   (empty wallet, no rides)
---   driver.eric@mboa.test driver     (approved, online, car)
+--   driver.eric@mboa.test driver     (approved, online, car; Deluxe chauffeur)
 --   driver.joel@mboa.test driver     (approved, online, moto)
 --   driver.nadia@mboa.test driver    (onboarding: under review)
 --   owner.serge@mboa.test owner      (fleet owner)
@@ -84,7 +84,8 @@ UPDATE public.profiles SET wallet_balance = 25000, city = 'Douala', region = 'Li
 WHERE id = 'a0000000-0000-4000-8000-000000000002';
 UPDATE public.profiles SET provider_status = 'active', provider_quality_tier = 'verified', provider_activated_at = now(),
                            is_online = true, rating = 4.8, total_trips = 132, vehicle_type = 'Car', vehicle_plate = 'LT 482 AB',
-                           city = 'Douala', region = 'Littoral'
+                           city = 'Douala', region = 'Littoral',
+                           deluxe_approved = true, deluxe_vehicle = 'Mercedes-Benz E-Class (black)'
 WHERE id = 'a0000000-0000-4000-8000-000000000004';
 UPDATE public.profiles SET provider_status = 'active', provider_quality_tier = 'verified', provider_activated_at = now(),
                            is_online = true, rating = 4.6, total_trips = 87, vehicle_type = 'Moto', vehicle_plate = 'LT 117 MC',
