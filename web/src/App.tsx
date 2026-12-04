@@ -102,7 +102,7 @@ function Dashboard() {
       case 'siem': return <SiemDashboard />;
       case 'aiscanner': return <AiSecurityScanner />;
       case 'complaintai': return <AiComplaintRouter />;
-      case 'profile': return <Profile />;
+      case 'profile': return <Profile onNavigate={setActiveView} />;
       case 'safety': return <SafetyCenter onNavigate={setActiveView} />;
       case 'support': return <Support />;
       case 'complaints': return <ComplaintsView />;

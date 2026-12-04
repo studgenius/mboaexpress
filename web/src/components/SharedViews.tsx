@@ -7,158 +7,82 @@ import { formatRelative } from '@/lib/utils';
 import { PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import type { SosAlert, Promotion, Complaint, NotificationPreference, AppLanguage, ComplaintRoute } from '@/lib/types';
 
-export function Profile() {
-  const { profile, refreshProfile } = useAuth();
+// Profile: who you are (details, vehicle, reputation). Everything about how
+// the app behaves for you (notifications, language, privacy) is in Settings.
+export function Profile({ onNavigate }: { onNavigate?: (view: string) => void }) {
+  const { user, profile, refreshProfile } = useAuth();
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [vehicleType, setVehicleType] = useState(profile?.vehicle_type ?? '');
   const [vehiclePlate, setVehiclePlate] = useState(profile?.vehicle_plate ?? '');
   const [msg, setMsg] = useState('');
-  const [prefs, setPrefs] = useState<NotificationPreference | null>(null);
-  const [languages, setLanguages] = useState<AppLanguage[]>([]);
-  const [selectedLang, setSelectedLang] = useState(profile?.language ?? 'en');
-  const [prefsMsg, setPrefsMsg] = useState('');
-  const [langMsg, setLangMsg] = useState('');
-
-  useEffect(() => {
-    supabase.from('app_languages').select('*').eq('is_active', true).order('name').then(({ data }) => {
-      setLanguages((data as AppLanguage[]) ?? []);
-    });
-    if (profile) {
-      supabase.from('notification_preferences').select('*').eq('user_id', profile.id).maybeSingle().then(({ data }) => {
-        if (data) setPrefs(data as NotificationPreference);
-      });
-    }
-  }, [profile]);
+  const [saving, setSaving] = useState(false);
+  const isProvider = profile?.role === 'driver' || profile?.role === 'owner';
+  const roleLabel: Record<string, string> = { customer: 'Passenger', driver: 'Driver', owner: 'Private owner', admin: 'Administrator' };
 
   const save = async () => {
     setMsg('');
+    if (!fullName.trim()) { setMsg('Could not save: your name is required.'); return; }
+    setSaving(true);
     const { error } = await supabase.from('profiles').update({
-      full_name: fullName, phone, vehicle_type: vehicleType || null, vehicle_plate: vehiclePlate || null,
+      full_name: fullName.trim(), phone: phone.trim(),
+      ...(isProvider ? { vehicle_type: vehicleType || null, vehicle_plate: vehiclePlate.trim().toUpperCase() || null } : {}),
     }).eq('id', profile?.id);
-    setMsg(error ? 'Could not save' : 'Profile updated!');
+    setSaving(false);
+    setMsg(error ? 'Could not save your changes. Please try again.' : 'Profile updated.');
     if (!error) refreshProfile();
   };
 
-  const savePrefs = async () => {
-    if (!prefs || !profile) return;
-    setPrefsMsg('');
-    const { error } = await supabase.from('notification_preferences').update({
-      ride_updates: prefs.ride_updates, promotions: prefs.promotions, safety_alerts: prefs.safety_alerts,
-      account_updates: prefs.account_updates, security_alerts: prefs.security_alerts,
-      driver_requests: prefs.driver_requests, earnings_updates: prefs.earnings_updates,
-      updated_at: new Date().toISOString(),
-    }).eq('id', prefs.id);
-    setPrefsMsg(error ? 'Could not save preferences' : 'Notification preferences saved!');
-    window.setTimeout(() => setPrefsMsg(''), 3000);
-  };
-
-  const togglePref = async (key: keyof NotificationPreference) => {
-    if (!prefs) return;
-    const newValue = !prefs[key];
-    const updated = { ...prefs, [key]: newValue };
-    setPrefs(updated);
-    await supabase.from('notification_preferences').update({ [key]: newValue, updated_at: new Date().toISOString() }).eq('id', prefs.id);
-  };
-
-  const saveLanguage = async () => {
-    setLangMsg('');
-    const { error } = await supabase.from('profiles').update({ language: selectedLang }).eq('id', profile?.id);
-    if (error) { setLangMsg('Could not save language'); return; }
-    // Upsert user_languages
-    await supabase.from('user_languages').upsert({ user_id: profile?.id, language_code: selectedLang }, { onConflict: 'user_id' });
-    setLangMsg('Language saved!');
-    refreshProfile();
-    window.setTimeout(() => setLangMsg(''), 3000);
-  };
-
-  const prefItems: { key: keyof NotificationPreference; label: string; desc: string }[] = [
-    { key: 'ride_updates', label: 'Ride updates', desc: 'Trip status, driver arrival, and completion' },
-    { key: 'promotions', label: 'Promotions', desc: 'Discount codes and referral rewards' },
-    { key: 'safety_alerts', label: 'Safety alerts', desc: 'SOS notifications and safety reminders' },
-    { key: 'account_updates', label: 'Account updates', desc: 'Profile changes and account security' },
-    { key: 'security_alerts', label: 'Security alerts', desc: 'Suspicious activity on your account' },
-    { key: 'driver_requests', label: 'Ride requests', desc: 'New ride requests for drivers' },
-    { key: 'earnings_updates', label: 'Earnings updates', desc: 'Payment and earning notifications for drivers' },
-  ];
+  const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
+  const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
 
   return (
     <>
-      <PageHeader title="Profile" subtitle="Your account, privacy, and notification preferences." />
+      <PageHeader title="Profile" subtitle="Your details as drivers and passengers see them." />
       <div className="mx-auto max-w-lg space-y-5">
-        <Card className="p-6">
-          <div className="mb-6 flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#FACC15] text-xl font-bold text-[#0F172A]">{profile?.full_name?.charAt(0).toUpperCase() ?? 'U'}</div>
-            <div>
-              <p className="text-lg font-semibold">{profile?.full_name}</p>
-              <p className="text-sm text-[#64748B] capitalize">{profile?.role}</p>
-              <div className="mt-1 flex items-center gap-1 text-xs text-[#64748B]"><Star size={13} className="text-[#F59E0B]" fill="currentColor" /> {profile?.rating?.toFixed(1) ?? '5.0'} · {profile?.total_trips ?? 0} trips</div>
+        <Card className="overflow-hidden">
+          <div className="bg-gradient-to-br from-[#0F172A] to-[#065F46] px-6 pb-6 pt-7 text-white">
+            <div className="flex items-center gap-4">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FACC15] font-display text-2xl font-bold text-[#0F172A]">{profile?.full_name?.charAt(0).toUpperCase() ?? 'U'}</div>
+              <div className="min-w-0">
+                <p className="truncate text-lg font-semibold">{profile?.full_name}</p>
+                <p className="text-sm text-white/70">{roleLabel[profile?.role ?? 'customer']}{profile?.created_at ? ` · since ${new Date(profile.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : ''}</p>
+              </div>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="flex items-center gap-1.5 text-lg font-semibold"><Star size={15} className="text-[#FACC15]" fill="currentColor" />{profile?.rating?.toFixed(1) ?? '5.0'}</p><p className="text-[11px] text-white/70">Rating</p></div>
+              <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{profile?.total_trips ?? 0}</p><p className="text-[11px] text-white/70">Trips</p></div>
             </div>
           </div>
-          <div className="space-y-3">
-            <div><span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">FULL NAME</span><input value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" /></div>
-            <div><span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">PHONE</span><input value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" /></div>
-            {(profile?.role === 'driver' || profile?.role === 'owner') && (
-              <div className="grid grid-cols-2 gap-3">
-                <div><span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">VEHICLE TYPE</span><input value={vehicleType} onChange={(e) => setVehicleType(e.target.value)} placeholder="e.g. Moto" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" /></div>
-                <div><span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">PLATE NUMBER</span><input value={vehiclePlate} onChange={(e) => setVehiclePlate(e.target.value)} placeholder="e.g. CE 1234 AB" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" /></div>
+          <div className="space-y-4 p-6">
+            <label className="block"><span className={label}>Full name</span><input value={fullName} onChange={(e) => setFullName(e.target.value)} className={field} autoComplete="name" /></label>
+            <label className="block"><span className={label}>Phone (Mobile Money)</span><input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} inputMode="tel" autoComplete="tel" placeholder="6XX XX XX XX" /></label>
+            <div><span className={label}>Email</span><p className="rounded-xl border border-[#F1F5F9] bg-white px-3 py-3 text-sm text-[#64748B]">{user?.email ?? '—'}</p></div>
+            {isProvider && (
+              <div className="rounded-2xl border border-[#E2E8F0] p-4">
+                <p className="mb-3 text-sm font-semibold">Vehicle</p>
+                <div className="mb-3 grid grid-cols-2 gap-2">
+                  {(['Car', 'Moto'] as const).map((v) => (
+                    <button key={v} type="button" onClick={() => setVehicleType(v)} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${vehicleType === v ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] hover:bg-[#F8FAFC]'}`}>{v === 'Car' ? 'Car' : 'Motorbike'}</button>
+                  ))}
+                </div>
+                <label className="block"><span className={label}>Plate number</span><input value={vehiclePlate} onChange={(e) => setVehiclePlate(e.target.value)} placeholder="LT 1234 AB" className={field} /></label>
+                <p className="mt-2 text-[11px] text-[#64748B]">Motorbike requests go only to motorbike drivers, car requests only to car drivers.</p>
               </div>
             )}
           </div>
-          <button onClick={save} className="mt-5 w-full rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white transition hover:bg-[#1E293B]">Save changes</button>
-          {msg && <p className={`mt-3 flex items-center gap-2 text-sm font-semibold ${msg.includes('Could') ? 'text-red-600' : 'text-[#047857]'}`}>{msg.includes('Could') ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
-        </Card>
-
-        {/* Notification Preferences */}
-        <Card>
-          <div className="flex items-center gap-3 border-b border-[#F1F5F9] p-5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Bell size={20} /></div>
-            <div><h3 className="font-display text-base font-semibold">Notification preferences</h3><p className="text-xs text-[#64748B]">Choose which alerts you want to receive.</p></div>
-          </div>
-          <div className="divide-y divide-[#F1F5F9]">
-            {prefItems.map((item) => (
-              <div key={item.key} className="flex items-center justify-between px-5 py-4 sm:px-6">
-                <div><p className="text-sm font-semibold">{item.label}</p><p className="mt-0.5 text-xs text-[#64748B]">{item.desc}</p></div>
-                <button onClick={() => togglePref(item.key)} className={`relative h-6 w-11 rounded-full transition ${prefs?.[item.key] ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`}>
-                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${prefs?.[item.key] ? 'left-[22px]' : 'left-0.5'}`} />
-                </button>
-              </div>
-            ))}
-          </div>
-          {prefsMsg && <p className="px-5 pb-4 text-sm font-semibold text-[#047857]">{prefsMsg}</p>}
-        </Card>
-
-        {/* Language Selector */}
-        <Card>
-          <div className="flex items-center gap-3 border-b border-[#F1F5F9] p-5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Globe size={20} /></div>
-            <div><h3 className="font-display text-base font-semibold">Language</h3><p className="text-xs text-[#64748B]">Choose your preferred language for the app.</p></div>
-          </div>
-          <div className="p-5">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {languages.map((lang) => (
-                <button key={lang.code} onClick={() => setSelectedLang(lang.code)} className={`flex items-center gap-2 rounded-xl border p-3 text-left transition ${selectedLang === lang.code ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0] hover:bg-[#F8FAFC]'}`}>
-                  <span className="text-xl">{lang.flag_emoji ?? '🌐'}</span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold">{lang.native_name}</p>
-                    <p className="truncate text-[10px] text-[#64748B]">{lang.name}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-            <button onClick={saveLanguage} className="mt-4 w-full rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white hover:bg-[#1E293B]">Save language</button>
-            {langMsg && <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-[#047857]"><CheckCircle2 size={16} />{langMsg}</p>}
+          <div className="border-t border-[#F1F5F9] p-6 pt-4">
+            <button onClick={save} disabled={saving} className="w-full rounded-xl bg-[#047857] py-3.5 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-60">{saving ? 'Saving…' : 'Save changes'}</button>
+            {msg && <p className={`mt-3 flex items-center gap-2 text-sm font-semibold ${msg.startsWith('Could') ? 'text-[#B91C1C]' : 'text-[#047857]'}`}>{msg.startsWith('Could') ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
           </div>
         </Card>
-
-        {/* Privacy & Encryption */}
-        <Card>
-          <div className="flex items-center gap-3 border-b border-[#F1F5F9] p-5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Lock size={20} /></div>
-            <div><h3 className="font-display text-base font-semibold">Privacy & your data</h3><p className="text-xs text-[#64748B]">Your rights under Cameroon's Law No. 2024/017.</p></div>
-          </div>
-          <PrivacyControls />
-        </Card>
+        {onNavigate && (
+          <button onClick={() => onNavigate('settings')} className="flex w-full items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-card transition hover:bg-[#F8FAFC]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Bell size={18} /></span>
+            <span className="flex-1"><span className="block text-sm font-semibold">Notifications, language and privacy</span><span className="block text-xs text-[#64748B]">Managed in Settings</span></span>
+            <ChevronRight size={18} className="text-[#CBD5E1]" />
+          </button>
+        )}
       </div>
     </>
   );
@@ -463,11 +387,13 @@ export function ComplaintsView() {
   );
 }
 
+// Settings: how the app behaves for you. Personal details are in Profile.
 export function SettingsView() {
-  const { profile } = useAuth();
+  const { profile, refreshProfile } = useAuth();
   const [prefs, setPrefs] = useState<NotificationPreference | null>(null);
   const [languages, setLanguages] = useState<AppLanguage[]>([]);
   const [selectedLang, setSelectedLang] = useState(profile?.language ?? 'en');
+  const [langMsg, setLangMsg] = useState('');
 
   useEffect(() => {
     supabase.from('app_languages').select('*').eq('is_active', true).order('name').then(({ data }) => {
@@ -487,27 +413,45 @@ export function SettingsView() {
     await supabase.from('notification_preferences').update({ [key]: newValue, updated_at: new Date().toISOString() }).eq('id', prefs.id);
   };
 
-  const prefItems: { key: keyof NotificationPreference; label: string; desc: string }[] = [
+  const saveLanguage = async () => {
+    setLangMsg('');
+    const { error } = await supabase.from('profiles').update({ language: selectedLang }).eq('id', profile?.id);
+    if (error) { setLangMsg('Could not save the language.'); return; }
+    await supabase.from('user_languages').upsert({ user_id: profile?.id, language_code: selectedLang }, { onConflict: 'user_id' });
+    setLangMsg('Language saved.');
+    refreshProfile();
+    window.setTimeout(() => setLangMsg(''), 3000);
+  };
+
+  const isProvider = profile?.role === 'driver' || profile?.role === 'owner';
+  const prefItems: { key: keyof NotificationPreference; label: string; desc: string; providerOnly?: boolean }[] = [
     { key: 'ride_updates', label: 'Trip updates', desc: 'Ride status and driver arrivals' },
-    { key: 'promotions', label: 'Promotions', desc: 'Discounts and referral rewards' },
+    { key: 'driver_requests', label: 'Ride requests', desc: 'New requests near you', providerOnly: true },
+    { key: 'earnings_updates', label: 'Earnings', desc: 'Payouts and earnings', providerOnly: true },
     { key: 'safety_alerts', label: 'Safety alerts', desc: 'SOS and safety notifications' },
-    { key: 'account_updates', label: 'Account updates', desc: 'Profile and security changes' },
-    { key: 'security_alerts', label: 'Security alerts', desc: 'Suspicious activity warnings' },
-    { key: 'driver_requests', label: 'Ride requests', desc: 'New ride requests for drivers' },
-    { key: 'earnings_updates', label: 'Earnings updates', desc: 'Payment and earning alerts' },
+    { key: 'security_alerts', label: 'Security alerts', desc: 'Sign-ins and suspicious activity' },
+    { key: 'account_updates', label: 'Account updates', desc: 'Changes to your account' },
+    { key: 'promotions', label: 'Promotions', desc: 'Discounts and referral rewards' },
   ];
+
+  const sectionTitle = (icon: React.ReactNode, title: string, sub: string) => (
+    <div className="flex items-center gap-3 border-b border-[#F1F5F9] p-5">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]">{icon}</div>
+      <div><h3 className="font-display text-base font-semibold">{title}</h3><p className="text-xs text-[#64748B]">{sub}</p></div>
+    </div>
+  );
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Manage your preferences." />
-      <div className="mx-auto max-w-lg space-y-4">
+      <PageHeader title="Settings" subtitle="Notifications, language and privacy." />
+      <div className="mx-auto max-w-lg space-y-5">
         <Card>
-          <SectionHeader title="Notifications" subtitle="Enable or disable each notification type" />
+          {sectionTitle(<Bell size={20} />, 'Notifications', 'Choose which alerts you receive')}
           <div className="divide-y divide-[#F1F5F9]">
-            {prefItems.map((item) => (
+            {prefItems.filter((i) => !i.providerOnly || isProvider).map((item) => (
               <div key={item.key} className="flex items-center justify-between px-5 py-4 sm:px-6">
                 <div><p className="text-sm font-semibold">{item.label}</p><p className="mt-0.5 text-xs text-[#64748B]">{item.desc}</p></div>
-                <button onClick={() => togglePref(item.key)} className={`relative h-6 w-11 rounded-full transition ${prefs?.[item.key] ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`}>
+                <button onClick={() => togglePref(item.key)} aria-pressed={Boolean(prefs?.[item.key])} aria-label={item.label} className={`relative h-6 w-11 shrink-0 rounded-full transition ${prefs?.[item.key] ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`}>
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${prefs?.[item.key] ? 'left-[22px]' : 'left-0.5'}`} />
                 </button>
               </div>
@@ -515,7 +459,7 @@ export function SettingsView() {
           </div>
         </Card>
         <Card>
-          <SectionHeader title="Language" subtitle="Choose your preferred language" />
+          {sectionTitle(<Globe size={20} />, 'Language', 'Used for the app, SMS and notifications')}
           <div className="p-5">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {languages.map((lang) => (
@@ -525,18 +469,19 @@ export function SettingsView() {
                 </button>
               ))}
             </div>
-            <button onClick={async () => {
-              await supabase.from('profiles').update({ language: selectedLang }).eq('id', profile?.id);
-              await supabase.from('user_languages').upsert({ user_id: profile?.id, language_code: selectedLang }, { onConflict: 'user_id' });
-            }} className="mt-4 w-full rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white hover:bg-[#1E293B]">Save language</button>
+            <button onClick={saveLanguage} className="mt-4 w-full rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white hover:bg-[#1E293B]">Save language</button>
+            {langMsg && <p className={`mt-3 flex items-center gap-2 text-sm font-semibold ${langMsg.startsWith('Could') ? 'text-[#B91C1C]' : 'text-[#047857]'}`}><CheckCircle2 size={16} />{langMsg}</p>}
           </div>
         </Card>
         <Card>
-          <SectionHeader title="Account" />
+          {sectionTitle(<Lock size={20} />, 'Privacy & your data', "Your rights under Cameroon's Law No. 2024/017")}
+          <PrivacyControls />
+        </Card>
+        <Card>
+          {sectionTitle(<Tag size={20} />, 'Account', 'Fixed for your account')}
           <div className="divide-y divide-[#F1F5F9]">
-            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><div><p className="text-sm font-semibold">Account type</p><p className="mt-0.5 text-xs text-[#64748B] capitalize">{profile?.role}</p></div></div>
-            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><div><p className="text-sm font-semibold">Currency</p><p className="mt-0.5 text-xs text-[#64748B]">XAF (CFA Franc)</p></div></div>
-            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><div><p className="text-sm font-semibold">Data encryption</p><p className="mt-0.5 text-xs text-[#64748B]">All personal data encrypted</p></div><span className="flex items-center gap-1.5 rounded-full bg-[#D1FAE5] px-3 py-1 text-xs font-semibold text-[#065F46]"><Lock size={12} /> Active</span></div>
+            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Account type</p><p className="text-xs capitalize text-[#64748B]">{profile?.role}</p></div>
+            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Currency</p><p className="text-xs text-[#64748B]">XAF (CFA franc)</p></div>
           </div>
         </Card>
       </div>

@@ -1,4 +1,4 @@
-import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, FileCheck, Megaphone } from 'lucide-react';
+import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import type { UserRole } from '@/lib/types';
@@ -10,22 +10,22 @@ export interface NavItem {
   badge?: string;
 }
 
-// Each role sees only its own pages. Profile and Settings live in the
-// account menu (top right), so they are not repeated here.
+// Each role sees only its own pages. Profile and Settings are shown for
+// everyone in the Account section at the bottom of the sidebar.
 export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: NavItem[] } {
   if (role === 'customer') {
     return {
       primary: [
         { id: 'home', label: 'Home', icon: LayoutDashboard },
         { id: 'book', label: 'Book a ride', icon: Map },
+        { id: 'coride', label: 'Find a co-ride', icon: Users },
+        { id: 'channels', label: 'Book by WhatsApp / SMS', icon: MessageSquare },
         { id: 'journey', label: 'Current ride', icon: Route },
         { id: 'history', label: 'Trip history', icon: Clock3 },
         { id: 'wallet', label: 'Wallet', icon: Wallet },
       ],
       secondary: [
-        { id: 'coride', label: 'Co-rides', icon: Users },
         { id: 'promotions', label: 'Promotions', icon: Tag },
-        { id: 'channels', label: 'Book by WhatsApp / USSD', icon: MessageSquare },
         { id: 'safety', label: 'Safety', icon: ShieldCheck },
         { id: 'support', label: 'Help & support', icon: LifeBuoy },
         { id: 'complaints', label: 'Complaints', icon: AlertCircle },
@@ -154,11 +154,12 @@ export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignO
         </div>
       </nav>
 
-      <div className="mt-auto space-y-3 pb-20 lg:pb-0">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-          <div className="flex items-center gap-2 text-xs text-[#CBD5E1]"><Star size={13} className="text-[#FACC15]" fill="currentColor" /> {profile?.rating?.toFixed(1) ?? '5.0'} rating</div>
-          <div className="mt-1 text-[11px] text-[#94A3B8]">{profile?.total_trips ?? 0} trips completed</div>
-        </div>
+      <div className="mt-auto space-y-1 pb-20 lg:pb-0">
+        <p className="px-3 pt-6 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#94A3B8]">Account</p>
+        <nav className="space-y-1">
+          <NavButton item={{ id: 'profile', label: 'Profile', icon: UserRound }} active={activeView === 'profile'} onClick={() => onNavigate('profile')} />
+          <NavButton item={{ id: 'settings', label: 'Settings', icon: Settings }} active={activeView === 'settings'} onClick={() => onNavigate('settings')} />
+        </nav>
         <button onClick={onSignOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#CBD5E1] transition hover:bg-white/[0.08] hover:text-white">
           <LogOut size={18} /> Sign out
         </button>
