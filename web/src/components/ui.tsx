@@ -1,3 +1,4 @@
+import { LogoMark } from '@/components/Logo';
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 
 export function StatCard({ label, value, suffix, change, trend, icon, tint }: { label: string; value: string; suffix?: string; change: string; trend: 'up' | 'down'; icon: React.ReactNode; tint: string }) {
@@ -61,7 +62,7 @@ export function EmptyState({ icon, title, subtitle }: { icon: React.ReactNode; t
 export function Spinner() {
   return (
     <div className="flex items-center justify-center py-20">
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E2E8F0] border-t-[#047857]" />
+      <LogoMark size={48} mode="loop" tone="light" title="Loading" />
     </div>
   );
 }

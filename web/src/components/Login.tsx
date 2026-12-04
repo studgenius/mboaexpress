@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Navigation, CarFront, Bike, Users, ArrowRight, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe } from 'lucide-react';
+import { CarFront, Bike, Users, ArrowRight, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { Logo } from '@/components/Logo';
 import { useCountry } from '@/lib/country-config';
 import type { UserRole } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
@@ -52,9 +53,8 @@ export default function Login() {
     <div className="flex min-h-screen flex-col bg-[#0F172A] lg:flex-row">
       <div className="relative flex flex-1 flex-col justify-between overflow-hidden p-8 text-white lg:p-12">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_30%,rgba(233,245,91,0.12),transparent_40%),radial-gradient(circle_at_75%_70%,rgba(45,160,140,0.18),transparent_40%)]" />
-        <div className="relative flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FACC15] text-[#0F172A]"><Navigation size={22} strokeWidth={2.8} /></div>
-          <span className="font-display text-2xl font-semibold tracking-tight">MboaExpress</span>
+        <div className="relative">
+          <Logo size={52} mode="loop" tone="dark" textClassName="text-3xl" />
         </div>
         <div className="relative max-w-md">
           <h1 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight lg:text-5xl">Move {country.name} forward.</h1>

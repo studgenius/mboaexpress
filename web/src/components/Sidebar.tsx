@@ -1,3 +1,4 @@
+import { Logo } from '@/components/Logo';
 import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
@@ -123,10 +124,7 @@ export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignO
   return (
     <aside className={`fixed inset-y-0 left-0 z-30 flex w-[248px] flex-col overflow-y-auto bg-[#0F172A] px-5 py-6 text-white transition-transform no-scrollbar lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className="mb-8 flex items-center justify-between px-2">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FACC15] text-[#0F172A]"><Navigation size={19} strokeWidth={2.8} /></div>
-          <span className="font-display text-[21px] font-semibold tracking-tight">MboaExpress</span>
-        </div>
+        <Logo size={36} mode="once" tone="dark" textClassName="text-[20px]" />
         <button onClick={() => setMenuOpen(false)} className="lg:hidden"><X size={20} /></button>
       </div>
 

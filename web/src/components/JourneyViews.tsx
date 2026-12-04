@@ -7,6 +7,7 @@ import { formatXaf, formatRelative } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import type { RideRequest, RideReview, AiDriverRanking, RideMessage, Profile } from '@/lib/types';
 import { LiveMap } from '@/components/LiveMap';
+import { LogoMark } from '@/components/Logo';
 import { useAssignedDriver } from '@/lib/live-map';
 import { haversineKm } from '@/lib/geo';
 
@@ -213,6 +214,14 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 {driverEtaText}
               </div>
             )}
+            {phase === 'searching' && !noDriver && (
+              <div className="absolute inset-0 z-[500] flex items-center justify-center bg-white/40 backdrop-blur-[1px]">
+                <div className="flex flex-col items-center gap-2 rounded-2xl bg-[#0F172A] px-6 py-5 text-white shadow-card">
+                  <LogoMark size={84} mode="loop" tone="dark" title="Finding your driver" />
+                  <p className="text-sm font-semibold">Finding your driver…</p>
+                </div>
+              </div>
+            )}
             {!driverVehicle && driverAssigned && (
               <div className="absolute left-3 top-3 z-[500] rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-[#64748B] shadow-card">Waiting for the driver's location…</div>
             )}
@@ -234,7 +243,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             ) : (
               <>
                 <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#047857]" role="status" aria-live="polite">
-                  {phase === 'completed' ? <CheckCircle2 size={18} /> : <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#E2E8F0] border-t-[#047857]" />}
+                  {phase === 'completed' ? <CheckCircle2 size={18} /> : <LogoMark size={24} mode="loop" tone="light" title="" />}
                   {phaseLabels[phase]}{phase === 'searching' && searchSecs > 0 ? ` (${searchSecs}s)` : ''}
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-[#F1F5F9]">
