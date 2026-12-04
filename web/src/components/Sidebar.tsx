@@ -20,7 +20,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'home', label: 'Home', icon: LayoutDashboard },
         { id: 'book', label: 'Book a ride', icon: Map },
         { id: 'coride', label: 'Find a co-ride', icon: Users },
-        { id: 'channels', label: 'Book by WhatsApp / SMS', icon: MessageSquare },
+        { id: 'channels', label: 'WhatsApp / SMS', icon: MessageSquare },
         { id: 'journey', label: 'Current ride', icon: Route },
         { id: 'history', label: 'Trip history', icon: Clock3 },
         { id: 'wallet', label: 'Wallet', icon: Wallet },
