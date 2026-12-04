@@ -8,6 +8,7 @@ import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
 import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
+import { LiveMap } from '@/components/LiveMap';
 
 interface HourlyExtension {
   id: string;
@@ -726,48 +727,70 @@ export function DriverNavigation() {
   const { profile } = useAuth();
   const [activeRide, setActiveRide] = useState<RideRequest | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pin, setPin] = useState('');
+  const [pinMsg, setPinMsg] = useState<{ tone: 'error' | 'ok'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!profile) return;
-    supabase.from('ride_requests').select('*').eq('driver_id', profile.id).in('status', ['accepted', 'in_progress']).order('created_at', { ascending: false }).limit(1).maybeSingle().then(({ data }) => {
+    supabase.from('ride_requests').select('*').eq('driver_id', profile.id).in('status', ['accepted', 'arrived', 'in_progress']).order('created_at', { ascending: false }).limit(1).maybeSingle().then(({ data }) => {
       setActiveRide((data as RideRequest) ?? null);
       setLoading(false);
     });
   }, [profile]);
+  useEffect(() => { load(); }, [load]);
 
   if (loading) return <Spinner />;
 
+  const started = activeRide?.status === 'in_progress';
+  const pickupPoint = activeRide?.pickup_lat != null && activeRide?.pickup_lng != null ? { lat: activeRide.pickup_lat, lng: activeRide.pickup_lng } : null;
+  const destPoint = activeRide?.destination_lat != null && activeRide?.destination_lng != null ? { lat: activeRide.destination_lat, lng: activeRide.destination_lng } : null;
+  const target = started ? destPoint : pickupPoint;
+  const mapsUrl = activeRide
+    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target ? `${target.lat},${target.lng}` : (started ? activeRide.destination : activeRide.pickup))}`
+    : '#';
+
+  const startTrip = async () => {
+    if (!activeRide || pin.length !== 4) return;
+    setBusy(true);
+    setPinMsg(null);
+    const { data, error } = await supabase.rpc('start_trip_with_pin', { p_ride: activeRide.id, p_pin: pin });
+    setBusy(false);
+    const r = data as { ok: boolean; reason?: string; remaining?: number; retry_in_s?: number; message?: string } | null;
+    if (error || !r) { setPinMsg({ tone: 'error', text: 'Could not check the PIN. Try again.' }); return; }
+    if (r.ok) { setPin(''); setPinMsg({ tone: 'ok', text: 'PIN correct. Trip started.' }); load(); return; }
+    setPin('');
+    if (r.reason === 'WRONG_PIN') setPinMsg({ tone: 'error', text: `Wrong PIN. ${r.remaining} ${r.remaining === 1 ? 'try' : 'tries'} left. Check you have the right passenger.` });
+    else if (r.reason === 'LOCKED') setPinMsg({ tone: 'error', text: `Too many wrong PINs. Try again in ${Math.ceil((r.retry_in_s ?? 120) / 60)} min, after checking with the passenger.` });
+    else setPinMsg({ tone: 'error', text: r.message ?? 'Ask the passenger for the PIN shown in their app.' });
+  };
+
+  const completeTrip = async () => {
+    if (!profile || !activeRide) return;
+    const { data: done } = await supabase.from('ride_requests').update({ status: 'completed' })
+      .eq('id', activeRide.id).eq('driver_id', profile.id).select('id').maybeSingle();
+    // The database records the driver's earning (net of commission).
+    if (!done) { window.alert('This trip could not be completed. Please try again.'); return; }
+    setActiveRide(null);
+  };
+
   return (
     <>
-      <PageHeader title="Navigation" subtitle="Turn-by-turn directions to your passenger." />
+      <PageHeader title="Current trip" subtitle={started ? 'Drive your passenger to the drop-off.' : 'Go to the pickup, check the passenger, then start with their PIN.'} />
       {!activeRide ? (
         <Card><EmptyState icon={<Navigation size={24} />} title="No active ride" subtitle="Accept a ride request to start navigation." /></Card>
       ) : (
         <div className="mx-auto max-w-lg">
           <Card className="overflow-hidden">
-            <div className="relative h-[280px] bg-[#ECFDF5]">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_35%,rgba(125,175,150,.28),transparent_21%),radial-gradient(circle_at_75%_65%,rgba(125,175,150,.24),transparent_20%)]" />
-              <div className="absolute left-[5%] top-[48%] h-[3px] w-[90%] rotate-[17deg] bg-white/70" />
-              <div className="absolute left-[40%] top-[-10%] h-[120%] w-[4px] rotate-[31deg] bg-white/70" />
-              <div className="absolute left-[20%] top-[30%] flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#047857] text-white shadow-lg">
-                <div className="h-2 w-2 animate-ping rounded-full bg-white" />
-              </div>
-              <div className="absolute right-[15%] bottom-[25%] flex h-7 w-7 items-center justify-center rounded-full bg-[#F97316] text-white shadow-lg">
-                <Navigation size={14} />
-              </div>
-              <div className="absolute bottom-3 left-3 rounded-lg bg-white/90 px-3 py-2 text-[10px] font-medium text-[#475569] shadow-sm">
-                <p className="font-semibold">Estimated arrival</p>
-                <p className="text-[#047857]">12 min · 3.4 km</p>
-              </div>
+            <div className="relative h-[280px]">
+              <LiveMap pickup={pickupPoint} destination={destPoint} />
+              <span className={`absolute left-3 top-3 z-[500] rounded-full px-3 py-1.5 text-[11px] font-semibold shadow-card ${started ? 'bg-[#047857] text-white' : 'bg-white text-[#0F172A]'}`}>
+                {started ? 'Trip in progress' : 'Heading to pickup'}
+              </span>
             </div>
             <div className="p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} />
-                  <p className="mt-3 text-[11px] text-[#64748B]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}</p>
-                </div>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${activeRide.status === 'in_progress' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FFFBEB] text-[#B45309]'}`}>{activeRide.status.replace('_', ' ')}</span>
-              </div>
+              <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} />
+              <p className="mt-3 text-[11px] text-[#64748B]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}</p>
               <div className="mt-4">
                 {(() => {
                   const st = activeRide.service_type ?? 'standard';
@@ -779,19 +802,35 @@ export function DriverNavigation() {
                   return <JourneyInsightsPanel insights={insights} audience="driver" />;
                 })()}
               </div>
+
+              {!started && (
+                <div className="mt-5 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                  <p className="text-sm font-semibold text-[#0F172A]">Start the trip</p>
+                  <p className="mt-0.5 text-xs text-[#64748B]">Ask the passenger for the 4-digit PIN shown in their app.</p>
+                  <div className="mt-3 flex gap-2">
+                    <input
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      onKeyDown={(e) => e.key === 'Enter' && startTrip()}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      placeholder="• • • •"
+                      aria-label="Passenger trip PIN"
+                      className="w-full rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-center font-display text-2xl font-bold tracking-[0.5em] outline-none focus:border-[#047857] focus:ring-4 focus:ring-[#047857]/10"
+                    />
+                    <button onClick={startTrip} disabled={pin.length !== 4 || busy} className="shrink-0 rounded-xl bg-[#047857] px-5 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50">
+                      {busy ? '…' : 'Start'}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {pinMsg && <p role="status" className={`mt-3 rounded-xl px-3 py-2 text-xs font-semibold ${pinMsg.tone === 'ok' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{pinMsg.text}</p>}
+
               <div className="mt-4 grid grid-cols-2 gap-3">
-                <button className="flex items-center justify-center gap-2 rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white hover:bg-[#065F46]">
-                  <Navigation size={16} /> Open in maps
-                </button>
-                <button onClick={async () => {
-                  if (!profile) return;
-                  const { data: done } = await supabase.from('ride_requests').update({ status: 'completed' })
-                    .eq('id', activeRide.id).eq('driver_id', profile.id).select('id').maybeSingle();
-                  // The database records the driver's earning (net of
-                  // commission) when the ride becomes completed.
-                  if (!done) { window.alert('This trip could not be completed. Please try again.'); return; }
-                  setActiveRide(null);
-                }} className="flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#047857] hover:bg-[#F8FAFC]">
+                <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#047857] hover:bg-[#F8FAFC]">
+                  <Navigation size={16} /> {started ? 'Directions to drop-off' : 'Directions to pickup'}
+                </a>
+                <button onClick={completeTrip} disabled={!started} title={started ? '' : 'Start the trip with the PIN first'} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:cursor-not-allowed disabled:opacity-40">
                   <CheckCircle2 size={16} /> Complete trip
                 </button>
               </div>

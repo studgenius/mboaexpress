@@ -117,6 +117,15 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const trackDriver = Boolean(ride?.driver_id) && !['searching', 'completed', 'cancelled'].includes(ride?.status ?? '');
   const driverVehicle = useAssignedDriver(ride?.id, trackDriver);
 
+  // Trip PIN: shown to the passenger until the driver starts the trip with it.
+  const [tripPin, setTripPin] = useState<string | null>(null);
+  const pinNeeded = trackDriver && ride?.status !== 'in_progress';
+  useEffect(() => {
+    if (!ride?.id || !pinNeeded) { setTripPin(null); return; }
+    supabase.from('ride_pins').select('pin').eq('ride_id', ride.id).maybeSingle()
+      .then(({ data }) => setTripPin((data as { pin: string } | null)?.pin ?? null));
+  }, [ride?.id, pinNeeded]);
+
   useEffect(() => {
     if (phase !== 'searching') { setSearchSecs(0); if (searchTickRef.current) window.clearInterval(searchTickRef.current); return; }
     setSearchSecs(0);
@@ -268,6 +277,23 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
         </Card>
 
         <div className="space-y-4">
+          {pinNeeded && tripPin && (
+            <div className="rounded-2xl bg-[#0F172A] p-5 text-white shadow-card">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">Your trip PIN</p>
+                  <p className="mt-0.5 text-[11px] text-[#CBD5E1]">Give it to the driver only after checking the plate.</p>
+                </div>
+                <Lock size={18} className="shrink-0 text-[#FACC15]" />
+              </div>
+              <div className="mt-4 flex gap-2" aria-label={`Trip PIN ${tripPin.split('').join(' ')}`}>
+                {tripPin.split('').map((d, i) => (
+                  <span key={i} className="flex h-14 flex-1 items-center justify-center rounded-xl bg-white/10 font-display text-3xl font-bold text-[#FACC15] ring-1 ring-white/15">{d}</span>
+                ))}
+              </div>
+              <p className="mt-3 text-[11px] text-[#94A3B8]">The trip cannot start without it. Never send it by message or to anyone else.</p>
+            </div>
+          )}
           <Card className="p-5">
             <div className="flex items-center gap-4">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FACC15] text-lg font-bold text-[#0F172A]">{driverInitial}</div>

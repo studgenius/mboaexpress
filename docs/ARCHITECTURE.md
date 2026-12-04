@@ -161,3 +161,21 @@ migration `20261206090000_live_map.sql`.
 - The route line is drawn as an arc between pickup and destination; it is not
   turn-by-turn routing. Add a routing service (e.g. OSRM or Google Directions)
   before showing exact road paths.
+
+## Trip PIN and SOS texts
+
+Migration `20261206110000_trip_pin_and_sos_sms.sql`.
+
+- **Trip PIN**: `ride_pins` holds a 4-digit PIN per ride, readable only by the
+  ride's passenger. The driver starts the trip with `start_trip_with_pin()`;
+  the app cannot set `in_progress` itself and only a started trip can be
+  completed. Five wrong PINs lock starting for 2 minutes and log a Security
+  Center event. The PIN is deleted when the ride ends.
+- **SOS texts**: the app records the alert, then calls the `sos-notify` Edge
+  Function. `claim_sos_alert()` checks the alert is the caller's, sends once
+  per alert and at most 3 alerts an hour. The text (≤ 300 characters) carries
+  the first name, time, a map link, the current trip and vehicle plate, and
+  the police number. Providers in `_shared/sms/sms.ts`: Orange SMS API
+  (Cameroon sender `tel:+2370000`), Twilio, or `log` for testing; a comma list
+  falls back in order. Results are stored in `sos_notifications` (no phone
+  numbers).

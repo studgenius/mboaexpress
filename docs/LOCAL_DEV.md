@@ -145,6 +145,17 @@ the same time.
    who goes online shares GPS every 10 seconds; from abroad the position is
    ignored and the sample position stays.
 
+9. **Trip PIN.** As Amina, book a ride; as Eric (private window), accept it.
+   Amina's **Current ride** now shows a 4-digit PIN. Eric opens **Current
+   trip**: **Complete trip** stays disabled until he types Amina's PIN and
+   presses **Start**. Five wrong PINs lock starting for 2 minutes and appear in
+   the admin Security Center.
+10. **SOS texts.** As Amina, press **Send SOS** in Safety. Her Ubuntu Circle
+   (Maman Ngo, in the sample data) is "texted": with `SMS_PROVIDER=log` the
+   message is printed in the functions terminal instead of being sent. To send
+   real texts set `SMS_PROVIDER=orange` (or `twilio`, or `orange,twilio` for a
+   fallback) and the matching keys in `supabase/functions/.env`.
+
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at
 https://demo.campay.net, put its credentials in `supabase/functions/.env`

@@ -20,6 +20,11 @@ $$;
 CREATE OR REPLACE FUNCTION public.t_fail(msg text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'FAIL: %', msg; END $$;
 GRANT EXECUTE ON FUNCTION public.t_as(text), public.t_fail(text) TO authenticated;
+-- Test-only peek at a ride's PIN (what the passenger would read out).
+CREATE OR REPLACE FUNCTION public.t_pin(rid uuid) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT pin FROM public.ride_pins WHERE ride_id = rid;
+$$;
+GRANT EXECUTE ON FUNCTION public.t_pin(uuid) TO authenticated;
 
 \echo '1. signup cannot grant admin'
 DO $$ BEGIN
@@ -146,6 +151,7 @@ DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
 END $$;
 SELECT t_as('00000000-0000-0000-0000-00000000000d');
 DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  IF NOT (start_trip_with_pin(rid, t_pin(rid)) ->> 'ok')::boolean THEN PERFORM t_fail('driver could not start with the right PIN'); END IF;
   UPDATE ride_requests SET status = 'completed' WHERE id = rid;
   IF NOT FOUND THEN PERFORM t_fail('assigned driver could not complete'); END IF;
 END $$;
@@ -431,6 +437,7 @@ DO $$ DECLARE rid uuid; BEGIN
   IF NOT FOUND THEN PERFORM t_fail('car driver could not claim car ride'); END IF;
   -- Dan now sees the rider's profile (trip partner); the moto driver does not.
   IF NOT EXISTS (SELECT 1 FROM profiles WHERE id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('trip partner profile hidden'); END IF;
+  PERFORM start_trip_with_pin(rid, t_pin(rid));
   UPDATE ride_requests SET status = 'completed' WHERE id = rid;
   IF (SELECT count(*) FROM driver_earnings WHERE ride_id = rid) <> 1 THEN PERFORM t_fail('earning not recorded once'); END IF;
   IF (SELECT amount FROM driver_earnings WHERE ride_id = rid) <> 2550 THEN PERFORM t_fail('earning not net of 15% commission'); END IF;
@@ -610,5 +617,91 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM assigned_driver_location('00000000-0000-0000-0000-0000000000cc')) THEN PERFORM t_fail('another user saw the assigned driver position'); END IF;
 END $$;
 RESET ROLE;
+
+\echo '18. trip PIN: only the passenger sees it, the trip cannot start or finish without it; SOS texts are claimed once'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000b1', 'pia@test', '{"full_name":"Pia"}'),
+  ('00000000-0000-0000-0000-0000000000b2', 'ted@test', '{"full_name":"Ted","role":"driver"}');
+UPDATE profiles SET provider_status = 'active', is_online = true, vehicle_type = 'Car', vehicle_plate = 'LT 123 AB' WHERE id = '00000000-0000-0000-0000-0000000000b2';
+INSERT INTO ride_requests (id, pickup, destination, vehicle_type, service_type, fare, user_id, status)
+VALUES ('00000000-0000-0000-0000-0000000000bb', 'Akwa, Douala', 'Bonapriso, Douala', 'Car', 'standard', 2000, '00000000-0000-0000-0000-0000000000b1', 'searching');
+INSERT INTO emergency_contacts (user_id, name, relationship, phone, is_primary) VALUES
+  ('00000000-0000-0000-0000-0000000000b1', 'Mama', 'Mother', '677 00 00 01', true),
+  ('00000000-0000-0000-0000-0000000000b1', 'Joe', 'Brother', '+237 699 00 00 02', false);
+
+SELECT t_as('00000000-0000-0000-0000-0000000000b1');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF (SELECT pin FROM ride_pins WHERE ride_id = '00000000-0000-0000-0000-0000000000bb') !~ '^\d{4}$' THEN PERFORM t_fail('passenger cannot read their PIN'); END IF;
+END $$;
+
+SELECT t_as('00000000-0000-0000-0000-0000000000b2');
+DO $$ DECLARE rid uuid := '00000000-0000-0000-0000-0000000000bb'; r jsonb; i int; wrong text; BEGIN
+  IF EXISTS (SELECT 1 FROM ride_pins WHERE ride_id = rid) THEN PERFORM t_fail('driver can read the PIN'); END IF;
+  UPDATE ride_requests SET driver_id = auth.uid(), status = 'accepted' WHERE id = rid AND status = 'searching';
+  IF NOT FOUND THEN PERFORM t_fail('driver could not accept'); END IF;
+  BEGIN
+    UPDATE ride_requests SET status = 'in_progress' WHERE id = rid;
+    PERFORM t_fail('driver started the trip without the PIN');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+    PERFORM t_fail('driver completed a trip that never started');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  wrong := CASE WHEN t_pin(rid) = '0000' THEN '1111' ELSE '0000' END;
+  r := start_trip_with_pin(rid, wrong);
+  IF (r ->> 'ok')::boolean OR r ->> 'reason' <> 'WRONG_PIN' OR (r ->> 'remaining')::int <> 4 THEN PERFORM t_fail('wrong PIN not counted: ' || r); END IF;
+  FOR i IN 1..4 LOOP r := start_trip_with_pin(rid, wrong); END LOOP;
+  IF r ->> 'reason' <> 'LOCKED' THEN PERFORM t_fail('5 wrong PINs did not lock: ' || r); END IF;
+  r := start_trip_with_pin(rid, t_pin(rid));
+  IF r ->> 'reason' <> 'LOCKED' THEN PERFORM t_fail('right PIN accepted while locked'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE fingerprint = 'pin_failures:00000000-0000-0000-0000-0000000000bb') THEN PERFORM t_fail('PIN guessing not reported to the Security Center'); END IF;
+END $$;
+UPDATE ride_pins SET locked_until = now() - interval '1 second' WHERE ride_id = '00000000-0000-0000-0000-0000000000bb';
+SELECT t_as('00000000-0000-0000-0000-0000000000b2');
+SET ROLE authenticated;
+DO $$ DECLARE rid uuid := '00000000-0000-0000-0000-0000000000bb'; BEGIN
+  IF NOT (start_trip_with_pin(rid, t_pin(rid)) ->> 'ok')::boolean THEN PERFORM t_fail('right PIN refused after the lock'); END IF;
+  IF (SELECT status FROM ride_requests WHERE id = rid) <> 'in_progress' THEN PERFORM t_fail('trip not started'); END IF;
+END $$;
+
+-- SOS during the trip: claimed once by its owner, context has contacts and vehicle.
+SELECT t_as('00000000-0000-0000-0000-0000000000b1');
+DO $$ DECLARE aid uuid; r jsonb; BEGIN
+  INSERT INTO sos_alerts (user_id, user_name, latitude, longitude, location_name, status, ai_analysis, notified_stations)
+  VALUES (auth.uid(), 'Pia', 4.05, 9.70, 'GPS', 'active', 'x', 'MboaExpress safety team') RETURNING id INTO aid;
+  PERFORM set_config('t.alert', aid::text, false);
+  IF NOT (claim_sos_alert(aid) ->> 'ok')::boolean THEN PERFORM t_fail('owner could not claim SOS texts'); END IF;
+  IF claim_sos_alert(aid) ->> 'reason' <> 'ALREADY_SENT' THEN PERFORM t_fail('SOS texts could be sent twice'); END IF;
+  BEGIN PERFORM sos_notify_context(aid); PERFORM t_fail('user read the SOS context (contacts of others)'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000b2');
+DO $$ BEGIN
+  IF (claim_sos_alert(current_setting('t.alert')::uuid) ->> 'ok')::boolean THEN PERFORM t_fail('someone else claimed the SOS'); END IF;
+END $$;
+RESET ROLE;
+DO $$ DECLARE ctx jsonb := sos_notify_context(current_setting('t.alert')::uuid); BEGIN
+  IF jsonb_array_length(ctx -> 'contacts') <> 2 OR ctx -> 'contacts' -> 0 ->> 'name' <> 'Mama' THEN PERFORM t_fail('contacts missing or primary not first: ' || ctx); END IF;
+  IF ctx -> 'ride' ->> 'plate' <> 'LT 123 AB' THEN PERFORM t_fail('vehicle plate missing from SOS context'); END IF;
+  PERFORM record_sos_notifications(current_setting('t.alert')::uuid,
+    jsonb_build_array(jsonb_build_object('contact_name', 'Mama', 'provider', 'log', 'ok', true),
+                      jsonb_build_object('contact_name', 'Joe', 'provider', 'log', 'ok', false, 'error', 'x')));
+  IF (SELECT count(*) FROM sos_notifications WHERE alert_id = current_setting('t.alert')::uuid) <> 2 THEN PERFORM t_fail('SMS results not recorded'); END IF;
+END $$;
+-- Completing the trip deletes the PIN.
+SELECT t_as('00000000-0000-0000-0000-0000000000b2');
+SET ROLE authenticated;
+DO $$ BEGIN
+  UPDATE ride_requests SET status = 'completed' WHERE id = '00000000-0000-0000-0000-0000000000bb';
+  IF NOT FOUND THEN PERFORM t_fail('started trip could not be completed'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_pins WHERE ride_id = '00000000-0000-0000-0000-0000000000bb') THEN PERFORM t_fail('PIN kept after the trip'); END IF;
+END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

@@ -128,17 +128,30 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
     setSosStatus('Sending your alert…');
     const lat = position ? Number(position.coords.latitude.toFixed(5)) : null;
     const lng = position ? Number(position.coords.longitude.toFixed(5)) : null;
-    const { error } = await supabase.from('sos_alerts').insert({
+    const { data: alert, error } = await supabase.from('sos_alerts').insert({
       user_id: user?.id, user_name: profile?.full_name ?? 'User',
       latitude: lat, longitude: lng,
       location_name: position ? `GPS ${lat}, ${lng} (±${Math.round(position.coords.accuracy)} m)` : 'Location not shared',
       status: 'active',
       ai_analysis: position ? 'SOS from the app with live position.' : 'SOS from the app without position: call the user back.',
       notified_stations: 'MboaExpress safety team',
-    });
+    }).select('id').single();
+    if (error || !alert) { setSosActive(false); setSosStatus('Your alert could not be sent. Call the police now.'); return; }
+
+    // Text the Ubuntu Circle (the server checks the alert is yours and limits repeats).
+    let circleLine = '';
+    if (circleCount === 0) {
+      circleLine = ' Your Ubuntu Circle is empty: add contacts so they are texted next time.';
+    } else {
+      setSosStatus('Texting your Ubuntu Circle…');
+      const { data: sms, error: smsError } = await supabase.functions.invoke('sos-notify', { body: { alert_id: (alert as { id: string }).id } });
+      const sent = (sms as { sent?: number } | null)?.sent ?? 0;
+      circleLine = smsError || sent === 0
+        ? ' We could not text your Ubuntu Circle: call them yourself if you can.'
+        : ` ${sent} ${sent === 1 ? 'person' : 'people'} in your Ubuntu Circle ${sent === 1 ? 'was' : 'were'} texted your location.`;
+    }
     setSosActive(false);
-    if (error) { setSosStatus('Your alert could not be sent. Call the police now.'); return; }
-    setSosStatus(position ? 'Alert sent with your location to the MboaExpress safety team.' : 'Alert sent, but without your location. Turn on location if you can.');
+    setSosStatus((position ? 'Alert sent with your location to the MboaExpress safety team.' : 'Alert sent, but without your location. Turn on location if you can.') + circleLine);
     loadAlerts();
   };
 
@@ -162,7 +175,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#DC2626] text-white shadow-[0_0_0_6px_rgba(220,38,38,0.25)]"><Siren size={26} /></div>
             <div>
               <h2 className="font-display text-xl font-bold sm:text-2xl">In danger right now?</h2>
-              <p className="mt-1 max-w-md text-sm text-[#CBD5E1]">Call the police first. Then press SOS so our safety team gets your location.</p>
+              <p className="mt-1 max-w-md text-sm text-[#CBD5E1]">Call the police first. Then press SOS: our safety team gets your location and your Ubuntu Circle gets a text.</p>
             </div>
           </div>
           <button onClick={triggerSos} className="flex items-center justify-center gap-2 rounded-2xl bg-[#DC2626] px-8 py-4 text-base font-bold text-white shadow-[0_10px_30px_rgba(220,38,38,0.45)] transition hover:bg-[#B91C1C]">

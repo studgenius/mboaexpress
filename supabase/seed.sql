@@ -134,3 +134,9 @@ VALUES ('a0000000-0000-4000-8000-000000000004', 4.0530, 9.7010, 45, 'Douala', 'L
        ('a0000000-0000-4000-8000-000000000005', 4.0625, 9.7120, 200, 'Douala', 'Littoral', now())
 ON CONFLICT (user_id) DO UPDATE SET latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude,
   heading = EXCLUDED.heading, updated_at = now();
+
+-- Amina's Ubuntu Circle (texted when she presses SOS; with SMS_PROVIDER=log
+-- the text only appears in the functions terminal).
+INSERT INTO public.emergency_contacts (user_id, name, relationship, phone, is_primary)
+SELECT 'a0000000-0000-4000-8000-000000000002', 'Maman Ngo', 'Mother', '+237690000099', true
+WHERE NOT EXISTS (SELECT 1 FROM public.emergency_contacts WHERE user_id = 'a0000000-0000-4000-8000-000000000002');
