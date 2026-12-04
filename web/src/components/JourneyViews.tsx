@@ -6,6 +6,9 @@ import { operatorFor, waitForPayment } from '@/lib/payments';
 import { formatXaf, formatRelative } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import type { RideRequest, RideReview, AiDriverRanking, RideMessage, Profile } from '@/lib/types';
+import { LiveMap } from '@/components/LiveMap';
+import { useAssignedDriver } from '@/lib/live-map';
+import { haversineKm } from '@/lib/geo';
 
 type JourneyPhase = 'searching' | 'accepted' | 'arriving' | 'in_progress' | 'completed' | 'cancelled';
 
@@ -108,6 +111,10 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     });
   }, [ride?.driver_id]);
 
+  // The assigned driver's real position, while the trip is under way.
+  const trackDriver = Boolean(ride?.driver_id) && !['searching', 'completed', 'cancelled'].includes(ride?.status ?? '');
+  const driverVehicle = useAssignedDriver(ride?.id, trackDriver);
+
   useEffect(() => {
     if (phase !== 'searching') { setSearchSecs(0); if (searchTickRef.current) window.clearInterval(searchTickRef.current); return; }
     setSearchSecs(0);
@@ -184,6 +191,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const driverInitial = ride.driver_name?.charAt(0).toUpperCase() ?? '?';
   const driverAssigned = Boolean(ride.driver_id) && ride.status !== 'searching';
   const progress = phaseProgress[phase];
+  const pickupPoint = ride.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null;
+  const driverKm = driverVehicle && pickupPoint ? haversineKm(driverVehicle, pickupPoint) * 1.35 : null;
+  const driverEtaText = driverKm == null ? null : driverKm < 0.15 ? 'Your driver is here' : `Driver ~${Math.max(1, Math.round(driverKm / 0.33))} min away · ${driverKm.toFixed(1)} km`;
   const noDriver = phase === 'searching' && searchSecs >= NO_DRIVER_SECS;
 
   return (
@@ -191,22 +201,25 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
       <PageHeader title="Active ride" subtitle="Track your driver's journey in real time." />
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card className="overflow-hidden">
-          <div className="relative h-[400px] overflow-hidden bg-[#ECFDF5]">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_35%,rgba(125,175,150,.28),transparent_21%),radial-gradient(circle_at_75%_65%,rgba(125,175,150,.24),transparent_20%)]" />
-            <div className="absolute left-[5%] top-[48%] h-[3px] w-[90%] rotate-[17deg] bg-white/70" />
-            <div className="absolute left-[40%] top-[-10%] h-[120%] w-[4px] rotate-[31deg] bg-white/70" />
-            <div className="absolute left-[53%] top-[8%] h-[95%] w-[3px] rotate-[-54deg] bg-white/70" />
-            <span className="absolute text-[10px] font-semibold text-[#64748B]" style={{ top: '17%', left: '18%' }}>{ride.pickup}</span>
-            <span className="absolute text-[10px] font-semibold text-[#64748B]" style={{ top: '66%', left: '69%' }}>{ride.destination}</span>
-            <div className="absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full border-2 border-white bg-[#047857] text-[10px] font-bold text-white shadow-md transition-all duration-1000" style={{ left: `${15 + progress * 0.7}%`, top: `${30 + progress * 0.4}%` }}>
-              {ride.vehicle_type === 'Moto' ? <Bike size={14} /> : <CarFront size={14} />}
-            </div>
-            <div className="absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#F97316] bg-[#F97316] shadow-md" style={{ top: '17%', left: '18%' }} />
-            <div className="absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#047857] bg-white shadow-md" style={{ top: '66%', left: '69%' }} />
-            <div className="absolute bottom-4 left-4 flex gap-3 rounded-xl bg-white/90 px-3 py-2 text-[10px] font-medium text-[#475569] shadow-sm backdrop-blur">
-              <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#F97316]" /> Pickup</span>
-              <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#047857]" /> Driver</span>
-              <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-white border border-[#047857]" /> Destination</span>
+          <div className="relative h-[400px] overflow-hidden">
+            <LiveMap
+              pickup={pickupPoint}
+              destination={ride.destination_lat != null && ride.destination_lng != null ? { lat: ride.destination_lat, lng: ride.destination_lng } : null}
+              vehicles={driverVehicle ? [driverVehicle] : []}
+            />
+            {driverEtaText && phase !== 'in_progress' && (
+              <div className="absolute left-3 top-3 z-[500] flex items-center gap-2 rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[11px] font-semibold text-white shadow-card backdrop-blur">
+                {driverVehicle.kind === 'moto' ? <Bike size={14} className="text-[#FACC15]" /> : <CarFront size={14} className="text-[#FACC15]" />}
+                {driverEtaText}
+              </div>
+            )}
+            {!driverVehicle && driverAssigned && (
+              <div className="absolute left-3 top-3 z-[500] rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-[#64748B] shadow-card">Waiting for the driver's location…</div>
+            )}
+            <div className="absolute bottom-3 left-3 z-[500] flex gap-3 rounded-xl bg-white/95 px-3 py-2 text-[10px] font-medium text-[#475569] shadow-card backdrop-blur">
+              <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#047857]" /> Pickup</span>
+              <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#F97316]" /> Destination</span>
+              {driverVehicle && <span className="flex items-center gap-1.5"><CarFront size={11} className="text-[#047857]" /> Your driver</span>}
             </div>
           </div>
           <div className="p-5">

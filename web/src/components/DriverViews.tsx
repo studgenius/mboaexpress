@@ -109,7 +109,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
           <ShieldCheck size={20} className="mt-0.5 shrink-0 text-[#C2410C]" />
           <div>
             <p className="text-sm font-semibold capitalize text-[#C2410C]">Provider compliance: {profile.provider_status.replace(/_/g, ' ')}</p>
-            <p className="mt-1 text-xs text-[#475569]">You must complete onboarding and receive admin approval before accepting rides. Visit Provider onboarding to continue.</p>
+            <p className="mt-1 text-xs text-[#475569]">You must complete onboarding and receive admin approval before accepting rides. Open Documents & verification in the menu to continue.</p>
           </div>
         </div>
       )}
@@ -118,7 +118,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
           <CarFront size={20} className="mt-0.5 shrink-0 text-[#C2410C]" />
           <div>
             <p className="text-sm font-semibold text-[#C2410C]">Register your vehicle to receive requests</p>
-            <p className="mt-1 text-xs text-[#475569]">Add your vehicle type (Car or Moto) and plate in Profile. Moto requests go only to moto drivers, car requests only to car drivers.</p>
+            <p className="mt-1 text-xs text-[#475569]">Add your vehicle type (Car or Moto) and plate in My vehicle. Moto requests go only to moto drivers, car requests only to car drivers.</p>
           </div>
         </div>
       )}

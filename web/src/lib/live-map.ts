@@ -1,0 +1,95 @@
+// Live positions for the maps. See supabase/migrations/*_live_map.sql:
+// nearby vehicles are approximate (about 100 m) and anonymous; the exact
+// position is only available for the driver assigned to your own trip.
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from '@/lib/supabase';
+import type { LatLng } from '@/lib/geo';
+
+export type VehicleKind = 'car' | 'moto';
+
+export interface MapVehicle extends LatLng {
+  kind: VehicleKind;
+  heading?: number | null;
+  distanceKm?: number;
+  assigned?: boolean;
+}
+
+export const DOUALA_CENTER: LatLng = { lat: 4.0511, lng: 9.7679 };
+
+// Cameroon, roughly: positions outside it are not shared (e.g. testing from abroad).
+export function inServiceArea(p: LatLng): boolean {
+  return p.lat > 1.6 && p.lat < 13.1 && p.lng > 8.4 && p.lng < 16.2;
+}
+
+/** Nearby available drivers, refreshed every 20 seconds. */
+export function useNearbyDrivers(center: LatLng | null): { vehicles: MapVehicle[]; loading: boolean } {
+  const [vehicles, setVehicles] = useState<MapVehicle[]>([]);
+  const [loading, setLoading] = useState(true);
+  const lat = center?.lat;
+  const lng = center?.lng;
+
+  useEffect(() => {
+    if (lat == null || lng == null) return;
+    let alive = true;
+    const load = async () => {
+      const { data } = await supabase.rpc('nearby_drivers', { p_lat: lat, p_lng: lng });
+      if (!alive) return;
+      setVehicles(((data ?? []) as Array<{ lat: number; lng: number; kind: VehicleKind; heading: number | null; distance_km: number }>)
+        .map((d) => ({ lat: d.lat, lng: d.lng, kind: d.kind, heading: d.heading, distanceKm: d.distance_km })));
+      setLoading(false);
+    };
+    load();
+    const timer = window.setInterval(load, 20_000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [lat, lng]);
+
+  return { vehicles, loading };
+}
+
+/** The assigned driver's position for the customer's own ride (every 5 s). */
+export function useAssignedDriver(rideId: string | null | undefined, active: boolean): MapVehicle | null {
+  const [vehicle, setVehicle] = useState<MapVehicle | null>(null);
+  useEffect(() => {
+    if (!rideId || !active) { setVehicle(null); return; }
+    let alive = true;
+    const load = async () => {
+      const { data } = await supabase.rpc('assigned_driver_location', { p_ride: rideId });
+      const row = (data as Array<{ lat: number; lng: number; heading: number | null; kind: VehicleKind }> | null)?.[0];
+      if (alive) setVehicle(row ? { lat: row.lat, lng: row.lng, heading: row.heading, kind: row.kind ?? 'car', assigned: true } : null);
+    };
+    load();
+    const timer = window.setInterval(load, 5_000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [rideId, active]);
+  return vehicle;
+}
+
+/**
+ * Shares the driver's GPS position while online (at most every 10 s).
+ * Positions outside the service area are ignored.
+ */
+export function useShareDriverLocation(userId: string | undefined, online: boolean): string | null {
+  const [problem, setProblem] = useState<string | null>(null);
+  const lastSent = useRef(0);
+  useEffect(() => {
+    if (!userId || !online || !('geolocation' in navigator)) return;
+    const watch = navigator.geolocation.watchPosition(
+      async (pos) => {
+        const point = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        if (!inServiceArea(point)) { setProblem('Your position is outside Cameroon, so it is not shared.'); return; }
+        if (Date.now() - lastSent.current < 10_000) return;
+        lastSent.current = Date.now();
+        setProblem(null);
+        await supabase.from('user_locations').upsert({
+          user_id: userId, latitude: point.lat, longitude: point.lng,
+          heading: Number.isFinite(pos.coords.heading ?? NaN) ? pos.coords.heading : null,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'user_id' });
+      },
+      () => setProblem('Location is off: customers cannot see where you are.'),
+      { enableHighAccuracy: true, maximumAge: 5_000, timeout: 20_000 },
+    );
+    return () => navigator.geolocation.clearWatch(watch);
+  }, [userId, online]);
+  return problem;
+}

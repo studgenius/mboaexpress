@@ -144,3 +144,19 @@ Migration `supabase/migrations/20261205100000_siem.sql`, UI in
 - Not covered yet: failed sign-ins (Supabase Auth keeps them in its own logs;
   forward them with a log drain or Auth hook when going live) and network-level
   protection (rate limiting, WAF) at the hosting layer.
+
+## Live map
+
+`web/src/components/LiveMap.tsx` (Leaflet, OpenStreetMap data, CARTO Voyager
+tiles by default, `VITE_MAP_TILE_URL` to change), `web/src/lib/live-map.ts`,
+migration `20261206090000_live_map.sql`.
+
+- Drivers share GPS while online (every 10 s at most, only inside Cameroon)
+  into `user_locations`, which is purged after 30 days.
+- `nearby_drivers()` returns anonymous vehicles (kind and heading only),
+  rounded to about 100 m, for online approved drivers who are not on a trip.
+- `assigned_driver_location()` returns the exact position only to the
+  customer of that ride (or an admin) while the ride is under way.
+- The route line is drawn as an arc between pickup and destination; it is not
+  turn-by-turn routing. Add a routing service (e.g. OSRM or Google Directions)
+  before showing exact road paths.

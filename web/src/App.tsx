@@ -18,6 +18,7 @@ import { SiemDashboard, AiSecurityScanner } from '@/components/SecurityViews';
 import DriverRegistration from '@/components/DriverRegistration';
 import ProviderOnboarding, { ProviderSafetyCenter, ProviderQuality } from '@/components/ProviderOnboarding';
 import { Spinner } from '@/components/ui';
+import { useShareDriverLocation } from '@/lib/live-map';
 
 function Dashboard() {
   const { profile, signOut } = useAuth();
@@ -54,6 +55,8 @@ function Dashboard() {
     setNotifications(baseNotifs);
   }, [profile]);
 
+  // Drivers share their position while online, on every page.
+  const locationProblem = useShareDriverLocation(profile?.id, profile?.role === 'driver' && Boolean(profile?.is_online));
   if (!profile) return <Spinner />;
 
   const role = profile.role;
@@ -181,6 +184,9 @@ function Dashboard() {
           </div>
         </header>
         <div className="mx-auto max-w-[1450px] px-5 py-7 sm:px-8 lg:px-10 lg:py-9">
+          {role === 'driver' && profile.is_online && locationProblem && (
+            <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]">{locationProblem}</p>
+          )}
           {renderView()}
         </div>
       </main>

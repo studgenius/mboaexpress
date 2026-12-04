@@ -136,6 +136,15 @@ the same time.
    `supabase/functions/.env`). **Report** opens a printable report: choose
    "Save as PDF" in the print window.
 
+8. **Live map.** As Paul, open **Book a ride**: the map shows Douala with
+   Eric's car and Joël's moto (approximate positions), and "Drivers near you"
+   below the map gives counts and the nearest time. Type a pickup such as
+   "Akwa": the map moves there. As Amina, **Book again** fills in a past trip.
+   After Eric accepts a ride, the rider's **Current ride** screen shows his car
+   on the map with "Driver ~N min away". On a real phone in Cameroon, a driver
+   who goes online shares GPS every 10 seconds; from abroad the position is
+   ignored and the sample position stays.
+
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at
 https://demo.campay.net, put its credentials in `supabase/functions/.env`

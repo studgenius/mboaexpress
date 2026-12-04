@@ -17,6 +17,7 @@ import { getEligibleRides, type EligibleRide } from '@/lib/services';
 import { estimateTrip, geocodeAddress, googleGeocodingEnabled, rememberCoordinates, type LatLng } from '@/lib/geo';
 import { operatorFor, startMobilePayment } from '@/lib/payments';
 import { ServicePicker, setBookIntent, takeBookIntent, type ServiceKey } from '@/components/ServicePicker';
+import { DOUALA_CENTER, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
 
 type Category = 'daily' | 'private_driver' | 'airport' | 'travel_delivery';
 
@@ -264,6 +265,38 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   // Real coordinates for pickup/destination (GPS fix, landmark, or Google
   // geocoding). Quotes are priced server-side from these (quote_trip).
   const [tripCoords, setTripCoords] = useState<{ pickup: LatLng; destination: LatLng } | null>(null);
+  // Pickup on the map as soon as it is typed, before the destination.
+  const [pickupCoords, setPickupCoords] = useState<LatLng | null>(null);
+  useEffect(() => {
+    if (!pickup.trim()) { setPickupCoords(null); return; }
+    let alive = true;
+    const t = window.setTimeout(async () => {
+      const c = await geocodeAddress(pickup, country.code);
+      if (alive) setPickupCoords(c);
+    }, 500);
+    return () => { alive = false; window.clearTimeout(t); };
+  }, [pickup, country.code]);
+  const mapPickup = tripCoords?.pickup ?? pickupCoords;
+  const { vehicles: nearby, loading: nearbyLoading } = useNearbyDrivers(mapPickup ?? DOUALA_CENTER);
+
+  // Recent routes for one-tap "book again".
+  const [recentRoutes, setRecentRoutes] = useState<{ pickup: string; destination: string }[]>([]);
+  useEffect(() => {
+    if (!user) return;
+    supabase.from('ride_requests').select('pickup, destination').eq('user_id', user.id).eq('status', 'completed')
+      .order('created_at', { ascending: false }).limit(20)
+      .then(({ data }) => {
+        const seen = new Set<string>();
+        const out: { pickup: string; destination: string }[] = [];
+        for (const r of (data ?? []) as { pickup: string; destination: string }[]) {
+          const k = `${r.pickup}→${r.destination}`;
+          if (!r.pickup || !r.destination || seen.has(k)) continue;
+          seen.add(k); out.push(r);
+          if (out.length === 3) break;
+        }
+        setRecentRoutes(out);
+      });
+  }, [user]);
   const [geoFailed, setGeoFailed] = useState(false);
 
   useEffect(() => {
@@ -651,7 +684,11 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
         <div className="order-1 space-y-4">
           <div className="xl:sticky xl:top-24">
-            <BookingMap pickup={pickup} destination={destination} stage={stage} distanceKm={routeInfo?.estimatedDistanceKm} durationMin={routeInfo?.estimatedDurationMin} detecting={detecting} onUseCurrentLocation={detectLocation} />
+            <BookingMap pickup={pickup} destination={destination} stage={stage} distanceKm={routeInfo?.estimatedDistanceKm} durationMin={routeInfo?.estimatedDurationMin} detecting={detecting} onUseCurrentLocation={detectLocation} pickupCoords={mapPickup} destinationCoords={tripCoords?.destination ?? null} vehicles={nearby} />
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <NearbyAvailability vehicles={nearby} loading={nearbyLoading} hasPickup={Boolean(mapPickup)} />
+              <BookAgain routes={recentRoutes} onPick={(r) => { selectCategory('daily'); setPickup(r.pickup); setDestination(r.destination); }} />
+            </div>
           </div>
         </div>
         <div className="order-2 space-y-5">
@@ -904,6 +941,66 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         </div>
       )}
     </>
+  );
+}
+
+// Live availability near the pickup (approximate, anonymous).
+function NearbyAvailability({ vehicles, loading, hasPickup }: { vehicles: MapVehicle[]; loading: boolean; hasPickup: boolean }) {
+  const eta = (km?: number) => (km == null ? null : Math.max(2, Math.round(km / 0.33) + 1)); // ~20 km/h in town
+  const rows = (['car', 'moto'] as const).map((kind) => {
+    const list = vehicles.filter((v) => v.kind === kind);
+    return { kind, count: list.length, eta: eta(list[0]?.distanceKm) };
+  });
+  return (
+    <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-card">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold text-[#0F172A]">Drivers near you</p>
+        <span className="flex items-center gap-1.5 text-[10px] font-semibold text-[#047857]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#10B981]" /> Live</span>
+      </div>
+      <p className="mt-0.5 text-[11px] text-[#64748B]">{hasPickup ? 'Around your pickup' : 'Around Douala centre · set a pickup for your area'}</p>
+      {loading ? (
+        <p className="mt-3 flex items-center gap-2 text-xs text-[#64748B]"><Loader2 size={14} className="animate-spin" /> Looking for drivers…</p>
+      ) : vehicles.length === 0 ? (
+        <p className="mt-3 rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#B45309]">No drivers online nearby right now. You can still book: we keep looking for 3 minutes.</p>
+      ) : (
+        <div className="mt-3 space-y-2">
+          {rows.map((r) => (
+            <div key={r.kind} className={`flex items-center justify-between rounded-xl px-3 py-2.5 ${r.count ? 'bg-[#F8FAFC]' : 'bg-[#F8FAFC] opacity-60'}`}>
+              <span className="flex items-center gap-2.5 text-xs font-semibold text-[#0F172A]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F172A] text-[#FACC15]">{r.kind === 'car' ? <CarFront size={16} /> : <Bike size={16} />}</span>
+                {r.kind === 'car' ? 'Cars' : 'Motos'} <span className="font-normal text-[#64748B]">· {r.count} available</span>
+              </span>
+              <span className="text-xs font-semibold text-[#047857]">{r.eta ? `~${r.eta} min` : '—'}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BookAgain({ routes, onPick }: { routes: { pickup: string; destination: string }[]; onPick: (r: { pickup: string; destination: string }) => void }) {
+  return (
+    <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-card">
+      <p className="text-sm font-semibold text-[#0F172A]">Book again</p>
+      <p className="mt-0.5 text-[11px] text-[#64748B]">One tap fills in a recent route</p>
+      {routes.length === 0 ? (
+        <p className="mt-3 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#64748B]">Your recent trips will appear here.</p>
+      ) : (
+        <div className="mt-3 space-y-2">
+          {routes.map((r) => (
+            <button key={`${r.pickup}→${r.destination}`} onClick={() => onPick(r)} className="group flex w-full items-center gap-3 rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-left transition hover:bg-[#ECFDF5]">
+              <Repeat size={15} className="shrink-0 text-[#047857]" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-semibold text-[#0F172A]">{r.destination.split(',')[0]}</span>
+                <span className="block truncate text-[10px] text-[#64748B]">from {r.pickup.split(',')[0]}</span>
+              </span>
+              <ChevronRight size={15} className="shrink-0 text-[#CBD5E1] group-hover:text-[#047857]" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

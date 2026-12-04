@@ -124,3 +124,13 @@ SELECT id, driver_id, driver_name, 'Amina Ngo Bassa', user_id, 5, 'Très ponctue
 FROM public.ride_requests
 WHERE user_id = 'a0000000-0000-4000-8000-000000000002' AND driver_id = 'a0000000-0000-4000-8000-000000000004'
   AND NOT EXISTS (SELECT 1 FROM public.ride_reviews WHERE reviewer_id = 'a0000000-0000-4000-8000-000000000002');
+
+-- Live map demo: Eric (car) waits near Akwa, Joël (moto) near Deïdo.
+-- Local only: positions stay "fresh" for a week so the vehicles remain
+-- visible without a phone sending GPS updates.
+UPDATE public.app_settings SET value = value || '{"stale_minutes": 10080}'::jsonb WHERE key = 'live_map';
+INSERT INTO public.user_locations (user_id, latitude, longitude, heading, city, region, updated_at)
+VALUES ('a0000000-0000-4000-8000-000000000004', 4.0530, 9.7010, 45, 'Douala', 'Littoral', now()),
+       ('a0000000-0000-4000-8000-000000000005', 4.0625, 9.7120, 200, 'Douala', 'Littoral', now())
+ON CONFLICT (user_id) DO UPDATE SET latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude,
+  heading = EXCLUDED.heading, updated_at = now();

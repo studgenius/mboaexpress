@@ -39,3 +39,14 @@ svg.lucide { stroke-width: 1.75; flex-shrink: 0; vertical-align: middle; }
 
 /* Soft, modern card elevation */
 .shadow-card { box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06); }
+
+/* Live map */
+.mbx-map { background: #E5EDEA; font-family: inherit; }
+.mbx-map .leaflet-control-attribution { font-size: 9px; background: rgb(255 255 255 / 0.8); border-radius: 8px 0 0 0; }
+.mbx-map .leaflet-control-zoom { border: none; box-shadow: 0 4px 16px rgb(15 23 42 / 0.12); border-radius: 12px; overflow: hidden; }
+.mbx-map .leaflet-control-zoom a { color: #0F172A; width: 32px; height: 32px; line-height: 32px; }
+.mbx-vehicle { position: relative; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 3px 4px rgb(15 23 42 / 0.35)); }
+.mbx-vehicle > div { transition: transform 0.6s ease; display: flex; }
+.mbx-pulse { position: absolute; inset: -6px; border-radius: 9999px; background: rgb(4 120 87 / 0.25); animation: mbx-pulse 1.8s ease-out infinite; }
+@keyframes mbx-pulse { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+.mbx-pin-dot { width: 30px; height: 30px; border-radius: 9999px; background: var(--c); border: 3px solid #fff; box-shadow: 0 4px 12px rgb(15 23 42 / 0.3); display: flex; align-items: center; justify-content: center; color: #fff; font: 700 11px/1 system-ui, sans-serif; }

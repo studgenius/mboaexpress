@@ -564,4 +564,51 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+\echo '17. live map: approximate nearby vehicles, exact position only for your own trip'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000c1', 'carl@test', '{"full_name":"Carl"}'),
+  ('00000000-0000-0000-0000-0000000000c2', 'mona@test', '{"full_name":"Mona"}'),
+  ('00000000-0000-0000-0000-0000000000c3', 'rita@test', '{"full_name":"Rita"}'),
+  ('00000000-0000-0000-0000-0000000000c4', 'otto@test', '{"full_name":"Otto"}');
+UPDATE profiles SET role = 'driver', provider_status = 'active', is_online = true, vehicle_type = 'Car' WHERE id = '00000000-0000-0000-0000-0000000000c1';
+UPDATE profiles SET role = 'driver', provider_status = 'active', is_online = true, vehicle_type = 'Moto' WHERE id = '00000000-0000-0000-0000-0000000000c2';
+INSERT INTO user_locations (user_id, latitude, longitude, heading) VALUES
+  ('00000000-0000-0000-0000-0000000000c1', 4.05123, 9.70456, 90),
+  ('00000000-0000-0000-0000-0000000000c2', 4.06001, 9.71002, 180),
+  ('00000000-0000-0000-0000-0000000000c3', 4.05200, 9.70500, 0);   -- a customer, never shown
+INSERT INTO ride_requests (id, pickup, destination, vehicle_type, service_type, fare, user_id, driver_id, status)
+VALUES ('00000000-0000-0000-0000-0000000000cc', 'Akwa', 'Bonapriso', 'Car', 'standard', 2000,
+        '00000000-0000-0000-0000-0000000000c3', NULL, 'searching');
+
+SELECT t_as('00000000-0000-0000-0000-0000000000c4');
+SET ROLE authenticated;
+DO $$ DECLARE n int; r record; BEGIN
+  SELECT count(*) INTO n FROM nearby_drivers(4.0511, 9.7043);
+  IF n <> 2 THEN PERFORM t_fail('expected 2 nearby drivers, got ' || n); END IF;
+  FOR r IN SELECT * FROM nearby_drivers(4.0511, 9.7043) LOOP
+    IF r.lat::text ~ '\.\d{4,}' OR r.lng::text ~ '\.\d{4,}' THEN PERFORM t_fail('nearby position is not approximate: ' || r.lat || ',' || r.lng); END IF;
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM nearby_drivers(4.0511, 9.7043) WHERE kind = 'moto') THEN PERFORM t_fail('moto not shown'); END IF;
+  IF EXISTS (SELECT 1 FROM nearby_drivers(3.8480, 11.5021)) THEN PERFORM t_fail('Douala drivers shown in Yaoundé'); END IF;
+  IF EXISTS (SELECT 1 FROM assigned_driver_location('00000000-0000-0000-0000-0000000000cc')) THEN PERFORM t_fail('stranger saw a trip position'); END IF;
+END $$;
+
+-- Carl accepts Rita's ride: he leaves the nearby list, Rita sees his exact position.
+RESET ROLE;
+UPDATE ride_requests SET driver_id = '00000000-0000-0000-0000-0000000000c1', status = 'accepted' WHERE id = '00000000-0000-0000-0000-0000000000cc';
+SELECT t_as('00000000-0000-0000-0000-0000000000c3');
+SET ROLE authenticated;
+DO $$ DECLARE r record; BEGIN
+  IF (SELECT count(*) FROM nearby_drivers(4.0511, 9.7043)) <> 1 THEN PERFORM t_fail('busy driver still listed as available'); END IF;
+  SELECT * INTO r FROM assigned_driver_location('00000000-0000-0000-0000-0000000000cc');
+  IF r.lat IS DISTINCT FROM 4.05123 OR r.kind <> 'car' THEN PERFORM t_fail('rider cannot see assigned driver position'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000c4');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM assigned_driver_location('00000000-0000-0000-0000-0000000000cc')) THEN PERFORM t_fail('another user saw the assigned driver position'); END IF;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

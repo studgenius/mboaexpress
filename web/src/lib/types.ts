@@ -64,6 +64,10 @@ export interface RideRequest {
   id: string;
   pickup: string;
   destination: string;
+  pickup_lat?: number | null;
+  pickup_lng?: number | null;
+  destination_lat?: number | null;
+  destination_lng?: number | null;
   vehicle_type: string;
   payment_method: string;
   payment_status?: string | null;
