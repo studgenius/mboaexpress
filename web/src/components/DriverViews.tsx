@@ -4,9 +4,10 @@ import { buildJourneyInsights, estimateDistanceKm, type VehicleClass } from '@/l
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { formatXaf, formatRelative } from '@/lib/utils';
+import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
 import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
+import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 
 interface HourlyExtension {
   id: string;
@@ -203,7 +204,7 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
             {req.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}
           </div>
           <div>
-            <p className="text-sm font-semibold">{req.pickup} → {req.destination}</p>
+            <RouteLine pickup={req.pickup} destination={req.destination} />
             <p className="mt-0.5 text-[11px] text-[#64748B]">{req.payment_method} · {formatRelative(req.created_at)}{req.service_type ? ` · ${req.service_type.replace(/_/g, ' ')}` : ''}</p>
             {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-[#047857]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ')}</span></p>}
           </div>
@@ -589,7 +590,7 @@ export function DriverMessages() {
               <div className="flex items-center gap-3 border-b border-[#F1F5F9] p-4">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]">{selectedRide.pickup.charAt(0)}</div>
                 <div>
-                  <p className="text-sm font-semibold">{selectedRide.pickup} → {selectedRide.destination}</p>
+                  <RouteLine pickup={selectedRide.pickup} destination={selectedRide.destination} />
                   <p className="text-[11px] text-[#64748B]">{formatXaf(selectedRide.fare)} · {selectedRide.payment_method}</p>
                 </div>
               </div>
@@ -652,7 +653,7 @@ export function DriverTripHistory() {
                     {trip.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">{trip.pickup} → {trip.destination}</p>
+                    <RouteLine pickup={trip.pickup} destination={trip.destination} />
                     <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(trip.created_at)} · {trip.service_type ?? 'standard'} · {trip.payment_method}</p>
                   </div>
                 </div>
@@ -762,8 +763,8 @@ export function DriverNavigation() {
             <div className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-semibold">{activeRide.pickup} → {activeRide.destination}</p>
-                  <p className="mt-0.5 text-[11px] text-[#64748B]">{activeRide.service_type ?? 'standard'} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}</p>
+                  <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} />
+                  <p className="mt-3 text-[11px] text-[#64748B]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}</p>
                 </div>
                 <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${activeRide.status === 'in_progress' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FFFBEB] text-[#B45309]'}`}>{activeRide.status.replace('_', ' ')}</span>
               </div>

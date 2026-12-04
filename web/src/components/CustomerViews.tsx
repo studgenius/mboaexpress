@@ -18,6 +18,7 @@ import { estimateTrip, geocodeAddress, googleGeocodingEnabled, rememberCoordinat
 import { operatorFor, startMobilePayment } from '@/lib/payments';
 import { ServicePicker, setBookIntent, takeBookIntent, type ServiceKey } from '@/components/ServicePicker';
 import { DOUALA_CENTER, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
+import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 
 type Category = 'daily' | 'private_driver' | 'airport' | 'travel_delivery';
 
@@ -1123,7 +1124,7 @@ export function FindCoRides() {
                 <Card key={cr.id} className="p-5">
                   <div className="mb-2 flex items-start justify-between">
                     <div>
-                      <p className="text-sm font-semibold">{cr.pickup} → {cr.destination}</p>
+                      <RouteLine pickup={cr.pickup} destination={cr.destination} />
                       <p className="mt-1 text-xs text-[#64748B]">by {cr.owner_name} · {cr.vehicle_info}</p>
                     </div>
                     <span className="rounded-lg bg-[#ECFDF5] px-2 py-1 text-[10px] font-semibold text-[#047857]">{cr.available_seats} seats left</span>
@@ -1192,7 +1193,7 @@ export function TripHistory() {
                     {trip.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">{trip.pickup} → {trip.destination}</p>
+                    <RouteLine pickup={trip.pickup} destination={trip.destination} />
                     <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(trip.created_at)} · {trip.payment_method}{trip.driver_name ? ` · ${trip.driver_name}` : ''}</p>
                     {trip.service_type && trip.service_type !== 'standard' && <span className="mt-1 inline-block rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold capitalize text-[#334155]">{trip.service_type.replace(/_/g, ' ')}</span>}
                   </div>

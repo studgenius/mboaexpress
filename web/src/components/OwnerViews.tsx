@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/auth';
 import { formatXaf, formatTime, formatRelative, timeUntil } from '@/lib/utils';
 import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import type { CoRide, CoRideBooking } from '@/lib/types';
+import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 
 export function OwnerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
@@ -51,7 +52,7 @@ export function OwnerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
                 <div key={cr.id} className="px-5 py-4 sm:px-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-semibold">{cr.pickup} → {cr.destination}</p>
+                      <RouteLine pickup={cr.pickup} destination={cr.destination} />
                       <p className="mt-0.5 text-[11px] text-[#64748B]"><Clock3 size={11} className="mr-1 inline" />{timeUntil(cr.departure_time)}</p>
                     </div>
                     <div className="text-right">
@@ -123,7 +124,7 @@ export function MyCoRides() {
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]"><CarFront size={18} /></div>
                     <div>
-                      <p className="text-sm font-semibold">{cr.pickup} → {cr.destination}</p>
+                      <RouteLine pickup={cr.pickup} destination={cr.destination} />
                       <p className="mt-0.5 text-[11px] text-[#64748B]">{formatTime(cr.departure_time)} · {cr.vehicle_info}</p>
                     </div>
                   </div>
@@ -250,7 +251,7 @@ export function OwnerBookings() {
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FEF9C3] text-[#854D0E]"><Users size={18} /></div>
                     <div>
                       <p className="text-sm font-semibold">{b.passenger_name}</p>
-                      <p className="mt-0.5 text-[11px] text-[#64748B]">{cr ? `${cr.pickup} → ${cr.destination}` : 'Co-ride'} · {b.seats_booked} seat(s) · {b.payment_method} · {formatRelative(b.created_at)}</p>
+                      <p className="mt-0.5 text-[11px] text-[#64748B]">{cr ? shortRoute(cr.pickup, cr.destination) : 'Co-ride'} · {b.seats_booked} seat(s) · {b.payment_method} · {formatRelative(b.created_at)}</p>
                     </div>
                   </div>
                   <div className="text-right">

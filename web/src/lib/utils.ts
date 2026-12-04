@@ -23,3 +23,15 @@ export const timeUntil = (iso: string) => {
   const hrs = Math.floor(mins / 60);
   return `in ${hrs} hr ${mins % 60} min`;
 };
+
+/** Readable ride type from what a booking stores ("standard", "moto", "coride", ...). */
+export function rideTypeLabel(vehicleType: string | null | undefined, serviceType?: string | null): string {
+  const v = (vehicleType ?? '').toLowerCase();
+  const s = (serviceType ?? '').toLowerCase();
+  if (s.includes('airport')) return /moto|bike/.test(v) ? 'Airport · Moto' : 'Airport · Car';
+  if (s.includes('delivery')) return 'Delivery';
+  if (v.includes('coride') || s.includes('coride')) return 'Co-ride';
+  if (v.includes('private') || s.includes('private')) return 'Private driver';
+  if (/moto|bike/.test(v)) return 'Moto';
+  return 'Car';
+}

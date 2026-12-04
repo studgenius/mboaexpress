@@ -6,6 +6,7 @@ import { formatXaf, formatRelative } from '@/lib/utils';
 import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import { SERVICES, getService, calculateCommission } from '@/lib/services';
 import type { RideRequest, Profile, Complaint, Promotion, ServiceConfig, ServiceType } from '@/lib/types';
+import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 
 export function AdminHome() {
   const [stats, setStats] = useState({ trips: 0, drivers: 0, passengers: 0, revenue: 0, activeRides: 0, complaints: 0 });
@@ -71,7 +72,7 @@ export function AdminHome() {
                       {trip.vehicle_type === 'Moto' ? <Bike size={16} /> : <CarFront size={16} />}
                     </div>
                     <div>
-                      <p className="text-xs font-semibold">{trip.pickup} → {trip.destination}</p>
+                      <RouteLine pickup={trip.pickup} destination={trip.destination} size="xs" />
                       <p className="text-[10px] text-[#94A3B8]">{formatRelative(trip.created_at)} · {trip.service_type ?? 'standard'} · {trip.payment_method}</p>
                     </div>
                   </div>
@@ -215,7 +216,7 @@ export function AdminTrips() {
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">{trip.vehicle_type === 'Moto' ? <Bike size={16} /> : <CarFront size={16} />}</div>
                   <div>
-                    <p className="text-sm font-semibold">{trip.pickup} → {trip.destination}</p>
+                    <RouteLine pickup={trip.pickup} destination={trip.destination} />
                     <p className="text-[11px] text-[#64748B]">{formatRelative(trip.created_at)} · {trip.service_type ?? 'standard'} · {trip.payment_method}{trip.driver_name ? ` · ${trip.driver_name}` : ''}</p>
                   </div>
                 </div>

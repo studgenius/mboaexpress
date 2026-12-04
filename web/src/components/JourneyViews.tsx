@@ -3,13 +3,14 @@ import { Navigation, Bike, CarFront, Phone, Share2, ShieldCheck, Star, X, CheckC
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { operatorFor, waitForPayment } from '@/lib/payments';
-import { formatXaf, formatRelative } from '@/lib/utils';
+import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import type { RideRequest, RideReview, AiDriverRanking, RideMessage, Profile } from '@/lib/types';
 import { LiveMap } from '@/components/LiveMap';
 import { LogoMark } from '@/components/Logo';
 import { useAssignedDriver } from '@/lib/live-map';
 import { haversineKm } from '@/lib/geo';
+import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 
 type JourneyPhase = 'searching' | 'accepted' | 'arriving' | 'in_progress' | 'completed' | 'cancelled';
 
@@ -179,7 +180,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
           <div className="mx-auto flex max-w-md flex-col items-center text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FEF2F2] text-[#DC2626]"><Ban size={26} /></div>
             <h2 className="mt-4 font-display text-xl font-semibold text-[#0F172A]">Ride cancelled</h2>
-            <p className="mt-1.5 text-sm text-[#64748B]">{ride.pickup} → {ride.destination}</p>
+            <div className="mt-1.5 max-w-full"><RouteLine pickup={ride.pickup} destination={ride.destination} muted /></div>
             <p className="mt-3 text-xs text-[#94A3B8]">This ride has been cancelled. You can book another ride whenever you're ready.</p>
             <button onClick={() => onNavigate?.('book')} className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B]"><RefreshCw size={16} /> Book another ride</button>
           </div>
@@ -272,7 +273,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FACC15] text-lg font-bold text-[#0F172A]">{driverInitial}</div>
               <div className="flex-1">
                 <p className="text-base font-semibold">{driverName}</p>
-                <p className="mt-0.5 text-xs text-[#64748B]">{ride.vehicle_type} · {ride.payment_method}</p>
+                <p className="mt-0.5 text-xs text-[#64748B]">{rideTypeLabel(ride.vehicle_type, ride.service_type)} · {ride.payment_method}</p>
                 {driverAssigned && driverProfile ? (
                   <div className="mt-1 flex items-center gap-1 text-xs text-[#64748B]"><Star size={12} className="text-[#F59E0B]" fill="currentColor" /> {driverProfile.rating?.toFixed(1) ?? '5.0'} · {driverProfile.total_trips ?? 0} trips</div>
                 ) : (
@@ -296,7 +297,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
           </Card>
           <Card className="p-5">
             <div className="space-y-3 text-sm">
-              <div className="flex items-center justify-between"><span className="text-[#64748B]">Route</span><span className="font-semibold">{ride.pickup} → {ride.destination}</span></div>
+              <RouteStops pickup={ride.pickup} destination={ride.destination} className="pb-1" />
               <div className="flex items-center justify-between"><span className="text-[#64748B]">Fare</span><span className="font-semibold">{formatXaf(ride.fare)}</span></div>
               <div className="flex items-center justify-between"><span className="text-[#64748B]">Payment</span><span className="flex items-center gap-2 font-semibold">{ride.payment_method}<PaymentStatusChip status={ride.payment_status} /></span></div>
               <div className="flex items-center justify-between"><span className="text-[#64748B]">Booked</span><span className="font-semibold">{formatRelative(ride.created_at)}</span></div>
