@@ -1,4 +1,4 @@
-import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, Search, ShieldCheck, MessageSquare, Settings, UserRound, X, Clock3, Star, LogOut, Trophy, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown } from 'lucide-react';
+import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, FileCheck, Megaphone } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import type { UserRole } from '@/lib/types';
@@ -10,57 +10,49 @@ export interface NavItem {
   badge?: string;
 }
 
+// Each role sees only its own pages. Profile and Settings live in the
+// account menu (top right), so they are not repeated here.
 export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: NavItem[] } {
   if (role === 'customer') {
     return {
       primary: [
         { id: 'home', label: 'Home', icon: LayoutDashboard },
         { id: 'book', label: 'Book a ride', icon: Map },
-        { id: 'channels', label: 'WhatsApp & USSD', icon: MessageSquare },
-        { id: 'journey', label: 'Active ride', icon: Route },
-        { id: 'wallet', label: 'Wallet & payments', icon: Wallet },
-        { id: 'coride', label: 'Find co-rides', icon: Search },
-        { id: 'topdrivers', label: 'Top drivers', icon: Trophy },
+        { id: 'journey', label: 'Current ride', icon: Route },
         { id: 'history', label: 'Trip history', icon: Clock3 },
-        { id: 'promotions', label: 'Promotions', icon: Tag },
+        { id: 'wallet', label: 'Wallet', icon: Wallet },
       ],
       secondary: [
-        { id: 'onboarding', label: 'Become a Provider', icon: Briefcase },
-        { id: 'safety', label: 'Safety center', icon: ShieldCheck },
-        { id: 'circle', label: 'Njanga Circle', icon: Users },
-        { id: 'support', label: 'Support', icon: MessageSquare },
+        { id: 'coride', label: 'Co-rides', icon: Users },
+        { id: 'promotions', label: 'Promotions', icon: Tag },
+        { id: 'channels', label: 'Book by WhatsApp / USSD', icon: MessageSquare },
+        { id: 'safety', label: 'Safety', icon: ShieldCheck },
+        { id: 'support', label: 'Help & support', icon: LifeBuoy },
         { id: 'complaints', label: 'Complaints', icon: AlertCircle },
-        { id: 'complaintai', label: 'AI Complaint Router', icon: Building2 },
-        { id: 'profile', label: 'Profile', icon: UserRound },
-        { id: 'settings', label: 'Settings', icon: Settings },
+        { id: 'onboarding', label: 'Become a driver', icon: Briefcase },
       ],
     };
   }
   if (role === 'driver') {
     return {
       primary: [
-        { id: 'home', label: 'Dashboard', icon: LayoutDashboard },
-        { id: 'requests', label: 'Ride requests', icon: Map },
-        { id: 'navigation', label: 'Navigation', icon: Navigation },
+        { id: 'home', label: 'Requests', icon: LayoutDashboard },
+        { id: 'navigation', label: 'Current trip', icon: Navigation },
+        { id: 'messages', label: 'Messages', icon: MessageSquare },
         { id: 'earnings', label: 'Earnings', icon: TrendingUp },
         { id: 'wallet', label: 'Wallet', icon: Wallet },
-        { id: 'rates', label: 'Hourly rates', icon: Tag },
-        { id: 'extensions', label: 'Hourly extensions', icon: Clock },
-        { id: 'messages', label: 'Messages', icon: MessageSquare },
         { id: 'dhistory', label: 'Trip history', icon: Clock3 },
-        { id: 'ratings', label: 'Ratings', icon: Star },
-        { id: 'application', label: 'Driver application', icon: ShieldCheck },
       ],
       secondary: [
-        { id: 'onboarding', label: 'Provider onboarding', icon: Briefcase },
-        { id: 'psafety', label: 'Provider safety', icon: Shield },
-        { id: 'pquality', label: 'Provider quality', icon: Award },
-        { id: 'safety', label: 'Safety center', icon: ShieldCheck },
-        { id: 'circle', label: 'Njanga Circle', icon: Users },
-        { id: 'support', label: 'Support', icon: MessageSquare },
+        { id: 'application', label: 'My vehicle', icon: CarFront },
+        { id: 'onboarding', label: 'Documents & verification', icon: FileCheck },
+        { id: 'ratings', label: 'Ratings', icon: Star },
+        { id: 'pquality', label: 'Quality score', icon: Award },
+        { id: 'rates', label: 'Hourly rates', icon: Tag },
+        { id: 'extensions', label: 'Extension requests', icon: Clock },
+        { id: 'psafety', label: 'Safety', icon: ShieldCheck },
+        { id: 'support', label: 'Help & support', icon: LifeBuoy },
         { id: 'complaints', label: 'Complaints', icon: AlertCircle },
-        { id: 'profile', label: 'Profile', icon: UserRound },
-        { id: 'settings', label: 'Settings', icon: Settings },
       ],
     };
   }
@@ -68,22 +60,19 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
     return {
       primary: [
         { id: 'home', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'atrips', label: 'Trips', icon: Route },
         { id: 'adrivers', label: 'Drivers', icon: CarFront },
-        { id: 'apassengers', label: 'Passengers', icon: Users },
-        { id: 'atrips', label: 'All trips', icon: Route },
-        { id: 'apricing', label: 'Pricing', icon: Tag },
-        { id: 'acomplaints', label: 'Complaints', icon: AlertCircle },
         { id: 'averification', label: 'Driver verification', icon: ShieldCheck },
-        { id: 'apromotions', label: 'Promotions', icon: Tag },
-        { id: 'aanalytics', label: 'Analytics', icon: BarChart3 },
+        { id: 'apassengers', label: 'Passengers', icon: Users },
+        { id: 'acomplaints', label: 'Complaints', icon: AlertCircle },
         { id: 'siem', label: 'Security Center', icon: Shield },
-        { id: 'aiscanner', label: 'Scans & isolation', icon: Cpu },
       ],
       secondary: [
-        { id: 'complaintai', label: 'AI Complaint Router', icon: Building2 },
-        { id: 'onboarding', label: 'Provider onboarding', icon: Briefcase },
-        { id: 'profile', label: 'Profile', icon: UserRound },
-        { id: 'settings', label: 'Settings', icon: Settings },
+        { id: 'apricing', label: 'Pricing', icon: Tag },
+        { id: 'apromotions', label: 'Promotions', icon: Megaphone },
+        { id: 'aanalytics', label: 'Analytics', icon: BarChart3 },
+        { id: 'aiscanner', label: 'Scans & isolation', icon: Cpu },
+        { id: 'complaintai', label: 'Complaint routing', icon: Building2 },
       ],
     };
   }
@@ -95,12 +84,31 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
       { id: 'bookings', label: 'Bookings', icon: Users },
     ],
     secondary: [
-      { id: 'safety', label: 'Safety center', icon: ShieldCheck },
-      { id: 'support', label: 'Support', icon: MessageSquare },
-      { id: 'profile', label: 'Profile', icon: UserRound },
-      { id: 'settings', label: 'Settings', icon: Settings },
+      { id: 'safety', label: 'Safety', icon: ShieldCheck },
+      { id: 'support', label: 'Help & support', icon: LifeBuoy },
     ],
   };
+}
+
+// Pages a role may open: its menu, the account menu, and pages linked from
+// inside its own screens. Anything else falls back to the home page.
+const LINKED_PAGES: Record<UserRole, string[]> = {
+  customer: ['circle', 'topdrivers'],
+  driver: [],
+  owner: ['circle'],
+  admin: [],
+};
+const ACCOUNT_PAGES: Record<string, string> = { profile: 'Profile', settings: 'Settings', circle: 'Njanga Circle', topdrivers: 'Top drivers' };
+
+export function canOpen(role: UserRole, view: string): boolean {
+  const { primary, secondary } = getNavItems(role);
+  return view === 'profile' || view === 'settings' || LINKED_PAGES[role].includes(view)
+    || primary.some((i) => i.id === view) || secondary.some((i) => i.id === view);
+}
+
+export function pageTitle(role: UserRole, view: string): string {
+  const { primary, secondary } = getNavItems(role);
+  return [...primary, ...secondary].find((i) => i.id === view)?.label ?? ACCOUNT_PAGES[view] ?? 'Home';
 }
 
 export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignOut }: { activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
@@ -137,7 +145,7 @@ export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignO
         {primary.map((item) => <NavButton key={item.id} item={item} active={activeView === item.id} onClick={() => onNavigate(item.id)} />)}
       </nav>
       <button onClick={() => setMoreOpen(!moreOpen)} className="mt-7 flex w-full items-center justify-between rounded-lg px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#94A3B8] transition hover:text-[#CBD5E1]">
-        <span>More</span>
+        <span>{role === 'admin' ? 'Settings & tools' : role === 'driver' ? 'Account & tools' : 'More'}</span>
         <ChevronDown size={14} className={`transition-transform ${showSecondary ? 'rotate-180' : ''}`} />
       </button>
       <nav className={`grid transition-all duration-300 ${showSecondary ? 'mt-3 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>

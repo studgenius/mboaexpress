@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, ArrowLeft, X, ChevronDown } from 'lucide-react';
+import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { supabase } from '@/lib/supabase';
@@ -590,10 +590,10 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const canSubmit = stage === 'ready' && (!isDaily || (Boolean(selectedQuote) && !quotesExpired));
   const canOpenPayment = routeReady && rideStepDone;
 
-  const activeService: ServiceKey | null = isDaily ? (scheduled ? 'schedule' : 'ride') : isAirport ? 'airport' : isDelivery ? 'delivery' : null;
   const pickService = (key: ServiceKey) => {
     if (key === 'coride') { onNavigate('coride'); return; }
-    if (key === 'ride' || key === 'schedule') { selectCategory('daily'); setScheduled(key === 'schedule'); return; }
+    if (key === 'ride') { selectCategory('daily'); return; }
+    if (key === 'schedule') { selectCategory('daily'); setScheduled(true); return; }
     selectCategory(key === 'airport' ? 'airport' : 'travel_delivery');
     setScheduled(false);
   };
@@ -618,8 +618,23 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
 
   return (
     <>
-      <button onClick={() => onNavigate('home')} className="mb-4 inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs font-semibold text-[#334155] transition hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"><ArrowLeft size={14} /> Back to home</button>
-      <PageHeader title="Book a ride" subtitle="Tell us where you are going. We will find the right way to get you there." />
+      <PageHeader title={isAirport ? 'Airport & intercity' : isDelivery ? 'Send a package' : scheduled ? 'Schedule a ride' : 'Book a ride'} subtitle="Set your route, pick a ride, pay. Your fare is fixed before you confirm." />
+
+      {/* One compact switch instead of repeating the home-screen tiles. */}
+      <div role="tablist" aria-label="Service" className="mb-4 inline-flex w-full max-w-xl rounded-2xl border border-[#E2E8F0] bg-white p-1 shadow-card sm:w-auto">
+        {([
+          { key: 'ride', label: 'Ride', icon: <CarFront size={16} /> },
+          { key: 'airport', label: 'Airport & intercity', icon: <Plane size={16} /> },
+          { key: 'delivery', label: 'Delivery', icon: <Package size={16} /> },
+        ] as const).map((t) => {
+          const on = (t.key === 'ride' && isDaily) || (t.key === 'airport' && isAirport) || (t.key === 'delivery' && isDelivery);
+          return (
+            <button key={t.key} role="tab" aria-selected={on} onClick={() => pickService(t.key)} className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-semibold transition sm:flex-none sm:px-4 ${on ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'}`}>
+              <span className={on ? 'text-[#FACC15]' : 'text-[#047857]'}>{t.icon}</span>{t.label}
+            </button>
+          );
+        })}
+      </div>
 
       <div className="mb-5 flex items-center gap-1 overflow-x-auto no-scrollbar pb-1">
         {flowSteps.map((s, i) => (
@@ -638,15 +653,19 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           <div className="xl:sticky xl:top-24">
             <BookingMap pickup={pickup} destination={destination} stage={stage} distanceKm={routeInfo?.estimatedDistanceKm} durationMin={routeInfo?.estimatedDurationMin} detecting={detecting} onUseCurrentLocation={detectLocation} />
           </div>
-          <div>
-            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Choose a service</p>
-            <ServicePicker active={activeService} onSelect={pickService} />
-          </div>
         </div>
         <div className="order-2 space-y-5">
           {/* Step 1: route first */}
           <Card className="overflow-visible p-5 sm:p-6">
-            <SectionHeader step={1} title="Where are you going?" icon={<Map size={16} />} />
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <SectionHeader step={1} title="Where to?" inline />
+              {isDaily && (
+                <div className="flex rounded-xl bg-[#F1F5F9] p-0.5 text-[11px] font-semibold">
+                  <button onClick={() => setScheduled(false)} className={`rounded-lg px-3 py-1.5 transition ${!scheduled ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>Now</button>
+                  <button onClick={() => setScheduled(true)} className={`flex items-center gap-1 rounded-lg px-3 py-1.5 transition ${scheduled ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}><CalendarDays size={12} /> Later</button>
+                </div>
+              )}
+            </div>
             <div className="space-y-3">
               <LocationAutocomplete label="PICKUP LOCATION" value={pickup} onChange={setPickup} icon="pickup" placeholder="Carrefour, market, station or landmark" showGeolocate onGeolocate={detectLocation} detecting={detecting} excludeValue={destination} />
               <LocationAutocomplete label="DESTINATION" value={destination} onChange={setDestination} icon="destination" placeholder="Where should we take you?" excludeValue={pickup} />
@@ -701,7 +720,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                       setShowLandmark(true);
                     }
                   };
-                  return <button key={place.id} onClick={usePlace} title={place.landmark ? `Landmark: ${place.landmark}` : undefined} className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-[11px] font-semibold text-[#334155] transition hover:border-[#047857] hover:bg-[#ECFDF5]"><Home size={13} className="text-[#047857]" /> {place.label}{place.landmark && <MapPin size={11} className="text-[#94A3B8]" />}</button>;
+                  return <button key={place.id} onClick={usePlace} title={place.landmark ? `Landmark: ${place.landmark}` : undefined} className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-[11px] font-semibold text-[#334155] transition hover:border-[#047857] hover:bg-[#ECFDF5]">{place.type === 'home' ? <Home size={13} className="text-[#047857]" /> : place.type === 'work' ? <Briefcase size={13} className="text-[#047857]" /> : <MapPin size={13} className="text-[#047857]" />} {place.label}</button>;
                 })}
                 </div>
               </div>
@@ -722,18 +741,10 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           {/* Step 2: choose ride */}
           {revealRide && (
           <Card className="p-5 sm:p-6">
-            <SectionHeader step={2} title="Choose your ride" icon={<CarFront size={16} />} />
+            <SectionHeader step={2} title="Choose your ride" />
             {isDaily && (
               <div className="space-y-3">
-                <div className="flex items-center justify-between rounded-xl bg-[#0F172A] px-4 py-3 text-white">
-                  <div className="flex min-w-0 items-center gap-2 text-[11px]">
-                    <span className="flex min-w-0 items-center gap-1 truncate"><span className="h-2 w-2 shrink-0 rounded-full bg-[#FACC15]" /><span className="truncate">{pickup || 'Pickup'}</span></span>
-                    <ChevronRight size={13} className="shrink-0 text-[#64748B]" />
-                    <span className="flex min-w-0 items-center gap-1 truncate"><MapPin size={12} className="shrink-0 text-[#F97316]" /><span className="truncate">{destination || 'Destination'}</span></span>
-                  </div>
-                  {routeInfo && <span className="ml-2 flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-[10px] font-semibold">~{routeInfo.estimatedDistanceKm} km · {routeInfo.estimatedDurationMin} min</span>}
-                </div>
-                <p className="text-[11px] font-semibold text-[#64748B]">{eligibleRides.length} ride option{eligibleRides.length === 1 ? '' : 's'} available for this route</p>
+                {routeInfo && <p className="text-[11px] font-semibold text-[#64748B]">~{routeInfo.estimatedDistanceKm} km · about {routeInfo.estimatedDurationMin} min</p>}
                 {journeyInsights && <JourneyInsightsPanel insights={journeyInsights} audience="customer" />}
                 {quotesError && (
                   <div className="flex items-center justify-between rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[11px] text-[#DC2626]"><span>{quotesError}</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0F172A] px-2.5 py-1 text-[10px] font-semibold text-white">Retry</button></div>
@@ -758,7 +769,6 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                       </div>
                     </div>
                     <span className="shrink-0 text-right">{priced ? <><strong className="block text-lg font-bold leading-none text-[#0F172A]">{formatCurrency(q.total)}</strong><small className="text-[10px] text-[#94A3B8]">total fare</small></> : <span className="text-[11px] text-[#94A3B8]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
-                    {active && <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#047857] text-white"><Check size={12} strokeWidth={3} /></span>}
                   </button>;
                 })}
                 </div>
@@ -786,7 +796,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           )}
 
           {/* Airport route details */}
-          {isAirport && selectedAirport && <Card className="p-5 sm:p-6"><SectionHeader step={3} title="Trip details" icon={<Plane size={16} />} />{airportDirection === 'pickup' ? <LocationAutocomplete label="DESTINATION" value={destination} onChange={setDestination} icon="destination" placeholder="Where are you going?" /> : <LocationAutocomplete label="PICKUP LOCATION" value={pickup} onChange={setPickup} icon="pickup" placeholder="Where should we pick you up?" />}<div className="mt-3 grid gap-3 sm:grid-cols-2"><input value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} placeholder="Flight number (optional)" className="rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" /><input type="datetime-local" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className="rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" /></div>
+          {isAirport && selectedAirport && <Card className="p-5 sm:p-6"><SectionHeader step={3} title="Trip details" />{airportDirection === 'pickup' ? <LocationAutocomplete label="DESTINATION" value={destination} onChange={setDestination} icon="destination" placeholder="Where are you going?" /> : <LocationAutocomplete label="PICKUP LOCATION" value={pickup} onChange={setPickup} icon="pickup" placeholder="Where should we pick you up?" />}<div className="mt-3 grid gap-3 sm:grid-cols-2"><input value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} placeholder="Flight number (optional)" className="rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" /><input type="datetime-local" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className="rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" /></div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] p-3">
                 <span className="flex items-center gap-2 text-xs font-semibold text-[#334155]"><Briefcase size={15} /> Luggage</span>
@@ -807,7 +817,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           {/* Review & confirm */}
           {revealPayment && (
           <Card className="p-5 sm:p-6">
-            <SectionHeader step={isAirport && selectedAirport ? 4 : 3} title="Review & confirm" icon={<CheckCircle2 size={16} />} />
+            <SectionHeader step={isAirport && selectedAirport ? 4 : 3} title="Review & confirm" />
             <div className="space-y-2.5">
               <SummaryRow label="Route" value={routeLabel} />
               {landmark.trim() && <SummaryRow label="Landmark" value={landmark.trim()} />}
@@ -826,22 +836,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             <button onClick={() => setShowPayment(true)} disabled={!canOpenPayment} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-60">
               <Smartphone size={16} /> Choose payment · {formatCurrency(fare)}
             </button>
-            <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#64748B]"><ShieldCheck size={13} className="text-[#047857]" /> Protected with MboaExpress Safety · Driver PIN verified before your trip starts</div>
           </Card>
           )}
 
-          {!routeReady && (
-            <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-5 text-center">
-              <p className="text-sm font-semibold text-[#334155]">Enter your pickup and destination</p>
-              <p className="mt-1 text-xs text-[#64748B]">The next steps unlock once we know where you are heading.</p>
-            </div>
-          )}
-          {routeReady && !revealPayment && (
-            <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-5 text-center">
-              <p className="text-sm font-semibold text-[#334155]">Choose your ride to continue</p>
-              <p className="mt-1 text-xs text-[#64748B]">Pick an option above and payment will appear next.</p>
-            </div>
-          )}
         </div>
       </div>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(13,47,53,0.10)] backdrop-blur-md safe-bottom xl:hidden"><div className="mx-auto flex max-w-lg items-center justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">{vehicleLabel}</p><p className="font-display text-xl font-semibold text-[#0F172A]">{formatCurrency(fare)}</p></div><button onClick={() => setShowPayment(true)} disabled={!!status || !canOpenPayment} className="flex-1 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white disabled:opacity-60">{status || 'Choose payment'}</button></div></div><div className="h-20 xl:hidden" />
@@ -910,11 +907,10 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   );
 }
 
-function SectionHeader({ step, title, icon }: { step: number; title: string; icon: React.ReactNode }) {
+function SectionHeader({ step, title, inline = false }: { step: number; title: string; inline?: boolean }) {
   return (
-    <div className="mb-4 flex items-center gap-2.5">
-      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-white">{step}</span>
-      <span className="text-[#047857]">{icon}</span>
+    <div className={`flex items-center gap-2.5 ${inline ? '' : 'mb-4'}`}>
+      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#ECFDF5] text-[11px] font-bold text-[#047857]">{step}</span>
       <h3 className="text-sm font-semibold text-[#0F172A]">{title}</h3>
     </div>
   );

@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { Menu, Bell, ChevronDown, LogOut, UserRound, Settings, Shield, Cpu, Building2, X } from 'lucide-react';
+import { Menu, Bell, ChevronDown, LogOut, UserRound, Settings, X } from 'lucide-react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { CountryProvider, useCountry } from '@/lib/country-config';
-import { Sidebar } from '@/components/Sidebar';
+import { Sidebar, canOpen, pageTitle } from '@/components/Sidebar';
 import Login from '@/components/Login';
 import { CustomerHome, BookRide, FindCoRides, TripHistory } from '@/components/CustomerViews';
 import { ChannelBooking } from '@/components/ChannelBooking';
@@ -59,8 +59,10 @@ function Dashboard() {
   const role = profile.role;
   const unreadCount = notifications.filter((n) => !n.read).length;
 
+  // A role can only open its own pages; anything else shows its home page.
+  const view = canOpen(role, activeView) ? activeView : 'home';
   const renderView = () => {
-    switch (activeView) {
+    switch (view) {
       case 'home': return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : <OwnerHome onNavigate={setActiveView} />;
       case 'book': return <BookRide onNavigate={setActiveView} />;
       case 'journey': return <ActiveJourney onNavigate={setActiveView} />;
@@ -108,7 +110,7 @@ function Dashboard() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
-      <Sidebar activeView={activeView} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); }} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onSignOut={signOut} />
+      <Sidebar activeView={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); }} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onSignOut={signOut} />
       {menuOpen && <div className="fixed inset-0 z-20 bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} />}
       <main className="lg:ml-[248px]">
         <header className="flex h-[60px] items-center justify-between border-b border-[#E2E8F0] bg-white/80 px-4 backdrop-blur-md sm:h-[78px] sm:px-8 lg:px-10">
@@ -116,7 +118,7 @@ function Dashboard() {
             <button className="rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
             <div>
               <p className="hidden text-xs font-medium text-[#64748B] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-              <h1 className="mt-0.5 font-display text-base font-semibold tracking-tight capitalize sm:text-xl">{activeView === 'home' ? (role === 'customer' ? 'Home' : 'Dashboard') : activeView.replace(/([A-Z])/g, ' $1').trim()}</h1>
+              <h1 className="mt-0.5 font-display text-base font-semibold tracking-tight sm:text-xl">{view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : 'Dashboard') : pageTitle(role, view)}</h1>
             </div>
             <WeatherTrafficChip />
           </div>
@@ -170,13 +172,6 @@ function Dashboard() {
                   <div className="p-2">
                     <button onClick={() => { setActiveView('profile'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><UserRound size={16} /> Profile</button>
                     <button onClick={() => { setActiveView('settings'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Settings size={16} /> Settings</button>
-                    {role === 'admin' && (
-                      <>
-                        <button onClick={() => { setActiveView('siem'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Shield size={16} /> Security Center</button>
-                        <button onClick={() => { setActiveView('aiscanner'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Cpu size={16} /> AI Security Scanner</button>
-                      </>
-                    )}
-                    <button onClick={() => { setActiveView('complaintai'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Building2 size={16} /> AI Complaint Router</button>
                     <div className="my-1 h-px bg-[#F1F5F9]" />
                     <button onClick={signOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"><LogOut size={16} /> Sign out</button>
                   </div>
