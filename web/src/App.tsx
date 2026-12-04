@@ -7,7 +7,7 @@ import Login from '@/components/Login';
 import { CustomerHome, BookRide, FindCoRides, TripHistory } from '@/components/CustomerViews';
 import { ChannelBooking } from '@/components/ChannelBooking';
 import { WalletCenter } from '@/components/WalletViews';
-import { NjangaCircle } from '@/components/NjangaCircle';
+import { UbuntuCircle } from '@/components/UbuntuCircle';
 import { WeatherTrafficChip } from '@/components/WeatherTrafficChip';
 import { DriverHome, DriverEarnings, DriverWallet, DriverHourlyRates, DriverExtensions, DriverMessages, DriverTripHistory, DriverRatings, DriverNavigation } from '@/components/DriverViews';
 import { OwnerHome, MyCoRides, CreateCoRide, OwnerBookings } from '@/components/OwnerViews';
@@ -73,7 +73,7 @@ function Dashboard() {
       case 'coride': return <FindCoRides />;
       case 'channels': return <ChannelBooking onNavigate={setActiveView} />;
       case 'wallet': return role === 'driver' ? <DriverWallet /> : <WalletCenter />;
-      case 'circle': return <NjangaCircle />;
+      case 'circle': return <UbuntuCircle />;
       case 'history': return <TripHistory />;
       case 'promotions': return <Promotions />;
       case 'requests': return <DriverHome onNavigate={setActiveView} />;

@@ -8,7 +8,7 @@ import type { EmergencyContact } from '@/lib/types';
 
 const RELATIONSHIPS = ['Family', 'Partner', 'Friend', 'Colleague', 'Neighbour', 'Other'];
 
-export function NjangaCircle() {
+export function UbuntuCircle() {
   const { profile } = useAuth();
   const { country } = useCountry();
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
@@ -70,7 +70,7 @@ export function NjangaCircle() {
 
   return (
     <>
-      <PageHeader title="Njanga Circle" subtitle="Your circle of trusted people. They can follow your rides and are the first to be alerted if you ever need help." />
+      <PageHeader title="Ubuntu Circle" subtitle="Ubuntu: I am because we are. Your circle of trusted people. They can follow your rides and are the first to be alerted if you ever need help." />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">

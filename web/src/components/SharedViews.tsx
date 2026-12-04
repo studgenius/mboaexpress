@@ -124,7 +124,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
       status: 'active', ai_analysis: analysis, notified_stations: stations,
     });
     if (error) { setSosStatus('Failed to send SOS. Please call 117.'); setSosActive(false); return; }
-    setSosStatus(circleCount > 0 ? `SOS sent! 3 police stations and your ${circleCount} Njanga Circle contact${circleCount === 1 ? '' : 's'} were notified.` : 'SOS sent! 3 police stations notified near your location.');
+    setSosStatus(circleCount > 0 ? `SOS sent! 3 police stations and your ${circleCount} Ubuntu Circle contact${circleCount === 1 ? '' : 's'} were notified.` : 'SOS sent! 3 police stations notified near your location.');
     setSosActive(false);
     supabase.from('sos_alerts').select('*').order('created_at', { ascending: false }).limit(5).then(({ data }) => setAlerts((data as SosAlert[]) ?? []));
   };
@@ -147,7 +147,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
         </Card>
         <Card className="p-5">
           <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED]"><Users size={22} /></div>
-          <h3 className="font-display text-base font-semibold">Njanga Circle</h3>
+          <h3 className="font-display text-base font-semibold">Ubuntu Circle</h3>
           <p className="mt-1 text-xs text-[#64748B]">{circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} looking out for you.` : 'Add trusted people who are alerted first if you need help.'}</p>
           <button onClick={() => onNavigate('circle')} className="mt-4 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">Manage my circle</button>
         </Card>

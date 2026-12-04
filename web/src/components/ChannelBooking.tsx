@@ -13,7 +13,7 @@ interface ParsedTrip {
 
 interface ChatMessage {
   id: number;
-  from: 'njanga' | 'user';
+  from: 'bot' | 'user';
   text: string;
   options?: { label: string; sub: string; vehicle: 'Car' | 'Moto' }[];
   trackAction?: boolean;
@@ -41,7 +41,7 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
   const paymentMethod = country.payment_methods[0] ?? 'Cash';
 
   const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: nextId(), from: 'njanga', text: `Hi! I'm MboaExpress. Tell me your trip in one line, like:\n"Car from Bonamoussadi to Akwa".` },
+    { id: nextId(), from: 'bot', text: `Hi! I'm MboaExpress. Tell me your trip in one line, like:\n"Car from Bonamoussadi to Akwa".` },
   ]);
   const [input, setInput] = useState('');
   const [pending, setPending] = useState<ParsedTrip | null>(null);
@@ -57,7 +57,7 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
   const offer = (trip: ParsedTrip) => {
     setPending(trip);
     push({
-      from: 'njanga',
+      from: 'bot',
       text: `${trip.pickup} → ${trip.destination}\nHere are your options:\n\n🚗 Car — ~${formatCurrency(country.base_fare_car)}\n🏍 Moto — ~${formatCurrency(country.base_fare_moto)}\n\nReply 1 for Car, 2 for Moto.`,
       options: [
         { label: 'Car', sub: `~${formatCurrency(country.base_fare_car)}`, vehicle: 'Car' },
@@ -77,11 +77,11 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
     setBusy(false);
     setPending(null);
     if (error) {
-      push({ from: 'njanga', text: 'Sorry, I could not send that request. Please try again in a moment.' });
+      push({ from: 'bot', text: 'Sorry, I could not send that request. Please try again in a moment.' });
       return;
     }
     push({
-      from: 'njanga',
+      from: 'bot',
       text: `Done! Your ${vehicle} is booked from ${trip.pickup} to ${trip.destination}.\nPayment: ${paymentMethod} · Fare ~${formatCurrency(fare)}.\nWe're finding your driver now. 🚗`,
       trackAction: true,
     });
@@ -106,7 +106,7 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
 
     const trip = parseTrip(text);
     if (!trip) {
-      push({ from: 'njanga', text: `I didn't catch the route. Try "from <pickup> to <destination>" — for example "from Bonamoussadi to Akwa".` });
+      push({ from: 'bot', text: `I didn't catch the route. Try "from <pickup> to <destination>" — for example "from Bonamoussadi to Akwa".` });
       return;
     }
     if (trip.vehicle) {

@@ -32,7 +32,7 @@ one backend, one account system, one booking and payment model.
 
 | Capability | From | Where it lives now |
 | --- | --- | --- |
-| Roles (passenger, driver, owner, admin), provider onboarding & compliance, admin console, Njanga Circle, complaints routing, Cameroon country config (XAF, MoMo, Orange Money) | Web platform (Bolt) | `web/`, `supabase/migrations/` |
+| Roles (passenger, driver, owner, admin), provider onboarding & compliance, admin console, Ubuntu Circle (trusted emergency contacts), complaints routing, Cameroon country config (XAF, MoMo, Orange Money) | Web platform (Bolt) | `web/`, `supabase/migrations/` |
 | Server-side pricing from coordinates | Native app (`lib/server/pricing.ts`) | `quote_trip` / `trip_estimate` in `20261203120000_unified_trip_pricing.sql` |
 | "Never trust the client about money" payment model: pending → provider confirms → marked paid exactly once | Native app (Stripe flow, `lib/server/payments.ts`) | `wallet_topup` + `wallet_confirm_topup` + `supabase/functions/payment-webhook` |
 | Real geocoding (Google) | Native app (Places + Directions) | `web/src/lib/geo.ts` |

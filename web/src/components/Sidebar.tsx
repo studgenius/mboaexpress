@@ -99,7 +99,7 @@ const LINKED_PAGES: Record<UserRole, string[]> = {
   owner: ['circle'],
   admin: [],
 };
-const ACCOUNT_PAGES: Record<string, string> = { profile: 'Profile', settings: 'Settings', circle: 'Njanga Circle', topdrivers: 'Top drivers' };
+const ACCOUNT_PAGES: Record<string, string> = { profile: 'Profile', settings: 'Settings', circle: 'Ubuntu Circle', topdrivers: 'Top drivers' };
 
 export function canOpen(role: UserRole, view: string): boolean {
   const { primary, secondary } = getNavItems(role);
