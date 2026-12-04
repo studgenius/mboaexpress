@@ -50,3 +50,5 @@ svg.lucide { stroke-width: 1.75; flex-shrink: 0; vertical-align: middle; }
 .mbx-pulse { position: absolute; inset: -6px; border-radius: 9999px; background: rgb(4 120 87 / 0.25); animation: mbx-pulse 1.8s ease-out infinite; }
 @keyframes mbx-pulse { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
 .mbx-pin-dot { width: 30px; height: 30px; border-radius: 9999px; background: var(--c); border: 3px solid #fff; box-shadow: 0 4px 12px rgb(15 23 42 / 0.3); display: flex; align-items: center; justify-content: center; color: #fff; font: 700 11px/1 system-ui, sans-serif; }
+/* Softer look for the standard OpenStreetMap images (used without a CARTO key) */
+.mbx-map .mbx-osm { filter: saturate(0.65) brightness(1.03) contrast(0.95); }

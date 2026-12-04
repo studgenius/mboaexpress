@@ -6,9 +6,19 @@ import 'leaflet/dist/leaflet.css';
 import type { LatLng } from '@/lib/geo';
 import { DOUALA_CENTER, type MapVehicle } from '@/lib/live-map';
 
-const TILE_URL = (import.meta.env.VITE_MAP_TILE_URL as string | undefined)
-  ?? 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// Map images. CARTO's modern "Voyager" style needs a free key
+// (https://carto.com/basemaps/apikey/) in VITE_CARTO_KEY; without one the
+// standard OpenStreetMap images are used so the map always works.
+// VITE_MAP_TILE_URL overrides both (any {z}/{x}/{y} provider).
+const CARTO_KEY = (import.meta.env.VITE_CARTO_KEY as string | undefined)?.trim();
+const CUSTOM_TILES = (import.meta.env.VITE_MAP_TILE_URL as string | undefined)?.trim();
+const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const TILES = CUSTOM_TILES
+  ? { url: CUSTOM_TILES, attribution: OSM, subdomains: 'abc', modern: true }
+  : CARTO_KEY
+    ? { url: `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_KEY)}`,
+        attribution: `${OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>`, subdomains: 'abc', modern: true }
+    : { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM, subdomains: 'abc', modern: false };
 
 // Top-down vehicles, drawn facing north and rotated to the heading.
 const CAR_SVG = (body: string) => `
@@ -81,7 +91,7 @@ export function LiveMap({ pickup, destination, vehicles = [], className = '' }: 
     if (!el.current || map.current) return;
     const m = L.map(el.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false })
       .setView([DOUALA_CENTER.lat, DOUALA_CENTER.lng], 13);
-    L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 19, subdomains: 'abcd' }).addTo(m);
+    L.tileLayer(TILES.url, { attribution: TILES.attribution, maxZoom: 19, subdomains: TILES.subdomains, className: TILES.modern ? '' : 'mbx-osm' }).addTo(m);
     L.control.zoom({ position: 'bottomright' }).addTo(m);
     m.attributionControl.setPrefix(false);
     layers.current = { route: L.layerGroup().addTo(m), vehicles: L.layerGroup().addTo(m) };

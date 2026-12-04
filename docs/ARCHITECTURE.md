@@ -147,8 +147,9 @@ Migration `supabase/migrations/20261205100000_siem.sql`, UI in
 
 ## Live map
 
-`web/src/components/LiveMap.tsx` (Leaflet, OpenStreetMap data, CARTO Voyager
-tiles by default, `VITE_MAP_TILE_URL` to change), `web/src/lib/live-map.ts`,
+`web/src/components/LiveMap.tsx` (Leaflet, OpenStreetMap data; CARTO Voyager
+style when `VITE_CARTO_KEY` is set, standard OpenStreetMap images otherwise,
+`VITE_MAP_TILE_URL` for any other provider), `web/src/lib/live-map.ts`,
 migration `20261206090000_live_map.sql`.
 
 - Drivers share GPS while online (every 10 s at most, only inside Cameroon)
