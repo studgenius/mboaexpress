@@ -3,7 +3,7 @@ import { CarFront, Plus, Users, Clock3, CheckCircle2, X, TrendingUp, Star } from
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatXaf, formatTime, formatRelative, timeUntil } from '@/lib/utils';
-import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
+import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner, NumberStepper } from '@/components/ui';
 import type { CoRide, CoRideBooking } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 
@@ -191,7 +191,7 @@ export function CreateCoRide() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">TOTAL SEATS</span>
-                <input type="number" min={1} max={8} value={seats} onChange={(e) => setSeats(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
+                <NumberStepper compact label="Seats" value={seats} min={1} max={8} onChange={setSeats} />
               </div>
               <div>
                 <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">PRICE / SEAT (XAF)</span>

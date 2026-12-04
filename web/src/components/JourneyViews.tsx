@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { operatorFor, waitForPayment } from '@/lib/payments';
 import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
-import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
+import { PageHeader, Card, EmptyState, Spinner, NumberStepper } from '@/components/ui';
 import type { RideRequest, RideReview, AiDriverRanking, RideMessage, Profile } from '@/lib/types';
 import { LiveMap } from '@/components/LiveMap';
 import { LogoMark } from '@/components/Logo';
@@ -336,11 +336,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             <Card className="p-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#047857]"><Clock size={16} /> Hourly booking controls</div>
               <p className="mt-1 text-xs text-[#64748B]">Approved duration: <strong className="text-[#334155]">{ride.approved_hours ?? ride.requested_hours ?? 1}h</strong>. You can request more time up to 12h per day.</p>
-              <div className="mt-3 flex items-center gap-2">
-                <button onClick={() => setExtensionHours(Math.max(1, extensionHours - 1))} className="rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">−1h</button>
-                <span className="text-xs font-semibold text-[#047857]">+{extensionHours}h</span>
-                <button onClick={() => setExtensionHours(Math.min(12, extensionHours + 1))} className="rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">+1h</button>
-                <button onClick={requestExtension} disabled={extensionBusy || ride.extension_status === 'pending'} className="ml-auto flex items-center gap-1 rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#065F46] disabled:opacity-60"><Plus size={14} /> {ride.extension_status === 'pending' ? 'Pending driver' : 'Request extension'}</button>
+              <div className="mt-3 space-y-3">
+                <NumberStepper label="Extra time" icon={<Clock size={16} />} value={extensionHours} min={1} max={Math.max(1, 12 - (ride.approved_hours ?? ride.requested_hours ?? 1))} onChange={setExtensionHours} unit={(n) => `+${n} h`} />
+                <button onClick={requestExtension} disabled={extensionBusy || ride.extension_status === 'pending'} className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#047857] py-2.5 text-sm font-semibold text-white hover:bg-[#065F46] disabled:opacity-60"><Plus size={15} /> {ride.extension_status === 'pending' ? 'Waiting for the driver' : `Ask for ${extensionHours} more hour${extensionHours > 1 ? 's' : ''}`}</button>
               </div>
               {ride.extension_status === 'accepted' && <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#D1FAE5] px-3 py-2 text-[11px] font-semibold text-[#065F46]"><CheckCircle2 size={14} /> Driver accepted your extension. New total: {(ride.approved_hours ?? 1) + (ride.extension_requested_hours ?? 0)}h.</div>}
               {ride.extension_status === 'declined' && <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#FFF7ED] px-3 py-2 text-[11px] font-semibold text-[#C2410C]"><AlertCircle size={14} /> Driver declined the extension request.</div>}

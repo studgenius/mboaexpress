@@ -4,6 +4,7 @@
 import { Briefcase, Bike, CalendarDays, CarFront, Clock, Plane, PlaneLanding, PlaneTakeoff, Route, Search, Sparkles, UserRound, Users } from 'lucide-react';
 import type { Airport } from '@/lib/types';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
+import { NumberStepper } from '@/components/ui';
 
 export type SpecialMode = 'airport' | 'intercity';
 export type IntercityKind = 'intercity' | 'private_driver';
@@ -69,19 +70,6 @@ interface Props {
   info: SpecialInfo | null; quote: SpecialQuote | null; quotesLoading: boolean; quoteError: string;
   formatCurrency: (n: number) => string;
   onNormalRide: () => void; onCoRide: () => void;
-}
-
-function Stepper({ label, icon, value, min, max, onChange }: { label: string; icon: React.ReactNode; value: number; min: number; max: number; onChange: (n: number) => void }) {
-  return (
-    <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-white p-3">
-      <span className="flex items-center gap-2 text-xs font-semibold text-[#334155]">{icon} {label}</span>
-      <span className="flex items-center gap-2">
-        <button type="button" aria-label={`Fewer ${label}`} onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] text-base disabled:opacity-40">−</button>
-        <span className="min-w-[20px] text-center text-sm font-semibold">{value}</span>
-        <button type="button" aria-label={`More ${label}`} onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] text-base disabled:opacity-40">+</button>
-      </span>
-    </div>
-  );
 }
 
 const pill = (on: boolean) => `flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${on ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'}`;
@@ -209,8 +197,8 @@ export function SpecialTripPanel(p: Props) {
             </span>
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Stepper label="Passengers" icon={<Users size={15} />} value={p.passengers} min={1} max={4} onChange={p.setPassengers} />
-            <Stepper label="Luggage" icon={<Briefcase size={15} />} value={p.luggage} min={0} max={10} onChange={(n) => { p.setLuggage(n); if (n > 0) p.setVehicle('Car'); }} />
+            <NumberStepper label="Passengers" icon={<Users size={16} />} value={p.passengers} min={1} max={4} onChange={p.setPassengers} />
+            <NumberStepper label="Luggage" icon={<Briefcase size={16} />} value={p.luggage} min={0} max={10} onChange={(n) => { p.setLuggage(n); if (n > 0) p.setVehicle('Car'); }} unit={(n) => (n === 0 ? 'None' : String(n))} />
           </div>
           {p.mode === 'airport' && (
             <div className="flex gap-2">

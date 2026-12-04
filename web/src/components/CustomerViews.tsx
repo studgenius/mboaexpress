@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country-config';
 import { formatXaf, formatRelative, timeUntil } from '@/lib/utils';
-import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
+import { PageHeader, Card, EmptyState, Spinner, NumberStepper } from '@/components/ui';
 import { assessJourney, matchCoRides } from '@/lib/journey-ai';
 import type { CoRideMatch } from '@/lib/journey-ai';
 import type { RideRequest, CoRide, VehicleType, ServiceType, TripType, Airport, JourneyAssessment } from '@/lib/types';
@@ -935,10 +935,13 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   <div className="flex items-start gap-2 rounded-xl border border-[#FEF9C3] bg-[#FEF9C3] p-3.5 text-[11px] text-[#854D0E]"><Users size={14} className="mt-0.5 shrink-0" /><span>You will be matched with compatible passengers heading the same way. The fare is shared, saving you up to 30%.</span></div>
                 )}
                 {isMoto && <div className="rounded-xl border border-[#E2E8F0] bg-[#FFF7ED] px-4 py-3"><div className="flex items-center justify-between"><div className="flex items-center gap-2.5"><Shield size={16} className="text-[#2563EB]" /><div><p className="text-xs font-semibold">Moto Pro</p><p className="text-[10px] text-[#64748B]">Verified driver · helmets required for driver and passenger</p></div></div><button onClick={() => { const next = !motoPro; setMotoPro(next); if (!next) setHelmetConfirmed(false); }} className={`relative h-6 w-11 rounded-full ${motoPro ? 'bg-[#2563EB]' : 'bg-[#E2E8F0]'}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${motoPro ? 'left-[22px]' : 'left-0.5'}`} /></button></div>{motoPro && <button onClick={() => setHelmetConfirmed(!helmetConfirmed)} className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-left"><span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 ${helmetConfirmed ? 'border-[#2563EB] bg-[#2563EB]' : 'border-[#94A3B8]'}`}>{helmetConfirmed && <Check size={11} className="text-white" strokeWidth={3} />}</span><span className="text-[11px] font-medium text-[#334155]">I understand the driver will provide a helmet and I will wear one for the whole trip.</span></button>}</div>}
-                <div className="flex items-center gap-3 pt-2"><span className="text-[11px] font-semibold text-[#64748B]">PASSENGERS</span><button onClick={() => setPassengers(Math.max(1, passengers - 1))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] disabled:opacity-40" disabled={passengers <= 1}>−</button><span className="min-w-[20px] text-center text-sm font-semibold">{passengers}</span><button onClick={() => setPassengers(Math.min(maxPassengers, passengers + 1))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] disabled:opacity-40" disabled={passengers >= maxPassengers}>+</button><span className="text-[10px] text-[#94A3B8]">{isMoto ? 'Moto carries 1 passenger only' : selectedRideId === 'coride' ? 'Co-Ride seats up to 2' : 'Up to 4 · fare adjusts to distance'}</span></div>
+                <div className="pt-2"><NumberStepper label="Passengers" icon={<Users size={16} />} value={passengers} min={1} max={maxPassengers} onChange={setPassengers} hint={isMoto ? 'A moto carries 1 passenger.' : selectedRideId === 'coride' ? 'Co-Ride: up to 2 seats.' : 'Up to 4 passengers. The fare is fixed by distance.'} /></div>
               </div>
             )}
-            {isPrivateDriver && <div className="space-y-4">{aiAssessment && <AiJourneyPanel assessment={aiAssessment} onApply={applyAiRecommendation} formatCurrency={formatCurrency} />}<div className="flex gap-2"><button onClick={() => setDriverOption('driver_and_vehicle')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${driverOption === 'driver_and_vehicle' ? 'bg-[#F5F3FF] text-[#7C3AED]' : 'bg-[#F8FAFC] text-[#64748B]'}`}><CarFront size={14} className="mr-1 inline" />Driver + vehicle</button><button onClick={() => setDriverOption('driver_only')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${driverOption === 'driver_only' ? 'bg-[#F5F3FF] text-[#7C3AED]' : 'bg-[#F8FAFC] text-[#64748B]'}`}><UserRound size={14} className="mr-1 inline" />Driver only</button></div><div className="flex flex-wrap gap-2">{(isPrivateDriverCity ? CITY_TRIP_TYPES : INTERCITY_TRIP_TYPES).map((tt) => <button key={tt.id} onClick={() => { setTripType(tt.id); if (tt.id === 'hourly') setHours(1); if (tt.id === 'full_day') setHours(12); if (tt.id === 'multi_day') setHours(24); }} className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${tripType === tt.id ? 'border-[#7C3AED] bg-[#F5F3FF] text-[#7C3AED]' : 'border-[#E2E8F0] text-[#64748B]'}`}>{tt.icon}{tt.label}</button>)}</div></div>}
+            {isPrivateDriver && <div className="space-y-4">{aiAssessment && <AiJourneyPanel assessment={aiAssessment} onApply={applyAiRecommendation} formatCurrency={formatCurrency} />}<div className="flex gap-2"><button onClick={() => setDriverOption('driver_and_vehicle')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${driverOption === 'driver_and_vehicle' ? 'bg-[#F5F3FF] text-[#7C3AED]' : 'bg-[#F8FAFC] text-[#64748B]'}`}><CarFront size={14} className="mr-1 inline" />Driver + vehicle</button><button onClick={() => setDriverOption('driver_only')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${driverOption === 'driver_only' ? 'bg-[#F5F3FF] text-[#7C3AED]' : 'bg-[#F8FAFC] text-[#64748B]'}`}><UserRound size={14} className="mr-1 inline" />Driver only</button></div><div className="flex flex-wrap gap-2">{(isPrivateDriverCity ? CITY_TRIP_TYPES : INTERCITY_TRIP_TYPES).map((tt) => <button key={tt.id} onClick={() => { setTripType(tt.id); if (tt.id === 'hourly') setHours(1); if (tt.id === 'full_day') setHours(12); if (tt.id === 'multi_day') setHours(24); }} className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${tripType === tt.id ? 'border-[#7C3AED] bg-[#F5F3FF] text-[#7C3AED]' : 'border-[#E2E8F0] text-[#64748B]'}`}>{tt.icon}{tt.label}</button>)}</div>
+              {isHourly && <NumberStepper label="Hours" icon={<Clock size={16} />} value={hours} min={1} max={11} onChange={setHours} unit={(n) => `${n} h`} hint={discount > 0 ? `${discount}% off for ${hours} hours or more. For 12 hours choose Full day.` : 'Save 5% from 2 hours, 10% from 4 hours, 15% from 8 hours.'} />}
+              {isMultiDay && <NumberStepper label="Days" icon={<CalendarDays size={16} />} value={Math.max(1, Math.ceil(hours / 24))} min={1} max={14} onChange={(d) => setHours(d * 24)} unit={(n) => `${n} day${n > 1 ? 's' : ''}`} />}
+            </div>}
             {isAirport && (
               <SpecialTripPanel
                 mode={specialMode} setMode={(m) => { setSpecialMode(m); setScheduledTime(''); setVehicle('Car'); }}
@@ -1251,21 +1254,24 @@ export function FindCoRides() {
                   </div>
                   <div className="mt-4 flex items-center justify-between border-t border-[#F1F5F9] pt-4">
                     <span className="font-display text-lg font-semibold">{formatCurrency(cr.price_per_seat)}<span className="text-[11px] font-normal text-[#94A3B8]"> /seat</span></span>
-                    {bookingId === cr.id ? (
-                      <div className="flex items-center gap-2">
-                        <select value={seats} onChange={(e) => setSeats(Number(e.target.value))} className="rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-xs outline-none">
-                          {Array.from({ length: cr.available_seats }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
-                        </select>
-                        <select value={payment} onChange={(e) => setPayment(e.target.value)} className="rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-xs outline-none">
-                          {country.payment_methods.map((m) => <option key={m}>{m}</option>)}
-                        </select>
-                        <button onClick={() => book(cr)} className="rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white">Confirm</button>
-                        <button onClick={() => setBookingId(null)} className="text-xs text-[#94A3B8]">Cancel</button>
-                      </div>
-                    ) : (
+                    {bookingId !== cr.id && (
                       <button onClick={() => { setBookingId(cr.id); setSeats(1); setMsg(''); }} className="rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white">Book seat</button>
                     )}
                   </div>
+                  {bookingId === cr.id && (
+                    <div className="mt-3 space-y-3 rounded-2xl bg-[#F8FAFC] p-3">
+                      <NumberStepper compact label="Seats" icon={<Users size={16} />} value={seats} min={1} max={Math.max(1, cr.available_seats)} onChange={setSeats} />
+                      <label className="flex items-center justify-between gap-3 text-sm font-semibold text-[#334155]">Payment
+                        <select value={payment} onChange={(e) => setPayment(e.target.value)} className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm outline-none focus:border-[#047857]">
+                          {country.payment_methods.map((m) => <option key={m}>{m}</option>)}
+                        </select>
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <button onClick={() => setBookingId(null)} className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-sm font-semibold text-[#475569]">Cancel</button>
+                        <button onClick={() => book(cr)} className="flex-1 rounded-xl bg-[#047857] py-2.5 text-sm font-semibold text-white hover:bg-[#065F46]">Book {seats} seat{seats > 1 ? 's' : ''} · {formatCurrency(cr.price_per_seat * seats)}</button>
+                      </div>
+                    </div>
+                  )}
                 </Card>
               );
             })}
