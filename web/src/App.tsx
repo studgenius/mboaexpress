@@ -9,7 +9,7 @@ import { ChannelBooking } from '@/components/ChannelBooking';
 import { WalletCenter } from '@/components/WalletViews';
 import { UbuntuCircle } from '@/components/UbuntuCircle';
 import { WeatherTrafficChip } from '@/components/WeatherTrafficChip';
-import { DriverHome, DriverEarnings, DriverWallet, DriverHourlyRates, DriverExtensions, DriverMessages, DriverTripHistory, DriverRatings, DriverNavigation } from '@/components/DriverViews';
+import { DriverHome, DriverEarnings, DriverHourlyRates, DriverExtensions, DriverMessages, DriverTripHistory, DriverRatings, DriverNavigation } from '@/components/DriverViews';
 import { OwnerHome, MyCoRides, CreateCoRide, OwnerBookings } from '@/components/OwnerViews';
 import { Profile, SafetyCenter, Support, SettingsView, Promotions, ComplaintsView, AiComplaintRouter } from '@/components/SharedViews';
 import { ActiveJourney, TopDrivers } from '@/components/JourneyViews';
@@ -17,6 +17,9 @@ import { AdminHome, AdminDrivers, AdminPassengers, AdminTrips, AdminPricing, Adm
 import { DeluxePage } from '@/components/DeluxeViews';
 import { AdminSurveys } from '@/components/Feedback';
 import { AdminCountries } from '@/components/AdminCountries';
+import { DriverWallet } from '@/components/DriverMoney';
+import { AdminDriverServices } from '@/components/AdminDriverServices';
+import { DriverAccident, AccidentPublic } from '@/components/AccidentReport';
 import { MfaChallenge, useMfaGate } from '@/components/Mfa';
 import { ConsentGate } from '@/components/Legal';
 import { TrackTrip } from '@/components/TrackTrip';
@@ -93,7 +96,7 @@ function Dashboard() {
       case 'rates': return <DriverHourlyRates />;
       case 'extensions': return <DriverExtensions />;
       case 'messages': return <DriverMessages />;
-      case 'dhistory': return <DriverTripHistory />;
+      case 'dhistory': return <DriverTripHistory onNavigate={setActiveView} />;
       case 'ratings': return <DriverRatings />;
       case 'application': return <DriverRegistration onNavigate={setActiveView} />;
       case 'onboarding': return <ProviderOnboarding onNavigate={setActiveView} />;
@@ -115,6 +118,8 @@ function Dashboard() {
       case 'complaintai': return <AiComplaintRouter />;
       case 'asurveys': return <AdminSurveys />;
       case 'acountries': return <AdminCountries />;
+      case 'adriverservices': return <AdminDriverServices />;
+      case 'accident': return <DriverAccident onNavigate={setActiveView} />;
       case 'profile': return <Profile onNavigate={setActiveView} />;
       case 'safety': return <SafetyCenter onNavigate={setActiveView} />;
       case 'support': return <Support />;
@@ -221,8 +226,12 @@ function AppInner() {
 
 function App() {
   // Shared trip links (/?track=…) open without signing in.
-  const trackToken = new URLSearchParams(window.location.search).get('track');
+  const params = new URLSearchParams(window.location.search);
+  const trackToken = params.get('track');
   if (trackToken) return <TrackTrip token={trackToken} />;
+  // Accident reports shared with an insurer or the police (no sign-in).
+  const accidentToken = params.get('accident');
+  if (accidentToken) return <AccidentPublic token={accidentToken} />;
   return (
     <AuthProvider>
       <CountryProvider>

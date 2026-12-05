@@ -1267,4 +1267,86 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+\echo '32. Driver money (digital earnings, payouts), training certificates, accident reports'
+RESET ROLE;
+UPDATE ride_requests SET status = 'cancelled' WHERE driver_id = '00000000-0000-0000-0000-00000000000d' AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+UPDATE ride_requests SET status = 'cancelled' WHERE user_id = '00000000-0000-0000-0000-00000000000c' AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+DO $$ DECLARE rid uuid; bal0 int; bal1 int; BEGIN
+  SELECT coalesce(wallet_balance, 0) INTO bal0 FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000d';
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, fare, user_id, driver_id, status, payment_method, payment_status, service_type)
+  VALUES ('Akwa', 'Deido', 'Car', 4000, '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000d', 'in_progress', 'MTN MoMo', 'pending', 'standard') RETURNING id INTO rid;
+  UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+  SELECT coalesce(wallet_balance, 0) INTO bal1 FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000d';
+  IF bal1 <> bal0 THEN PERFORM t_fail('unpaid digital trip credited'); END IF;
+  UPDATE ride_requests SET payment_status = 'paid' WHERE id = rid;
+  SELECT coalesce(wallet_balance, 0) INTO bal1 FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000d';
+  IF bal1 - bal0 <> (SELECT amount FROM driver_earnings WHERE ride_id = rid) OR bal1 = bal0 THEN PERFORM t_fail('digital earning not credited'); END IF;
+  UPDATE ride_requests SET payment_status = 'paid', fare = fare WHERE id = rid;
+  PERFORM settle_driver_trip(rid);
+  IF (SELECT count(*) FROM driver_settlements WHERE ride_id = rid) <> 1 OR (SELECT coalesce(wallet_balance, 0) FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000d') <> bal1 THEN PERFORM t_fail('earning credited twice'); END IF;
+  -- cash trips stay with the driver
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, fare, user_id, driver_id, status, payment_method, payment_status, service_type)
+  VALUES ('Akwa', 'Bonapriso', 'Car', 3000, '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000d', 'in_progress', 'Cash', 'paid', 'standard') RETURNING id INTO rid;
+  UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+  IF EXISTS (SELECT 1 FROM driver_settlements WHERE ride_id = rid) THEN PERFORM t_fail('cash trip credited to the wallet'); END IF;
+  UPDATE profiles SET wallet_balance = 5000 WHERE id = '00000000-0000-0000-0000-00000000000d';
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+SET ROLE authenticated;
+DO $$ DECLARE pid uuid; s jsonb; cat jsonb; m uuid; r jsonb; ctx jsonb; a jsonb; BEGIN
+  BEGIN PERFORM request_payout(9000, 'mtn', '690000004'); PERFORM t_fail('payout above balance'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INSUFFICIENT%' THEN RAISE; END IF; END;
+  BEGIN PERFORM request_payout(500, 'mtn', '690000004'); PERFORM t_fail('payout below minimum'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MIN_PAYOUT%' THEN RAISE; END IF; END;
+  pid := request_payout(3000, 'mtn', '6 90 00 00 04');
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 2000 THEN PERFORM t_fail('payout not held'); END IF;
+  BEGIN PERFORM request_payout(1000, 'orange', '690000004'); PERFORM t_fail('second open payout'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'PAYOUT_ALREADY%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_process_payout(pid, true, 'MP2612.1234'); PERFORM t_fail('driver paid own payout'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM cancel_payout(pid);
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 5000 THEN PERFORM t_fail('cancelled payout not returned'); END IF;
+  pid := request_payout(2000, 'orange', '690000004');
+  INSERT INTO t_ids VALUES ('payout', NULL) ON CONFLICT DO NOTHING;
+  UPDATE t_ids SET name = 'payout:' || pid WHERE name = 'payout';
+  s := driver_wallet_summary();
+  IF (s ->> 'pending_payout')::int <> 2000 OR jsonb_array_length(s -> 'daily_14') <> 14 THEN PERFORM t_fail('wallet summary wrong'); END IF;
+  -- training: answers never sent, graded on the server, certificate raises quality
+  cat := training_catalog();
+  IF jsonb_array_length(cat) < 5 OR (cat -> 0 -> 'questions' -> 0) ? 'answer' THEN PERFORM t_fail('training catalog leaks answers'); END IF;
+  IF EXISTS (SELECT 1 FROM training_modules) THEN PERFORM t_fail('driver read training answers'); END IF;
+  SELECT (e ->> 'id')::uuid INTO m FROM jsonb_array_elements(cat) e WHERE e ->> 'slug' = 'defensive-driving';
+  r := submit_training_quiz(m, ARRAY[0, 0, 0]);
+  IF (r ->> 'passed')::boolean THEN PERFORM t_fail('wrong answers passed'); END IF;
+  r := submit_training_quiz(m, ARRAY[2, 1, 0]);
+  IF NOT (r ->> 'passed')::boolean THEN PERFORM t_fail('right answers failed'); END IF;
+  IF (driver_quality() ->> 'certificates')::int <> 1 THEN PERFORM t_fail('certificate not counted in quality'); END IF;
+  BEGIN PERFORM submit_training_quiz(m, ARRAY[1]); PERFORM t_fail('incomplete quiz accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'ANSWER_EVERY%' THEN RAISE; END IF; END;
+  -- accident report and public share link
+  ctx := driver_accident_context();
+  IF ctx -> 'driver' IS NULL THEN PERFORM t_fail('accident context missing'); END IF;
+  a := create_accident_report('{"injuries":"minor","location_text":"Carrefour Ndokoti","lat":4.04,"lng":9.74,"police_called":true,"other_party":{"name":"Paul","plate":"LT 123 AB"},"description":"Rear-ended at the lights"}');
+  IF length(a ->> 'token') < 32 THEN PERFORM t_fail('no share token'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM incident_reports WHERE id = (SELECT incident_id FROM accident_reports WHERE id = (a ->> 'id')::uuid) AND category = 'accident' AND risk_level = 'high') THEN PERFORM t_fail('accident incident missing'); END IF;
+  PERFORM record_accident_share((a ->> 'id')::uuid, 'insurer', 'sms');
+  INSERT INTO t_ids VALUES ('acc', NULL) ON CONFLICT DO NOTHING;
+  UPDATE t_ids SET name = 'acc:' || (a ->> 'token') WHERE name = 'acc';
+END $$;
+RESET ROLE;
+GRANT SELECT ON t_ids TO anon;
+SET ROLE anon;
+SELECT set_config('request.jwt.claims', '{"role":"anon"}', false);
+DO $$ DECLARE tok text := (SELECT substr(name, 5) FROM t_ids WHERE name LIKE 'acc:%' LIMIT 1); r jsonb; BEGIN
+  r := accident_report_public(tok);
+  IF r IS NULL OR r -> 'other_party' ->> 'plate' <> 'LT 123 AB' THEN PERFORM t_fail('public accident page missing'); END IF;
+  IF accident_report_public('nope') IS NOT NULL OR accident_report_public(substr(tok, 1, 30)) IS NOT NULL THEN PERFORM t_fail('bad token accepted'); END IF;
+  IF EXISTS (SELECT 1 FROM accident_reports) THEN PERFORM t_fail('anon read accident table'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE pid uuid := (SELECT substr(name, 8)::uuid FROM t_ids WHERE name LIKE 'payout:%' LIMIT 1); BEGIN
+  BEGIN PERFORM admin_process_payout(pid, true, NULL); PERFORM t_fail('paid without reference'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'REFERENCE%' THEN RAISE; END IF; END;
+  PERFORM admin_process_payout(pid, true, 'OM-REF-7781');
+  IF (SELECT status FROM driver_payouts WHERE id = pid) <> 'paid' THEN PERFORM t_fail('payout not marked paid'); END IF;
+  IF (SELECT status FROM wallet_transactions WHERE reference = 'PO-' || upper(substr(replace(pid::text, '-', ''), 1, 12))) <> 'completed' THEN PERFORM t_fail('payout transaction not completed'); END IF;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

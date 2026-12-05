@@ -353,3 +353,24 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
 - Per country: currency, payment methods, languages, time zone, cities,
   booking channels, emergency numbers (used by Safety and Help & support
   for countries not in the verified list), regulator, data law.
+
+## Driver wallet, payouts, training and accidents
+
+- **Wallet:** when a trip paid by wallet, mobile money or card is completed
+  and paid, `settle_driver_trip` credits the driver's earning (after
+  commission) once (`driver_settlements`). Cash trips are not credited:
+  the driver keeps the cash. `driver_wallet_summary()` feeds the page.
+- **Payouts:** `request_payout` (min 1 000 XAF, one open request, amount
+  held from the wallet), `cancel_payout`, `admin_process_payout` (paid with
+  the operator's reference, or rejected and refunded; logged).
+- **Training:** `training_modules` (lesson points, optional video, quiz;
+  answers readable by admins only), `training_catalog()`,
+  `submit_training_quiz()` graded on the server (5 tries a day). Each
+  certificate adds a point to "Documents & training" in `driver_quality()`
+  (up to 5 with the onboarding check). Accidents a driver reports
+  themselves no longer lower their safety score.
+- **Accidents:** `driver_accident_context()` (driver, vehicle, insurance,
+  insurer claims contact from `insurers`), `create_accident_report()` (also
+  opens a high/critical incident for the safety team),
+  `accident_report_public(token)` for the shared page (30 days, revocable),
+  `accident-share` function sends the link by SMS/email and records it.

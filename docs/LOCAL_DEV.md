@@ -255,6 +255,21 @@ the same time.
    and Senegal are planned. Open one: tick the checklist, fill settings,
    channels and emergency numbers, then Launch › Open a pilot (only once
    every required task is done).
+32. **Driver wallet (Eric).** Digital fares (wallet, MoMo, card) reach his
+   wallet after commission once the trip is paid; cash stays with him.
+   **Withdraw to mobile money**, then as admin › Payouts & training › Payouts
+   enter the transaction reference and **Mark paid** (or reject: the money
+   returns to his wallet).
+33. **Trip history and ratings (Eric).** Tap a trip for the journey, earning
+   and statement. Ratings show the weekly trend chart and review filters.
+34. **Training (Eric).** Quality score › Training & certificates: read the
+   lesson, take the quiz, download the certificate; each one adds a point.
+   As admin, add a video link per module in Payouts & training › Training.
+35. **Accident report (Eric).** Safety › Had a road accident? (or the
+   sidebar): emergency numbers, the report with his insurance and vehicle,
+   then send the link to the insurer (needs the insurer's claims contact in
+   admin › Payouts & training › Insurers), by SMS/email to any number, or
+   by WhatsApp. The link opens a printable report without signing in.
 
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at

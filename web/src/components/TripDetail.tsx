@@ -1,5 +1,6 @@
 // Full detail of one trip in a side panel, for passengers (receipt, book
-// again, report, archive) and admins (people, money, safety signals).
+// again, report, archive), drivers (earning, commission, statement) and
+// admins (people, money, safety signals).
 import { useEffect, useState } from 'react';
 import { Archive, ArchiveRestore, CheckCircle2, Circle, Download, Flag, MessageSquare, Phone, RotateCcw, ShieldAlert, Star, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -7,7 +8,7 @@ import { formatXaf, rideTypeLabel } from '@/lib/utils';
 import { haversineKm } from '@/lib/geo';
 import { Drawer, DetailRow } from '@/components/Drawer';
 import { RouteStops } from '@/components/RouteStops';
-import { printPassengerReceipt } from '@/lib/receipt';
+import { printDriverReceipt, printPassengerReceipt } from '@/lib/receipt';
 import type { RideRequest } from '@/lib/types';
 
 interface Extra {
@@ -26,7 +27,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 export const tripStatus = (s: string) => STATUS[s] ?? { label: s.replace(/_/g, ' '), cls: 'bg-[#F1F5F9] text-[#475569]' };
 
 export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAgain, onReport }: {
-  ride: RideRequest | null; mode: 'passenger' | 'admin'; onClose: () => void;
+  ride: RideRequest | null; mode: 'passenger' | 'driver' | 'admin'; onClose: () => void;
   archived?: boolean; onArchive?: (archive: boolean) => void; onBookAgain?: () => void; onReport?: () => void;
 }) {
   const [x, setX] = useState<Extra | null>(null);
@@ -37,10 +38,10 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
     (async () => {
       const [drv, pax, tip, rev, earn, msgs, comps, pin] = await Promise.all([
         ride.driver_id ? supabase.from('profiles').select('full_name, vehicle_type, vehicle_plate, phone').eq('id', ride.driver_id).maybeSingle() : Promise.resolve({ data: null }),
-        mode === 'admin' && ride.user_id ? supabase.from('profiles').select('full_name, phone').eq('id', ride.user_id).maybeSingle() : Promise.resolve({ data: null }),
+        mode !== 'passenger' && ride.user_id ? supabase.from('profiles').select(mode === 'admin' ? 'full_name, phone' : 'full_name').eq('id', ride.user_id).maybeSingle() : Promise.resolve({ data: null }),
         supabase.from('ride_tips').select('amount, status').eq('ride_id', ride.id).maybeSingle(),
         supabase.from('ride_reviews').select('rating, comment').eq('ride_id', ride.id).maybeSingle(),
-        mode === 'admin' ? supabase.from('driver_earnings').select('amount').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
+        mode !== 'passenger' ? supabase.from('driver_earnings').select('amount').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
         mode === 'admin' ? supabase.from('ride_messages').select('id', { count: 'exact', head: true }).eq('ride_id', ride.id) : Promise.resolve({ count: 0 }),
         mode === 'admin' ? supabase.from('complaints').select('id', { count: 'exact', head: true }).eq('ride_id', ride.id) : Promise.resolve({ count: 0 }),
         mode === 'admin' ? supabase.from('ride_pins').select('locked_until').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
@@ -81,12 +82,32 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
           {onArchive && <button onClick={() => onArchive(!archived)} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">{archived ? <><ArchiveRestore size={14} /> Restore</> : <><Archive size={14} /> Archive</>}</button>}
           {onReport && <button onClick={onReport} className="col-span-2 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold text-[#B91C1C] hover:underline"><Flag size={13} /> Report a problem with this trip</button>}
         </div>
+      ) : mode === 'driver' ? (
+        <div className="grid grid-cols-2 gap-2">
+          {ride.status === 'completed' && <button onClick={() => printDriverReceipt({
+            id: ride.id, date: when(ride.completed_at ?? ride.created_at) ?? '', pickup: ride.pickup, destination: ride.destination,
+            service: rideTypeLabel(ride.vehicle_type, ride.service_type), distanceKm: km, durationMin: minutes,
+            passenger: x?.passenger?.full_name?.split(' ')[0] ?? 'Passenger', driver: driverName ?? '', plate: x?.driver?.vehicle_plate ?? null,
+            fare: ride.fare, commission: x?.earning != null ? Math.max(0, ride.fare - x.earning) : 0,
+            commissionPct: x?.earning != null && ride.fare ? Math.round(((ride.fare - x.earning) / ride.fare) * 100) : 0,
+            earning: x?.earning ?? 0, tip: x?.tip ?? 0, paymentMethod: ride.payment_method ?? '—',
+            paymentStatus: ride.payment_status === 'paid' ? 'Paid' : (ride.payment_status ?? '—').replace(/_/g, ' '),
+          })} className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white"><Download size={16} /> Download statement (PDF)</button>}
+          {onReport && <button onClick={onReport} className="col-span-2 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold text-[#B91C1C] hover:underline"><Flag size={13} /> Report a problem with this trip</button>}
+        </div>
       ) : undefined}>
       <div className="space-y-5">
         <div className="flex items-center justify-between">
           <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${st.cls}`}>{st.label}</span>
           <span className="font-display text-2xl font-bold">{formatXaf(ride.fare)}</span>
         </div>
+        {mode === 'driver' && ride.status === 'completed' && x && (
+          <div className="rounded-2xl bg-gradient-to-br from-[#047857] to-[#065F46] p-4 text-white">
+            <p className="text-[11px] text-[#D1FAE5]">You earned</p>
+            <p className="font-display text-2xl font-bold">{formatXaf((x.earning ?? 0) + x.tip)}</p>
+            <p className="mt-0.5 text-[11px] text-[#D1FAE5]">Fare {formatXaf(ride.fare)} · commission {formatXaf(x.earning != null ? Math.max(0, ride.fare - x.earning) : 0)}{x.tip ? ` · tip ${formatXaf(x.tip)}` : ''}</p>
+          </div>
+        )}
         <RouteStops pickup={ride.pickup} destination={ride.destination} />
 
         <div>
@@ -106,7 +127,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Details</p>
           <div className="divide-y divide-[#F1F5F9]">
             <DetailRow label="Driver" value={driverName ? `${driverName}${x?.driver?.vehicle_plate ? ` · ${x.driver.vehicle_plate}` : ''}` : '—'} />
-            {mode === 'admin' && <DetailRow label="Passenger" value={x?.passenger?.full_name ?? '—'} />}
+            {mode !== 'passenger' && <DetailRow label="Passenger" value={mode === 'driver' ? x?.passenger?.full_name?.split(' ')[0] ?? '—' : x?.passenger?.full_name ?? '—'} />}
             <DetailRow label="Distance (est.)" value={km ? `${km.toFixed(1)} km` : '—'} />
             <DetailRow label="Duration" value={minutes ? `${minutes} min` : '—'} />
             <DetailRow label="Passengers" value={ride.passenger_count ?? 1} />
@@ -119,7 +140,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
 
         {x?.review && (
           <div className="rounded-2xl bg-[#FFFBEB] p-4 ring-1 ring-[#FDE68A]">
-            <p className="flex items-center gap-1 text-sm font-semibold">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={14} className={i < x.review!.rating ? 'text-[#F59E0B]' : 'text-[#E2E8F0]'} fill="currentColor" />)}<span className="ml-1">{mode === 'admin' ? 'Passenger review' : 'Your review'}</span></p>
+            <p className="flex items-center gap-1 text-sm font-semibold">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={14} className={i < x.review!.rating ? 'text-[#F59E0B]' : 'text-[#E2E8F0]'} fill="currentColor" />)}<span className="ml-1">{mode === 'passenger' ? 'Your review' : 'Passenger review'}</span></p>
             {x.review.comment && <p className="mt-1 text-xs text-[#475569]">“{x.review.comment}”</p>}
           </div>
         )}

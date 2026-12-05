@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin, ChevronRight, Download } from 'lucide-react';
+import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles } from 'lucide-react';
 import { buildJourneyInsights, estimateDistanceKm, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { supabase } from '@/lib/supabase';
@@ -17,6 +17,8 @@ import { DriverIdle } from '@/components/DriverIdle';
 import { Drawer, DetailRow } from '@/components/Drawer';
 import { printDriverReceipt } from '@/lib/receipt';
 import { haversineKm } from '@/lib/geo';
+import { TripDetail, tripStatus } from '@/components/TripDetail';
+import { LineChart } from '@/components/Charts';
 
 
 interface HourlyExtension {
@@ -134,10 +136,10 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
         </div>
       )}
       <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Earnings today" value={formatXaf(todayEarnings).replace(' XAF', '')} suffix="XAF" change="12%" trend="up" icon={<TrendingUp size={18} />} tint="teal" />
-        <StatCard label="Trips today" value={String(tripsToday)} change="8%" trend="up" icon={<Navigation size={18} />} tint="lime" />
-        <StatCard label="Rating" value={profile?.rating?.toFixed(1) ?? '5.0'} change="0.1" trend="up" icon={<Star size={18} />} tint="orange" />
-        <StatCard label="Status" value={online ? 'Online' : 'Offline'} change={online ? 'Active' : 'Idle'} trend={online ? 'up' : 'down'} icon={<Power size={18} />} tint="blue" />
+        <StatCard label="Earnings today" tone="emerald" value={formatXaf(todayEarnings)} sub="after commission" icon={<TrendingUp size={17} />} />
+        <StatCard label="Trips today" tone="sky" value={tripsToday} sub="completed" icon={<Navigation size={17} />} />
+        <StatCard label="Rating" tone="amber" value={profile?.rating ? profile.rating.toFixed(1) : '—'} sub={`${profile?.total_trips ?? 0} trips in total`} icon={<Star size={17} />} />
+        <StatCard label="Status" tone={online ? 'emerald' : 'slate'} value={online ? 'Online' : 'Offline'} sub={online ? 'Receiving requests' : 'Go online to receive requests'} icon={<Power size={17} />} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
@@ -389,79 +391,6 @@ export function DriverEarnings() {
         );
       })()}
     </>
-  );
-}
-
-export function DriverWallet() {
-  const { profile } = useAuth();
-  const [earnings, setEarnings] = useState<DriverEarning[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!profile) return;
-    supabase.from('driver_earnings').select('*').eq('driver_id', profile.id).order('created_at', { ascending: false }).then(({ data }) => {
-      setEarnings((data as DriverEarning[]) ?? []);
-      setLoading(false);
-    });
-  }, [profile]);
-
-  const total = earnings.reduce((s, e) => s + e.amount, 0);
-  const momo = earnings.filter((e) => e.payment_method === 'MTN MoMo').reduce((s, e) => s + e.amount, 0);
-  const orange = earnings.filter((e) => e.payment_method === 'Orange Money').reduce((s, e) => s + e.amount, 0);
-  const cash = earnings.filter((e) => e.payment_method === 'Cash').reduce((s, e) => s + e.amount, 0);
-
-  return (
-    <>
-      <PageHeader title="Wallet" subtitle="Track your balance across payment methods." />
-      <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
-        <Card className="overflow-hidden">
-          <div className="bg-gradient-to-br from-[#0F172A] to-[#1E293B] p-6 text-white">
-            <p className="text-xs text-[#CBD5E1]">Available balance</p>
-            <p className="mt-2 font-display text-4xl font-semibold">{formatXaf(total)}</p>
-            <div className="mt-6 flex items-center justify-between">
-              <span className="flex items-center gap-2 text-xs text-[#CBD5E1]"><Wallet size={14} /> Driver wallet</span>
-              <span className="text-xs text-[#CBD5E1]">{profile?.full_name}</span>
-            </div>
-          </div>
-          <div className="grid grid-cols-3 divide-x divide-[#F1F5F9]">
-            <WalletBreakdown label="MTN MoMo" amount={momo} color="bg-[#ffcc00]" textColor="text-[#0F172A]" />
-            <WalletBreakdown label="Orange Money" amount={orange} color="bg-[#ff7900]" textColor="text-white" />
-            <WalletBreakdown label="Cash" amount={cash} color="bg-[#D1FAE5]" textColor="text-[#065F46]" />
-          </div>
-        </Card>
-        <Card>
-          <SectionHeader title="Recent activity" subtitle="Latest wallet movements." />
-          {loading ? <Spinner /> : earnings.length === 0 ? (
-            <EmptyState icon={<Wallet size={24} />} title="No activity" subtitle="Your wallet movements will appear here." />
-          ) : (
-            <div className="divide-y divide-[#F1F5F9]">
-              {earnings.slice(0, 8).map((e) => (
-                <div key={e.id} className="flex items-center justify-between px-5 py-3.5 sm:px-6">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#D1FAE5] text-[#065F46]"><ArrowDownRight size={15} /></div>
-                    <div>
-                      <p className="text-xs font-semibold">{e.description}</p>
-                      <p className="text-[10px] text-[#94A3B8]">{formatRelative(e.created_at)} · {e.payment_method}</p>
-                    </div>
-                  </div>
-                  <span className="text-xs font-semibold text-[#065F46]">+{formatXaf(e.amount)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
-    </>
-  );
-}
-
-function WalletBreakdown({ label, amount, color, textColor }: { label: string; amount: number; color: string; textColor: string }) {
-  return (
-    <div className="p-4 text-center">
-      <div className={`mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-full ${color} ${textColor}`}><Smartphone size={15} /></div>
-      <p className="text-[10px] text-[#64748B]">{label}</p>
-      <p className="mt-1 text-xs font-semibold">{formatXaf(amount)}</p>
-    </div>
   );
 }
 
@@ -770,47 +699,88 @@ export function DriverMessages() {
   );
 }
 
-export function DriverTripHistory() {
+export function DriverTripHistory({ onNavigate }: { onNavigate?: (view: string) => void }) {
   const { profile } = useAuth();
   const [trips, setTrips] = useState<RideRequest[]>([]);
+  const [earn, setEarn] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<'all' | 'completed' | 'cancelled'>('all');
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<RideRequest | null>(null);
 
   useEffect(() => {
     if (!profile) return;
-    supabase.from('ride_requests').select('*').eq('driver_id', profile.id).order('created_at', { ascending: false }).then(({ data }) => {
+    (async () => {
+      const [{ data }, { data: e }] = await Promise.all([
+        supabase.from('ride_requests').select('*').eq('driver_id', profile.id).order('created_at', { ascending: false }).limit(500),
+        supabase.from('driver_earnings').select('ride_id, amount').eq('driver_id', profile.id).limit(1000),
+      ]);
       setTrips((data as RideRequest[]) ?? []);
+      setEarn(Object.fromEntries(((e ?? []) as { ride_id: string | null; amount: number }[]).filter((x) => x.ride_id).map((x) => [x.ride_id!, x.amount])));
       setLoading(false);
-    });
+    })();
   }, [profile]);
+
+  if (loading) return <Spinner />;
+  const monthAgo = Date.now() - 30 * 86400_000;
+  const last30 = trips.filter((t) => new Date(t.created_at).getTime() > monthAgo);
+  const done30 = last30.filter((t) => t.status === 'completed');
+  const cancelled30 = last30.filter((t) => t.status === 'cancelled').length;
+  const earned30 = done30.reduce((s, t) => s + (earn[t.id] ?? 0), 0);
+  const kmOf = (t: RideRequest) => (t.pickup_lat != null && t.pickup_lng != null && t.destination_lat != null && t.destination_lng != null ? haversineKm({ lat: t.pickup_lat, lng: t.pickup_lng }, { lat: t.destination_lat, lng: t.destination_lng }) * 1.35 : 0);
+  const km30 = done30.reduce((s, t) => s + kmOf(t), 0);
+  const q = query.trim().toLowerCase();
+  const shown = trips.filter((t) => (filter === 'all' || t.status === filter) && (!q || `${t.pickup} ${t.destination}`.toLowerCase().includes(q)));
+  const byMonth = shown.reduce<Record<string, RideRequest[]>>((acc, t) => { const k = new Date(t.created_at).toLocaleDateString([], { month: 'long', year: 'numeric' }); (acc[k] ||= []).push(t); return acc; }, {});
 
   return (
     <>
-      <PageHeader title="Trip history" subtitle="All rides you have completed." />
-      <Card>
-        {loading ? <Spinner /> : trips.length === 0 ? (
-          <EmptyState icon={<Navigation size={24} />} title="No trips yet" subtitle="Your completed rides will appear here." />
-        ) : (
-          <div className="divide-y divide-[#F1F5F9]">
-            {trips.map((trip) => (
-              <div key={trip.id} className="flex items-center justify-between px-5 py-4 sm:px-6">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">
-                    {trip.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}
-                  </div>
-                  <div>
-                    <RouteLine pickup={trip.pickup} destination={trip.destination} />
-                    <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(trip.created_at)} · {trip.service_type ?? 'standard'} · {trip.payment_method}</p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold">{formatXaf(trip.fare)}</p>
-                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${trip.status === 'completed' ? 'bg-[#D1FAE5] text-[#065F46]' : trip.status === 'searching' ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{trip.status}</span>
-                </div>
+      <PageHeader title="Trip history" subtitle="Every trip you drove. Tap one for the journey, your earning and a statement." />
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Trips, 30 days" tone="emerald" icon={<Navigation size={17} />} value={done30.length} sub={`${trips.filter((t) => t.status === 'completed').length} completed in total`} />
+        <StatCard label="Earned, 30 days" tone="sky" icon={<TrendingUp size={17} />} value={formatXaf(earned30)} sub={done30.length ? `${formatXaf(Math.round(earned30 / done30.length))} per trip` : 'after commission'} />
+        <StatCard label="Distance, 30 days" tone="violet" icon={<Route size={17} />} value={`${Math.round(km30)} km`} sub="estimated road distance" />
+        <StatCard label="Cancelled, 30 days" tone={cancelled30 > 3 ? 'rose' : 'amber'} icon={<XCircle size={17} />} value={cancelled30} sub={last30.length ? `${Math.round((cancelled30 / last30.length) * 100)}% of your trips` : 'none'} />
+      </div>
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex rounded-xl border border-[#E2E8F0] bg-white p-1">{([['all', 'All'], ['completed', 'Completed'], ['cancelled', 'Cancelled']] as const).map(([k, l]) => <button key={k} onClick={() => setFilter(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${filter === k ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{l}</button>)}</div>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a place…" className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm outline-none focus:border-[#047857] sm:w-64" />
+      </div>
+      {shown.length === 0 ? (
+        <Card><EmptyState icon={<Navigation size={24} />} title="No trips here" subtitle="Your trips will appear here once you start driving." /></Card>
+      ) : (
+        <div className="space-y-4">
+          {Object.entries(byMonth).map(([month, list]) => (
+            <Card key={month} className="overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[#F1F5F9] bg-[#F8FAFC] px-5 py-2.5 text-xs"><span className="font-semibold text-[#334155]">{month}</span><span className="text-[#64748B]">{list.filter((t) => t.status === 'completed').length} completed · <span className="font-semibold text-[#047857]">{formatXaf(list.reduce((s, t) => s + (earn[t.id] ?? 0), 0))}</span></span></div>
+              <div className="divide-y divide-[#F1F5F9]">
+                {list.map((trip) => {
+                  const st = tripStatus(trip.status);
+                  return (
+                    <button key={trip.id} onClick={() => setOpen(trip)} className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition hover:bg-[#F8FAFC]">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${trip.vehicle_type === 'Moto' ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{trip.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}</div>
+                        <div className="min-w-0">
+                          <RouteLine pickup={trip.pickup} destination={trip.destination} />
+                          <p className="mt-0.5 text-[11px] text-[#64748B]">{new Date(trip.created_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, {new Date(trip.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {rideTypeLabel(trip.vehicle_type, trip.service_type)} · {trip.payment_method}</p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <div className="text-right">
+                          <p className="text-sm font-semibold">{trip.status === 'completed' && earn[trip.id] != null ? `+${formatXaf(earn[trip.id])}` : formatXaf(trip.fare)}</p>
+                          <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${st.cls}`}>{st.label}</span>
+                        </div>
+                        <ChevronRight size={15} className="text-[#CBD5E1]" />
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            ))}
-          </div>
-        )}
-      </Card>
+            </Card>
+          ))}
+        </div>
+      )}
+      <TripDetail ride={open} mode="driver" onClose={() => setOpen(null)} onReport={onNavigate ? () => { setOpen(null); onNavigate('complaints'); } : undefined} />
     </>
   );
 }
@@ -840,6 +810,7 @@ export function DriverRatings() {
   const { profile } = useAuth();
   const [reviews, setReviews] = useState<{ id: string; rating: number; comment: string | null; reviewer_name: string | null; created_at: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'top' | 'low' | 'comments'>('all');
 
   useEffect(() => {
     if (!profile) return;
@@ -860,15 +831,35 @@ export function DriverRatings() {
   const themes = THEMES.map((t) => ({ ...t, count: reviews.filter((r) => r.comment && t.words.test(r.comment)).length })).filter((t) => t.count > 0).sort((a, b) => b.count - a.count);
   const tips = themes.filter((t) => !t.good).map((t) => THEME_TIPS[t.key]).filter(Boolean);
   const firstName = (n: string | null) => (!n || n.includes('@') ? 'Passenger' : n.split(' ')[0]);
+  const weekStart = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  const weeks = new Map<number, number[]>();
+  const cutoff = weekStart(new Date(Date.now() - 11 * 7 * 86400_000)).getTime();
+  for (const r of reviews) { const w = weekStart(new Date(r.created_at)).getTime(); if (w >= cutoff) weeks.set(w, [...(weeks.get(w) ?? []), r.rating]); }
+  const weekly = [...weeks.entries()].sort((a, b) => a[0] - b[0]).map(([w, list]) => ({
+    label: new Date(w).toLocaleDateString([], { day: 'numeric', month: 'short' }), hint: `Week of ${new Date(w).toLocaleDateString([], { day: 'numeric', month: 'long' })} · ${list.length} review${list.length === 1 ? '' : 's'}`,
+    value: Math.round((list.reduce((s, x) => s + x, 0) / list.length) * 100) / 100,
+  }));
+  const listed = reviews.filter((r) => reviewFilter === 'all' || (reviewFilter === 'top' ? r.rating === 5 : reviewFilter === 'low' ? r.rating <= 3 : Boolean(r.comment)));
 
   return (
     <>
       <PageHeader title="Ratings & reviews" subtitle="What passengers say, what they like, and what to work on." />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Card className="p-5"><p className="text-xs text-[#64748B]">Your rating (last 50)</p><p className="mt-1 flex items-center gap-2 font-display text-3xl font-bold">{all ? all.toFixed(2) : '—'}<Star size={22} className="text-[#F59E0B]" fill="currentColor" /></p><p className="text-[11px] text-[#94A3B8]">{reviews.length} review{reviews.length === 1 ? '' : 's'} in total</p></Card>
-        <Card className="p-5"><p className="text-xs text-[#64748B]">Last 30 days</p><p className="mt-1 font-display text-3xl font-bold">{recent ? recent.toFixed(2) : '—'}</p><p className={`text-[11px] font-semibold ${recent && before ? (recent >= before ? 'text-[#047857]' : 'text-[#B91C1C]') : 'text-[#94A3B8]'}`}>{recent && before ? `${recent >= before ? '▲' : '▼'} ${Math.abs(recent - before).toFixed(2)} vs before` : 'Not enough history yet'}</p></Card>
-        <Card className="p-5"><p className="text-xs text-[#64748B]">Trips completed</p><p className="mt-1 font-display text-3xl font-bold">{profile?.total_trips ?? 0}</p><p className="text-[11px] text-[#94A3B8]">{reviews.length && profile?.total_trips ? `${Math.round((reviews.length / profile.total_trips) * 100)}% of trips rated` : 'Ratings come after completed trips'}</p></Card>
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Your rating" tone="amber" icon={<Star size={17} />} value={all ? all.toFixed(2) : '—'} progress={all ? (all / 5) * 100 : 0} sub="last 50 reviews" />
+        <StatCard label="Last 30 days" tone={recent && before && recent < before ? 'rose' : 'emerald'} icon={<TrendingUp size={17} />} value={recent ? recent.toFixed(2) : '—'}
+          trend={recent && before ? { value: Math.abs(recent - before).toFixed(2), up: recent >= before } : undefined} sub={recent && before ? 'vs before' : 'Not enough history yet'} />
+        <StatCard label="5-star share" tone="violet" icon={<Sparkles size={17} />} value={`${reviews.length ? Math.round((dist[0].count / reviews.length) * 100) : 0}%`} progress={reviews.length ? (dist[0].count / reviews.length) * 100 : 0} sub={`${reviews.length} review${reviews.length === 1 ? '' : 's'} in total`} />
+        <StatCard label="Trips rated" tone="sky" icon={<Navigation size={17} />} value={`${reviews.length && profile?.total_trips ? Math.min(100, Math.round((reviews.length / profile.total_trips) * 100)) : 0}%`} sub={`of ${profile?.total_trips ?? 0} completed trips`} />
       </div>
+      <Card className="mb-6 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div><p className="text-sm font-semibold">Average rating per week</p><p className="text-[11px] text-[#94A3B8]">Last 12 weeks · weeks without reviews are left out</p></div>
+          {weekly.length > 1 && <p className={`text-xs font-semibold ${weekly[weekly.length - 1].value >= weekly[0].value ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{weekly[weekly.length - 1].value >= weekly[0].value ? 'Improving' : 'Slipping'} since {weekly[0].label}</p>}
+        </div>
+        {weekly.length < 2 ? <p className="mt-3 text-xs text-[#64748B]">The trend appears after reviews in at least two different weeks.</p> : (
+          <div className="mt-3"><LineChart data={weekly} label="Average rating per week" format={(v) => v.toFixed(1)} height={170} /></div>
+        )}
+      </Card>
       <div className="mb-6 grid gap-5 lg:grid-cols-2">
         <Card className="p-5">
           <p className="text-sm font-semibold">Stars</p>
@@ -888,12 +879,15 @@ export function DriverRatings() {
         </Card>
       </div>
       <Card>
-        <SectionHeader title="Passenger reviews" subtitle="Most recent first" />
+        <SectionHeader title="Passenger reviews" subtitle="Most recent first" action={
+          <div className="flex rounded-xl bg-[#F1F5F9] p-1 text-[11px] font-semibold">{([['all', 'All'], ['top', '5★'], ['low', '3★ or less'], ['comments', 'With comment']] as const).map(([k, l]) => <button key={k} onClick={() => setReviewFilter(k)} className={`rounded-lg px-2.5 py-1 ${reviewFilter === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>{l}</button>)}</div>
+        } />
         {reviews.length === 0 ? (
           <EmptyState icon={<Star size={24} />} title="No reviews yet" subtitle="Passenger reviews will appear here after completed trips." />
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
-            {reviews.slice(0, 30).map((r) => (
+            {listed.length === 0 && <p className="px-6 py-5 text-xs text-[#64748B]">No review matches this filter.</p>}
+            {listed.slice(0, 40).map((r) => (
               <div key={r.id} className="px-5 py-4 sm:px-6">
                 <div className="flex items-start justify-between">
                   <div><p className="text-sm font-semibold">{firstName(r.reviewer_name)}</p><p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(r.created_at)}</p></div>

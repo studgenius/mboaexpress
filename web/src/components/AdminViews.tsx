@@ -38,10 +38,10 @@ export function AdminHome() {
     <>
       <PageHeader title="Admin Dashboard" subtitle="Platform overview and live operations." />
       <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total trips" value={String(stats.trips)} change="12%" trend="up" icon={<Navigation size={18} />} tint="teal" />
-        <StatCard label="Active drivers" value={String(stats.drivers)} change="8%" trend="up" icon={<CarFront size={18} />} tint="lime" />
-        <StatCard label="Passengers" value={String(stats.passengers)} change="15%" trend="up" icon={<Users size={18} />} tint="blue" />
-        <StatCard label="Revenue" value={formatXaf(stats.revenue).replace(' XAF', '')} suffix="XAF" change="20%" trend="up" icon={<TrendingUp size={18} />} tint="orange" />
+        <StatCard label="Total trips" tone="emerald" value={stats.trips} sub="all time" icon={<Navigation size={17} />} />
+        <StatCard label="Active drivers" tone="sky" value={stats.drivers} sub="approved accounts" icon={<CarFront size={17} />} />
+        <StatCard label="Passengers" tone="violet" value={stats.passengers} sub="registered" icon={<Users size={17} />} />
+        <StatCard label="Revenue" tone="amber" value={formatXaf(stats.revenue)} sub="fares of completed trips" icon={<TrendingUp size={17} />} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>

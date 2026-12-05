@@ -2,10 +2,10 @@
 // (a pass that lowers commission, a savings goal, and a non-binding interest
 // register for a possible future driver ownership programme).
 import { useCallback, useEffect, useState } from 'react';
-import { BadgePercent, Banknote, CheckCircle2, Coins, Heart, Info, Landmark, Loader2, PiggyBank, Sparkles, Target } from 'lucide-react';
+import { BadgePercent, Banknote, CheckCircle2, Coins, Heart, Info, Landmark, Loader2, Percent, PiggyBank, Sparkles, Target, Trophy, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatXaf, formatRelative } from '@/lib/utils';
-import { Card, PageHeader, Spinner } from '@/components/ui';
+import { Card, PageHeader, Spinner, StatCard } from '@/components/ui';
 import { BarChart } from '@/components/Charts';
 
 interface Summary {
@@ -69,10 +69,10 @@ export function DriverTips({ onNavigate }: { onNavigate: (v: string) => void }) 
       {msg && <p role="status" className={`mb-4 rounded-xl px-4 py-3 text-sm font-semibold ${msg.tone === 'error' ? 'bg-[#FEF2F2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{msg.text}</p>}
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Tips, last 30 days</p><p className="mt-1 font-display text-xl font-bold text-[#047857]">{formatXaf(s.last_30)}</p><p className="text-[10px] text-[#94A3B8]">{s.count_30} tip{s.count_30 === 1 ? '' : 's'}</p></Card>
-        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Trips tipped</p><p className="mt-1 font-display text-xl font-bold">{s.tip_rate_30 ?? 0}%</p><p className="text-[10px] text-[#94A3B8]">last 30 days</p></Card>
-        <Card className="p-4"><p className="text-[11px] text-[#64748B]">All-time tips</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(s.total)}</p></Card>
-        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Wallet</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(s.wallet_balance)}</p><p className="text-[10px] text-[#94A3B8]">Wallet tips arrive here instantly</p></Card>
+        <StatCard label="Tips, last 30 days" tone="emerald" icon={<Heart size={17} />} value={formatXaf(s.last_30)} sub={`${s.count_30} tip${s.count_30 === 1 ? '' : 's'}`} />
+        <StatCard label="Trips tipped" tone="amber" icon={<Percent size={17} />} value={`${s.tip_rate_30 ?? 0}%`} progress={s.tip_rate_30 ?? 0} sub="of your trips, last 30 days" />
+        <StatCard label="All-time tips" tone="violet" icon={<Trophy size={17} />} value={formatXaf(s.total)} sub="100% yours, no commission" />
+        <StatCard label="Wallet" tone="sky" icon={<Wallet size={17} />} value={formatXaf(s.wallet_balance)} sub="Wallet tips arrive here instantly" />
       </div>
 
       <div className="mb-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">

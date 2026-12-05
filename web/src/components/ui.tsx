@@ -1,25 +1,6 @@
 import { LogoMark } from '@/components/Logo';
 import { ArrowUpRight, ArrowDownRight, Minus, Plus } from 'lucide-react';
 
-export function StatCard({ label, value, suffix, change, trend, icon, tint }: { label: string; value: string; suffix?: string; change: string; trend: 'up' | 'down'; icon: React.ReactNode; tint: string }) {
-  const colors: Record<string, string> = { lime: 'bg-[#FEF9C3] text-[#854D0E]', teal: 'bg-[#D1FAE5] text-[#047857]', orange: 'bg-[#FFF7ED] text-[#C2410C]', blue: 'bg-[#EFF6FF] text-[#047857]' };
-  return (
-    <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_3px_14px_rgba(20,60,65,0.03)]">
-      <div className="flex items-start justify-between">
-        <span className="text-xs font-medium text-[#64748B]">{label}</span>
-        <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${colors[tint]}`}>{icon}</span>
-      </div>
-      <div className="mt-4 flex items-baseline gap-1">
-        <span className="font-display text-[27px] font-semibold tracking-tight">{value}</span>
-        {suffix && <span className="text-[11px] font-semibold text-[#64748B]">{suffix}</span>}
-      </div>
-      <div className="mt-2 flex items-center gap-1 text-[11px] font-semibold">
-        <span className="text-[#10B981]">{trend === 'up' ? <ArrowUpRight size={13} className="inline" /> : <ArrowDownRight size={13} className="inline" />}{change}</span>
-        <span className="font-normal text-[#94A3B8]">vs last week</span>
-      </div>
-    </div>
-  );
-}
 
 // Light, friendly header card at the top of every page. Each page gets its
 // own soft colour (picked from the title, so it stays the same), or a `tone`.
@@ -130,6 +111,42 @@ export function NumberStepper({ label, value, min, max, onChange, step = 1, icon
         ? <div className="flex items-center justify-between gap-3">{title}{controls}</div>
         : <div className="space-y-2.5">{title}{controls}</div>}
       {hint && <p className="mt-2 text-[11px] text-[#64748B]">{hint}</p>}
+    </div>
+  );
+}
+
+// A key figure: soft tinted icon, label, big value and a short note.
+const STAT_TONES = {
+  emerald: { icon: 'bg-[#ECFDF5] text-[#047857] ring-[#D1FAE5]', glow: 'from-[#D1FAE5]', value: 'text-[#065F46]', bar: 'bg-[#10B981]' },
+  amber: { icon: 'bg-[#FFFBEB] text-[#B45309] ring-[#FDE68A]', glow: 'from-[#FEF3C7]', value: 'text-[#0F172A]', bar: 'bg-[#F59E0B]' },
+  sky: { icon: 'bg-[#EFF6FF] text-[#1D4ED8] ring-[#DBEAFE]', glow: 'from-[#DBEAFE]', value: 'text-[#0F172A]', bar: 'bg-[#3B82F6]' },
+  violet: { icon: 'bg-[#F5F3FF] text-[#6D28D9] ring-[#EDE9FE]', glow: 'from-[#EDE9FE]', value: 'text-[#0F172A]', bar: 'bg-[#8B5CF6]' },
+  rose: { icon: 'bg-[#FFF1F2] text-[#BE123C] ring-[#FFE4E6]', glow: 'from-[#FFE4E6]', value: 'text-[#0F172A]', bar: 'bg-[#F43F5E]' },
+  slate: { icon: 'bg-[#F8FAFC] text-[#334155] ring-[#E2E8F0]', glow: 'from-[#F1F5F9]', value: 'text-[#0F172A]', bar: 'bg-[#64748B]' },
+} as const;
+export type StatTone = keyof typeof STAT_TONES;
+
+export function StatCard({ label, value, sub, icon, tone = 'slate', progress, trend }: {
+  label: string; value: React.ReactNode; sub?: React.ReactNode; icon?: React.ReactNode; tone?: StatTone;
+  /** 0-100: a thin bar under the value */ progress?: number;
+  /** a signed change shown as ▲/▼ */ trend?: { value: string; up: boolean };
+}) {
+  const t = STAT_TONES[tone];
+  return (
+    <div className="group relative overflow-hidden rounded-2xl border border-[#E8EDF3] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_rgba(15,23,42,0.18)] sm:p-5">
+      <div className={`pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-gradient-to-br ${t.glow} to-transparent opacity-70 transition group-hover:scale-110`} aria-hidden="true" />
+      <div className="relative flex items-start justify-between gap-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">{label}</p>
+        {icon && <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${t.icon}`}>{icon}</span>}
+      </div>
+      <p className={`relative mt-1 font-display text-[26px] font-bold leading-tight tracking-tight ${t.value}`}>{value}</p>
+      {progress != null && <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-[#F1F5F9]"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} /></div>}
+      {(sub || trend) && (
+        <p className="relative mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">
+          {trend && <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${trend.up ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{trend.up ? '▲' : '▼'} {trend.value}</span>}
+          {sub}
+        </p>
+      )}
     </div>
   );
 }

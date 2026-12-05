@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Bike, Briefcase, Building2, CarFront, Check, CheckCircle2, Download, FileCheck2, IdCard, LockKeyhole, MapPin, Package, Plane, Plus, Route, Shield, ShieldCheck, Upload, Users, X } from 'lucide-react';
+import { AlertTriangle, Banknote, Bike, Briefcase, Building2, CarFront, Check, CheckCircle2, ChevronRight, Download, FileCheck2, IdCard, LockKeyhole, MapPin, MessageSquareWarning, Package, Phone, Plane, Plus, Route, Shield, ShieldAlert, ShieldCheck, Siren, Upload, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
@@ -7,6 +7,7 @@ import { useVerification, printDossier, printCertificate, openOriginal, PHOTO_LA
 import { VerificationTracker } from '@/components/VerificationTracker';
 import { SafetyCenter } from '@/components/SharedViews';
 import { planFor, SERVICE_LABEL } from '@/lib/service-plan';
+import { TrainingSection } from '@/components/DriverTraining';
 import type { ComplianceStatus, ProviderApplication, ProviderDocument, ProviderQualityScore, ProviderVehicle, SafetyTraining, ServiceType } from '@/lib/types';
 
 type ProviderServiceChoice = { id: ServiceType; label: string; description: string; icon: React.ReactNode; tint: string };
@@ -379,74 +380,186 @@ function ReviewStep({ application, services, documents, vehicle, training }: { a
 }
 
 // Driver safety: the shared Safety center (SOS, Ubuntu Circle) with driver
-// content, plus incident reports for what drivers face on the road.
-const DRIVER_INCIDENTS: { id: string; label: string; category: string; risk: 'medium' | 'high' | 'critical' }[] = [
-  { id: 'aggression', label: 'Passenger aggression or threats', category: 'harassment', risk: 'high' },
-  { id: 'robbery', label: 'Robbery or attack', category: 'suspicious_activity', risk: 'critical' },
-  { id: 'accident', label: 'Road accident', category: 'accident', risk: 'high' },
-  { id: 'unpaid', label: 'Fare not paid', category: 'payment_dispute', risk: 'medium' },
-  { id: 'damage', label: 'Vehicle damaged by a passenger', category: 'other', risk: 'medium' },
-  { id: 'found', label: 'Item left in my car', category: 'lost_property', risk: 'medium' },
-  { id: 'other', label: 'Something else', category: 'other', risk: 'medium' },
+// content, an accident shortcut, and a step-by-step incident report.
+type IncidentKind = { id: string; label: string; hint: string; category: string; risk: 'medium' | 'high' | 'critical'; icon: React.ReactNode; tint: string; prompt: string };
+const DRIVER_INCIDENTS: IncidentKind[] = [
+  { id: 'aggression', label: 'Aggression or threats', hint: 'A passenger insulted, threatened or hit you', category: 'harassment', risk: 'high', icon: <ShieldAlert size={18} />, tint: 'bg-[#FFF1F2] text-[#BE123C]', prompt: 'What was said or done, and is the person still near you?' },
+  { id: 'robbery', label: 'Robbery or attack', hint: 'Theft, weapon, forced stop', category: 'suspicious_activity', risk: 'critical', icon: <Siren size={18} />, tint: 'bg-[#FEF2F2] text-[#B91C1C]', prompt: 'What was taken, how many people, which direction they went.' },
+  { id: 'unpaid', label: 'Fare not paid', hint: 'The passenger left without paying', category: 'payment_dispute', risk: 'medium', icon: <Banknote size={18} />, tint: 'bg-[#FFFBEB] text-[#B45309]', prompt: 'Amount owed and what the passenger said.' },
+  { id: 'damage', label: 'Vehicle damaged', hint: 'By a passenger: seat, door, window…', category: 'other', risk: 'medium', icon: <CarFront size={18} />, tint: 'bg-[#EFF6FF] text-[#1D4ED8]', prompt: 'What is damaged and how it happened. Keep photos for the team.' },
+  { id: 'found', label: 'Item left in my car', hint: 'Phone, bag, documents…', category: 'lost_property', risk: 'medium', icon: <Package size={18} />, tint: 'bg-[#F0FDF4] text-[#15803D]', prompt: 'What the item is and where it is now (keep it safe).' },
+  { id: 'unsafe', label: 'Unsafe situation', hint: 'Road, police check, protest, flooding', category: 'other', risk: 'high', icon: <AlertTriangle size={18} />, tint: 'bg-[#FFF7ED] text-[#C2410C]', prompt: 'Where it is and what other drivers should avoid.' },
+  { id: 'other', label: 'Something else', hint: 'Anything the safety team should know', category: 'other', risk: 'medium', icon: <MessageSquareWarning size={18} />, tint: 'bg-[#F8FAFC] text-[#334155]', prompt: 'Tell us what happened.' },
 ];
+const INJURY = [{ id: 'none', label: 'No one hurt' }, { id: 'minor', label: 'Minor injuries' }, { id: 'serious', label: 'Serious injuries' }] as const;
 
 export function ProviderSafetyCenter({ onNavigate }: { onNavigate: (view: string) => void }) {
   const { user } = useAuth();
-  const [kind, setKind] = useState(DRIVER_INCIDENTS[0].id);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [kind, setKind] = useState<IncidentKind | null>(null);
+  const [when, setWhen] = useState<'now' | 'earlier'>('now');
+  const [at, setAt] = useState('');
+  const [where, setWhere] = useState('');
   const [rideId, setRideId] = useState('');
+  const [injury, setInjury] = useState<'none' | 'minor' | 'serious'>('none');
   const [description, setDescription] = useState('');
   const [trips, setTrips] = useState<{ id: string; pickup: string; destination: string; created_at: string }[]>([]);
-  const [reports, setReports] = useState<{ id: string; category: string; description: string; status: string; created_at: string }[]>([]);
-  const [message, setMessage] = useState('');
+  const [reports, setReports] = useState<{ id: string; category: string; description: string; status: string; risk_level: string; created_at: string }[]>([]);
+  const [sent, setSent] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   const load = () => {
     if (!user) return;
     supabase.from('ride_requests').select('id, pickup, destination, created_at').eq('driver_id', user.id).order('created_at', { ascending: false }).limit(10).then(({ data }) => setTrips((data as typeof trips) ?? []));
-    supabase.from('incident_reports').select('id, category, description, status, created_at').eq('reporter_id', user.id).order('created_at', { ascending: false }).limit(5).then(({ data }) => setReports((data as typeof reports) ?? []));
+    supabase.from('incident_reports').select('id, category, description, status, risk_level, created_at').eq('reporter_id', user.id).order('created_at', { ascending: false }).limit(6).then(({ data }) => setReports((data as typeof reports) ?? []));
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [user]);
 
-  const report = async () => {
-    const it = DRIVER_INCIDENTS.find((i) => i.id === kind)!;
-    if (!user || description.trim().length < 10) return;
-    const { error } = await supabase.from('incident_reports').insert({ reporter_id: user.id, provider_id: user.id, ride_id: rideId || null, category: it.category, description: `${it.label}: ${description.trim()}`.slice(0, 2000), risk_level: it.risk });
-    setMessage(error ? 'Could not submit the report.' : 'Report sent to the safety team. They will contact you.');
-    if (!error) { setDescription(''); setRideId(''); load(); }
+  const locate = () => navigator.geolocation?.getCurrentPosition((p) => setWhere(`GPS ${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`), () => setError('Allow location access, or type the place.'), { timeout: 8000 });
+  const reset = () => { setStep(1); setKind(null); setWhen('now'); setAt(''); setWhere(''); setRideId(''); setInjury('none'); setDescription(''); setError(''); };
+
+  const send = async () => {
+    if (!user || !kind) return;
+    setBusy(true); setError('');
+    const risk = injury === 'serious' ? 'critical' : injury === 'minor' && kind.risk === 'medium' ? 'high' : kind.risk;
+    const text = [
+      `${kind.label}.`,
+      `When: ${when === 'now' ? 'just now' : at ? new Date(at).toLocaleString() : 'earlier'}.`,
+      where.trim() && `Where: ${where.trim()}.`,
+      `Injuries: ${INJURY.find((i) => i.id === injury)!.label.toLowerCase()}.`,
+      description.trim(),
+    ].filter(Boolean).join(' ');
+    const { data, error: e } = await supabase.from('incident_reports').insert({ reporter_id: user.id, provider_id: user.id, ride_id: rideId || null, category: kind.category, description: text.slice(0, 2000), risk_level: risk }).select('id').single();
+    setBusy(false);
+    if (e || !data) { setError('Could not send the report. Please try again.'); return; }
+    setSent((data as { id: string }).id.slice(0, 8).toUpperCase());
+    reset(); load();
   };
 
   return (
     <>
       <SafetyCenter onNavigate={onNavigate} />
-      <Card className="mt-6 p-6" >
+
+      <button onClick={() => onNavigate('accident')} className="mt-6 flex w-full items-center gap-4 overflow-hidden rounded-3xl bg-gradient-to-r from-[#B91C1C] to-[#DC2626] p-5 text-left text-white shadow-[0_16px_40px_-18px_rgba(185,28,28,0.7)] transition hover:brightness-105">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20"><Siren size={24} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-lg font-semibold">Had a road accident?</span>
+          <span className="block text-xs text-[#FECACA]">Emergency numbers, then a report with your insurance and vehicle, ready to send to your insurer and the police in one tap.</span>
+        </span>
+        <ChevronRight size={22} className="shrink-0" />
+      </button>
+
+      <Card className="mt-6 overflow-hidden">
         <div id="driver-incident" className="scroll-mt-6" />
-        <SectionIntro icon={<AlertTriangle size={21} />} title="Report an incident" subtitle="In danger now? Call 117 first. Then report here so the safety team can act and protect other drivers." />
-        <div className="grid gap-3 lg:grid-cols-2">
-          <label className="block"><span className="mb-1.5 block text-sm font-semibold">What happened?</span>
-            <select value={kind} onChange={(e) => setKind(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-sm outline-none focus:border-[#047857]">
-              {DRIVER_INCIDENTS.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
-            </select>
-          </label>
-          <label className="block"><span className="mb-1.5 block text-sm font-semibold">Which trip? <span className="font-normal text-[#94A3B8]">(optional)</span></span>
-            <select value={rideId} onChange={(e) => setRideId(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-sm outline-none focus:border-[#047857]">
-              <option value="">Not about a specific trip</option>
-              {trips.map((t) => <option key={t.id} value={t.id}>{t.pickup.split(',')[0]} → {t.destination.split(',')[0]} · {new Date(t.created_at).toLocaleDateString()}</option>)}
-            </select>
-          </label>
+        <div className="border-b border-[#F1F5F9] px-6 py-5">
+          <SectionIntro icon={<AlertTriangle size={21} />} title="Report an incident" subtitle="In danger now? Call 117 first. Then report here so the safety team can act and protect other drivers." />
+          <ol className="-mt-2 flex items-center gap-2 text-[11px] font-semibold">
+            {['What happened', 'Details', 'Check & send'].map((l, i) => (
+              <li key={l} className="flex flex-1 items-center gap-2">
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${step > i ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#94A3B8]'}`}>{step > i + 1 ? <Check size={12} /> : i + 1}</span>
+                <span className={step > i ? 'text-[#0F172A]' : 'text-[#94A3B8]'}>{l}</span>
+                {i < 2 && <span className={`h-px flex-1 ${step > i + 1 ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`} />}
+              </li>
+            ))}
+          </ol>
         </div>
-        <textarea value={description} onChange={(e) => setDescription(e.target.value.slice(0, 1800))} rows={3} placeholder="When and where, what happened, and whether anyone was hurt. Never include card numbers or PINs." className="mt-3 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm outline-none focus:border-[#047857]" />
-        {kind === 'accident' && <p className="mt-2 rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#854D0E]">After an accident: make the area safe, call 117/118 if anyone is hurt, take photos, exchange insurance details, and tell your insurer quickly.</p>}
-        {kind === 'found' && <p className="mt-2 rounded-xl bg-[#F0FDF4] p-3 text-xs text-[#065F46]">Thank you. Keep the item safe; the team will put you in touch with the passenger. Do not post it online.</p>}
-        <button onClick={report} disabled={description.trim().length < 10} className="mt-3 rounded-xl bg-[#C2410C] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">Send report</button>
-        {message && <p className="mt-3 text-sm font-semibold text-[#047857]">{message}</p>}
-        {reports.length > 0 && (
-          <div className="mt-5 border-t border-[#F1F5F9] pt-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Your reports</p>
-            <div className="mt-2 divide-y divide-[#F1F5F9]">
-              {reports.map((r) => <div key={r.id} className="flex items-start justify-between gap-3 py-2.5 text-xs"><span className="min-w-0 text-[#334155]">{r.description.slice(0, 120)}</span><span className="shrink-0 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold capitalize text-[#475569]">{r.status}</span></div>)}
+        <div className="p-6">
+          {sent && (
+            <div className="mb-5 flex items-start gap-3 rounded-2xl bg-[#ECFDF5] p-4 ring-1 ring-[#A7F3D0]">
+              <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-[#047857]" />
+              <div className="flex-1 text-sm"><p className="font-semibold text-[#065F46]">Report {sent} sent to the safety team</p><p className="mt-0.5 text-xs text-[#047857]">Serious reports are handled first. The team will contact you on your phone.</p></div>
+              <button onClick={() => setSent(null)} aria-label="Close"><X size={16} className="text-[#047857]" /></button>
             </div>
-          </div>
-        )}
+          )}
+
+          {step === 1 && (
+            <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+              {DRIVER_INCIDENTS.map((k) => (
+                <button key={k.id} onClick={() => { setKind(k); setStep(2); }} className="flex items-start gap-3 rounded-2xl border border-[#E2E8F0] p-4 text-left transition hover:-translate-y-0.5 hover:border-[#CBD5E1] hover:shadow-md">
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${k.tint}`}>{k.icon}</span>
+                  <span><span className="block text-sm font-semibold text-[#0F172A]">{k.label}</span><span className="mt-0.5 block text-[11px] text-[#64748B]">{k.hint}</span></span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {step === 2 && kind && (
+            <div className="space-y-4">
+              <p className="flex items-center gap-2 text-sm font-semibold"><span className={`flex h-8 w-8 items-center justify-center rounded-lg ${kind.tint}`}>{kind.icon}</span>{kind.label}</p>
+              <div className="grid gap-3 lg:grid-cols-2">
+                <div>
+                  <span className="mb-1.5 block text-xs font-semibold text-[#334155]">When?</span>
+                  <div className="flex gap-2">
+                    {(['now', 'earlier'] as const).map((w) => <button key={w} onClick={() => setWhen(w)} className={`flex-1 rounded-xl border-2 py-2.5 text-sm font-semibold ${when === w ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}>{w === 'now' ? 'Just now' : 'Earlier'}</button>)}
+                  </div>
+                  {when === 'earlier' && <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} max={new Date().toISOString().slice(0, 16)} className="mt-2 w-full rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />}
+                </div>
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-[#334155]">Where?</span>
+                  <div className="flex gap-2"><input value={where} onChange={(e) => setWhere(e.target.value.slice(0, 200))} placeholder="Neighbourhood, junction, landmark" className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" /><button type="button" onClick={locate} className="flex items-center gap-1 rounded-xl border border-[#E2E8F0] px-3 text-xs font-semibold text-[#047857]"><MapPin size={14} /> Here</button></div>
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-[#334155]">Which trip? <span className="font-normal text-[#94A3B8]">(optional)</span></span>
+                  <select value={rideId} onChange={(e) => setRideId(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]">
+                    <option value="">Not about a specific trip</option>
+                    {trips.map((t) => <option key={t.id} value={t.id}>{t.pickup.split(',')[0]} → {t.destination.split(',')[0]} · {new Date(t.created_at).toLocaleDateString()}</option>)}
+                  </select>
+                </label>
+                <div>
+                  <span className="mb-1.5 block text-xs font-semibold text-[#334155]">Was anyone hurt?</span>
+                  <div className="flex gap-2">{INJURY.map((i) => <button key={i.id} onClick={() => setInjury(i.id)} className={`flex-1 rounded-xl border-2 px-2 py-2.5 text-xs font-semibold ${injury === i.id ? (i.id === 'serious' ? 'border-[#DC2626] bg-[#FEF2F2] text-[#B91C1C]' : 'border-[#047857] bg-[#ECFDF5]') : 'border-[#E2E8F0]'}`}>{i.label}</button>)}</div>
+                  {injury === 'serious' && <a href="tel:118" className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#DC2626] py-2.5 text-sm font-semibold text-white"><Phone size={14} /> Call 118 now (fire brigade / rescue)</a>}
+                </div>
+              </div>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-[#334155]">What happened</span>
+                <textarea value={description} onChange={(e) => setDescription(e.target.value.slice(0, 1500))} rows={4} placeholder={kind.prompt} className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" />
+                <span className="mt-1 block text-[10px] text-[#94A3B8]">{description.length}/1500 · Never include card numbers or PINs.</span>
+              </label>
+              {kind.id === 'found' && <p className="rounded-xl bg-[#F0FDF4] p-3 text-xs text-[#065F46]">Thank you. Keep the item safe; the team will put you in touch with the passenger. Do not post it online.</p>}
+              <div className="flex justify-between gap-2">
+                <button onClick={() => setStep(1)} className="rounded-xl border border-[#E2E8F0] px-4 py-2.5 text-sm font-semibold text-[#334155]">Back</button>
+                <button onClick={() => setStep(3)} disabled={description.trim().length < 10} className="rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Continue</button>
+              </div>
+            </div>
+          )}
+
+          {step === 3 && kind && (
+            <div className="space-y-4">
+              <div className="rounded-2xl bg-[#F8FAFC] p-4 text-sm">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <p><span className="text-[#64748B]">Type</span><br /><b>{kind.label}</b></p>
+                  <p><span className="text-[#64748B]">When</span><br /><b>{when === 'now' ? 'Just now' : at ? new Date(at).toLocaleString() : 'Earlier'}</b></p>
+                  <p><span className="text-[#64748B]">Where</span><br /><b>{where || '—'}</b></p>
+                  <p><span className="text-[#64748B]">Injuries</span><br /><b>{INJURY.find((i) => i.id === injury)!.label}</b></p>
+                </div>
+                <p className="mt-3 border-t border-[#E2E8F0] pt-3 text-[#334155]">{description}</p>
+              </div>
+              <p className="text-[11px] text-[#64748B]">Sent to the MboaExpress safety team only. If someone broke the law, also report it to the police (117) or gendarmerie (113).</p>
+              {error && <p role="alert" className="text-xs font-semibold text-[#B91C1C]">{error}</p>}
+              <div className="flex justify-between gap-2">
+                <button onClick={() => setStep(2)} className="rounded-xl border border-[#E2E8F0] px-4 py-2.5 text-sm font-semibold text-[#334155]">Edit</button>
+                <button onClick={send} disabled={busy} className="flex items-center gap-2 rounded-xl bg-[#C2410C] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />} Send report</button>
+              </div>
+            </div>
+          )}
+
+          {reports.length > 0 && (
+            <div className="mt-6 border-t border-[#F1F5F9] pt-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Your reports</p>
+              <div className="mt-2 divide-y divide-[#F1F5F9]">
+                {reports.map((r) => (
+                  <div key={r.id} className="flex items-start justify-between gap-3 py-2.5 text-xs">
+                    <span className="flex min-w-0 items-start gap-2"><span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${r.risk_level === 'critical' ? 'bg-[#DC2626]' : r.risk_level === 'high' ? 'bg-[#F97316]' : 'bg-[#F59E0B]'}`} /><span className="text-[#334155]">{r.description.slice(0, 140)}<span className="block text-[10px] text-[#94A3B8]">{new Date(r.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></span></span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${r.status === 'resolved' || r.status === 'closed' ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{r.status}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </Card>
     </>
   );
@@ -464,13 +577,14 @@ const TIER_INFO: Record<string, { label: string; cls: string; text: string }> = 
 
 export function ProviderQuality() {
   const [q, setQ] = useState<Quality | null>(null);
-  useEffect(() => { supabase.rpc('driver_quality').then(({ data }) => setQ(data as Quality)); }, []);
+  const loadQuality = () => { supabase.rpc('driver_quality').then(({ data }) => setQ(data as Quality)); };
+  useEffect(loadQuality, []);
   if (!q) return <Spinner />;
   const tier = TIER_INFO[q.tier] ?? TIER_INFO.verified;
   const ring = `conic-gradient(#047857 ${q.score * 3.6}deg, #E2E8F0 0deg)`;
   return (
     <>
-      <PageHeader title="Quality score" subtitle="Calculated live from your trips, ratings, documents and safety. Here is exactly how." />
+      <PageHeader title="Quality score" subtitle="Calculated live from your trips, ratings, documents, training and safety. Here is exactly how, and how to raise it." />
       <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
         <Card className="flex flex-col items-center p-6 text-center">
           <div className="relative flex h-36 w-36 items-center justify-center rounded-full" style={{ background: ring }}>
@@ -496,6 +610,7 @@ export function ProviderQuality() {
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">{q.tips.map((t) => <li key={t} className="flex items-start gap-2 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#334155]"><CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[#047857]" />{t}</li>)}</ul>
           <p className="mt-4 text-[11px] text-[#94A3B8]">Your score uses your last 50 reviews, the last 30 days of trips and the last 90 days of incidents, so it recovers as you drive well.</p>
         </Card>
+        <TrainingSection onChanged={loadQuality} />
       </div>
     </>
   );
