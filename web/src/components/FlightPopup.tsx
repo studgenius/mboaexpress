@@ -45,7 +45,7 @@ export function FlightPopup({ rideId, flightNumber, onClose }: { rideId: string;
   const pickup = data?.context.direction !== 'dropoff';
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-[#0F172A]/60 backdrop-blur-sm sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label={`Flight ${flightNumber}`}>
+    <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#0F172A]/60 backdrop-blur-sm sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label={`Flight ${flightNumber}`}>
       <div className="w-full max-w-md overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
         <div className="relative bg-gradient-to-br from-[#0F172A] to-[#1E3A8A] px-5 pb-5 pt-5 text-white">
           <button onClick={onClose} className="absolute right-4 top-4 rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="Close"><X size={16} /></button>

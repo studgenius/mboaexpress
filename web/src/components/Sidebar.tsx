@@ -126,7 +126,7 @@ export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignO
   const showSecondary = moreOpen || activeInSecondary;
 
   return (
-    <aside className={`fixed inset-y-0 left-0 z-30 flex w-[248px] flex-col overflow-y-auto bg-[#0F172A] px-5 py-6 text-white transition-transform no-scrollbar lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+    <aside className={`fixed inset-y-0 left-0 z-[1060] flex w-[248px] flex-col overflow-y-auto bg-[#0F172A] px-5 py-6 text-white transition-transform no-scrollbar lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className="mb-8 flex items-center justify-between px-2">
         <Logo size={36} mode="once" tone="dark" textClassName="text-[20px]" />
         <button onClick={() => setMenuOpen(false)} className="lg:hidden"><X size={20} /></button>
