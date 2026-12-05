@@ -1143,4 +1143,60 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+\echo '29. Complaint triage fields are server-only; trip archive is private; cards; surveys; support allowance; admin MFA'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ DECLARE cid uuid; rid uuid; r jsonb; BEGIN
+  INSERT INTO complaints (user_id, user_name, subject, description, category) VALUES (auth.uid(), 'Cathy', 'Overcharged', 'The driver asked me for 2000 more', 'payment') RETURNING id INTO cid;
+  UPDATE complaints SET ai_priority = 'urgent', ai_route = 'police_report_advised' WHERE id = cid;
+  IF (SELECT ai_priority FROM complaints WHERE id = cid) IS NOT NULL THEN PERFORM t_fail('client set AI triage fields'); END IF;
+  IF (complaint_triage_context(cid) ->> 'category') <> 'payment' THEN PERFORM t_fail('triage context wrong'); END IF;
+  BEGIN PERFORM record_complaint_triage(cid, '{"priority":"low"}'); PERFORM t_fail('client recorded a triage'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- archive: own trip only
+  SELECT id INTO rid FROM ride_requests WHERE user_id = auth.uid() LIMIT 1;
+  IF rid IS NOT NULL THEN INSERT INTO trip_archive (user_id, ride_id) VALUES (auth.uid(), rid); END IF;
+  SELECT id INTO rid FROM ride_requests WHERE user_id IS DISTINCT FROM auth.uid() LIMIT 1;
+  IF rid IS NOT NULL THEN
+    BEGIN INSERT INTO trip_archive (user_id, ride_id) VALUES (auth.uid(), rid); PERFORM t_fail('archived someone else''s trip'); EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+  END IF;
+  -- card top-up: accepted, recorded as a card attempt
+  r := start_payment('wallet_topup', 'card', '6 70 00 00 00', 5000);
+  IF (SELECT operator FROM payment_attempts WHERE reference = r ->> 'reference') <> 'card' THEN PERFORM t_fail('card attempt not recorded'); END IF;
+  BEGIN PERFORM start_payment('wallet_topup', 'visa', '6 70 00 00 00', 5000); PERFORM t_fail('unknown operator accepted'); EXCEPTION WHEN OTHERS THEN NULL; END;
+  -- survey: one per round, role and scores cleaned
+  INSERT INTO survey_responses (survey_key, nps, scores, comment, role) VALUES ('pulse-test', 4, '{"price":2,"hack":9,"ease":7}', '  Too expensive ', 'admin');
+  IF (SELECT role FROM survey_responses WHERE user_id = auth.uid() AND survey_key = 'pulse-test') <> 'customer' THEN PERFORM t_fail('survey role not from profile'); END IF;
+  IF (SELECT scores FROM survey_responses WHERE user_id = auth.uid() AND survey_key = 'pulse-test') <> '{"price":2}'::jsonb THEN PERFORM t_fail('survey scores not cleaned'); END IF;
+  BEGIN INSERT INTO survey_responses (survey_key, nps) VALUES ('pulse-test', 9); PERFORM t_fail('second answer accepted'); EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN PERFORM survey_summary(90); PERFORM t_fail('customer read survey summary'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF (support_assist_allowance() ->> 'allowed')::boolean IS NOT TRUE THEN PERFORM t_fail('support allowance refused'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM survey_responses WHERE survey_key = 'pulse-test') THEN PERFORM t_fail('read another user''s survey'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE s jsonb; BEGIN
+  s := survey_summary(90);
+  IF (s ->> 'responses')::int < 1 OR (s ->> 'detractors')::int < 1 THEN PERFORM t_fail('survey summary wrong'); END IF;
+  IF s::text LIKE '%Cathy%' THEN PERFORM t_fail('survey summary leaks names'); END IF;
+END $$;
+RESET ROLE;
+-- An admin with a verified second factor is not an admin until the session passed it.
+INSERT INTO auth.mfa_factors (user_id, status) VALUES ('00000000-0000-0000-0000-00000000000a', 'verified');
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF is_admin() THEN PERFORM t_fail('admin powers without the second step'); END IF;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-00000000000a', 'role', 'authenticated', 'aal', 'aal2')::text, false);
+  IF NOT is_admin() THEN PERFORM t_fail('aal2 admin refused'); END IF;
+  IF (mfa_overview() ->> 'admins_with_mfa')::int <> 1 THEN PERFORM t_fail('mfa overview wrong'); END IF;
+END $$;
+RESET ROLE;
+DELETE FROM auth.mfa_factors;
+
 \echo 'ALL SECURITY TESTS PASSED'

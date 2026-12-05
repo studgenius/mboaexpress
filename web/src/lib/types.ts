@@ -99,6 +99,7 @@ export interface RideRequest {
   intercity_mode?: string | null;
   scheduled_time?: string | null;
   passenger_count?: number;
+  cancellation_reason?: string | null;
   package_description?: string | null;
   driver_service_option?: 'driver_only' | 'driver_and_vehicle' | null;
   booking_mode?: 'single' | 'hourly';
@@ -272,6 +273,15 @@ export interface Complaint {
   admin_response: string | null;
   created_at: string;
   resolved_at: string | null;
+  ai_category?: string | null;
+  ai_nature?: string | null;
+  ai_priority?: 'low' | 'normal' | 'high' | 'urgent' | null;
+  ai_sentiment?: string | null;
+  ai_summary?: string | null;
+  ai_route?: string | null;
+  ai_confidence?: number | null;
+  ai_model?: string | null;
+  triaged_at?: string | null;
 }
 
 export interface Commission {

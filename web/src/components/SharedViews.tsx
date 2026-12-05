@@ -1,5 +1,8 @@
-import { useState, useEffect } from 'react';
-import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Send, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users, UserRound, Wallet, ShieldAlert, Car, MessageSquare, Plus } from 'lucide-react';
+import { SupportBot, SurveyCard } from '@/components/Feedback';
+import { MfaSettings } from '@/components/Mfa';
+import { LegalModal, type LegalDoc } from '@/components/Legal';
+import { useState, useEffect, useCallback } from 'react';
+import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users, UserRound, Wallet, ShieldAlert, Car, MessageSquare, Plus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { PrivacyControls } from '@/components/PrivacyControls';
@@ -21,6 +24,11 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
   const isProvider = profile?.role === 'driver' || profile?.role === 'owner';
+  const [tripCount, setTripCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (!user || profile?.role !== 'customer') return;
+    supabase.from('ride_requests').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'completed').then(({ count }) => setTripCount(count ?? 0));
+  }, [user, profile?.role]);
   const roleLabel: Record<string, string> = { customer: 'Passenger', driver: 'Driver', owner: 'Private owner', admin: 'Administrator' };
 
   const save = async () => {
@@ -41,7 +49,7 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
 
   return (
     <>
-      <PageHeader title="Profile" subtitle="Your details as drivers and passengers see them." />
+      <PageHeader title="Profile" subtitle={profile?.role === 'admin' ? 'Your administrator account.' : isProvider ? 'Your details as passengers see them.' : 'Your details as drivers see them.'} />
       <div className="mx-auto max-w-lg space-y-5">
         <Card className="overflow-hidden">
           <div className="bg-gradient-to-br from-[#0F172A] to-[#065F46] px-6 pb-6 pt-7 text-white">
@@ -52,10 +60,23 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
                 <p className="text-sm text-white/70">{roleLabel[profile?.role ?? 'customer']}{profile?.created_at ? ` · since ${new Date(profile.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : ''}</p>
               </div>
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="flex items-center gap-1.5 text-lg font-semibold"><Star size={15} className="text-[#FACC15]" fill="currentColor" />{profile?.rating?.toFixed(1) ?? '5.0'}</p><p className="text-[11px] text-white/70">Rating</p></div>
-              <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{profile?.total_trips ?? 0}</p><p className="text-[11px] text-white/70">Trips</p></div>
-            </div>
+            {/* Drivers see their rating; passengers their trips and wallet; admins their account security. */}
+            {isProvider ? (
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="flex items-center gap-1.5 text-lg font-semibold"><Star size={15} className="text-[#FACC15]" fill="currentColor" />{profile?.rating?.toFixed(1) ?? '5.0'}</p><p className="text-[11px] text-white/70">Rating from passengers</p></div>
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{profile?.total_trips ?? 0}</p><p className="text-[11px] text-white/70">Trips completed</p></div>
+              </div>
+            ) : profile?.role === 'admin' ? (
+              <button onClick={() => onNavigate?.('settings')} className="mt-5 flex w-full items-center justify-between rounded-xl bg-white/10 px-3 py-2.5 text-left hover:bg-white/15">
+                <span><span className="flex items-center gap-1.5 text-sm font-semibold"><Lock size={14} className="text-[#FACC15]" /> Account security</span><span className="text-[11px] text-white/70">Set up 2-step verification in Settings</span></span>
+                <ChevronRight size={16} className="text-white/60" />
+              </button>
+            ) : (
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{tripCount ?? '—'}</p><p className="text-[11px] text-white/70">Trips</p></div>
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{Math.round(profile?.wallet_balance ?? 0).toLocaleString('fr-FR')} XAF</p><p className="text-[11px] text-white/70">Wallet</p></div>
+              </div>
+            )}
           </div>
           <div className="space-y-4 p-6">
             <label className="block"><span className={label}>Full name</span><input value={fullName} onChange={(e) => setFullName(e.target.value)} className={field} autoComplete="name" /></label>
@@ -309,18 +330,6 @@ export function Support() {
   const faqs = isDriver ? DRIVER_FAQS : SAFETY_FAQS;
   const emergency = contactsFor(country.code);
   const [open, setOpen] = useState<number | null>(0);
-  const [messages, setMessages] = useState<{ from: 'me' | 'support'; text: string }[]>([
-    { from: 'support', text: 'Hello! How can we help you today?' },
-  ]);
-  const [input, setInput] = useState('');
-
-  const send = () => {
-    if (!input.trim()) return;
-    setMessages((m) => [...m, { from: 'me', text: input }]);
-    setInput('');
-    window.setTimeout(() => setMessages((m) => [...m, { from: 'support', text: 'Thank you for reaching out. Our team will get back to you shortly.' }]), 800);
-  };
-
   return (
     <>
       <PageHeader title="Help & support" subtitle={isDriver ? 'Answers for drivers: verification, earnings, trips and safety, plus emergency numbers and our team.' : 'Answers to common safety questions, emergency numbers, and a chat with our team.'} />
@@ -368,22 +377,8 @@ export function Support() {
               <p className="mt-3 text-[11px] text-[#94A3B8]">We do not list phone numbers we have not confirmed. Our team can give you the right contact in the chat.</p>
             </Card>
           )}
-          <Card className="overflow-hidden">
-            <SectionHeader title="Chat with us" subtitle={isDriver ? 'For trips, earnings, verification and your account' : 'For trips, payments and your account'} />
-            <div className="flex h-72 flex-col border-t border-[#F1F5F9]">
-              <div className="flex-1 space-y-3 overflow-y-auto p-4">
-                {messages.map((m, i) => (
-                  <div key={i} className={`flex ${m.from === 'me' ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${m.from === 'me' ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#334155]'}`}>{m.text}</div>
-                  </div>
-                ))}
-              </div>
-              <div className="flex gap-2 border-t border-[#F1F5F9] p-3">
-                <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder="Type a message…" aria-label="Message" className="flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
-                <button onClick={send} className="flex items-center justify-center rounded-xl bg-[#047857] px-4 text-white hover:bg-[#065F46]" aria-label="Send"><Send size={17} /></button>
-              </div>
-            </div>
-          </Card>
+          <SupportBot faqs={faqs} isDriver={isDriver} />
+          <SurveyCard compact />
         </div>
       </div>
     </>
@@ -508,14 +503,16 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
   const submit = async () => {
     if (!category) return;
     setBusy(true); setMsg('');
-    const { error } = await supabase.from('complaints').insert({
+    const { data: created, error } = await supabase.from('complaints').insert({
       user_id: user?.id, user_name: profile?.full_name ?? 'User', subject: subject.trim(), description: description.trim(), category, ride_id: rideId || null,
-    });
+    }).select('id').single();
     setBusy(false);
-    if (error) { setMsg('Could not submit your complaint. Please try again.'); return; }
+    if (error || !created) { setMsg('Could not submit your complaint. Please try again.'); return; }
     setMsg('Complaint received. We usually reply within 48 hours.');
     reset(); setShowForm(false);
     load();
+    // Sort it by nature and urgency (AI or rules); the card updates when done.
+    supabase.functions.invoke('complaint-triage', { body: { complaint_id: (created as { id: string }).id } }).then(() => load()).catch(() => null);
     window.setTimeout(() => setMsg(''), 5000);
   };
 
@@ -535,6 +532,18 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
         !showForm && <button onClick={() => setShowForm(true)} className="flex w-fit items-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(4,120,87,0.25)] hover:bg-[#065F46]"><Plus size={16} /> New complaint</button>
       } />
       {msg && <p role="status" className={`mb-4 flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${msg.startsWith('Could') ? 'bg-[#FEF2F2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{msg.startsWith('Could') ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
+
+      <details open={complaints.length === 0} className="group mb-5 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-card">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
+          <span className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]"><FileText size={17} /></span><span><span className="block text-sm font-semibold">How we handle your complaint</span><span className="block text-[11px] text-[#64748B]">What to include, who reads it, and how your information is used</span></span></span>
+          <ChevronRight size={16} className="text-[#94A3B8] transition group-open:rotate-90" />
+        </summary>
+        <div className="grid gap-4 border-t border-[#F1F5F9] px-5 py-4 text-xs leading-relaxed text-[#475569] md:grid-cols-3">
+          <div><p className="mb-1 font-semibold text-[#0F172A]">1 · What to write</p><ul className="list-disc space-y-1 pl-4"><li>What happened, when and where</li><li>The trip concerned (select it), the plate or the person's first name</li><li>What you would like us to do (refund, call back, action)</li><li><strong>Never</strong> card numbers, Mobile Money PINs or passwords</li></ul></div>
+          <div><p className="mb-1 font-semibold text-[#0F172A]">2 · What happens next</p><ul className="list-disc space-y-1 pl-4"><li>An AI assistant sorts it by nature and urgency so urgent cases are read first. It never decides alone.</li><li>A member of the MboaExpress team reviews it and replies here, usually within 48 hours</li><li>Safety cases are handled first, the same day</li></ul></div>
+          <div><p className="mb-1 font-semibold text-[#0F172A]">3 · Your information</p><ul className="list-disc space-y-1 pl-4"><li>Used only to handle your complaint, improve the service and keep riders safe</li><li>We do not show your name to the other person</li><li>Shared with an authority only if the law requires it, or for a crime with your agreement</li><li>Kept as long as needed for the case and the law (Law No. 2024/017)</li></ul></div>
+        </div>
+      </details>
 
       {showForm && (
         <Card className="mb-6 overflow-hidden">
@@ -615,6 +624,9 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
                       <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${st.cls}`}>{st.label}</span>
                     </div>
                     <p className="mt-0.5 text-[11px] text-[#64748B]">{cat.label} · {formatRelative(c.created_at)}</p>
+                    {c.ai_nature ? (
+                      <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#F5F3FF] px-2.5 py-0.5 text-[10px] font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE]"><Cpu size={11} /> Sorted as {c.ai_nature}{c.ai_priority && c.ai_priority !== 'normal' ? ` · ${c.ai_priority} priority` : ''}</p>
+                    ) : c.status === 'open' ? <p className="mt-1.5 inline-flex items-center gap-1.5 text-[10px] text-[#94A3B8]"><Loader2 size={11} className="animate-spin" /> Being sorted…</p> : null}
                   </div>
                 </div>
                 <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#475569]">{c.description}</p>
@@ -648,6 +660,7 @@ export function SettingsView() {
   const [languages, setLanguages] = useState<AppLanguage[]>([]);
   const [selectedLang, setSelectedLang] = useState(profile?.language ?? 'en');
   const [langMsg, setLangMsg] = useState('');
+  const [legal, setLegal] = useState<LegalDoc | null>(null);
 
   useEffect(() => {
     supabase.from('app_languages').select('*').eq('is_active', true).order('name').then(({ data }) => {
@@ -697,7 +710,8 @@ export function SettingsView() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Notifications, language and privacy." />
+      <PageHeader title="Settings" subtitle="Notifications, language, sign-in security and privacy." />
+      {legal && <LegalModal doc={legal} onClose={() => setLegal(null)} />}
       <div className="mx-auto max-w-lg space-y-5">
         <Card>
           {sectionTitle(<Bell size={20} />, 'Notifications', 'Choose which alerts you receive')}
@@ -728,8 +742,16 @@ export function SettingsView() {
           </div>
         </Card>
         <Card>
+          {sectionTitle(<ShieldCheck size={20} />, 'Sign-in security', 'Two-step verification with an authenticator app')}
+          <MfaSettings />
+        </Card>
+        <Card>
           {sectionTitle(<Lock size={20} />, 'Privacy & your data', "Your rights under Cameroon's Law No. 2024/017")}
           <PrivacyControls />
+          <div className="flex flex-wrap gap-2 border-t border-[#F1F5F9] px-5 py-3 sm:px-6">
+            <button onClick={() => setLegal('terms')} className="flex items-center gap-1.5 rounded-lg bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"><FileText size={13} /> Terms of use</button>
+            <button onClick={() => setLegal('privacy')} className="flex items-center gap-1.5 rounded-lg bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"><Lock size={13} /> Privacy policy</button>
+          </div>
         </Card>
         <Card>
           {sectionTitle(<Tag size={20} />, 'Account', 'Fixed for your account')}
@@ -743,138 +765,164 @@ export function SettingsView() {
   );
 }
 
-const GOVERNMENT_BOARDS: Record<string, { name: string; contact: string }> = {
-  police: { name: 'Cameroon National Police (DGSN)', contact: '+237 233 42 00 00 / 117' },
-  gendarmerie: { name: 'Cameroon Gendarmerie Nationale', contact: '+237 222 23 15 40' },
-  transport_regulator: { name: 'Ministry of Transport (MINT)', contact: '+237 222 23 24 25' },
-  consumer_protection: { name: 'Consumer Protection Agency (CCPC)', contact: '+237 233 42 12 34' },
-  municipal_council: { name: 'Yaoundé City Council', contact: '+237 222 23 02 44' },
-  ministry_of_transport: { name: 'Ministry of Transport - Licensing Division', contact: '+237 222 23 24 25' },
-  internal_review: { name: 'MboaExpress Internal Review Board', contact: 'support@mboaexpress.com' },
+// Complaint routing console (admins). An AI assistant (or rules) sorts each
+// complaint; an admin assigns it to a team or records a referral to an
+// authority. Nothing is sent to an authority automatically.
+const TEAMS: Record<string, { label: string; tint: string }> = {
+  support: { label: 'Customer support', tint: 'bg-[#EFF6FF] text-[#1D4ED8]' },
+  safety_team: { label: 'Safety team', tint: 'bg-[#FEF2F2] text-[#B91C1C]' },
+  payments_team: { label: 'Payments team', tint: 'bg-[#FFFBEB] text-[#B45309]' },
+  driver_quality: { label: 'Driver quality', tint: 'bg-[#ECFDF5] text-[#047857]' },
+  compliance: { label: 'Compliance', tint: 'bg-[#F5F3FF] text-[#6D28D9]' },
+  police_report_advised: { label: 'Police report advised', tint: 'bg-[#0F172A] text-white' },
+};
+const AUTHORITIES: { id: string; name: string }[] = [
+  { id: 'police', name: 'Police (DGSN), emergency 117' },
+  { id: 'gendarmerie', name: 'Gendarmerie nationale, emergency 113' },
+  { id: 'ministry_of_transport', name: 'Ministry of Transport (MINT)' },
+  { id: 'consumer_protection', name: 'Consumer protection' },
+];
+const PRIO: Record<string, { label: string; rail: string; chip: string; rank: number }> = {
+  urgent: { label: 'Urgent', rail: 'bg-[#DC2626]', chip: 'bg-[#DC2626] text-white', rank: 0 },
+  high: { label: 'High', rail: 'bg-[#EA580C]', chip: 'bg-[#FFF7ED] text-[#C2410C]', rank: 1 },
+  normal: { label: 'Normal', rail: 'bg-[#3B82F6]', chip: 'bg-[#EFF6FF] text-[#1D4ED8]', rank: 2 },
+  low: { label: 'Low', rail: 'bg-[#94A3B8]', chip: 'bg-[#F1F5F9] text-[#475569]', rank: 3 },
 };
 
 export function AiComplaintRouter() {
-  const { user, profile } = useAuth();
-  const [routes, setRoutes] = useState<ComplaintRoute[]>([]);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [routes, setRoutes] = useState<ComplaintRoute[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [subject, setSubject] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<Complaint['category']>('general');
-  const [busy, setBusy] = useState(false);
+  const [prio, setPrio] = useState<'all' | 'urgent' | 'high' | 'normal' | 'low'>('all');
+  const [status, setStatus] = useState<'open' | 'all'>('open');
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const [authority, setAuthority] = useState('police');
   const [msg, setMsg] = useState('');
 
-  const load = () => {
-    supabase.from('complaint_routes').select('*').eq('user_id', user?.id ?? '').order('routed_at', { ascending: false }).then(({ data }) => {
-      setRoutes((data as ComplaintRoute[]) ?? []);
-    });
-    supabase.from('complaints').select('*').eq('user_id', user?.id ?? '').order('created_at', { ascending: false }).then(({ data }) => {
-      setComplaints((data as Complaint[]) ?? []);
-      setLoading(false);
-    });
+  const load = useCallback(async () => {
+    const [c, r] = await Promise.all([
+      supabase.from('complaints').select('*').order('created_at', { ascending: false }).limit(300),
+      supabase.from('complaint_routes').select('*').order('routed_at', { ascending: false }),
+    ]);
+    setComplaints((c.data as Complaint[]) ?? []);
+    setRoutes((r.data as ComplaintRoute[]) ?? []);
+    setLoading(false);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const retriage = async (c: Complaint) => {
+    setBusy(c.id);
+    await supabase.functions.invoke('complaint-triage', { body: { complaint_id: c.id } }).catch(() => null);
+    setBusy(null); load();
   };
-
-  useEffect(load, [user]);
-
-  const aiRouteComplaint = (cat: string, desc: string): { routed_to: string; analysis: string; confidence: number } => {
-    const routing: Record<string, string> = {
-      safety: 'police',
-      driver: 'transport_regulator',
-      trip: 'transport_regulator',
-      payment: 'consumer_protection',
-      vehicle: 'transport_regulator',
-      general: 'internal_review',
-    };
-    const routedTo = routing[cat] ?? 'internal_review';
-    const analyses: Record<string, string> = {
-      safety: 'AI analysis: Safety complaint detected. High priority. Routing to Cameroon National Police for immediate action. Risk assessment: elevated. Recommend urgent follow-up.',
-      driver: 'AI analysis: Driver-related complaint. Routing to Ministry of Transport for regulatory review. Pattern match: driver misconduct category.',
-      trip: 'AI analysis: Trip-related complaint. Routing to Ministry of Transport. Service quality issue identified. Recommend mediation.',
-      payment: 'AI analysis: Payment dispute detected. Routing to Consumer Protection Agency. Financial discrepancy flagged for investigation.',
-      vehicle: 'AI analysis: Vehicle condition complaint. Routing to Ministry of Transport - Licensing Division. Vehicle safety concern identified.',
-      general: 'AI analysis: General complaint. Routing to internal review board for assessment. Will be escalated to appropriate authority if needed.',
-    };
-    const confidence = cat === 'safety' ? 95 : cat === 'payment' ? 88 : cat === 'driver' ? 85 : 75;
-    return { routed_to: routedTo, analysis: analyses[cat] ?? analyses.general, confidence };
+  const triageAll = async () => {
+    const todo = complaints.filter((c) => !c.triaged_at).slice(0, 20);
+    setBusy('all');
+    for (const c of todo) await supabase.functions.invoke('complaint-triage', { body: { complaint_id: c.id } }).catch(() => null);
+    setBusy(null); setMsg(`${todo.length} complaint(s) sorted.`); load();
   };
-
-  const submit = async () => {
-    setBusy(true); setMsg('');
-    const { data: complaintData } = await supabase.from('complaints').insert({
-      user_id: user?.id, user_name: profile?.full_name ?? 'User', subject, description, category,
-    }).select().single();
-    if (!complaintData) { setBusy(false); setMsg('Could not submit complaint'); return; }
-    const routing = aiRouteComplaint(category, description);
-    const board = GOVERNMENT_BOARDS[routing.routed_to];
-    await supabase.from('complaint_routes').insert({
-      complaint_id: complaintData.id, user_id: user?.id, user_name: profile?.full_name ?? 'User',
-      category, subject, description, routed_to: routing.routed_to,
-      board_name: board.name, board_contact: board.contact,
-      ai_analysis: routing.analysis, ai_confidence: routing.confidence,
-      status: 'routed',
+  const record = async (c: Complaint, routedTo: string, boardName: string, analysis: string) => {
+    setBusy(c.id); setMsg('');
+    const { error } = await supabase.from('complaint_routes').insert({
+      complaint_id: c.id, user_id: c.user_id, user_name: c.user_name, category: c.category, subject: c.subject, description: c.description,
+      routed_to: routedTo, board_name: boardName, ai_analysis: analysis, ai_confidence: c.ai_confidence ?? 0, status: 'routed',
     });
-    setBusy(false);
-    setMsg(`Complaint routed to ${board.name} by AI with ${routing.confidence}% confidence`);
-    setSubject(''); setDescription(''); setCategory('general'); setShowForm(false);
+    if (!error && c.status === 'open') await supabase.from('complaints').update({ status: 'investigating' }).eq('id', c.id);
+    setBusy(null); setNote('');
+    setMsg(error ? 'Could not record the routing.' : `Recorded: ${boardName}.`);
     load();
-    window.setTimeout(() => setMsg(''), 5000);
   };
 
   if (loading) return <Spinner />;
+  const routed = new Map<string, ComplaintRoute[]>();
+  routes.forEach((r) => routed.set(r.complaint_id, [...(routed.get(r.complaint_id) ?? []), r]));
+  const isOpen = (c: Complaint) => c.status === 'open' || c.status === 'investigating';
+  const list = complaints
+    .filter((c) => status === 'all' || isOpen(c))
+    .filter((c) => prio === 'all' || (c.ai_priority ?? 'normal') === prio)
+    .filter((c) => !query || `${c.subject} ${c.description} ${c.ai_nature ?? ''}`.toLowerCase().includes(query.toLowerCase()))
+    .sort((x, y) => (PRIO[x.ai_priority ?? 'normal'].rank - PRIO[y.ai_priority ?? 'normal'].rank) || (new Date(y.created_at).getTime() - new Date(x.created_at).getTime()));
+  const openList = complaints.filter(isOpen);
+  const kpis = [
+    { label: 'Urgent', value: openList.filter((c) => c.ai_priority === 'urgent').length, tone: 'from-[#DC2626] to-[#991B1B]' },
+    { label: 'High priority', value: openList.filter((c) => c.ai_priority === 'high').length, tone: 'from-[#EA580C] to-[#C2410C]' },
+    { label: 'Awaiting sorting', value: complaints.filter((c) => !c.triaged_at).length, tone: 'from-[#7C3AED] to-[#5B21B6]' },
+    { label: 'Referred to authorities', value: routes.filter((r) => r.routed_to !== 'internal_review').length, tone: 'from-[#0F172A] to-[#334155]' },
+  ];
 
   return (
     <>
-      <PageHeader title="AI Complaint Router" subtitle="Our AI routes your complaints to the right governmental board automatically." action={
-        <button onClick={() => setShowForm(!showForm)} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#1E293B]"><AlertCircle size={16} /> {showForm ? 'Cancel' : 'New complaint'}</button>
+      <PageHeader title="Complaint routing" subtitle="Every complaint is sorted by nature and urgency. You decide who handles it." action={
+        <button onClick={triageAll} disabled={busy !== null} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60">{busy === 'all' ? <Loader2 size={16} className="animate-spin" /> : <Cpu size={16} />} Sort new complaints</button>
       } />
-      {msg && <div className="mb-4 flex items-start gap-2 rounded-xl bg-[#ECFDF5] p-4 text-sm font-semibold text-[#047857]"><Cpu size={18} className="mt-0.5 shrink-0" /> {msg}</div>}
-      {showForm && (
-        <Card className="mb-5 p-5">
-          <div className="mb-4 flex items-center gap-3 rounded-xl bg-[#F8FAFC] p-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#047857] text-white"><Cpu size={16} /></div>
-            <p className="text-xs text-[#334155]">Our AI will analyze your complaint and route it to the appropriate governmental board based on category and content.</p>
-          </div>
-          <div className="space-y-3">
-            <div><span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">SUBJECT</span><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Brief title" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]" /></div>
-            <div><span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">CATEGORY</span><select value={category} onChange={(e) => setCategory(e.target.value as Complaint['category'])} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]"><option value="general">General</option><option value="driver">Driver</option><option value="trip">Trip</option><option value="payment">Payment</option><option value="safety">Safety</option><option value="vehicle">Vehicle</option></select></div>
-            <div><span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">DESCRIPTION</span><textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Tell us what happened..." rows={3} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm outline-none focus:border-[#047857]" /></div>
-          </div>
-          <button onClick={submit} disabled={busy || !subject || !description} className="mt-4 w-full rounded-xl bg-[#047857] py-3.5 text-sm font-semibold text-white hover:bg-[#065F46] disabled:opacity-60">{busy ? 'AI routing...' : 'Submit & route with AI'}</button>
-        </Card>
-      )}
-      {routes.length === 0 ? (
-        <Card><EmptyState icon={<Building2 size={24} />} title="No routed complaints" subtitle="Your AI-routed complaints and their government board status will appear here." /></Card>
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {kpis.map((k) => <div key={k.label} className={`rounded-2xl bg-gradient-to-br ${k.tone} p-4 text-white shadow-card`}><p className="text-[11px] text-white/80">{k.label}</p><p className="mt-1 font-display text-3xl font-bold">{k.value}</p></div>)}
+      </div>
+      {msg && <p role="status" className="mb-4 rounded-xl bg-[#ECFDF5] px-4 py-3 text-sm font-semibold text-[#047857]">{msg}</p>}
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-2">
+          <div className="flex rounded-xl bg-[#F1F5F9] p-0.5">{([['open', 'Open'], ['all', 'All']] as const).map(([k, t]) => <button key={k} onClick={() => setStatus(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${status === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>{t}</button>)}</div>
+          {(['all', 'urgent', 'high', 'normal', 'low'] as const).map((p) => <button key={p} onClick={() => setPrio(p)} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${prio === p ? 'bg-[#0F172A] text-white' : 'bg-white text-[#475569] ring-1 ring-[#E2E8F0]'}`}>{p !== 'all' && <span className={`h-2 w-2 rounded-full ${PRIO[p].rail}`} />}{p}</button>)}
+        </div>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search complaints" className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm outline-none focus:border-[#047857] lg:w-64" />
+      </div>
+      {list.length === 0 ? (
+        <Card><EmptyState icon={<CheckCircle2 size={24} />} title="Nothing to route" subtitle="New complaints appear here, sorted by urgency." /></Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {routes.map((r) => {
-            const board = GOVERNMENT_BOARDS[r.routed_to] ?? GOVERNMENT_BOARDS.internal_review;
+        <div className="space-y-3">
+          {list.map((c) => {
+            const p = PRIO[c.ai_priority ?? 'normal'];
+            const team = c.ai_route ? TEAMS[c.ai_route] : null;
+            const done = routed.get(c.id) ?? [];
+            const expanded = open === c.id;
             return (
-              <Card key={r.id} className="p-5">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Building2 size={18} /></div>
-                    <div>
-                      <p className="text-sm font-semibold">{r.subject}</p>
-                      <p className="mt-0.5 text-[11px] text-[#64748B]">{r.category} · {formatRelative(r.routed_at)}</p>
+              <div key={c.id} className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-card">
+                <span className={`absolute inset-y-0 left-0 w-1.5 ${p.rail}`} aria-hidden="true" />
+                <button onClick={() => setOpen(expanded ? null : c.id)} className="flex w-full items-start justify-between gap-3 py-4 pl-6 pr-5 text-left">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.chip}`}>{p.label}</span>
+                      <p className="text-sm font-semibold">{c.subject}</p>
+                    </div>
+                    <p className="mt-1 text-[11px] text-[#64748B]">{c.user_name} · {c.category} · {formatRelative(c.created_at)} · {c.status}</p>
+                    {c.ai_summary && <p className="mt-1.5 line-clamp-2 text-xs text-[#334155]">{c.ai_summary}</p>}
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                      {c.ai_nature && <span className="flex items-center gap-1 rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[#6D28D9]"><Cpu size={10} />{c.ai_nature}</span>}
+                      {c.ai_sentiment && c.ai_sentiment !== 'calm' && <span className="rounded-full bg-[#FFF1F2] px-2 py-0.5 capitalize text-[#BE123C]">{c.ai_sentiment}</span>}
+                      {team && <span className={`rounded-full px-2 py-0.5 ${team.tint}`}>Suggested: {team.label}{c.ai_confidence ? ` · ${c.ai_confidence}%` : ''}</span>}
+                      {done.map((r) => <span key={r.id} className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[#047857]">✓ {r.board_name}</span>)}
+                      {!c.triaged_at && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">Not sorted yet</span>}
                     </div>
                   </div>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${r.status === 'routed' ? 'bg-[#FFFBEB] text-[#B45309]' : r.status === 'resolved' ? 'bg-[#D1FAE5] text-[#065F46]' : r.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-[#ECFDF5] text-[#047857]'}`}>{r.status.replace(/_/g, ' ')}</span>
-                </div>
-                <p className="mt-3 text-xs text-[#475569]">{r.description}</p>
-                <div className="mt-3 rounded-xl bg-[#F8FAFC] p-3">
-                  <div className="flex items-center gap-2">
-                    <div className="flex h-6 w-6 items-center justify-center rounded bg-[#047857] text-[8px] font-bold text-white">AI</div>
-                    <p className="text-xs font-semibold text-[#047857]">Routed to: {board.name}</p>
+                  <ChevronRight size={16} className={`mt-1 shrink-0 text-[#94A3B8] transition ${expanded ? 'rotate-90' : ''}`} />
+                </button>
+                {expanded && (
+                  <div className="grid gap-4 border-t border-[#F1F5F9] py-4 pl-6 pr-5 lg:grid-cols-2">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Complaint</p>
+                      <p className="mt-1 whitespace-pre-line text-sm text-[#334155]">{c.description}</p>
+                      <p className="mt-2 text-[10px] text-[#94A3B8]">{c.ai_model ? `Sorted by ${c.ai_model === 'rules' ? 'rules (add an AI key for deeper analysis)' : `AI (${c.ai_model})`} · ${c.triaged_at ? formatRelative(c.triaged_at) : ''}` : ''}</p>
+                      <button onClick={() => retriage(c)} disabled={busy === c.id} className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#6D28D9] hover:underline"><Cpu size={12} /> {c.triaged_at ? 'Sort again' : 'Sort now'}</button>
+                    </div>
+                    <div className="space-y-3">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Assign to a team</p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">{Object.entries(TEAMS).filter(([k]) => k !== 'police_report_advised').map(([k, t]) => <button key={k} onClick={() => record(c, 'internal_review', `MboaExpress ${t.label}`, `Assigned by an admin${c.ai_route === k ? ' (as suggested)' : ''}.`)} disabled={busy === c.id} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ring-1 ring-black/5 ${t.tint} ${c.ai_route === k ? 'ring-2 ring-[#0F172A]' : ''}`}>{t.label}</button>)}</div>
+                      </div>
+                      <div className="rounded-xl bg-[#F8FAFC] p-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Refer to an authority</p>
+                        <p className="mt-1 text-[10px] text-[#64748B]">Records the referral. Contact the authority through its official channel, with the complainant's agreement unless the law requires it.</p>
+                        <select value={authority} onChange={(e) => setAuthority(e.target.value)} className="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs">{AUTHORITIES.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+                        <input value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} placeholder="Reason / reference (required)" className="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs outline-none" />
+                        <button onClick={() => record(c, authority, AUTHORITIES.find((a) => a.id === authority)?.name ?? authority, note)} disabled={busy === c.id || note.trim().length < 5} className="mt-2 w-full rounded-lg bg-[#0F172A] py-2 text-xs font-semibold text-white disabled:opacity-50">Record referral</button>
+                      </div>
+                    </div>
                   </div>
-                  {r.ai_analysis && <p className="mt-2 text-[11px] text-[#475569]">{r.ai_analysis}</p>}
-                  <div className="mt-2 flex items-center gap-2 text-[10px] text-[#64748B]">
-                    <span>AI confidence: {r.ai_confidence}%</span>
-                    {r.board_contact && <span>· Contact: {r.board_contact}</span>}
-                  </div>
-                </div>
-                {r.board_reference && <p className="mt-2 text-[11px] font-semibold text-[#047857]">Ref: {r.board_reference}</p>}
-              </Card>
+                )}
+              </div>
             );
           })}
         </div>

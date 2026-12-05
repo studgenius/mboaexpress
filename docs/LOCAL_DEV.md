@@ -216,6 +216,36 @@ the same time.
    service** (it appears in quotes). **Promotions**: ticket-style codes with a
    live preview. **Analytics**: 7/30/90 days, charts, and **Analyse** for
    insights (AI with an Anthropic key, rules otherwise).
+23. **First sign-in after this update.** Each account is asked once to
+   accept the terms of use and privacy policy (version 2026-12). Both are
+   readable from the sign-in page and from Settings.
+24. **Two-step verification.** Settings › Sign-in security › Turn on: scan
+   the QR code with Google/Microsoft Authenticator, type the code. Sign out
+   and back in: the code screen appears after the password. For an admin
+   with it on, admin tools only work after the code. Needs this in
+   `supabase/config.toml`, then `npx supabase stop && npx supabase start`:
+   ```toml
+   [auth.mfa.totp]
+   enroll_enabled = true
+   verify_enabled = true
+   ```
+25. **Trip history (Amina).** Tap a trip: a side panel with the journey,
+   receipt and actions. Archive it, or see **Archives** (trips older than 180
+   days move there automatically). Export as CSV.
+26. **Complaints.** Read "How we handle your complaint", send one: it is sorted
+   by nature and urgency (AI with an Anthropic key, rules otherwise). As
+   admin, **Complaint routing** assigns it to a team or records a referral.
+27. **Wallet.** Hover (or tap) a payment method: the card turns over to show
+   how it works. **Card (Visa / Mastercard)** top-ups open Notch Pay's secure
+   page (needs `NOTCHPAY_PUBLIC_KEY`; nothing is stored on our side).
+28. **Help & support.** Hover over the black robot: Mboa starts a chat
+   (answers from the help articles; Claude with an Anthropic key). "Talk to
+   a person" turns the chat into a complaint. Below it: the 1-minute survey.
+   As admin, **Surveys & feedback** shows the score, ratings, comment themes
+   and **Analyse** for improvement ideas.
+29. **Become a driver.** Choose one service or several: the page explains
+   what each needs, blocks moto + car together (one vehicle per account) and
+   the vehicle step follows the choice.
 
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at

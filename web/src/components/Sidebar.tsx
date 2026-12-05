@@ -1,5 +1,5 @@
 import { Logo } from '@/components/Logo';
-import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins } from 'lucide-react';
+import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import type { UserRole } from '@/lib/types';
@@ -77,6 +77,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'aanalytics', label: 'Analytics', icon: BarChart3 },
         { id: 'aiscanner', label: 'Scans & isolation', icon: Cpu },
         { id: 'complaintai', label: 'Complaint routing', icon: Building2 },
+        { id: 'asurveys', label: 'Surveys & feedback', icon: ClipboardList },
       ],
     };
   }

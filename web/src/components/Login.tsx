@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { CarFront, Bike, Users, ArrowRight, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe, Eye, EyeOff, Check, BadgeCheck, Wallet, ChevronDown } from 'lucide-react';
+import { CarFront, Bike, Users, ArrowRight, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe, Eye, EyeOff, Check, BadgeCheck, Wallet, ChevronDown, KeyRound } from 'lucide-react';
+import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { useAuth } from '@/lib/auth';
 import { Logo, LogoMark } from '@/components/Logo';
 import { useCountry } from '@/lib/country-config';
@@ -33,6 +34,7 @@ export default function Login() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [legal, setLegal] = useState<LegalDoc | null>(null);
   const [countries, setCountries] = useState<{ code: string; name: string; flag_emoji: string | null; payment_methods: string[] }[]>([]);
   const [showCountries, setShowCountries] = useState(false);
 
@@ -189,7 +191,7 @@ export default function Login() {
               {mode === 'signup' && (
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-[#F8FAFC] p-3 text-xs leading-relaxed text-[#475569]">
                   <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#047857]" required />
-                  <span>I accept the terms of use and the privacy notice. MboaExpress uses my data to provide rides and payments, under Cameroon's Law No. 2024/017.</span>
+                  <span>I accept the <button type="button" onClick={(e) => { e.preventDefault(); setLegal('terms'); }} className="font-semibold text-[#047857] underline underline-offset-2">terms of use</button> and the <button type="button" onClick={(e) => { e.preventDefault(); setLegal('privacy'); }} className="font-semibold text-[#047857] underline underline-offset-2">privacy policy</button>. MboaExpress uses my data to provide rides and payments, under Cameroon's Law No. 2024/017.</span>
                 </label>
               )}
 
@@ -208,6 +210,14 @@ export default function Login() {
             </p>
           </div>
 
+          <p className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-[#94A3B8]">
+            <button onClick={() => setLegal('terms')} className="hover:text-[#0F172A] hover:underline">Terms of use</button>
+            <span aria-hidden>·</span>
+            <button onClick={() => setLegal('privacy')} className="hover:text-[#0F172A] hover:underline">Privacy policy</button>
+            <span aria-hidden>·</span>
+            <span className="flex items-center gap-1"><KeyRound size={11} /> Two-step verification available</span>
+          </p>
+          {legal && <LegalModal doc={legal} onClose={() => setLegal(null)} />}
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2 lg:hidden">
             {country.payment_methods.map((m) => <span key={m} className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${m === 'MTN MoMo' ? 'bg-[#FFCC00] text-[#0F172A]' : m === 'Orange Money' ? 'bg-[#FF7900] text-white' : 'bg-[#E2E8F0] text-[#334155]'}`}>{m}</span>)}
           </div>

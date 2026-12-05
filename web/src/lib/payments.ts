@@ -5,10 +5,12 @@
 
 import { supabase } from '@/lib/supabase';
 
-export type MobileOperator = 'mtn' | 'orange';
+// 'card' = Visa / Mastercard on the provider's hosted checkout.
+export type MobileOperator = 'mtn' | 'orange' | 'card';
 export type PaymentState = 'pending' | 'success' | 'failed';
 
 export function operatorFor(method: string): MobileOperator | null {
+  if (/card|visa|mastercard/i.test(method)) return 'card';
   if (/orange/i.test(method)) return 'orange';
   if (/mtn|momo/i.test(method)) return 'mtn';
   return null;

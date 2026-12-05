@@ -1,0 +1,126 @@
+// Terms of use and privacy policy, readable before sign-up and from Settings,
+// plus a gate that asks signed-in users to accept a new version.
+import { useEffect, useState } from 'react';
+import { FileText, Loader2, Lock, ShieldCheck, X } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { PRIVACY_NOTICE_VERSION, useAuth } from '@/lib/auth';
+
+export type LegalDoc = 'terms' | 'privacy';
+
+interface Section { h: string; p: string[] }
+
+export const TERMS: Section[] = [
+  { h: '1. Who we are', p: ['MboaExpress is a platform that connects passengers with independent drivers for rides, co-rides, airport and intercity trips, private drivers, Deluxe chauffeurs and deliveries, starting in Douala, Cameroon.', 'These terms form a contract between you and MboaExpress when you create an account or use the service. If you do not accept them, do not use the service.'] },
+  { h: '2. Your account', p: ['You must be at least 18 years old and give accurate information (name, phone number, email). One person, one account.', 'Keep your password and codes secret. Turn on two-step verification in Settings. You are responsible for activity on your account until you tell us it was compromised.', 'Never share your Mobile Money PIN, card details or SMS codes with anyone, including drivers or people claiming to be MboaExpress staff.'] },
+  { h: '3. Booking and fares', p: ['The fare is shown before you confirm and is fixed for the route chosen, except for waiting time, stops or route changes you ask for, which are shown in the app.', 'A trip starts only when the passenger gives the driver their trip PIN. Cancelling after a driver is on the way may cost a cancellation fee, shown before you cancel.', 'Promotions have their own conditions (validity, number of uses, services) shown with the code.'] },
+  { h: '4. Payments', p: ['You can pay with MTN Mobile Money, Orange Money, your MboaExpress Wallet, cash, or for wallet top-ups a Visa or Mastercard card. Payments are processed by licensed payment partners; card details are entered on their secure page and never stored by MboaExpress.', 'Your wallet balance changes only through a confirmed transaction. Refunds owed to you are credited to your wallet unless the law requires another method.', 'Tips are optional and go 100% to the driver.'] },
+  { h: '5. Drivers', p: ['Drivers are independent providers. Before taking trips they must pass identity, licence, vehicle, insurance and safety checks, and the vehicle file is submitted to the competent transport authority for approval.', 'Drivers pay a commission per trip, or buy a day or week pass that lowers it, as shown on the Driver plan page. Earnings, commissions and passes are recorded in the driver’s statement.', 'Accounts may be restricted or suspended for expired documents, serious safety incidents, fraud, or repeated low ratings, after review by a person. The driver is told why and can reply.'] },
+  { h: '6. Safety and conduct', p: ['Respect the law, the driver or passenger, and the vehicle. Violence, harassment, discrimination, weapons, illegal goods and driving under the influence are forbidden and lead to account closure and, where needed, a report to the police or gendarmerie.', 'In an emergency call the police (117) or the gendarmerie (113) first, then use SOS in the Safety center.', 'Moto passengers must wear the helmet provided.'] },
+  { h: '7. Complaints and disputes', p: ['Report a problem from the Complaints page. An AI assistant helps sort complaints by topic and urgency; a person always reviews and decides. We usually reply within 48 hours, sooner for safety.', 'You keep all your rights under Cameroon’s consumer protection law (Law No. 2011/012). If we cannot settle a dispute amicably, the competent courts of Douala have jurisdiction, unless the law gives you another choice.'] },
+  { h: '8. Liability', p: ['We do our best to keep the service available and accurate, but maps, traffic and network coverage can fail. We are not liable for indirect losses. Nothing in these terms limits liability that the law does not allow to be limited, including for death or personal injury caused by negligence.'] },
+  { h: '9. Changes and closing your account', p: ['We may update these terms; we will tell you in the app and ask you to accept important changes before you continue. You can close your account at any time from Settings; some records are kept as explained in the privacy policy.'] },
+];
+
+export const PRIVACY: Section[] = [
+  { h: '1. Our commitment', p: ['We process personal data in line with Cameroon’s Law No. 2024/017 on the protection of personal data, Law No. 2010/012 on cybersecurity and cybercrime, and Law No. 2010/021 on electronic commerce. We collect only what we need, keep it only as long as needed, and protect it.'] },
+  { h: '2. What we collect', p: ['Account: name, phone, email, role, country. Trips: pickup, destination, route, times, fare, rating, messages with your driver or passenger. Location: while you book, ride or drive (drivers: while online). Payments: method, amount, reference and status (never your card number or PIN). Drivers: identity, licence, vehicle, insurance and photos for verification. Support: complaints, chat messages and survey answers. Security: device and sign-in events used to protect accounts.'] },
+  { h: '3. Why we use it', p: ['To provide trips and payments (contract); to keep people safe and prevent fraud (legitimate interest and legal duty); to meet tax and accounting rules (legal duty); to improve the service from anonymous survey and usage statistics; and, only with your consent, for marketing and for sharing your trip with trusted contacts. You can change these choices in Settings › Privacy.'] },
+  { h: '4. AI assistants', p: ['Some features use an AI assistant: sorting complaints, the support chat robot, checking vehicle photos and summarising surveys. They suggest; a person decides anything that affects you (for example a refund, a suspension or a report to an authority). Names are not sent to the survey assistant and phone numbers are masked.'] },
+  { h: '5. Who sees it', p: ['Your driver or passenger sees only what the trip needs, and contact details only during the trip. Payment partners receive what they need to process a payment. Transport authorities receive driver verification files. The police or courts receive data only when the law requires it. We do not sell personal data.'] },
+  { h: '6. How long we keep it', p: ['Payment and accounting records: 10 years (OHADA accounting rules). Trip records: shown in your history, moved to Archives after 180 days; precise location traces are anonymised after 24 months. Survey answers: 2 years. Security logs: as long as needed to investigate, then deleted. When you close your account, other data is deleted or anonymised unless the law requires us to keep it.'] },
+  { h: '7. Your rights', p: ['You can access, correct, download, or ask us to delete your data, object to some uses, and withdraw consent at any time, from Settings › Privacy or by writing to our team from Help & support. You can also complain to Cameroon’s personal data protection authority.'] },
+  { h: '8. Security', p: ['Data is encrypted in transit, access is limited by role, sensitive actions are logged, and accounts can use two-step verification. If a breach is likely to put you at risk, we will tell you and the authority as the law requires.'] },
+];
+
+export function LegalContent({ doc }: { doc: LegalDoc }) {
+  const sections = doc === 'terms' ? TERMS : PRIVACY;
+  return (
+    <div className="space-y-5">
+      <p className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]">Version {PRIVACY_NOTICE_VERSION} · Applies in Cameroon. Plain-language summary; the French version prevails where both exist.</p>
+      {sections.map((s) => (
+        <section key={s.h}>
+          <h3 className="text-sm font-bold text-[#0F172A]">{s.h}</h3>
+          {s.p.map((t, i) => <p key={i} className="mt-1.5 text-[13px] leading-relaxed text-[#475569]">{t}</p>)}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+export function LegalModal({ doc: initial, onClose }: { doc: LegalDoc; onClose: () => void }) {
+  const [doc, setDoc] = useState<LegalDoc>(initial);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[1200] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={doc === 'terms' ? 'Terms of use' : 'Privacy policy'}>
+      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-3 border-b border-[#F1F5F9] px-5 py-4">
+          <div className="flex rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
+            <button onClick={() => setDoc('terms')} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 ${doc === 'terms' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}><FileText size={13} /> Terms of use</button>
+            <button onClick={() => setDoc('privacy')} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 ${doc === 'privacy' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}><Lock size={13} /> Privacy policy</button>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="text-[#94A3B8] hover:text-[#0F172A]"><X size={20} /></button>
+        </div>
+        <div className="overflow-y-auto px-5 py-5"><LegalContent doc={doc} /></div>
+      </div>
+    </div>
+  );
+}
+
+/** Signed-in users who have not accepted the current version are asked once. */
+export function ConsentGate() {
+  const { user } = useAuth();
+  const [needed, setNeeded] = useState(false);
+  const [doc, setDoc] = useState<LegalDoc | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    supabase.from('consents').select('purpose, version, granted, created_at').eq('user_id', user.id).in('purpose', ['terms', 'privacy_notice']).order('created_at', { ascending: false })
+      .then(({ data, error: e }) => {
+        if (e) return; // table missing locally: never block the app
+        const latest = (p: string) => (data ?? []).find((r) => r.purpose === p);
+        const ok = (p: string) => { const r = latest(p); return Boolean(r?.granted && r.version === PRIVACY_NOTICE_VERSION); };
+        setNeeded(!(ok('terms') && ok('privacy_notice')));
+      });
+  }, [user]);
+
+  if (!needed) return null;
+  const accept = async () => {
+    setBusy(true); setError('');
+    const r = await Promise.all([
+      supabase.rpc('record_consent', { p_purpose: 'terms', p_version: PRIVACY_NOTICE_VERSION, p_granted: true }),
+      supabase.rpc('record_consent', { p_purpose: 'privacy_notice', p_version: PRIVACY_NOTICE_VERSION, p_granted: true }),
+    ]);
+    setBusy(false);
+    if (r.some((x) => x.error)) { setError('Could not save your acceptance. Please try again.'); return; }
+    setNeeded(false);
+  };
+  return (
+    <>
+      <div className="fixed inset-0 z-[1150] flex items-center justify-center bg-[#0F172A]/60 p-4">
+        <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={22} /></span>
+          <h2 className="mt-4 font-display text-xl font-bold text-[#0F172A]">Our terms and privacy policy</h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">Please read and accept the current version ({PRIVACY_NOTICE_VERSION}) to keep using MboaExpress. It explains how trips, payments, safety and your personal data work.</p>
+          <div className="mt-4 flex gap-2">
+            <button onClick={() => setDoc('terms')} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"><FileText size={14} /> Terms of use</button>
+            <button onClick={() => setDoc('privacy')} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"><Lock size={14} /> Privacy policy</button>
+          </div>
+          <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-[#475569]">
+            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#047857]" />
+            I have read and accept the terms of use and the privacy policy (Law No. 2024/017).
+          </label>
+          {error && <p role="alert" className="mt-2 text-xs font-semibold text-[#B91C1C]">{error}</p>}
+          <button onClick={accept} disabled={!checked || busy} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={15} className="animate-spin" />} Accept and continue</button>
+        </div>
+      </div>
+      {doc && <LegalModal doc={doc} onClose={() => setDoc(null)} />}
+    </>
+  );
+}

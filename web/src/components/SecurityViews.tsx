@@ -114,6 +114,16 @@ const EVENT_META: Record<string, { label: string; icon: typeof Shield; group: st
   admin_action: { label: 'Admin action', icon: UserCog, group: 'Audit trail' },
 };
 const GROUPS = ['All', 'Fraud', 'Payments', 'Accounts', 'Personal data', 'Attacks', 'Configuration', 'Audit trail'];
+const GROUP_STYLE: Record<string, { icon: typeof Shield; on: string; off: string }> = {
+  All: { icon: Shield, on: 'bg-[#0F172A] text-white', off: 'bg-white text-[#0F172A] ring-[#E2E8F0]' },
+  Fraud: { icon: Siren, on: 'bg-[#DC2626] text-white', off: 'bg-[#FEF2F2] text-[#B91C1C] ring-[#FECACA]' },
+  Payments: { icon: CreditCard, on: 'bg-[#D97706] text-white', off: 'bg-[#FFFBEB] text-[#B45309] ring-[#FDE68A]' },
+  Accounts: { icon: UserX, on: 'bg-[#2563EB] text-white', off: 'bg-[#EFF6FF] text-[#1D4ED8] ring-[#BFDBFE]' },
+  'Personal data': { icon: EyeOff, on: 'bg-[#7C3AED] text-white', off: 'bg-[#F5F3FF] text-[#6D28D9] ring-[#DDD6FE]' },
+  Attacks: { icon: Bug, on: 'bg-[#E11D48] text-white', off: 'bg-[#FFF1F2] text-[#BE123C] ring-[#FECDD3]' },
+  Configuration: { icon: Settings2, on: 'bg-[#475569] text-white', off: 'bg-[#F8FAFC] text-[#334155] ring-[#E2E8F0]' },
+  'Audit trail': { icon: UserCog, on: 'bg-[#047857] text-white', off: 'bg-[#ECFDF5] text-[#047857] ring-[#A7F3D0]' },
+};
 
 const meta = (type: string) => EVENT_META[type] ?? { label: type.replace(/_/g, ' '), icon: Shield, group: 'Attacks' };
 const xaf = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} XAF`;
@@ -422,23 +432,35 @@ export function SiemDashboard() {
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search events" aria-label="Search events" className="mx-5 mb-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs outline-none focus:border-[#047857] sm:mx-6 sm:mb-0 sm:w-56" />
         </div>
         <div className="flex flex-wrap gap-2 px-5 pb-3 sm:px-6">
-          {GROUPS.map((g) => (
-            <button key={g} onClick={() => setGroup(g)} className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${group === g ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'}`}>
-              {g}{g !== 'All' && groupCounts[g] ? <span className="ml-1.5 rounded-full bg-[#FACC15] px-1.5 text-[10px] text-[#0F172A]">{groupCounts[g]}</span> : null}
-            </button>
-          ))}
+          {GROUPS.map((g) => {
+            const st = GROUP_STYLE[g];
+            const GIcon = st.icon;
+            const on = group === g;
+            return (
+              <button key={g} onClick={() => setGroup(g)} aria-pressed={on} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition hover:-translate-y-px ${on ? `${st.on} ring-transparent shadow-sm` : `${st.off} hover:shadow-sm`}`}>
+                <GIcon size={13} />{g}{g !== 'All' && groupCounts[g] ? <span className={`ml-0.5 rounded-full px-1.5 text-[10px] ${on ? 'bg-white/25 text-white' : 'bg-white text-[#0F172A]'}`}>{groupCounts[g]}</span> : null}
+              </button>
+            );
+          })}
         </div>
         <div className="flex flex-wrap items-center gap-2 border-b border-[#F1F5F9] px-5 pb-3 sm:px-6">
-          {(['open', 'resolved', 'all'] as const).map((v) => (
-            <button key={v} onClick={() => setView(v)} className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold capitalize ${view === v ? 'bg-[#ECFDF5] text-[#047857]' : 'text-[#64748B] hover:bg-[#F8FAFC]'}`}>{v}</button>
-          ))}
+          <div className="flex rounded-xl bg-[#F1F5F9] p-0.5">
+            {(['open', 'resolved', 'all'] as const).map((v) => (
+              <button key={v} onClick={() => setView(v)} className={`rounded-lg px-3 py-1 text-[11px] font-semibold capitalize transition ${view === v ? 'bg-white text-[#047857] shadow-sm' : 'text-[#64748B]'}`}>{v}</button>
+            ))}
+          </div>
           <span className="mx-1 h-4 w-px bg-[#E2E8F0]" />
-          {(['all', 'critical', 'high', 'medium', 'low'] as const).map((s) => (
-            <button key={s} onClick={() => setSeverity(s)} className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold capitalize ${severity === s ? 'bg-[#F1F5F9] text-[#0F172A]' : 'text-[#64748B] hover:bg-[#F8FAFC]'}`}>{s}</button>
+          {(['all', 'critical', 'high', 'medium', 'low'] as const).map((sv) => (
+            <button key={sv} onClick={() => setSeverity(sv)} className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize transition ${severity === sv ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F8FAFC]'}`}>{sv !== 'all' && <span className={`h-2 w-2 rounded-full ${SEVERITY_STYLE[sv].dot}`} />}{sv}</button>
           ))}
         </div>
         {shown.length === 0 ? (
-          <EmptyState icon={<ShieldCheck size={24} />} title="Nothing here" subtitle={view === 'open' ? 'No open issues in this category.' : 'No events match these filters.'} />
+          <div className="flex flex-col items-center px-6 py-12 text-center">
+            <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#10B981] to-[#047857] text-white shadow-[0_10px_30px_rgba(4,120,87,0.3)]"><ShieldCheck size={28} /></span>
+            <p className="mt-4 font-display text-base font-bold">{view === 'open' ? 'All clear' : 'Nothing matches'}</p>
+            <p className="mt-1 max-w-sm text-xs text-[#64748B]">{view === 'open' ? `No open ${group === 'All' ? '' : group.toLowerCase() + ' '}issues${severity !== 'all' ? ` at ${severity} severity` : ''}. Detectors keep watching in real time.` : 'Try another category, severity or search.'}</p>
+            {(group !== 'All' || severity !== 'all' || search) && <button onClick={() => { setGroup('All'); setSeverity('all'); setSearch(''); }} className="mt-4 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">Clear filters</button>}
+          </div>
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
             {shown.map((e) => {
@@ -478,44 +500,73 @@ export function SiemDashboard() {
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card>
-          <SectionHeader title="Accounts to watch" subtitle="Highest risk from open events" />
-          {report.riskiest_accounts.length === 0 ? <EmptyState icon={<Users size={22} />} title="No risky accounts" subtitle="Open events are not tied to any account." /> : (
+        <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-card">
+          <div className="flex items-center gap-3 bg-gradient-to-r from-[#7F1D1D] to-[#DC2626] px-5 py-4 text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15"><Users size={18} /></span>
+            <div><p className="font-display text-base font-bold">Accounts to watch</p><p className="text-[11px] text-white/75">Highest risk from open events</p></div>
+            <span className="ml-auto rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold">{report.riskiest_accounts.length}</span>
+          </div>
+          {report.riskiest_accounts.length === 0 ? (
+            <div className="flex flex-col items-center px-6 py-10 text-center"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={22} /></span><p className="mt-3 text-sm font-semibold">No risky accounts</p><p className="mt-1 text-xs text-[#64748B]">Open events are not tied to any account.</p></div>
+          ) : (
             <div className="divide-y divide-[#F1F5F9]">
               {report.riskiest_accounts.map((a) => (
-                <div key={a.user_id} className="flex items-center justify-between gap-3 px-5 py-3 sm:px-6">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{a.account}</p>
-                    <p className="text-[11px] text-[#64748B]">{a.role ?? 'user'} · {a.open_events} open</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-14 text-right text-xs font-bold" style={{ color: a.risk >= 40 ? '#B91C1C' : a.risk >= 20 ? '#C2410C' : '#B45309' }}>{a.risk}/100</span>
+                <div key={a.user_id} className="px-5 py-3 transition hover:bg-[#FEF2F2]/40">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0"><p className="truncate text-sm font-semibold">{a.account}</p><p className="text-[11px] capitalize text-[#64748B]">{a.role ?? 'user'} · {a.open_events} open</p></div>
                     {a.isolated ? <span className="rounded-lg bg-[#F1F5F9] px-2 py-1 text-[10px] font-semibold text-[#475569]">Isolated</span>
-                      : <button onClick={() => isolateAndRefresh(a.user_id, a.account)} className="rounded-lg bg-[#FEF2F2] px-2 py-1 text-[10px] font-semibold text-[#B91C1C] hover:bg-[#FECACA]">Isolate</button>}
+                      : <button onClick={() => isolateAndRefresh(a.user_id, a.account)} className="rounded-lg bg-[#DC2626] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[#B91C1C]">Isolate</button>}
                   </div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#F1F5F9]"><div className="h-full rounded-full" style={{ width: `${a.risk}%`, background: a.risk >= 40 ? '#DC2626' : a.risk >= 20 ? '#EA580C' : '#F59E0B' }} /></div>
+                  <p className="mt-1 text-right text-[10px] font-semibold text-[#64748B]">risk {a.risk}/100</p>
                 </div>
               ))}
             </div>
           )}
-        </Card>
-        <Card>
-          <SectionHeader title="Personal data" subtitle="Law No. 2024/017" />
-          <dl className="space-y-2.5 px-5 pb-5 text-xs sm:px-6">
-            <Row label="Deletion requests pending" value={report.privacy.pending_deletions} warn={report.privacy.overdue_deletions > 0} extra={report.privacy.overdue_deletions ? `${report.privacy.overdue_deletions} overdue` : undefined} />
-            <Row label="Data exports in period" value={report.privacy.exports_in_period} />
-            <Row label="Incidents not reported" value={report.privacy.open_incidents} warn={report.privacy.open_incidents > 0} />
-            <Row label="Marketing consents" value={report.privacy.marketing_consents} />
-          </dl>
-        </Card>
-        <Card>
-          <SectionHeader title="Access & settings" />
-          <dl className="space-y-2.5 px-5 pb-5 text-xs sm:px-6">
-            <Row label="Administrators" value={report.access.admins} />
-            <Row label="Admin actions in period" value={report.access.admin_actions_in_period} />
-            <Row label="Isolated accounts" value={report.access.isolated_accounts} />
-            <Row label="Demo wallet top-ups" value={report.access.demo_topups_on ? 'ON' : 'Off'} warn={report.access.demo_topups_on} />
-          </dl>
-        </Card>
+        </div>
+
+        <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-card">
+          <div className="flex items-center gap-3 bg-gradient-to-r from-[#4C1D95] to-[#7C3AED] px-5 py-4 text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15"><Scale size={18} /></span>
+            <div><p className="font-display text-base font-bold">Personal data</p><p className="text-[11px] text-white/75">Law No. 2024/017 compliance</p></div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 p-5">
+            {[
+              { label: 'Deletion requests', value: report.privacy.pending_deletions, sub: report.privacy.overdue_deletions ? `${report.privacy.overdue_deletions} overdue` : 'pending', warn: report.privacy.overdue_deletions > 0, icon: <UserX size={15} /> },
+              { label: 'Data exports', value: report.privacy.exports_in_period, sub: 'in period', warn: false, icon: <FileText size={15} /> },
+              { label: 'Incidents to report', value: report.privacy.open_incidents, sub: 'to the authority', warn: report.privacy.open_incidents > 0, icon: <ShieldAlert size={15} /> },
+              { label: 'Marketing consents', value: report.privacy.marketing_consents, sub: 'opted in', warn: false, icon: <Eye size={15} /> },
+            ].map((t) => (
+              <div key={t.label} className={`rounded-2xl p-3 ring-1 ${t.warn ? 'bg-[#FEF2F2] ring-[#FECACA]' : 'bg-[#F5F3FF] ring-[#EDE9FE]'}`}>
+                <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${t.warn ? 'bg-[#DC2626] text-white' : 'bg-white text-[#6D28D9]'}`}>{t.icon}</span>
+                <p className="mt-2 font-display text-2xl font-bold">{t.value}</p>
+                <p className="text-[11px] font-semibold text-[#334155]">{t.label}</p>
+                <p className={`text-[10px] ${t.warn ? 'font-semibold text-[#B91C1C]' : 'text-[#64748B]'}`}>{t.sub}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-card">
+          <div className="flex items-center gap-3 bg-gradient-to-r from-[#0F172A] to-[#047857] px-5 py-4 text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15"><KeyRound size={18} /></span>
+            <div><p className="font-display text-base font-bold">Access & settings</p><p className="text-[11px] text-white/75">Who can do what</p></div>
+          </div>
+          <ul className="space-y-2 p-5">
+            {[
+              { label: 'Administrators', value: String(report.access.admins), icon: <UserCog size={15} />, tone: 'bg-[#ECFDF5] text-[#047857]', warn: report.access.admins > 3, hint: report.access.admins > 3 ? 'Keep admins to the minimum' : 'OK' },
+              { label: 'Admin actions in period', value: String(report.access.admin_actions_in_period), icon: <Activity size={15} />, tone: 'bg-[#EFF6FF] text-[#1D4ED8]', warn: false, hint: 'All logged in the audit trail' },
+              { label: 'Isolated accounts', value: String(report.access.isolated_accounts), icon: <Ban size={15} />, tone: 'bg-[#FFF7ED] text-[#C2410C]', warn: false, hint: 'Blocked from payments and trips' },
+              { label: 'Demo wallet top-ups', value: report.access.demo_topups_on ? 'ON' : 'Off', icon: <Wallet size={15} />, tone: report.access.demo_topups_on ? 'bg-[#FEF2F2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]', warn: report.access.demo_topups_on, hint: report.access.demo_topups_on ? 'Turn off before going live' : 'Off, as in production' },
+            ].map((r) => (
+              <li key={r.label} className={`flex items-center gap-3 rounded-2xl p-3 ring-1 transition hover:shadow-sm ${r.warn ? 'bg-[#FEF2F2] ring-[#FECACA]' : 'bg-[#F8FAFC] ring-[#F1F5F9]'}`}>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${r.tone}`}>{r.icon}</span>
+                <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-[#0F172A]">{r.label}</span><span className={`block text-[10px] ${r.warn ? 'font-semibold text-[#B91C1C]' : 'text-[#64748B]'}`}>{r.hint}</span></span>
+                <span className={`font-display text-lg font-bold ${r.warn ? 'text-[#B91C1C]' : 'text-[#0F172A]'}`}>{r.value}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </>
   );

@@ -15,6 +15,9 @@ import { Profile, SafetyCenter, Support, SettingsView, Promotions, ComplaintsVie
 import { ActiveJourney, TopDrivers } from '@/components/JourneyViews';
 import { AdminHome, AdminDrivers, AdminPassengers, AdminTrips, AdminPricing, AdminComplaints, AdminVerification, AdminPromotions, AdminAnalytics } from '@/components/AdminViews';
 import { DeluxePage } from '@/components/DeluxeViews';
+import { AdminSurveys } from '@/components/Feedback';
+import { MfaChallenge, useMfaGate } from '@/components/Mfa';
+import { ConsentGate } from '@/components/Legal';
 import { TrackTrip } from '@/components/TrackTrip';
 import { DriverPlans } from '@/components/DriverPlans';
 import { DriverTips } from '@/components/DriverTips';
@@ -79,7 +82,7 @@ function Dashboard() {
       case 'channels': return <ChannelBooking onNavigate={setActiveView} />;
       case 'wallet': return role === 'driver' ? <DriverWallet /> : <WalletCenter />;
       case 'circle': return <UbuntuCircle />;
-      case 'history': return <TripHistory />;
+      case 'history': return <TripHistory onNavigate={setActiveView} />;
       case 'promotions': return <Promotions />;
       case 'requests': return <DriverHome onNavigate={setActiveView} />;
       case 'navigation': return <DriverNavigation onNavigate={setActiveView} />;
@@ -109,6 +112,7 @@ function Dashboard() {
       case 'siem': return <SiemDashboard />;
       case 'aiscanner': return <AiSecurityScanner />;
       case 'complaintai': return <AiComplaintRouter />;
+      case 'asurveys': return <AdminSurveys />;
       case 'profile': return <Profile onNavigate={setActiveView} />;
       case 'safety': return <SafetyCenter onNavigate={setActiveView} />;
       case 'support': return <Support />;
@@ -203,9 +207,14 @@ function Dashboard() {
 
 function AppInner() {
   const { user, loading } = useAuth();
-  if (loading) return <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]"><Spinner /></div>;
+  const mfa = useMfaGate();
+  const [mfaPassed, setMfaPassed] = useState(false);
+  useEffect(() => { if (!user) setMfaPassed(false); }, [user]);
+  if (loading || (user && mfa === 'checking')) return <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]"><Spinner /></div>;
   if (!user) return <Login />;
-  return <Dashboard />;
+  // The password was right; accounts with two-step verification enter the code.
+  if (mfa === 'challenge' && !mfaPassed) return <MfaChallenge onDone={() => setMfaPassed(true)} />;
+  return <><Dashboard /><ConsentGate /></>;
 }
 
 function App() {

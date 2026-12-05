@@ -211,3 +211,12 @@ SELECT r.id, r.user_id, r.driver_id, 500, 'wallet', 'paid', 'Merci, trajet très
 FROM public.ride_requests r
 WHERE r.status = 'completed' AND r.driver_id = 'a0000000-0000-4000-8000-000000000004' AND r.user_id = 'a0000000-0000-4000-8000-000000000002'
 ORDER BY r.created_at DESC LIMIT 1;
+
+-- Survey answers for the admin "Surveys & feedback" page (Amina has not
+-- answered yet, so she can try the survey from Help & support).
+INSERT INTO public.survey_responses (user_id, survey_key, nps, scores, comment, created_at) VALUES
+  ('a0000000-0000-4000-8000-000000000003', 'pulse-2026-q4', 5, '{"ease":4,"safety":4,"price":2,"drivers":4}', 'Trop cher le soir, surtout pour Akwa – Bonamoussadi.', now() - interval '6 days'),
+  ('a0000000-0000-4000-8000-000000000004', 'pulse-2026-q4', 9, '{"earnings":4,"passengers":5,"payments":4,"support":4}', 'The Deluxe requests are great. Payouts could be faster.', now() - interval '4 days'),
+  ('a0000000-0000-4000-8000-000000000005', 'pulse-2026-q4', 7, '{"earnings":3,"passengers":4,"payments":3,"support":3}', 'La commission est lourde sans le pass; long wait for passengers at Ndokoti.', now() - interval '2 days'),
+  ('a0000000-0000-4000-8000-000000000007', 'pulse-2026-q4', 10, '{"ease":5,"safety":5,"price":4,"drivers":5}', 'Very safe, the PIN check reassures me.', now() - interval '1 day')
+ON CONFLICT (user_id, survey_key) DO NOTHING;

@@ -6,6 +6,7 @@ import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { useVerification, printDossier, printCertificate, openOriginal, PHOTO_LABELS } from '@/lib/verification';
 import { VerificationTracker } from '@/components/VerificationTracker';
 import { SafetyCenter } from '@/components/SharedViews';
+import { planFor, SERVICE_LABEL } from '@/lib/service-plan';
 import type { ComplianceStatus, ProviderApplication, ProviderDocument, ProviderQualityScore, ProviderVehicle, SafetyTraining, ServiceType } from '@/lib/types';
 
 type ProviderServiceChoice = { id: ServiceType; label: string; description: string; icon: React.ReactNode; tint: string };
@@ -93,7 +94,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
   const requiredDocuments = useMemo(() => {
     const list = ['identity_document', 'driving_licence', 'insurance', 'transport_authorization'];
     if (selectedServices.includes('moto')) list.push('motorcycle_registration', 'helmet_compliance');
-    if (selectedServices.includes('standard') || selectedServices.includes('coride')) list.push('vehicle_registration');
+    if (!planFor(selectedServices).vehicleOptions.includes('Moto') || selectedServices.some((s) => ['standard', 'coride', 'airport'].includes(s))) list.push('vehicle_registration');
     return [...new Set(list)];
   }, [selectedServices]);
   const identityDone = Boolean(application?.licence_number && application?.id_number);
@@ -139,6 +140,10 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
     setBusy(true); setStatus('');
     if (step === 0) {
       if (selectedServices.length === 0) { setStatus('Select at least one service.'); setBusy(false); return; }
+      const plan = planFor(selectedServices);
+      if (plan.conflicts.length) { setStatus(plan.conflicts[0].message); setBusy(false); return; }
+      // The vehicle form follows the services (e.g. Moto only -> a moto).
+      if (!plan.vehicleOptions.includes(vehicleForm.type)) setVehicleForm((v) => ({ ...v, type: plan.vehicleOptions[0], seats: plan.vehicleOptions[0] === 'Moto' ? '1' : v.seats }));
       const ok = await updateApplication({ selected_services: selectedServices, lifecycle_stage: 'application', compliance_status: 'documents_required' });
       if (ok) setStep(1);
     } else if (step === 1) {
@@ -151,6 +156,9 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
       if (ok) setStep(3);
     } else if (step === 3) {
       if (!vehicleForm.make || !vehicleForm.model || !vehicleForm.registration) { setStatus('Add the vehicle details required for your service.'); setBusy(false); return; }
+      const vplan = planFor(selectedServices);
+      if (!vplan.vehicleOptions.includes(vehicleForm.type)) { setStatus(`Your services need a ${vplan.vehicleOptions.join(' or ').toLowerCase()}.`); setBusy(false); return; }
+      if (vehicleForm.type !== 'Moto' && (Number(vehicleForm.seats) || 0) < vplan.minSeats) { setStatus(`Your services need at least ${vplan.minSeats} passenger seats.`); setBusy(false); return; }
       const result = vehicle
         ? await supabase.from('provider_vehicles').update({ vehicle_type: vehicleForm.type, make: vehicleForm.make, model: vehicleForm.model, year: Number(vehicleForm.year) || null, color: vehicleForm.color || null, registration_number: vehicleForm.registration, vin: vehicleForm.vin || null, seat_count: Number(vehicleForm.seats) || 1 }).eq('id', vehicle.id).select().maybeSingle()
         : await supabase.from('provider_vehicles').insert({ provider_id: user.id, vehicle_type: vehicleForm.type, make: vehicleForm.make, model: vehicleForm.model, year: Number(vehicleForm.year) || null, color: vehicleForm.color || null, registration_number: vehicleForm.registration, vin: vehicleForm.vin || null, seat_count: Number(vehicleForm.seats) || 1 }).select().maybeSingle();
@@ -272,7 +280,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
             </div>
             <div className="flex items-start gap-3 rounded-2xl border border-[#D1FAE5] bg-[#ECFDF5] p-4"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><LockKeyhole size={17} /></div><div className="min-w-0"><p className="text-sm font-semibold capitalize text-[#047857]">Compliance status: {statusLabel}</p><p className="mt-1 text-xs leading-relaxed text-[#475569]">Registration does not grant driving access. You can take rides once the transport authority has approved your dossier.</p></div></div>
             <Card className="p-6 sm:p-8">
-              {step === 0 && <ServiceStep selected={selectedServices} onToggle={toggleService} />}
+              {step === 0 && <ServiceStep selected={selectedServices} onToggle={toggleService} onReplace={setSelectedServices} />}
               {step === 1 && <IdentityStep value={identity} onChange={(value) => setIdentity(value as typeof identity)} />}
               {step === 2 && <CredentialsStep value={credentials} onChange={(value) => setCredentials(value as typeof credentials)} services={selectedServices} />}
               {step === 3 && <VehicleStep value={vehicleForm} onChange={(value) => setVehicleForm(value as typeof vehicleForm)} services={selectedServices} />}
@@ -292,8 +300,54 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
   );
 }
 
-function ServiceStep({ selected, onToggle }: { selected: ServiceType[]; onToggle: (service: ServiceType) => void }) {
-  return <div><SectionIntro icon={<Route size={21} />} title="What service do you want to provide?" subtitle="Select one or more services. Each service has its own eligibility checks." /><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{providerServices.map((service) => <button key={service.id} onClick={() => onToggle(service.id)} className={`flex items-start gap-3 rounded-2xl border-2 p-4 text-left transition ${selected.includes(service.id) ? 'border-[#047857] bg-[#ECFDF5] shadow-[0_0_0_2px_rgba(13,129,121,.08)]' : 'border-[#E2E8F0] hover:border-[#CBD5E1]'}`}><div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${service.tint}`}>{service.icon}</div><div><p className="text-sm font-semibold">{service.label}</p><p className="mt-1 text-xs leading-relaxed text-[#64748B]">{service.description}</p></div>{selected.includes(service.id) && <CheckCircle2 size={17} className="ml-auto shrink-0 text-[#047857]" />}</button>)}</div><p className="mt-4 text-xs text-[#64748B]">Moto providers can later qualify for Moto Pro after additional training and quality checks.</p></div>;
+function ServiceStep({ selected, onToggle, onReplace }: { selected: ServiceType[]; onToggle: (service: ServiceType) => void; onReplace: (services: ServiceType[]) => void }) {
+  const plan = planFor(selected);
+  return (
+    <div>
+      <SectionIntro icon={<Route size={21} />} title="What service do you want to provide?" subtitle="Choose one service, or several that work with the same vehicle. We adapt the next steps to your choice." />
+      <div className="mb-4 flex rounded-xl bg-[#F1F5F9] p-1 text-[11px] font-semibold text-[#64748B]" aria-live="polite">
+        <span className={`flex-1 rounded-lg px-3 py-1.5 text-center ${plan.mode === 'single' ? 'bg-white text-[#0F172A] shadow-sm' : ''}`}>One service</span>
+        <span className={`flex-1 rounded-lg px-3 py-1.5 text-center ${plan.mode === 'multiple' ? 'bg-white text-[#0F172A] shadow-sm' : ''}`}>Several services</span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {providerServices.map((service) => {
+          const on = selected.includes(service.id);
+          const clash = !on && planFor([...selected, service.id]).conflicts.length > 0;
+          return (
+            <button key={service.id} onClick={() => onToggle(service.id)} aria-pressed={on} className={`relative flex items-start gap-3 rounded-2xl border-2 p-4 text-left transition ${on ? 'border-[#047857] bg-[#ECFDF5] shadow-[0_0_0_2px_rgba(13,129,121,.08)]' : clash ? 'border-dashed border-[#E2E8F0] opacity-60 hover:opacity-100' : 'border-[#E2E8F0] hover:border-[#CBD5E1]'}`}>
+              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${service.tint}`}>{service.icon}</div>
+              <div><p className="text-sm font-semibold">{service.label}</p><p className="mt-1 text-xs leading-relaxed text-[#64748B]">{service.description}</p>{clash && <p className="mt-1 text-[10px] font-semibold text-[#B45309]">Needs a different vehicle</p>}</div>
+              {on && <CheckCircle2 size={17} className="ml-auto shrink-0 text-[#047857]" />}
+            </button>
+          );
+        })}
+      </div>
+      {plan.conflicts.map((c) => (
+        <div key={c.message} role="alert" className="mt-4 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4">
+          <p className="flex items-start gap-2 text-sm font-semibold text-[#92400E]"><AlertTriangle size={16} className="mt-0.5 shrink-0" /> {c.message}</p>
+          <div className="mt-3 flex flex-wrap gap-2 pl-6">
+            <button onClick={() => onReplace(c.keep)} className="rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white">{c.keepLabel}</button>
+            {c.alt && <button onClick={() => onReplace(c.alt!)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] ring-1 ring-[#E2E8F0]">{c.altLabel}</button>}
+          </div>
+        </div>
+      ))}
+      {selected.length > 0 && plan.conflicts.length === 0 && (
+        <div className="mt-4 rounded-2xl border border-[#E2E8F0] bg-white p-4">
+          <p className="text-sm font-semibold text-[#0F172A]">{plan.summary}</p>
+          <ul className="mt-2 space-y-1">{plan.notes.map((n) => <li key={n} className="flex gap-2 text-xs text-[#475569]"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#047857]" />{n}</li>)}</ul>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {plan.requirements.map((r) => (
+              <div key={r.service} className="rounded-xl bg-[#F8FAFC] p-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">{SERVICE_LABEL[r.service]} needs</p>
+                <ul className="mt-1.5 space-y-0.5">{r.items.map((i) => <li key={i} className="flex gap-1.5 text-[11px] text-[#334155]"><Check size={12} className="mt-0.5 shrink-0 text-[#047857]" />{i}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-[11px] text-[#64748B]">Vehicle in the next steps: <strong className="text-[#0F172A]">{plan.vehicleOptions.join(' or ')}</strong>{plan.minSeats > 1 ? `, ${plan.minSeats}+ seats` : ''}.</p>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function IdentityStep({ value, onChange }: { value: Record<string, string>; onChange: (value: Record<string, string>) => void }) {
@@ -305,8 +359,9 @@ function CredentialsStep({ value, onChange, services }: { value: Record<string, 
 }
 
 function VehicleStep({ value, onChange, services }: { value: Record<string, string>; onChange: (value: Record<string, string>) => void; services: ServiceType[] }) {
-  const options = services.includes('moto') && !services.some((item) => ['standard', 'coride'].includes(item)) ? ['Moto'] : ['Car', 'Taxi', 'Moto'];
-  return <div><SectionIntro icon={<CarFront size={21} />} title="Add your vehicle" subtitle="You can add more vehicles later. Every vehicle is verified separately." /><div className="grid gap-4 sm:grid-cols-2"><Select label="Vehicle type" value={value.type} options={options} onChange={(type) => onChange({ ...value, type })} /><Input label="Make" value={value.make} onChange={(make) => onChange({ ...value, make })} placeholder="Toyota, Honda..." /><Input label="Model" value={value.model} onChange={(model) => onChange({ ...value, model })} /><Input label="Year" value={value.year} onChange={(year) => onChange({ ...value, year })} placeholder="2022" /><Input label="Color" value={value.color} onChange={(color) => onChange({ ...value, color })} /><Input label="Registration number" value={value.registration} onChange={(registration) => onChange({ ...value, registration })} placeholder="CE-123-AA" /><Input label="VIN / chassis number" value={value.vin} onChange={(vin) => onChange({ ...value, vin })} /><Input label="Passenger seats" value={value.seats} onChange={(seats) => onChange({ ...value, seats })} /></div><div className="mt-5 grid gap-3 sm:grid-cols-3"><Requirement label="Registration / carte grise" /><Requirement label={value.type === 'Moto' ? 'Motorcycle registration' : 'Vehicle photos'} /><Requirement label="Technical inspection" /></div></div>;
+  const plan = planFor(services);
+  const options = plan.vehicleOptions;
+  return <div><SectionIntro icon={<CarFront size={21} />} title="Add your vehicle" subtitle={`For ${services.map((s) => SERVICE_LABEL[s]).join(', ') || 'your services'}: ${options.join(' or ')}${plan.minSeats > 1 ? `, at least ${plan.minSeats} passenger seats` : ''}.`} /><div className="grid gap-4 sm:grid-cols-2"><Select label="Vehicle type" value={value.type} options={options} onChange={(type) => onChange({ ...value, type })} /><Input label="Make" value={value.make} onChange={(make) => onChange({ ...value, make })} placeholder="Toyota, Honda..." /><Input label="Model" value={value.model} onChange={(model) => onChange({ ...value, model })} /><Input label="Year" value={value.year} onChange={(year) => onChange({ ...value, year })} placeholder="2022" /><Input label="Color" value={value.color} onChange={(color) => onChange({ ...value, color })} /><Input label="Registration number" value={value.registration} onChange={(registration) => onChange({ ...value, registration })} placeholder="CE-123-AA" /><Input label="VIN / chassis number" value={value.vin} onChange={(vin) => onChange({ ...value, vin })} /><Input label="Passenger seats" value={value.seats} onChange={(seats) => onChange({ ...value, seats })} /></div><div className="mt-5 grid gap-3 sm:grid-cols-3"><Requirement label="Registration / carte grise" /><Requirement label={value.type === 'Moto' ? 'Motorcycle registration' : 'Vehicle photos'} /><Requirement label="Technical inspection" /></div></div>;
 }
 
 function InsuranceStep({ value, onChange, documents, requiredDocuments }: { value: Record<string, string>; onChange: (value: Record<string, string>) => void; documents: ProviderDocument[]; requiredDocuments: string[] }) {

@@ -82,6 +82,6 @@ Deno.serve(async (request: Request) => {
     await db.rpcService('settle_payment', {
       p_reference: started.reference, p_success: false, p_amount: null, p_reason: 'NO_PROVIDER_AVAILABLE',
     }).catch(() => undefined);
-    return json({ error: 'Mobile money is unavailable right now. Please try again or pay another way.' }, 502);
+    return json({ error: operator === 'card' ? 'Card payment is not available right now (no card provider configured). Please pay another way.' : 'Mobile money is unavailable right now. Please try again or pay another way.' }, 502);
   }
 });

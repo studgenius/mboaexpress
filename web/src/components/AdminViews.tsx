@@ -7,6 +7,7 @@ import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner } from '
 import { SERVICES, getService, calculateCommission } from '@/lib/services';
 import type { RideRequest, Profile, Complaint, Promotion, ServiceConfig, ServiceType } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
+import { TripDetail, tripStatus } from '@/components/TripDetail';
 
 export function AdminHome() {
   const [stats, setStats] = useState({ trips: 0, drivers: 0, passengers: 0, revenue: 0, activeRides: 0, complaints: 0 });
@@ -97,20 +98,28 @@ export function AdminTrips() {
   const [trips, setTrips] = useState<RideRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | ServiceType>('all');
+  const [openTrip, setOpenTrip] = useState<RideRequest | null>(null);
+  const [status, setStatus] = useState<'all' | 'active' | 'completed' | 'cancelled'>('all');
 
   useEffect(() => {
-    supabase.from('ride_requests').select('*').order('created_at', { ascending: false }).limit(50).then(({ data }) => {
+    supabase.from('ride_requests').select('*').order('created_at', { ascending: false }).limit(200).then(({ data }) => {
       setTrips((data as RideRequest[]) ?? []);
       setLoading(false);
     });
   }, []);
 
   if (loading) return <Spinner />;
-  const filtered = filter === 'all' ? trips : trips.filter((t) => (t.service_type ?? 'standard') === filter);
+  const filtered = (filter === 'all' ? trips : trips.filter((t) => (t.service_type ?? 'standard') === filter))
+    .filter((t) => status === 'all' || (status === 'active' ? ['searching', 'accepted', 'arrived', 'in_progress'].includes(t.status) : t.status === status));
 
   return (
     <>
-      <PageHeader title="All trips" subtitle="Every booking across all service types." />
+      <PageHeader title="All trips" subtitle="Every booking across all service types. Tap a trip for its full journey." />
+      <div className="mb-3 flex flex-wrap gap-2">
+        {([['all', 'All statuses'], ['active', 'In progress'], ['completed', 'Completed'], ['cancelled', 'Cancelled']] as const).map(([k, t]) => (
+          <button key={k} onClick={() => setStatus(k)} className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${status === k ? 'bg-[#0F172A] text-white' : 'bg-white text-[#475569] ring-1 ring-[#E2E8F0]'}`}>{t}</button>
+        ))}
+      </div>
       <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
         <button onClick={() => setFilter('all')} className={`whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition ${filter === 'all' ? 'border-[#047857] bg-[#047857] text-white' : 'border-[#E2E8F0] text-[#64748B] hover:border-[#CBD5E1]'}`}>All</button>
         {SERVICES.map((svc) => (
@@ -123,7 +132,7 @@ export function AdminTrips() {
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
             {filtered.map((trip) => (
-              <div key={trip.id} className="flex items-center justify-between px-5 py-4 sm:px-6">
+              <button key={trip.id} onClick={() => setOpenTrip(trip)} className="flex w-full items-center justify-between px-5 py-4 text-left transition hover:bg-[#F8FAFC] sm:px-6">
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">{trip.vehicle_type === 'Moto' ? <Bike size={16} /> : <CarFront size={16} />}</div>
                   <div>
@@ -133,13 +142,14 @@ export function AdminTrips() {
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-semibold">{formatXaf(trip.fare)}</p>
-                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${trip.status === 'completed' ? 'bg-[#D1FAE5] text-[#065F46]' : trip.status === 'searching' ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{trip.status}</span>
+                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${tripStatus(trip.status).cls}`}>{tripStatus(trip.status).label}</span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         )}
       </Card>
+      <TripDetail ride={openTrip} mode="admin" onClose={() => setOpenTrip(null)} />
     </>
   );
 }
@@ -152,7 +162,10 @@ export function AdminComplaints() {
 
   useEffect(() => {
     supabase.from('complaints').select('*').order('created_at', { ascending: false }).then(({ data }) => {
-      setComplaints((data as Complaint[]) ?? []);
+      const rank: Record<string, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
+      const open = (c: Complaint) => c.status === 'open' || c.status === 'investigating';
+      // Open first, then by AI priority, then newest.
+      setComplaints(((data as Complaint[]) ?? []).sort((a, b) => Number(open(b)) - Number(open(a)) || (rank[a.ai_priority ?? 'normal'] - rank[b.ai_priority ?? 'normal'])));
       setLoading(false);
     });
   }, []);
@@ -180,6 +193,7 @@ export function AdminComplaints() {
                 <div>
                   <p className="text-sm font-semibold">{c.subject}</p>
                   <p className="mt-0.5 text-[11px] text-[#64748B]">{c.user_name} · {c.category} · {formatRelative(c.created_at)}</p>
+                  {c.ai_nature && <p className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${c.ai_priority === 'urgent' ? 'bg-[#DC2626] text-white' : c.ai_priority === 'high' ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#F5F3FF] text-[#6D28D9]'}`}>AI: {c.ai_nature} · {c.ai_priority}</p>}
                 </div>
                 <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${c.status === 'open' ? 'bg-[#FFF7ED] text-[#C2410C]' : c.status === 'investigating' ? 'bg-[#FFFBEB] text-[#B45309]' : c.status === 'resolved' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{c.status}</span>
               </div>

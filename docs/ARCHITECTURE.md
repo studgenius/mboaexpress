@@ -288,3 +288,33 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
   pledged then confirmed by the driver). No commission on tips.
   `driver_savings` + `move_savings` (jar inside the wallet),
   `ownership_interest` (non-binding register only: no securities, no money).
+
+## Feedback, complaints, legal and sign-in security
+
+- **Complaint triage** (`complaint-triage` function, `_shared/triage`): after
+  a complaint is filed, Claude (or keyword rules in French and English)
+  stores `ai_category`, `ai_nature`, `ai_priority`, `ai_sentiment`,
+  `ai_summary`, `ai_route`. Clients cannot write these fields
+  (`guard_complaint_triage`). It only suggests: an admin assigns teams or
+  records an authority referral in `complaint_routes`; nothing is sent to an
+  authority automatically.
+- **Support robot** (`support-assistant`, `_shared/assist`): answers from
+  the role's help articles; emergencies get 117/113 at once without waiting
+  for a model; phone numbers are masked; 60 questions a day per user
+  (`support_assist_allowance`). "Talk to a person" files a complaint.
+- **Surveys**: `survey_responses` (one per user per round, role and scores
+  cleaned by trigger). `survey_summary` gives admins anonymous aggregates;
+  `survey-assess` adds findings and actions (Claude or rules).
+- **Trip archive**: `trip_archive` (owner-only RLS). Completed trips older
+  than 180 days show in Archives; payment records are kept 10 years (OHADA),
+  precise traces anonymised after 24 months (`app_settings.retention`).
+- **Terms and privacy**: text in `web/src/components/Legal.tsx`; acceptance
+  is recorded in `consents` (purposes `terms`, `privacy_notice`) at sign-up
+  and by the consent gate when `PRIVACY_NOTICE_VERSION` changes.
+- **Two-step verification**: Supabase Auth TOTP. `is_admin()` is false for
+  an admin who has a verified factor until the session is `aal2`, so a
+  password alone cannot use admin powers, even through the API.
+  `mfa_overview()` counts who uses it.
+- **Card payments**: operator `card` in `start_payment`/`payment_attempts`;
+  the Notch Pay adapter opens its hosted, PCI-DSS checkout without a locked
+  mobile channel. No card data reaches MboaExpress.

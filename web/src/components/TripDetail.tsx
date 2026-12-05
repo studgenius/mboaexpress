@@ -1,0 +1,144 @@
+// Full detail of one trip in a side panel, for passengers (receipt, book
+// again, report, archive) and admins (people, money, safety signals).
+import { useEffect, useState } from 'react';
+import { Archive, ArchiveRestore, CheckCircle2, Circle, Download, Flag, MessageSquare, Phone, RotateCcw, ShieldAlert, Star, XCircle } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { formatXaf, rideTypeLabel } from '@/lib/utils';
+import { haversineKm } from '@/lib/geo';
+import { Drawer, DetailRow } from '@/components/Drawer';
+import { RouteStops } from '@/components/RouteStops';
+import { printPassengerReceipt } from '@/lib/receipt';
+import type { RideRequest } from '@/lib/types';
+
+interface Extra {
+  driver: { full_name: string | null; vehicle_type: string | null; vehicle_plate: string | null; phone: string | null } | null;
+  passenger: { full_name: string | null; phone: string | null } | null;
+  tip: number; review: { rating: number; comment: string | null } | null; earning: number | null;
+  messages: number; complaints: number; pinLocked: boolean;
+}
+
+const when = (s?: string | null) => (s ? new Date(s).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : null);
+const STATUS: Record<string, { label: string; cls: string }> = {
+  completed: { label: 'Completed', cls: 'bg-[#D1FAE5] text-[#065F46]' }, cancelled: { label: 'Cancelled', cls: 'bg-[#FEE2E2] text-[#991B1B]' },
+  searching: { label: 'Searching', cls: 'bg-[#FFF7ED] text-[#C2410C]' }, accepted: { label: 'Driver on the way', cls: 'bg-[#EFF6FF] text-[#1D4ED8]' },
+  arrived: { label: 'Driver at pickup', cls: 'bg-[#EFF6FF] text-[#1D4ED8]' }, in_progress: { label: 'In progress', cls: 'bg-[#ECFDF5] text-[#047857]' },
+};
+export const tripStatus = (s: string) => STATUS[s] ?? { label: s.replace(/_/g, ' '), cls: 'bg-[#F1F5F9] text-[#475569]' };
+
+export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAgain, onReport }: {
+  ride: RideRequest | null; mode: 'passenger' | 'admin'; onClose: () => void;
+  archived?: boolean; onArchive?: (archive: boolean) => void; onBookAgain?: () => void; onReport?: () => void;
+}) {
+  const [x, setX] = useState<Extra | null>(null);
+
+  useEffect(() => {
+    setX(null);
+    if (!ride) return;
+    (async () => {
+      const [drv, pax, tip, rev, earn, msgs, comps, pin] = await Promise.all([
+        ride.driver_id ? supabase.from('profiles').select('full_name, vehicle_type, vehicle_plate, phone').eq('id', ride.driver_id).maybeSingle() : Promise.resolve({ data: null }),
+        mode === 'admin' && ride.user_id ? supabase.from('profiles').select('full_name, phone').eq('id', ride.user_id).maybeSingle() : Promise.resolve({ data: null }),
+        supabase.from('ride_tips').select('amount, status').eq('ride_id', ride.id).maybeSingle(),
+        supabase.from('ride_reviews').select('rating, comment').eq('ride_id', ride.id).maybeSingle(),
+        mode === 'admin' ? supabase.from('driver_earnings').select('amount').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
+        mode === 'admin' ? supabase.from('ride_messages').select('id', { count: 'exact', head: true }).eq('ride_id', ride.id) : Promise.resolve({ count: 0 }),
+        mode === 'admin' ? supabase.from('complaints').select('id', { count: 'exact', head: true }).eq('ride_id', ride.id) : Promise.resolve({ count: 0 }),
+        mode === 'admin' ? supabase.from('ride_pins').select('locked_until').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
+      ]);
+      const t = tip.data as { amount: number; status: string } | null;
+      setX({
+        driver: (drv.data as Extra['driver']) ?? null, passenger: (pax.data as Extra['passenger']) ?? null,
+        tip: t && t.status !== 'pledged' ? t.amount : 0, review: (rev.data as Extra['review']) ?? null,
+        earning: (earn.data as { amount: number } | null)?.amount ?? null,
+        messages: (msgs as { count: number | null }).count ?? 0, complaints: (comps as { count: number | null }).count ?? 0,
+        pinLocked: Boolean((pin.data as { locked_until: string | null } | null)?.locked_until),
+      });
+    })();
+  }, [ride, mode]);
+
+  if (!ride) return null;
+  const st = tripStatus(ride.status);
+  const km = ride.pickup_lat != null && ride.pickup_lng != null && ride.destination_lat != null && ride.destination_lng != null
+    ? haversineKm({ lat: ride.pickup_lat, lng: ride.pickup_lng }, { lat: ride.destination_lat, lng: ride.destination_lng }) * 1.35 : null;
+  const minutes = ride.started_at && ride.completed_at ? Math.max(1, Math.round((new Date(ride.completed_at).getTime() - new Date(ride.started_at).getTime()) / 60000)) : null;
+  const steps: { label: string; at: string | null; done: boolean; bad?: boolean }[] = [
+    { label: 'Booked', at: ride.created_at, done: true },
+    { label: 'Driver assigned', at: null, done: Boolean(ride.driver_id) },
+    { label: 'Driver at pickup', at: ride.arrived_at ?? null, done: Boolean(ride.arrived_at) },
+    { label: 'Trip started (PIN)', at: ride.started_at ?? null, done: Boolean(ride.started_at) },
+    ride.status === 'cancelled'
+      ? { label: `Cancelled${ride.cancellation_reason ? `: ${ride.cancellation_reason.replace(/_/g, ' ')}` : ''}`, at: null, done: true, bad: true }
+      : { label: ride.completed_by === 'auto' ? 'Arrived (completed automatically)' : 'Arrived', at: ride.completed_at ?? null, done: ride.status === 'completed' },
+  ];
+  const driverName = x?.driver?.full_name ?? ride.driver_name ?? null;
+
+  return (
+    <Drawer open onClose={onClose} title={`${ride.pickup.split(',')[0]} → ${ride.destination.split(',')[0]}`} subtitle={`${when(ride.created_at)} · ${rideTypeLabel(ride.vehicle_type, ride.service_type)}`}
+      footer={mode === 'passenger' ? (
+        <div className="grid grid-cols-2 gap-2">
+          {ride.status === 'completed' && <button onClick={() => printPassengerReceipt({ id: ride.id, date: when(ride.completed_at ?? ride.created_at) ?? '', pickup: ride.pickup, destination: ride.destination, service: rideTypeLabel(ride.vehicle_type, ride.service_type), driver: driverName, plate: x?.driver?.vehicle_plate ?? null, fare: ride.fare, tip: x?.tip ?? 0, paymentMethod: ride.payment_method ?? '—', paymentStatus: ride.payment_status === 'paid' ? 'Paid' : (ride.payment_status ?? '—').replace(/_/g, ' '), passenger: 'You' })} className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white"><Download size={16} /> Download receipt (PDF)</button>}
+          {onBookAgain && <button onClick={onBookAgain} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"><RotateCcw size={14} /> Book again</button>}
+          {onArchive && <button onClick={() => onArchive(!archived)} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">{archived ? <><ArchiveRestore size={14} /> Restore</> : <><Archive size={14} /> Archive</>}</button>}
+          {onReport && <button onClick={onReport} className="col-span-2 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold text-[#B91C1C] hover:underline"><Flag size={13} /> Report a problem with this trip</button>}
+        </div>
+      ) : undefined}>
+      <div className="space-y-5">
+        <div className="flex items-center justify-between">
+          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${st.cls}`}>{st.label}</span>
+          <span className="font-display text-2xl font-bold">{formatXaf(ride.fare)}</span>
+        </div>
+        <RouteStops pickup={ride.pickup} destination={ride.destination} />
+
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Journey</p>
+          <ol className="mt-2 space-y-2.5">
+            {steps.map((s) => (
+              <li key={s.label} className="flex items-start gap-3 text-sm">
+                {s.bad ? <XCircle size={18} className="mt-px shrink-0 text-[#DC2626]" /> : s.done ? <CheckCircle2 size={18} className="mt-px shrink-0 text-[#047857]" /> : <Circle size={18} className="mt-px shrink-0 text-[#CBD5E1]" />}
+                <span className={`flex-1 ${s.done ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>{s.label}</span>
+                {s.at && <span className="text-[11px] text-[#94A3B8]">{when(s.at)}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Details</p>
+          <div className="divide-y divide-[#F1F5F9]">
+            <DetailRow label="Driver" value={driverName ? `${driverName}${x?.driver?.vehicle_plate ? ` · ${x.driver.vehicle_plate}` : ''}` : '—'} />
+            {mode === 'admin' && <DetailRow label="Passenger" value={x?.passenger?.full_name ?? '—'} />}
+            <DetailRow label="Distance (est.)" value={km ? `${km.toFixed(1)} km` : '—'} />
+            <DetailRow label="Duration" value={minutes ? `${minutes} min` : '—'} />
+            <DetailRow label="Passengers" value={ride.passenger_count ?? 1} />
+            <DetailRow label="Payment" value={`${ride.payment_method ?? '—'} · ${ride.payment_status === 'paid' ? 'paid' : (ride.payment_status ?? '—').replace(/_/g, ' ')}`} />
+            {x && x.tip > 0 && <DetailRow label="Tip" value={formatXaf(x.tip)} />}
+            {mode === 'admin' && x?.earning != null && <DetailRow label="Driver earning / commission" value={`${formatXaf(x.earning)} / ${formatXaf(Math.max(0, ride.fare - x.earning))}`} />}
+            <DetailRow label="Trip no." value={<span className="font-mono text-xs">{ride.id.slice(0, 8).toUpperCase()}</span>} />
+          </div>
+        </div>
+
+        {x?.review && (
+          <div className="rounded-2xl bg-[#FFFBEB] p-4 ring-1 ring-[#FDE68A]">
+            <p className="flex items-center gap-1 text-sm font-semibold">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={14} className={i < x.review!.rating ? 'text-[#F59E0B]' : 'text-[#E2E8F0]'} fill="currentColor" />)}<span className="ml-1">{mode === 'admin' ? 'Passenger review' : 'Your review'}</span></p>
+            {x.review.comment && <p className="mt-1 text-xs text-[#475569]">“{x.review.comment}”</p>}
+          </div>
+        )}
+
+        {mode === 'admin' && x && (
+          <div className="space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Contact & signals</p>
+            <div className="grid grid-cols-2 gap-2">
+              {x.driver?.phone && <a href={`tel:${x.driver.phone}`} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold hover:bg-[#F8FAFC]"><Phone size={13} /> Call driver</a>}
+              {x.passenger?.phone && <a href={`tel:${x.passenger.phone}`} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold hover:bg-[#F8FAFC]"><Phone size={13} /> Call passenger</a>}
+            </div>
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              <span className="flex items-center gap-1 rounded-full bg-[#F8FAFC] px-2.5 py-1 ring-1 ring-[#E2E8F0]"><MessageSquare size={11} /> {x.messages} messages</span>
+              <span className={`flex items-center gap-1 rounded-full px-2.5 py-1 ring-1 ${x.complaints ? 'bg-[#FFF7ED] text-[#C2410C] ring-[#FED7AA]' : 'bg-[#F8FAFC] ring-[#E2E8F0]'}`}><Flag size={11} /> {x.complaints} complaints</span>
+              {x.pinLocked && <span className="flex items-center gap-1 rounded-full bg-[#FEF2F2] px-2.5 py-1 text-[#B91C1C] ring-1 ring-[#FECACA]"><ShieldAlert size={11} /> PIN locked out</span>}
+            </div>
+          </div>
+        )}
+      </div>
+    </Drawer>
+  );
+}

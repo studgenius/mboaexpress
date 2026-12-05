@@ -126,7 +126,8 @@ export function notchpay(env: Env, doFetch: FetchLike = fetch): ProviderAdapter 
 
   return {
     id: 'notchpay',
-    operators: ['mtn', 'orange'],
+    // Cards go to Notch Pay's hosted, PCI-DSS checkout; the payer picks the card there.
+    operators: ['mtn', 'orange', 'card'],
     configured: () => Boolean(env('NOTCHPAY_PUBLIC_KEY') && env('NOTCHPAY_HASH_KEY')),
     async collect(req: CollectRequest): Promise<CollectResult> {
       const { body } = await requestJson('notchpay', doFetch, `${base}/payments`, {
@@ -139,7 +140,7 @@ export function notchpay(env: Env, doFetch: FetchLike = fetch): ProviderAdapter 
           description: req.description,
           customer: { phone: `+${req.phone}` },
           callback: req.returnUrl,
-          locked_channel: req.operator === 'mtn' ? 'cm.mtn' : 'cm.orange',
+          ...(req.operator === 'card' ? {} : { locked_channel: req.operator === 'mtn' ? 'cm.mtn' : 'cm.orange' }),
           locked_country: 'CM',
         }),
       });

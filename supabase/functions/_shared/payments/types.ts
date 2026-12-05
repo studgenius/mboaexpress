@@ -2,7 +2,8 @@
 // folder (fetch, crypto.subtle, TextEncoder), so it runs in Supabase Edge
 // Functions (Deno) and in Node tests alike.
 
-export type Operator = 'mtn' | 'orange';
+// 'card' = Visa / Mastercard on the provider's hosted checkout (we never see card numbers).
+export type Operator = 'mtn' | 'orange' | 'card';
 export type PaymentState = 'pending' | 'success' | 'failed';
 
 export type Env = (name: string) => string | undefined;

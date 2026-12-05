@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown, Crown } from 'lucide-react';
+import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown, Crown, Archive, Download } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { supabase } from '@/lib/supabase';
@@ -21,6 +21,7 @@ import { ServicePicker, setBookIntent, takeBookIntent, setRouteIntent, takeRoute
 import { DOUALA_CENTER, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { useMembership } from '@/lib/premium';
+import { TripDetail, tripStatus } from '@/components/TripDetail';
 
 type Category = 'daily' | 'private_driver' | 'airport' | 'travel_delivery';
 
@@ -1300,48 +1301,104 @@ export function FindCoRides() {
   );
 }
 
-export function TripHistory() {
+export function TripHistory({ onNavigate }: { onNavigate?: (view: string) => void }) {
   const { user } = useAuth();
   const { formatCurrency } = useCountry();
   const [trips, setTrips] = useState<RideRequest[]>([]);
+  const [archivedIds, setArchivedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<'recent' | 'archive'>('recent');
+  const [open, setOpen] = useState<RideRequest | null>(null);
+  const [query, setQuery] = useState('');
+  const ARCHIVE_DAYS = 180;
 
   useEffect(() => {
-    supabase.from('ride_requests').select('*').eq('user_id', user?.id).order('created_at', { ascending: false }).then(({ data }) => {
-      setTrips((data as RideRequest[]) ?? []);
+    if (!user) return;
+    Promise.all([
+      supabase.from('ride_requests').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(500),
+      supabase.from('trip_archive').select('ride_id').eq('user_id', user.id),
+    ]).then(([r, a]) => {
+      setTrips((r.data as RideRequest[]) ?? []);
+      setArchivedIds(new Set(((a.data ?? []) as { ride_id: string }[]).map((x) => x.ride_id)));
       setLoading(false);
     });
   }, [user]);
 
+  const old = (t: RideRequest) => Date.now() - new Date(t.created_at).getTime() > ARCHIVE_DAYS * 86400_000;
+  const isArchived = (t: RideRequest) => archivedIds.has(t.id) || (old(t) && ['completed', 'cancelled'].includes(t.status));
+  const list = trips.filter((t) => (tab === 'archive' ? isArchived(t) : !isArchived(t)))
+    .filter((t) => !query || `${t.pickup} ${t.destination} ${t.driver_name ?? ''}`.toLowerCase().includes(query.toLowerCase()));
+  const spent = trips.filter((t) => t.status === 'completed').reduce((s, t) => s + t.fare, 0);
+
+  const setArchive = async (t: RideRequest, archive: boolean) => {
+    if (!user) return;
+    if (archive) await supabase.from('trip_archive').insert({ user_id: user.id, ride_id: t.id });
+    else await supabase.from('trip_archive').delete().eq('user_id', user.id).eq('ride_id', t.id);
+    setArchivedIds((s) => { const n = new Set(s); if (archive) n.add(t.id); else n.delete(t.id); return n; });
+    setOpen(null);
+  };
+
+  const exportCsv = () => {
+    const rows = [['Date', 'From', 'To', 'Service', 'Driver', 'Fare (XAF)', 'Payment', 'Status', 'Trip no.'],
+      ...list.map((t) => [new Date(t.created_at).toISOString(), t.pickup, t.destination, t.service_type ?? 'standard', t.driver_name ?? '', String(t.fare), t.payment_method ?? '', t.status, t.id.slice(0, 8).toUpperCase()])];
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = `mboaexpress-${tab === 'archive' ? 'archive' : 'trips'}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+
   return (
     <>
-      <PageHeader title="Trip history" subtitle="Your past rides and co-rides." />
+      <PageHeader title="Trip history" subtitle="Every trip with its full detail and receipt. Older trips move to Archives." action={
+        <button onClick={exportCsv} disabled={list.length === 0} className="flex w-fit items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-50"><Download size={14} /> Export (CSV)</button>
+      } />
+      <div className="mb-4 grid grid-cols-3 gap-3">
+        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Trips</p><p className="mt-1 font-display text-xl font-bold">{trips.filter((t) => t.status === 'completed').length}</p></Card>
+        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Spent</p><p className="mt-1 font-display text-xl font-bold">{formatCurrency(spent)}</p></Card>
+        <Card className="p-4"><p className="text-[11px] text-[#64748B]">In archives</p><p className="mt-1 font-display text-xl font-bold">{trips.filter(isArchived).length}</p></Card>
+      </div>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex rounded-xl border border-[#E2E8F0] bg-white p-1">
+          {([['recent', 'Recent'], ['archive', 'Archives']] as const).map(([k, t]) => <button key={k} onClick={() => setTab(k)} className={`flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold ${tab === k ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{k === 'archive' && <Archive size={13} />}{t}</button>)}
+        </div>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a place or driver" className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm outline-none focus:border-[#047857] sm:w-64" />
+      </div>
+      {tab === 'archive' && (
+        <div className="mb-4 flex items-start gap-3 rounded-2xl border border-[#DDD6FE] bg-[#F5F3FF] p-4 text-xs text-[#4C1D95]">
+          <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[#6D28D9]" />
+          <div>
+            <p className="font-semibold">How long we keep your trips</p>
+            <p className="mt-1 leading-relaxed">Trips older than {ARCHIVE_DAYS / 30} months move here automatically; you can also archive any trip yourself. Payment records are kept for 10 years, as accounting rules (OHADA) require. Precise locations and personal details are kept only as long as needed for safety, disputes and the law, then anonymised, in line with Cameroon's Law No. 2024/017 on personal data protection. You can export your history at any time and ask for your data from Settings &gt; Privacy.</p>
+          </div>
+        </div>
+      )}
       <Card>
-        {loading ? <Spinner /> : trips.length === 0 ? (
-          <EmptyState icon={<Clock3 size={24} />} title="No trips yet" subtitle="Your ride history will appear here." />
+        {loading ? <Spinner /> : list.length === 0 ? (
+          <EmptyState icon={tab === 'archive' ? <Archive size={24} /> : <Clock3 size={24} />} title={tab === 'archive' ? 'Archives are empty' : 'No trips yet'} subtitle={tab === 'archive' ? 'Archived and older trips are kept here.' : 'Your rides appear here with their receipt.'} />
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
-            {trips.map((trip) => (
-              <div key={trip.id} className="flex items-center justify-between px-5 py-4 sm:px-6">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">
-                    {trip.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}
-                  </div>
-                  <div>
+            {list.map((trip) => (
+              <button key={trip.id} onClick={() => setOpen(trip)} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-[#F8FAFC] sm:px-6">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">{trip.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}</div>
+                  <div className="min-w-0">
                     <RouteLine pickup={trip.pickup} destination={trip.destination} />
-                    <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(trip.created_at)} · {trip.payment_method}{trip.driver_name ? ` · ${trip.driver_name}` : ''}</p>
-                    {trip.service_type && trip.service_type !== 'standard' && <span className="mt-1 inline-block rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold capitalize text-[#334155]">{trip.service_type.replace(/_/g, ' ')}</span>}
+                    <p className="mt-0.5 text-[11px] text-[#64748B]">{new Date(trip.created_at).toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' })} · {trip.payment_method}{trip.driver_name ? ` · ${trip.driver_name}` : ''}</p>
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <p className="text-sm font-semibold">{formatCurrency(trip.fare)}</p>
-                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${trip.status === 'completed' ? 'bg-[#D1FAE5] text-[#065F46]' : trip.status === 'searching' ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{trip.status}</span>
+                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${tripStatus(trip.status).cls}`}>{tripStatus(trip.status).label}</span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         )}
       </Card>
+      <TripDetail ride={open} mode="passenger" onClose={() => setOpen(null)} archived={open ? isArchived(open) : false}
+        onArchive={open && ['completed', 'cancelled'].includes(open.status) ? (a) => setArchive(open, a) : undefined}
+        onBookAgain={open ? () => { setRouteIntent({ pickup: open.pickup, destination: open.destination }); onNavigate?.('book'); } : undefined}
+        onReport={() => onNavigate?.('complaints')} />
     </>
   );
 }

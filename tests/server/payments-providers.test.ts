@@ -163,3 +163,14 @@ test("settle: success, pending, amount mismatch, already final", async () => {
 
   assert.equal(await recheckAndSettle({ ...attempt, status: "success" }, { adapters: [ok], settle }), "success");
 });
+
+test("cards go to Notch Pay's hosted checkout without a locked mobile channel", async () => {
+  let sent = "";
+  const { notchpay } = await import("../../supabase/functions/_shared/payments/providers");
+  const p = notchpay((k: string) => ({ NOTCHPAY_PUBLIC_KEY: "pk", NOTCHPAY_HASH_KEY: "hk" } as Record<string, string>)[k],
+    async (_u, init) => { sent = String(init?.body); return new Response(JSON.stringify({ authorization_url: "https://pay.notchpay.co/x", transaction: { reference: "trx" } }), { status: 201 }); });
+  assert.ok(p.operators.includes("card"));
+  const r = await p.collect({ reference: "MBX1", amount: 5000, phone: "237690000002", operator: "card", description: "Top-up", callbackUrl: "", returnUrl: "https://app/?payment=MBX1" });
+  assert.equal(r.action.type, "redirect");
+  assert.doesNotMatch(sent, /locked_channel/);
+});
