@@ -24,9 +24,12 @@ export function AdminVerification() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>('action');
   const [open, setOpen] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('verification_cases').select('*').order('updated_at', { ascending: false }).limit(200);
+    const { data, error } = await supabase.from('verification_cases').select('*').order('updated_at', { ascending: false }).limit(200);
+    // Say so when the database is behind the app instead of showing an empty page.
+    setLoadError(error ? `Could not load verification cases (${error.message}). Run "MboaExpress: Update" so the latest database changes are applied.` : '');
     const cases = (data as VerificationCase[]) ?? [];
     const ids = [...new Set(cases.map((c) => c.driver_id))];
     const { data: people } = ids.length ? await supabase.from('profiles').select('id, full_name').in('id', ids) : { data: [] };
@@ -51,13 +54,14 @@ export function AdminVerification() {
   return (
     <>
       <PageHeader title="Driver verification" subtitle="AI check, compliance review, dossier to the transport authority, and its decision." />
+      {loadError && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{loadError}</p>}
       <div className="mb-5 flex flex-wrap gap-2">
         {([['action', 'Needs action'], ['progress', 'In progress'], ['approved', 'Approved'], ['closed', 'Changes / rejected']] as const).map(([f, label]) => (
           <button key={f} onClick={() => setFilter(f)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${filter === f ? 'border-[#047857] bg-[#047857] text-white' : 'border-[#E2E8F0] text-[#64748B] hover:border-[#CBD5E1]'}`}>{label} · {counts[f]}</button>
         ))}
       </div>
       {shown.length === 0 ? (
-        <Card><EmptyState icon={<ShieldCheck size={24} />} title="Nothing here" subtitle="Cases appear when drivers submit their verification." /></Card>
+        <Card><EmptyState icon={<ShieldCheck size={24} />} title="Nothing here" subtitle={rows.length === 0 ? 'Cases appear when drivers submit their verification. On a local copy, "Reset database with sample data" adds two examples (Nadia waiting, Eric approved).' : 'No case in this list. Try another tab.'} /></Card>
       ) : (
         <div className="space-y-3">
           {shown.map((c) => <CaseCard key={c.id} c={c} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)} onChanged={load} />)}
