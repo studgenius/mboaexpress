@@ -9,7 +9,7 @@ cd "$(dirname "$0")/../.."
 DB=${TEST_DB:-mboa_supabase_test}
 PSQL="psql ${PSQL_FLAGS:-} -X -q -v ON_ERROR_STOP=1"
 
-$PSQL -d postgres -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB" >/dev/null
+$PSQL -d postgres -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB ENCODING 'UTF8' TEMPLATE template0" >/dev/null
 $PSQL -d "$DB" -f tests/supabase/supabase_stub.sql >/dev/null
 
 for f in supabase/migrations/*.sql; do
