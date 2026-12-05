@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 type Factor = { id: string; friendly_name?: string | null; status: string; created_at?: string };
 
 const friendly = (m: string) =>
-  /disabled|not enabled|mfa_.*disabled/i.test(m) ? 'Two-step verification is not switched on for this server yet (see the setup guide: [auth.mfa.totp] in supabase/config.toml).'
+  /disabled|not enabled|mfa_.*disabled/i.test(m) ? 'Two-step verification is not switched on for this server yet. In VS Code run the task “MboaExpress: Turn on two-step sign-in”, then reload this page.'
     : /invalid|expired|code/i.test(m) ? 'That code is not valid. Check the 6 digits in your app and try again.'
       : /aal2|assurance/i.test(m) ? 'For your security, sign in with your code first, then try again.'
         : 'Something went wrong. Please try again.';

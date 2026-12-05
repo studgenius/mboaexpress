@@ -224,7 +224,8 @@ the same time.
    and back in: the code screen appears after the password. For an admin
    with it on, admin tools only work after the code. First run the VS Code
    task **MboaExpress: Turn on two-step sign-in**: it finds (or creates)
-   your local `supabase/config.toml`, sets `[auth.mfa.totp]`
+   your local Supabase settings (`supabase/config.jsonc` on newer Supabase
+   versions, `supabase/config.toml` on older ones), sets `auth.mfa.totp`
    `enroll_enabled` and `verify_enabled` to `true`, and restarts Supabase.
 25. **Trip history (Amina).** Tap a trip: a side panel with the journey,
    receipt and actions. Archive it, or see **Archives** (trips older than 180
