@@ -17,6 +17,13 @@
       "problemMatcher": []
     },
     {
+      "label": "MboaExpress: Turn on two-step sign-in",
+      "detail": "Switches on authenticator-app codes in your local Supabase (creates supabase/config.toml if needed) and restarts it",
+      "type": "shell",
+      "command": "node scripts/enable-mfa.mjs",
+      "problemMatcher": []
+    },
+    {
       "label": "MboaExpress: Start backend",
       "type": "shell",
       "command": "npx supabase start",
