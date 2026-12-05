@@ -37,6 +37,7 @@ export interface Profile {
   provider_quality_tier?: ProviderQualityTier;
   deluxe_approved?: boolean;
   deluxe_vehicle?: string | null;
+  created_at?: string;
 }
 
 export interface WalletTransaction {

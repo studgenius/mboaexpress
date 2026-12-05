@@ -1118,4 +1118,29 @@ DO $$ DECLARE s jsonb; BEGIN
 END $$;
 RESET ROLE;
 
+\echo '28. Contact card is not read-only; approval turns a passenger into a driver; security timeline'
+DO $$ BEGIN
+  IF (SELECT provolatile FROM pg_proc WHERE proname = 'admin_passenger_contact') <> 'v' THEN PERFORM t_fail('contact card still STABLE'); END IF;
+END $$;
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-000000000091', 'pax2drv@test', '{"full_name":"Paula Pax"}');
+INSERT INTO verification_cases (id, driver_id, status, current_step) VALUES ('00000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-000000000091', 'in_progress', 'authority_review');
+UPDATE verification_cases SET status = 'approved' WHERE id = '00000000-0000-0000-0000-000000000099';
+DO $$ BEGIN
+  IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-000000000091') <> 'driver' THEN PERFORM t_fail('approved passenger is not a driver'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE t jsonb; BEGIN
+  t := security_timeline(7);
+  IF jsonb_array_length(t -> 'daily') <> 7 OR jsonb_array_length(t -> 'by_hour') <> 24 THEN PERFORM t_fail('timeline malformed'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-000000000071');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM security_timeline(7); PERFORM t_fail('passenger read the security timeline'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

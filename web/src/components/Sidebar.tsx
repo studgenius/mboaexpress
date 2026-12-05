@@ -97,7 +97,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
 // Pages a role may open: its menu, the account menu, and pages linked from
 // inside its own screens. Anything else falls back to the home page.
 const LINKED_PAGES: Record<UserRole, string[]> = {
-  customer: ['circle', 'topdrivers'],
+  customer: ['circle', 'topdrivers', 'application'],
   driver: ['circle'],
   owner: ['circle'],
   admin: [],

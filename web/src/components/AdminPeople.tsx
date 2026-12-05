@@ -205,11 +205,16 @@ export function AdminPassengers() {
     supabase.from('profiles').select('*').eq('role', 'customer').order('created_at', { ascending: false }).then(({ data }) => { setPassengers((data as Profile[]) ?? []); setLoading(false); });
   }, []);
 
+  const [error, setError] = useState('');
   const open = async (p: Profile) => {
-    setOpening(p.id);
-    const { data } = await supabase.rpc('admin_passenger_contact', { p_user: p.id });
+    setOpening(p.id); setError('');
+    const { data, error: err } = await supabase.rpc('admin_passenger_contact', { p_user: p.id });
     setOpening(null);
-    if (data) setContact(data as Contact);
+    if (data) { setContact(data as Contact); return; }
+    // Still open the card with what the profile has, and say what is missing.
+    setError(err ? 'Some details could not be loaded (email, trips). Run "MboaExpress: Update" if this persists.' : '');
+    setContact({ id: p.id, name: p.full_name ?? 'Passenger', phone: p.phone ?? null, email: null, city: p.city ?? null, member_since: p.created_at ?? new Date().toISOString(),
+      trips: p.total_trips ?? 0, last_trip: null, open_complaints: 0, active_sos: 0, emergency_contacts: 0 });
   };
 
   if (loading) return <Spinner />;
@@ -238,6 +243,7 @@ export function AdminPassengers() {
       <Drawer open={contact !== null} onClose={() => setContact(null)} title={contact?.name ?? ''} subtitle="Contact details. Use them only for this passenger's trips, safety or support.">
         {contact && (
           <div className="space-y-5">
+            {error && <p role="alert" className="rounded-xl bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#92400E]">{error}</p>}
             <div className="grid grid-cols-3 gap-2">
               <a href={contact.phone ? `tel:${contact.phone}` : undefined} aria-disabled={!contact.phone} className={`flex flex-col items-center gap-1.5 rounded-2xl border border-[#E2E8F0] p-3 text-xs font-semibold ${contact.phone ? 'hover:bg-[#F8FAFC]' : 'pointer-events-none opacity-40'}`}><Phone size={18} className="text-[#047857]" /> Call</a>
               <a href={contact.phone ? wa(contact.phone) : undefined} target="_blank" rel="noreferrer" aria-disabled={!contact.phone} className={`flex flex-col items-center gap-1.5 rounded-2xl border border-[#E2E8F0] p-3 text-xs font-semibold ${contact.phone ? 'hover:bg-[#F8FAFC]' : 'pointer-events-none opacity-40'}`}><MessageCircle size={18} className="text-[#15803D]" /> WhatsApp</a>

@@ -129,3 +129,59 @@ export function RankBars({ rows, format = compact, total }: { rows: { label: str
     </ul>
   );
 }
+
+/** Stacked bars (e.g. security events per day by severity). Segments are
+ *  separated by a 2px gap; a legend names each colour; hover shows the split. */
+export function StackedBars({ data, keys, height = 190, label }: {
+  data: { label: string; hint?: string; values: Record<string, number> }[];
+  keys: { key: string; label: string; color: string }[];
+  height?: number; label: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const W = 640, H = height, L = 28, R = 4, T = 10, B = 22;
+  const totals = data.map((d) => keys.reduce((s, k) => s + (d.values[k.key] ?? 0), 0));
+  const max = niceMax(Math.max(1, ...totals));
+  const slot = (W - L - R) / Math.max(1, data.length);
+  const bw = Math.max(3, Math.min(28, slot - 4));
+  const y = (v: number) => T + (1 - v / max) * (H - T - B);
+  const step = Math.max(1, Math.ceil(data.length / 8));
+  const box = ref.current?.getBoundingClientRect();
+  const scale = box ? box.width / W : 1;
+
+  return (
+    <div>
+      <div ref={ref} className="relative" onMouseLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={label}>
+          {[0, 0.5, 1].map((f) => <g key={f}><line x1={L} x2={W - R} y1={y(f * max)} y2={y(f * max)} stroke={GRID} /><text x={L - 5} y={y(f * max) + 3} textAnchor="end" fontSize="10" fill={MUTED}>{compact(f * max)}</text></g>)}
+          {data.map((d, i) => {
+            const x0 = L + i * slot + (slot - bw) / 2;
+            let acc = 0;
+            const segs = keys.map((k) => {
+              const v = d.values[k.key] ?? 0;
+              if (!v) return null;
+              const yTop = y(acc + v), yBot = y(acc);
+              acc += v;
+              const h = Math.max(1, yBot - yTop - 2);
+              return <rect key={k.key} x={x0} y={yTop} width={bw} height={h} rx={acc === totals[i] ? 3 : 0} fill={k.color} opacity={hover === null || hover === i ? 1 : 0.45} />;
+            });
+            return (
+              <g key={i} onMouseEnter={() => setHover(i)}>
+                <rect x={L + i * slot} y={T} width={slot} height={H - T - B} fill="transparent" />
+                {segs}
+                {i % step === 0 && <text x={x0 + bw / 2} y={H - 6} textAnchor="middle" fontSize="10" fill={MUTED}>{d.label}</text>}
+              </g>
+            );
+          })}
+        </svg>
+        {hover !== null && data[hover] && (
+          <Tooltip x={(L + hover * slot + slot / 2) * scale} y={y(totals[hover]) * scale} width={box?.width ?? W}>
+            <span className="block text-[#CBD5E1]">{data[hover].hint ?? data[hover].label} · {totals[hover]}</span>
+            {keys.filter((k) => data[hover].values[k.key]).map((k) => <span key={k.key} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: k.color }} />{k.label} {data[hover].values[k.key]}</span>)}
+          </Tooltip>
+        )}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-[#475569]">{keys.map((k) => <span key={k.key} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: k.color }} />{k.label}</span>)}</div>
+    </div>
+  );
+}

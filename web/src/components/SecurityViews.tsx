@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatRelative } from '@/lib/utils';
 import { PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
+import { BarChart, RankBars, StackedBars } from '@/components/Charts';
 
 type Severity = 'low' | 'medium' | 'high' | 'critical';
 type Status = 'logged' | 'investigating' | 'resolved' | 'escalated';
@@ -72,6 +73,17 @@ interface Report {
   last_scan: { at: string; findings: number; score: number } | null;
 }
 
+interface Timeline {
+  daily: { day: string; critical: number; high: number; medium: number; low: number }[];
+  by_hour: number[];
+  by_type: Record<string, number>;
+  resolved: number;
+  mttr_hours: number | null;
+  open_by_severity: Partial<Record<Severity, number>>;
+  auto_holds: number;
+  last_event_at: string | null;
+}
+
 // --- presentation helpers ---------------------------------------------------
 
 const SEVERITY_STYLE: Record<Severity, { chip: string; dot: string; label: string }> = {
@@ -127,6 +139,19 @@ function ScoreRing({ score }: { score: number }) {
         <span className="font-display text-3xl font-semibold" style={{ color: tone }}>{score}</span>
         <span className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">{scoreWord(score)}</span>
       </div>
+    </div>
+  );
+}
+
+function DarkScore({ score }: { score: number }) {
+  const r = 46, c = 2 * Math.PI * r;
+  return (
+    <div className="relative h-28 w-28 shrink-0" role="img" aria-label={`Security score ${score} out of 100`}>
+      <svg viewBox="0 0 110 110" className="h-full w-full -rotate-90">
+        <circle cx="55" cy="55" r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="9" />
+        <circle cx="55" cy="55" r={r} fill="none" stroke={scoreTone(score) === '#047857' ? '#10B981' : scoreTone(score)} strokeWidth="9" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - score / 100)} style={{ transition: 'stroke-dashoffset 1s ease' }} />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="font-display text-3xl font-bold">{score}</span><span className="text-[10px] uppercase tracking-wider text-[#94A3B8]">{scoreWord(score)}</span></div>
     </div>
   );
 }
@@ -195,14 +220,19 @@ export function SiemDashboard() {
   const [group, setGroup] = useState('All');
   const [severity, setSeverity] = useState<'all' | Severity>('all');
   const [view, setView] = useState<'open' | 'resolved' | 'all'>('open');
+  const [timeline, setTimeline] = useState<Timeline | null>(null);
+  const [search, setSearch] = useState('');
+  const [pulse, setPulse] = useState(false);
 
   const load = useCallback(async () => {
-    const [rep, ev, ai] = await Promise.all([
+    const [rep, ev, ai, tl] = await Promise.all([
       supabase.rpc('security_report', { p_days: days }),
       supabase.from('siem_events').select('*').order('last_seen_at', { ascending: false }).limit(300),
       supabase.from('security_scans').select('*').eq('scan_type', 'ai_analysis').order('started_at', { ascending: false }).limit(1).maybeSingle(),
+      supabase.rpc('security_timeline', { p_days: days }),
     ]);
     if (rep.data) setReport(rep.data as Report);
+    if (tl.data) setTimeline(tl.data as Timeline);
     setEvents((ev.data as SiemEvent[]) ?? []);
     setBriefing((ai.data as Scan) ?? null);
     setLoading(false);
@@ -212,7 +242,7 @@ export function SiemDashboard() {
     load();
     // New events appear live; the poll covers projects without Realtime.
     const channel = supabase.channel('siem-events')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'siem_events' }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'siem_events' }, () => { setPulse(true); window.setTimeout(() => setPulse(false), 2500); load(); })
       .subscribe();
     const timer = window.setInterval(load, 30_000);
     return () => { supabase.removeChannel(channel); window.clearInterval(timer); };
@@ -253,6 +283,7 @@ export function SiemDashboard() {
     if (view === 'open' && !(e.status === 'logged' || e.status === 'investigating')) return false;
     if (view === 'resolved' && e.status !== 'resolved') return false;
     if (severity !== 'all' && e.severity !== severity) return false;
+    if (search && !`${e.description} ${e.user_email ?? ''} ${meta(e.event_type).label}`.toLowerCase().includes(search.toLowerCase())) return false;
     if (group === 'All') return e.event_type !== 'admin_action' || view !== 'open';
     return meta(e.event_type).group === group;
   });
@@ -268,12 +299,21 @@ export function SiemDashboard() {
     return <EmptyState icon={<ShieldAlert size={24} />} title="Security Center unavailable" subtitle="Apply the latest database migrations (npx supabase migration up) and sign in as an administrator." />;
   }
 
-  const openCritical = (report.events.by_severity.critical ?? 0) + (report.events.by_severity.high ?? 0);
-  const maxDay = Math.max(1, ...report.events.by_day.map((d) => d.count));
+  const openSev = timeline?.open_by_severity ?? {};
+  const openCritical = (openSev.critical ?? 0) + (openSev.high ?? 0);
+  const threat = (openSev.critical ?? 0) > 0 ? { label: 'Severe', cls: 'bg-[#DC2626]', text: 'Critical issues are open. Act now.' }
+    : (openSev.high ?? 0) > 0 ? { label: 'Elevated', cls: 'bg-[#EA580C]', text: 'High-severity issues need review today.' }
+    : (openSev.medium ?? 0) > 0 ? { label: 'Guarded', cls: 'bg-[#F59E0B]', text: 'A few medium issues to review this week.' }
+    : { label: 'Low', cls: 'bg-[#10B981]', text: 'No open issue above low severity.' };
+  const typeRows = Object.entries(timeline?.by_type ?? report.events.by_type)
+    .filter(([t]) => t !== 'admin_action')
+    .reduce<Record<string, number>>((acc, [t, n]) => { const g = meta(t).group; acc[g] = (acc[g] ?? 0) + Number(n); return acc; }, {});
+  const hours = timeline?.by_hour ?? [];
+  const peakHour = hours.length ? hours.indexOf(Math.max(...hours)) : -1;
 
   return (
     <>
-      <PageHeader title="Security Center" subtitle="Fraud, payment and personal-data monitoring for MboaExpress." action={
+      <PageHeader title="Security Center" subtitle="Fraud, payment and personal-data monitoring for MboaExpress, live." action={
         <div className="flex flex-wrap gap-2">
           <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Report period" className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-xs font-semibold">
             <option value={1}>Last 24 hours</option><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>
@@ -286,24 +326,69 @@ export function SiemDashboard() {
 
       {notice && <p className="mb-4 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs font-semibold text-[#334155]">{notice}</p>}
 
-      <div className="mb-5 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)]">
-        <Card className="flex items-center gap-5 p-5">
-          <ScoreRing score={report.score} />
-          <div className="min-w-0">
-            <p className="text-sm font-semibold">Security score</p>
-            <p className="mt-1 text-xs leading-relaxed text-[#64748B]">Starts at 100 and drops for each open issue, weighted by severity. Resolve issues to raise it.</p>
-            <p className="mt-2 text-[11px] text-[#94A3B8]">{report.last_scan ? `Last scan ${formatRelative(report.last_scan.at)}` : 'No scan yet. Run one now.'}</p>
+      {/* Command band */}
+      <section className="relative mb-5 overflow-hidden rounded-3xl bg-[#0B1220] p-6 text-white shadow-card sm:p-7">
+        <div className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)', backgroundSize: '28px 28px' }} aria-hidden="true" />
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full blur-3xl" style={{ background: `${scoreTone(report.score)}55` }} aria-hidden="true" />
+        <div className="relative grid gap-6 lg:grid-cols-[auto_1fr] lg:items-center">
+          <div className="flex items-center gap-5">
+            <DarkScore score={report.score} />
+            <div>
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
+                <span className="relative flex h-2.5 w-2.5"><span className={`absolute inline-flex h-full w-full rounded-full bg-[#10B981] ${pulse ? 'animate-ping' : ''}`} /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#10B981]" /></span>
+                Live{timeline?.last_event_at ? ` · last event ${formatRelative(timeline.last_event_at)}` : ''}
+              </p>
+              <p className="mt-2 flex items-center gap-2 font-display text-2xl font-bold">Threat level <span className={`rounded-full px-3 py-0.5 text-sm ${threat.cls}`}>{threat.label}</span></p>
+              <p className="mt-1 text-sm text-[#CBD5E1]">{threat.text}</p>
+              <p className="mt-1 text-[11px] text-[#64748B]">{report.last_scan ? `Last scan ${formatRelative(report.last_scan.at)}` : 'No scan yet. Run one now.'}</p>
+            </div>
           </div>
-        </Card>
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          <Tile label="Open issues" value={String(report.events.open)} hint={`${report.events.total} events in period`} icon={<Shield size={16} />} />
-          <Tile label="Critical + high" value={String(openCritical)} hint="in period" icon={<ShieldAlert size={16} />} tone={openCritical ? 'red' : 'green'} />
-          <Tile label="Payment success" value={report.payments.success_rate_pct == null ? '–' : `${report.payments.success_rate_pct}%`} hint={`${report.payments.pending} pending · ${xaf(report.payments.volume_xaf)}`} icon={<CreditCard size={16} />} tone={(report.payments.success_rate_pct ?? 100) < 80 ? 'amber' : 'green'} />
-          <Tile label="Isolated accounts" value={String(report.access.isolated_accounts)} hint={`${report.access.admins} administrators`} icon={<UserX size={16} />} tone={report.access.isolated_accounts ? 'amber' : 'slate'} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { label: 'Open issues', value: String(report.events.open), hint: `${report.events.total} events in period`, alert: report.events.open > 0 },
+              { label: 'Critical + high open', value: String(openCritical), hint: `${openSev.critical ?? 0} critical`, alert: openCritical > 0 },
+              { label: 'Time to resolve', value: timeline?.mttr_hours != null ? `${timeline.mttr_hours} h` : '—', hint: `${timeline?.resolved ?? 0} resolved in period`, alert: false },
+              { label: 'Payment success', value: report.payments.success_rate_pct == null ? '–' : `${report.payments.success_rate_pct}%`, hint: `${report.payments.failed} failed · ${report.payments.pending} pending`, alert: (report.payments.success_rate_pct ?? 100) < 80 },
+            ].map((t) => (
+              <div key={t.label} className={`rounded-2xl p-4 ring-1 ${t.alert ? 'bg-[#DC2626]/10 ring-[#DC2626]/40' : 'bg-white/[0.04] ring-white/10'}`}>
+                <p className="text-[11px] text-[#94A3B8]">{t.label}</p>
+                <p className="mt-1 font-display text-2xl font-bold">{t.value}</p>
+                <p className="text-[10px] text-[#64748B]">{t.hint}</p>
+              </div>
+            ))}
+          </div>
         </div>
+        <div className="relative mt-5 flex flex-wrap gap-2 text-[11px]">
+          {(['critical', 'high', 'medium', 'low'] as const).map((sv) => (
+            <button key={sv} onClick={() => { setSeverity(sv); setView('open'); document.getElementById('siem-events')?.scrollIntoView({ behavior: 'smooth' }); }} className="flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 font-semibold ring-1 ring-white/10 hover:bg-white/10">
+              <span className={`h-2 w-2 rounded-full ${SEVERITY_STYLE[sv].dot}`} />{SEVERITY_STYLE[sv].label} open · {openSev[sv] ?? 0}
+            </button>
+          ))}
+          <span className="flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 font-semibold ring-1 ring-white/10"><UserX size={12} /> {report.access.isolated_accounts} isolated · {timeline?.auto_holds ?? 0} automatic driver holds</span>
+        </div>
+      </section>
+
+      <div className="mb-5 grid gap-5 xl:grid-cols-[2fr_1fr]">
+        <Card className="p-5">
+          <div className="mb-2 flex items-baseline justify-between"><p className="text-sm font-semibold">Security events per day</p><span className="text-[11px] text-[#94A3B8]">by severity · hover a day</span></div>
+          {timeline?.daily?.length ? (
+            <StackedBars label="Security events per day by severity" data={timeline.daily.map((d) => ({ label: new Date(d.day).toLocaleDateString([], { day: '2-digit', month: 'short' }), hint: new Date(d.day).toLocaleDateString([], { weekday: 'short', day: '2-digit', month: 'short' }), values: { critical: d.critical, high: d.high, medium: d.medium, low: d.low } }))}
+              keys={[{ key: 'critical', label: 'Critical', color: '#DC2626' }, { key: 'high', label: 'High', color: '#EA580C' }, { key: 'medium', label: 'Medium', color: '#F59E0B' }, { key: 'low', label: 'Low', color: '#94A3B8' }]} />
+          ) : <p className="py-10 text-center text-xs text-[#94A3B8]">No events in this period.</p>}
+        </Card>
+        <Card className="p-5">
+          <p className="mb-3 text-sm font-semibold">Where the risk comes from</p>
+          {Object.keys(typeRows).length ? <RankBars rows={Object.entries(typeRows).sort((x, y) => y[1] - x[1]).map(([g, n]) => ({ label: g, value: n }))} format={(v) => String(v)} /> : <p className="text-xs text-[#94A3B8]">No events in this period.</p>}
+          <p className="mt-4 text-[11px] text-[#94A3B8]">Events by category over the last {report.period_days} days (admin actions excluded).</p>
+        </Card>
       </div>
 
-      <div className="mb-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="mb-5 grid gap-5 lg:grid-cols-[1fr_1.4fr]">
+        <Card className="p-5">
+          <div className="mb-2 flex items-baseline justify-between"><p className="text-sm font-semibold">Activity by hour</p><span className="text-[11px] text-[#94A3B8]">Douala time{peakHour >= 0 && hours[peakHour] > 0 ? ` · peak ${String(peakHour).padStart(2, '0')}:00` : ''}</span></div>
+          {hours.some((h) => h > 0) ? <BarChart data={hours.map((v, h) => ({ label: `${h}h`, hint: `${String(h).padStart(2, '0')}:00–${String(h).padStart(2, '0')}:59`, value: v }))} label="Security events by hour" highlightMax height={150} /> : <p className="py-8 text-center text-xs text-[#94A3B8]">No events in this period.</p>}
+          <p className="mt-2 text-[11px] text-[#64748B]">Night-time spikes often mean automated attacks; daytime ones, fraud attempts during trips.</p>
+        </Card>
         <Card>
           <SectionHeader title="Analyst briefing" subtitle={briefing ? `${briefing.ai_model === 'rules' ? 'Rule-based (add an AI key for deeper analysis)' : `AI analysis · ${briefing.ai_model}`} · ${formatRelative(briefing.started_at)}` : 'Not generated yet'} />
           <div className="px-5 pb-5 sm:px-6">
@@ -324,24 +409,18 @@ export function SiemDashboard() {
                 </ol>
               </>
             ) : (
-              <p className="text-sm text-[#64748B]">Click <b>AI briefing</b> for a plain-language summary of what needs attention, in priority order.</p>
+              <div className="flex items-center gap-3 rounded-2xl bg-[#F8FAFC] p-4 text-sm text-[#64748B]"><Sparkles size={18} className="shrink-0 text-[#B45309]" /> Click <b>AI briefing</b> for a plain-language summary of what needs attention, in priority order.</div>
             )}
-          </div>
-        </Card>
-        <Card>
-          <SectionHeader title="Events per day" subtitle={`Last ${report.period_days} days`} />
-          <div className="flex h-32 items-end gap-1 px-5 pb-5 sm:px-6">
-            {report.events.by_day.length === 0 ? <p className="text-xs text-[#94A3B8]">No events in this period.</p> : report.events.by_day.map((d) => (
-              <div key={d.day} className="group relative flex-1" title={`${d.day}: ${d.count}`}>
-                <div className="rounded-t bg-[#047857]/80 group-hover:bg-[#047857]" style={{ height: `${Math.max(6, (d.count / maxDay) * 100)}px` }} />
-              </div>
-            ))}
           </div>
         </Card>
       </div>
 
-      <Card className="mb-5">
-        <SectionHeader title="Security events" subtitle="Detected automatically. Identities are masked." />
+      <Card className="mb-5 scroll-mt-4" >
+        <div id="siem-events" />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <SectionHeader title="Security events" subtitle="Detected automatically. Identities are masked." />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search events" aria-label="Search events" className="mx-5 mb-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs outline-none focus:border-[#047857] sm:mx-6 sm:mb-0 sm:w-56" />
+        </div>
         <div className="flex flex-wrap gap-2 px-5 pb-3 sm:px-6">
           {GROUPS.map((g) => (
             <button key={g} onClick={() => setGroup(g)} className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${group === g ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'}`}>
@@ -367,9 +446,10 @@ export function SiemDashboard() {
               const Icon = m.icon;
               const open = e.status === 'logged' || e.status === 'investigating';
               return (
-                <div key={e.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6">
+                <div key={e.id} className={`relative flex flex-col gap-3 py-4 pl-6 pr-5 transition hover:bg-[#F8FAFC] sm:flex-row sm:items-start sm:justify-between sm:pr-6 ${open ? '' : 'opacity-70'}`}>
+                  <span className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${SEVERITY_STYLE[e.severity].dot}`} aria-hidden="true" />
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#334155]"><Icon size={18} /></span>
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${e.severity === 'critical' ? 'bg-[#FEF2F2] text-[#B91C1C]' : e.severity === 'high' ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#F1F5F9] text-[#334155]'}`}><Icon size={18} /></span>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold">{m.label}</p>
