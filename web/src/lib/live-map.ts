@@ -76,7 +76,13 @@ export function useShareDriverLocation(userId: string | undefined, online: boole
     const watch = navigator.geolocation.watchPosition(
       async (pos) => {
         const point = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        if (!inServiceArea(point)) { setProblem('Your position is outside Cameroon, so it is not shared.'); return; }
+        if (!inServiceArea(point)) {
+          // Testing from abroad: the sample Douala position stays on the map.
+          setProblem(import.meta.env.DEV
+            ? 'Test mode: you are outside Cameroon, so the map keeps your sample Douala position. Ride requests still arrive as normal.'
+            : 'Your position is outside Cameroon, so it is not shared. Ride requests still arrive as normal.');
+          return;
+        }
         if (Date.now() - lastSent.current < 10_000) return;
         lastSent.current = Date.now();
         setProblem(null);
