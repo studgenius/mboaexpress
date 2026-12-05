@@ -1,5 +1,5 @@
 import { Logo } from '@/components/Logo';
-import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown } from 'lucide-react';
+import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import type { UserRole } from '@/lib/types';
@@ -42,12 +42,13 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'navigation', label: 'Current trip', icon: Navigation },
         { id: 'messages', label: 'Messages', icon: MessageSquare },
         { id: 'earnings', label: 'Earnings', icon: TrendingUp },
+        { id: 'plan', label: 'Driver plan', icon: BadgePercent },
         { id: 'wallet', label: 'Wallet', icon: Wallet },
         { id: 'dhistory', label: 'Trip history', icon: Clock3 },
       ],
       secondary: [
         { id: 'application', label: 'My vehicle', icon: CarFront },
-        { id: 'onboarding', label: 'Documents & verification', icon: FileCheck },
+        { id: 'onboarding', label: 'Verification', icon: FileCheck },
         { id: 'ratings', label: 'Ratings', icon: Star },
         { id: 'pquality', label: 'Quality score', icon: Award },
         { id: 'rates', label: 'Hourly rates', icon: Tag },
@@ -96,7 +97,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
 // inside its own screens. Anything else falls back to the home page.
 const LINKED_PAGES: Record<UserRole, string[]> = {
   customer: ['circle', 'topdrivers'],
-  driver: [],
+  driver: ['circle'],
   owner: ['circle'],
   admin: [],
 };
@@ -171,7 +172,7 @@ function NavButton({ item, active, onClick }: { item: NavItem; active: boolean; 
   const Icon = item.icon;
   return (
     <button onClick={onClick} className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm transition ${active ? 'bg-[#FACC15] font-semibold text-[#0F172A] shadow-[0_4px_14px_rgba(233,245,91,0.25)]' : 'text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white'}`}>
-      <span className="flex items-center gap-3"><Icon size={18} className={active ? '' : 'text-[#94A3B8] transition group-hover:text-white'} />{item.label}</span>
+      <span className="flex min-w-0 items-center gap-3 text-left"><Icon size={18} className={`shrink-0 ${active ? '' : 'text-[#94A3B8] transition group-hover:text-white'}`} /><span className="truncate">{item.label}</span></span>
       {item.badge && <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-[#0F172A] text-white' : 'bg-white/10 text-[#E2E8F0]'}`}>{item.badge}</span>}
     </button>
   );

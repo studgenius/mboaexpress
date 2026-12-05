@@ -141,3 +141,66 @@ ON CONFLICT (user_id) DO UPDATE SET latitude = EXCLUDED.latitude, longitude = EX
 INSERT INTO public.emergency_contacts (user_id, name, relationship, phone, is_primary)
 SELECT 'a0000000-0000-4000-8000-000000000002', 'Maman Ngo', 'Mother', '+237690000099', true
 WHERE NOT EXISTS (SELECT 1 FROM public.emergency_contacts WHERE user_id = 'a0000000-0000-4000-8000-000000000002');
+
+-- Verification demo.
+-- Eric: approved by the authority (My vehicle locked, certificate to download).
+-- Nadia: waiting for the compliance team (admin > Driver verification).
+-- Photo paths point to files that are not in local storage, so thumbnails
+-- and "Original" downloads show as unavailable.
+INSERT INTO public.provider_applications (user_id, lifecycle_stage, compliance_status, selected_services, legal_name, date_of_birth, address, nationality,
+  id_type, id_number, licence_number, licence_category, licence_expiry, safety_training_completed, submitted_at,
+  identity_verified, credentials_verified, vehicle_verified, insurance_verified, authorization_verified, eligibility_checked)
+VALUES
+  ('a0000000-0000-4000-8000-000000000004', 'can_go_online', 'active', ARRAY['standard', 'airport'], 'Eric Mbarga', '1988-03-14', 'Akwa, Douala', 'Cameroonian',
+   'National ID', 'CNI 1102345678', 'CM-LT-2015-04412', 'B', '2029-06-30', true, now() - interval '40 days', true, true, true, true, true, true),
+  ('a0000000-0000-4000-8000-000000000006', 'admin_approval', 'under_review', ARRAY['standard'], 'Nadia Essomba', '1995-11-02', 'Bonamoussadi, Douala', 'Cameroonian',
+   'National ID', 'CNI 1109876543', 'CM-LT-2021-09931', 'B', '2031-02-28', true, now() - interval '1 day', false, false, false, false, false, false);
+
+INSERT INTO public.driver_applications (id, driver_id, full_name, phone, vehicle_type, vehicle_model, license_plate, license_number, license_expiry,
+  insurance_provider, background_check_consent, safety_quiz_confirmed, terms_accepted, status, ai_photo_status, government_verification_status, created_at)
+VALUES
+  ('d0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000004', 'Eric Mbarga', '+237690000004', 'Car', 'Toyota Corolla (grey)', 'LT 482 AB',
+   'CM-LT-2015-04412', '2029-06-30', 'Activa Assurances', true, true, true, 'approved', 'passed', 'verified', now() - interval '40 days'),
+  ('d0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000006', 'Nadia Essomba', '+237690000006', 'Car', 'Toyota Yaris (white)', 'LT 555 NE',
+   'CM-LT-2021-09931', '2031-02-28', 'Chanas Assurances', true, true, true, 'under_review', 'needs_review', 'queued', now() - interval '1 day');
+
+INSERT INTO public.driver_vehicle_photos (application_id, driver_id, photo_type, storage_path, review_status, ai_notes)
+SELECT a.id, a.driver_id, t.photo_type, a.driver_id || '/' || a.id || '/' || t.photo_type || '-seed.jpg',
+       CASE WHEN a.status = 'approved' THEN 'passed' ELSE 'needs_review' END,
+       CASE WHEN a.status = 'approved' THEN 'AI: looks good.' ELSE 'Received. Condition to be checked by the compliance team (AI review not configured).' END
+FROM public.driver_applications a
+CROSS JOIN (VALUES ('inside'), ('outside_front'), ('outside_back'), ('outside_side'), ('license_document'), ('insurance_document')) AS t(photo_type)
+WHERE a.id IN ('d0000000-0000-4000-8000-000000000004', 'd0000000-0000-4000-8000-000000000006');
+
+INSERT INTO public.verification_cases (id, driver_id, application_id, status, current_step, authority_name, authority_reference, dispatch_channel,
+  dossier, ai_report, certificate_number, approved_at, valid_until, created_at, updated_at)
+VALUES
+  ('c0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000004', 'd0000000-0000-4000-8000-000000000004', 'approved', 'approved',
+   'Délégation Régionale des Transports du Littoral (MINT)', 'DRT-LT/2026/0412', 'manual',
+   '{"driver":{"name":"Eric Mbarga","phone":"+237690000004","date_of_birth":"1988-03-14","address":"Akwa, Douala","id_type":"National ID","id_number":"CNI 1102345678"},
+     "licence":{"number":"CM-LT-2015-04412","category":"B","expiry":"2029-06-30"},
+     "vehicle":{"type":"Car","model":"Toyota Corolla (grey)","plate":"LT 482 AB"},"insurance":{"provider":"Activa Assurances"},"documents":[],"services":["standard","airport"]}',
+   '{"overall":"pass","summary":"All six photos are clear; no damage seen; plate LT 482 AB readable.","model":"sample"}',
+   'MBX-2026-A00004', now() - interval '30 days', (now() + interval '11 months')::date, now() - interval '40 days', now() - interval '30 days'),
+  ('c0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000006', 'd0000000-0000-4000-8000-000000000006', 'in_progress', 'platform_review',
+   'Délégation Régionale des Transports du Littoral (MINT)', NULL, NULL,
+   '{"driver":{"name":"Nadia Essomba","phone":"+237690000006","date_of_birth":"1995-11-02","address":"Bonamoussadi, Douala","id_type":"National ID","id_number":"CNI 1109876543"},
+     "licence":{"number":"CM-LT-2021-09931","category":"B","expiry":"2031-02-28"},
+     "vehicle":{"type":"Car","model":"Toyota Yaris (white)","plate":"LT 555 NE"},"insurance":{"provider":"Chanas Assurances"},"documents":[],"services":["standard"]}',
+   '{"overall":"needs_review","summary":"All required photos received. AI review is not configured, so a person will inspect the vehicle condition.","model":"rules"}',
+   NULL, NULL, NULL, now() - interval '1 day', now() - interval '20 hours');
+
+INSERT INTO public.verification_steps (case_id, step, position, status, note, started_at, completed_at)
+VALUES
+  ('c0000000-0000-4000-8000-000000000004', 'submitted', 1, 'done', 'Application, documents and photos received.', now() - interval '40 days', now() - interval '40 days'),
+  ('c0000000-0000-4000-8000-000000000004', 'ai_check', 2, 'done', 'All six photos are clear; no damage seen.', now() - interval '40 days', now() - interval '40 days'),
+  ('c0000000-0000-4000-8000-000000000004', 'platform_review', 3, 'done', 'Approved by the MboaExpress compliance team.', now() - interval '39 days', now() - interval '38 days'),
+  ('c0000000-0000-4000-8000-000000000004', 'sent_to_authority', 4, 'done', 'Delivered to the authority by the compliance team.', now() - interval '38 days', now() - interval '38 days'),
+  ('c0000000-0000-4000-8000-000000000004', 'authority_review', 5, 'done', 'Approved by Délégation Régionale des Transports du Littoral (MINT) (ref. DRT-LT/2026/0412).', now() - interval '38 days', now() - interval '30 days'),
+  ('c0000000-0000-4000-8000-000000000004', 'approved', 6, 'done', 'Certificate MBX-2026-A00004.', now() - interval '30 days', now() - interval '30 days'),
+  ('c0000000-0000-4000-8000-000000000006', 'submitted', 1, 'done', 'Application, documents and photos received.', now() - interval '1 day', now() - interval '1 day'),
+  ('c0000000-0000-4000-8000-000000000006', 'ai_check', 2, 'attention', 'All required photos received. AI review is not configured, so a person will inspect the vehicle condition.', now() - interval '1 day', NULL),
+  ('c0000000-0000-4000-8000-000000000006', 'platform_review', 3, 'in_progress', 'With the MboaExpress compliance team (AI flagged items to check).', now() - interval '20 hours', NULL),
+  ('c0000000-0000-4000-8000-000000000006', 'sent_to_authority', 4, 'pending', NULL, NULL, NULL),
+  ('c0000000-0000-4000-8000-000000000006', 'authority_review', 5, 'pending', NULL, NULL, NULL),
+  ('c0000000-0000-4000-8000-000000000006', 'approved', 6, 'pending', NULL, NULL, NULL);

@@ -17,7 +17,7 @@ import { useSavedPlaces } from '@/lib/use-saved-places';
 import { getEligibleRides, type EligibleRide } from '@/lib/services';
 import { estimateTrip, geocodeAddress, googleGeocodingEnabled, rememberCoordinates, type LatLng } from '@/lib/geo';
 import { operatorFor, startMobilePayment } from '@/lib/payments';
-import { ServicePicker, setBookIntent, takeBookIntent, type ServiceKey } from '@/components/ServicePicker';
+import { ServicePicker, setBookIntent, takeBookIntent, setRouteIntent, takeRouteIntent, type ServiceKey } from '@/components/ServicePicker';
 import { DOUALA_CENTER, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { useMembership } from '@/lib/premium';
@@ -156,7 +156,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
             {places.map((p, i) => (
               <button
                 key={p.id}
-                onClick={() => onNavigate('book')}
+                onClick={() => { setRouteIntent({ destination: p.address }); onNavigate('book'); }}
                 className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-[#F8FAFC] ${i > 0 ? 'border-t border-[#F1F5F9]' : ''}`}
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F1F5F9] text-[#047857]">
@@ -553,6 +553,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
 
   // Open on the service the customer picked on the home screen.
   useEffect(() => {
+    const route = takeRouteIntent();
+    if (route?.pickup) setPickup(route.pickup);
+    if (route?.destination) setDestination(route.destination);
     const intent = takeBookIntent();
     if (!intent) return;
     if (intent === 'schedule') { selectCategory('daily'); setScheduled(true); }

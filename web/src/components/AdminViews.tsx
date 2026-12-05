@@ -406,63 +406,8 @@ export function AdminComplaints() {
   );
 }
 
-export function AdminVerification() {
-  const [applications, setApplications] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<string | null>(null);
-
-  useEffect(() => {
-    supabase.from('driver_applications').select('*').order('created_at', { ascending: false }).then(({ data }) => {
-      setApplications(data ?? []);
-      setLoading(false);
-    });
-  }, []);
-
-  const updateStatus = async (id: string, status: string) => {
-    setBusy(id);
-    await supabase.from('driver_applications').update({ status }).eq('id', id);
-    setApplications((prev) => prev.map((a) => a.id === id ? { ...a, status } : a));
-    setBusy(null);
-  };
-
-  if (loading) return <Spinner />;
-
-  return (
-    <>
-      <PageHeader title="Driver verification" subtitle="Review and approve driver applications." />
-      {applications.length === 0 ? (
-        <Card><EmptyState icon={<ShieldCheck size={24} />} title="No applications" subtitle="Driver applications will appear here." /></Card>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {applications.map((app) => (
-            <Card key={app.id} className="p-5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm font-semibold">{app.full_name}</p>
-                  <p className="mt-0.5 text-[11px] text-[#64748B]">{app.vehicle_type} · {app.vehicle_model} · {app.license_plate}</p>
-                </div>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${app.status === 'approved' ? 'bg-[#D1FAE5] text-[#065F46]' : app.status === 'rejected' ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#FFFBEB] text-[#B45309]'}`}>{app.status.replace('_', ' ')}</span>
-              </div>
-              <div className="mt-3 space-y-1.5 text-xs">
-                <div className="flex justify-between"><span className="text-[#64748B]">License</span><span className="font-medium">{app.license_number}</span></div>
-                <div className="flex justify-between"><span className="text-[#64748B]">Insurance</span><span className="font-medium">{app.insurance_provider}</span></div>
-                <div className="flex justify-between"><span className="text-[#64748B]">AI photos</span><span className="font-medium capitalize">{app.ai_photo_status?.replace('_', ' ') ?? 'not started'}</span></div>
-                <div className="flex justify-between"><span className="text-[#64748B]">Gov. verification</span><span className="font-medium capitalize">{app.government_verification_status?.replace('_', ' ') ?? 'not started'}</span></div>
-                <div className="flex justify-between"><span className="text-[#64748B]">Plan</span><span className="font-medium capitalize">{app.subscription_plan}</span></div>
-              </div>
-              {app.status === 'pending_review' || app.status === 'under_review' ? (
-                <div className="mt-4 flex justify-end gap-2">
-                  <button onClick={() => updateStatus(app.id, 'rejected')} disabled={busy === app.id} className="rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#C2410C] hover:bg-[#FFF7ED]">Reject</button>
-                  <button onClick={() => updateStatus(app.id, 'approved')} disabled={busy === app.id} className="rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#065F46] disabled:opacity-60">Approve</button>
-                </div>
-              ) : null}
-            </Card>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
+// Driver verification lives in its own file (pipeline with the authority).
+export { AdminVerification } from '@/components/AdminVerification';
 
 export function AdminPromotions() {
   const [promotions, setPromotions] = useState<Promotion[]>([]);

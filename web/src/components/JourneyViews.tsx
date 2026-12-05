@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Navigation, Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, SearchX } from 'lucide-react';
+import { Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, SearchX } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
@@ -12,10 +12,19 @@ import { LogoMark } from '@/components/Logo';
 import { useAssignedDriver } from '@/lib/live-map';
 import { haversineKm } from '@/lib/geo';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
+import { NoCurrentRide } from '@/components/NoCurrentRide';
 
 type JourneyPhase = 'searching' | 'accepted' | 'arriving' | 'in_progress' | 'completed' | 'cancelled';
 
 const NO_DRIVER_SECS = 75;
+
+const DONE_KEY = (id: string) => `mboa.rideDone.${id}`;
+function rideDismissed(id: string): boolean {
+  try { return localStorage.getItem(DONE_KEY(id)) === '1'; } catch { return false; }
+}
+function dismissRide(id: string) {
+  try { localStorage.setItem(DONE_KEY(id), '1'); } catch { /* storage unavailable */ }
+}
 
 const phaseLabels: Record<JourneyPhase, string> = {
   searching: 'Finding your driver...',
@@ -62,7 +71,7 @@ function PaymentStatusChip({ status }: { status?: string | null }) {
 }
 
 export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => void }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [ride, setRide] = useState<RideRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [phase, setPhase] = useState<JourneyPhase>('searching');
@@ -83,7 +92,11 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
 
   useEffect(() => {
     const loadLatest = () => supabase.from('ride_requests').select('*').eq('user_id', user?.id).order('created_at', { ascending: false }).limit(1).then(({ data }) => {
-      const latest = (data as RideRequest[])?.[0] ?? null;
+      const found = (data as RideRequest[])?.[0] ?? null;
+      // A finished ride stays on screen only until it is dismissed, or 15 minutes after it ended.
+      const ended = found && ['completed', 'cancelled'].includes(found.status);
+      const endedAt = new Date(found?.completed_at ?? found?.created_at ?? 0).getTime();
+      const latest = ended && (rideDismissed(found.id) || Date.now() - endedAt > 15 * 60_000) ? null : found;
       setRide(latest);
       if (latest) setPhase(statusToPhase(latest.status));
       setLoading(false);
@@ -176,7 +189,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
       ride_id: ride.id,
       driver_id: ride.driver_id,
       driver_name: ride.driver_name ?? 'Driver',
-      reviewer_name: user?.email ?? 'Passenger',
+      reviewer_name: profile?.full_name?.split(' ')[0] ?? 'Passenger',
       rating: reviewRating,
       comment: reviewComment || null,
     });
@@ -197,15 +210,10 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     setExtensionBusy(false); setExtensionMsg(`Extension request sent. Driver will accept or decline the extra ${extensionHours}h.`);
   };
 
+  const dismiss = () => { if (ride) dismissRide(ride.id); setShowFinish(false); setRide(null); };
+
   if (loading) return <Spinner />;
-  if (!ride) {
-    return (
-      <>
-        <PageHeader title="Active ride" subtitle="Track your driver in real time." />
-        <Card><EmptyState icon={<Navigation size={24} />} title="No active ride" subtitle="Book a ride to see your driver's journey here." /></Card>
-      </>
-    );
-  }
+  if (!ride) return <NoCurrentRide onNavigate={(v) => onNavigate?.(v)} />;
 
   if (phase === 'cancelled') {
     return (
@@ -217,7 +225,10 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             <h2 className="mt-4 font-display text-xl font-semibold text-[#0F172A]">Ride cancelled</h2>
             <div className="mt-1.5 max-w-full"><RouteLine pickup={ride.pickup} destination={ride.destination} muted /></div>
             <p className="mt-3 text-xs text-[#94A3B8]">This ride has been cancelled. You can book another ride whenever you're ready.</p>
-            <button onClick={() => onNavigate?.('book')} className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B]"><RefreshCw size={16} /> Book another ride</button>
+            <div className="mt-6 flex gap-2">
+              <button onClick={dismiss} className="rounded-xl border border-[#E2E8F0] px-5 py-3 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC]">Close</button>
+              <button onClick={() => { dismiss(); onNavigate?.('book'); }} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B]"><RefreshCw size={16} /> Book another ride</button>
+            </div>
           </div>
         </Card>
       </>
@@ -390,9 +401,12 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             </Card>
           )}
           {phase === 'completed' && !showReview && (
-            <button onClick={() => setShowReview(true)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white hover:bg-[#1E293B]">
-              <MessageSquare size={17} /> Rate your driver
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => setShowReview(true)} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white hover:bg-[#1E293B]">
+                <MessageSquare size={17} /> Rate your driver
+              </button>
+              <button onClick={dismiss} className="rounded-xl border border-[#E2E8F0] py-3.5 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC]">Done</button>
+            </div>
           )}
         </div>
       </div>
@@ -411,7 +425,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
       )}
 
       {showFinish && (
-        <FinishTripModal ride={ride} driverName={driverName} onClose={() => setShowFinish(false)} onBookAgain={() => { setShowFinish(false); onNavigate?.('book'); }} />
+        <FinishTripModal ride={ride} driverName={driverName} onClose={dismiss} onBookAgain={() => { dismiss(); onNavigate?.('book'); }} />
       )}
 
       {showMessages && ride && (
@@ -634,9 +648,9 @@ export function TopDrivers() {
 
 /** End of trip: pay (if still due), then rate. Follows the ride live, so a cash
  *  confirmation by the driver or a mobile-money success shows at once. */
-function FinishTripModal({ ride, driverName, onClose, onBookAgain }: { ride: RideRequest; driverName: string; onClose: () => void; onBookAgain: () => void }) {
+export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startAt = 'pay' }: { ride: RideRequest; driverName: string; onClose: () => void; onBookAgain: () => void; startAt?: 'pay' | 'review' }) {
   const { user, profile } = useAuth();
-  const [step, setStep] = useState<'pay' | 'review' | 'done'>('pay');
+  const [step, setStep] = useState<'pay' | 'review' | 'done'>(startAt);
   const [paid, setPaid] = useState(ride.payment_status === 'paid');
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [busy, setBusy] = useState(false);
@@ -667,7 +681,7 @@ function FinishTripModal({ ride, driverName, onClose, onBookAgain }: { ride: Rid
     setBusy(true); setNote('');
     const { error } = await supabase.from('ride_reviews').insert({
       ride_id: ride.id, driver_id: ride.driver_id, driver_name: ride.driver_name ?? 'Driver',
-      reviewer_name: user?.email ?? 'Passenger', rating, comment: comment.trim() || null,
+      reviewer_name: profile?.full_name?.split(' ')[0] ?? 'Passenger', rating, comment: comment.trim() || null,
     });
     setBusy(false);
     if (error) { setNote('Could not save your review.'); return; }

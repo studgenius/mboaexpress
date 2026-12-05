@@ -156,17 +156,27 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
     loadAlerts();
   };
 
-  const tools = [
+  const isDriver = profile?.role === 'driver';
+  const customerTools = [
     { key: 'share', icon: <Navigation size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Share my trip', text: 'Send your live trip to family or friends from the Current ride screen.', action: 'Open current ride', go: () => onNavigate('journey') },
     { key: 'circle', icon: <Users size={22} />, tint: 'bg-[#F5F3FF] text-[#7C3AED]', title: 'Ubuntu Circle', text: circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} looking out for you.` : 'Add trusted people to contact first if you need help.', action: 'Manage my circle', go: () => onNavigate('circle') },
     { key: 'call', icon: <Phone size={22} />, tint: 'bg-[#FFF7ED] text-[#C2410C]', title: 'Call driver', text: 'Reach your driver from the Current ride screen once a driver accepts.', action: 'Open current ride', go: () => onNavigate('journey') },
   ];
 
-  const checklist = ['Match the plate and car before you get in', 'Share your trip with someone you trust', 'Wear your seatbelt, or a helmet on a moto', 'Pay in the app or the fare shown, nothing more'];
+  const driverTools = [
+    { key: 'pin', icon: <Lock size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Verify every passenger', text: 'Start a trip only with the 4-digit PIN from the passenger’s app. No PIN, no trip.', action: 'Open current trip', go: () => onNavigate('navigation') },
+    { key: 'circle', icon: <Users size={22} />, tint: 'bg-[#F5F3FF] text-[#7C3AED]', title: 'Ubuntu Circle', text: circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} texted if you press SOS.` : 'Add family or a colleague to text if you press SOS on a shift.', action: 'Manage my circle', go: () => onNavigate('circle') },
+    { key: 'report', icon: <AlertCircle size={22} />, tint: 'bg-[#FFF7ED] text-[#C2410C]', title: 'Report an incident', text: 'Aggression, unpaid fare, accident or damage: report it below so the team can act.', action: 'Report now', go: () => document.getElementById('driver-incident')?.scrollIntoView({ behavior: 'smooth' }) },
+  ];
+  const tools = isDriver ? driverTools : customerTools;
+
+  const checklist = isDriver
+    ? ['Check tyres, brakes, lights and fuel before your shift', 'Start a trip only with the passenger’s PIN', 'Keep doors locked until you have checked the passenger', 'Rest 15 minutes every 2 hours; stop when tired', 'Carry little cash; prefer in-app payment', 'Refuse a trip that feels unsafe or exceeds your seats']
+    : ['Match the plate and car before you get in', 'Share your trip with someone you trust', 'Wear your seatbelt, or a helmet on a moto', 'Pay in the app or the fare shown, nothing more'];
 
   return (
     <>
-      <PageHeader title="Safety center" subtitle="Help in one tap, and the habits that keep every trip safe." />
+      <PageHeader title="Safety center" subtitle={isDriver ? 'Help in one tap, and the habits that keep you and your passengers safe on every shift.' : 'Help in one tap, and the habits that keep every trip safe.'} />
 
       {/* Emergency */}
       <section className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#7F1D1D] p-6 text-white shadow-card sm:p-8">
@@ -209,7 +219,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
         <Card className="p-5 sm:p-6">
           <div className="mb-4 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={20} /></div>
-            <div><h3 className="font-display text-base font-semibold">Before every ride</h3><p className="text-xs text-[#64748B]">Four checks that take ten seconds</p></div>
+            <div><h3 className="font-display text-base font-semibold">{isDriver ? 'Every shift' : 'Before every ride'}</h3><p className="text-xs text-[#64748B]">{isDriver ? 'Habits that prevent most incidents' : 'Four checks that take ten seconds'}</p></div>
           </div>
           <ol className="space-y-2.5">
             {checklist.map((item, i) => (
@@ -266,6 +276,19 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
   );
 }
 
+const DRIVER_FAQS: { q: string; a: string }[] = [
+  { q: 'How do I get verified, and how long does it take?', a: 'Complete Verification (identity and licence), then My vehicle (details and six photos) and submit. An AI assistant checks the photos within minutes, our compliance team reviews within 1–2 working days, then your dossier is sent to the transport authority. Its decision usually takes a few working days. You can follow every step on the Verification page.' },
+  { q: 'Why can I not edit My vehicle any more?', a: 'From the moment you submit, your details are locked so that what the authority approves is exactly what you drive. If something changes (new vehicle, new plate, renewed insurance), use “Request a change” on My vehicle: the team unlocks it and the new version is verified again.' },
+  { q: 'How does commission work? Is a pass worth it?', a: 'By default you pay the service commission on each trip (usually 15–20%). A day or week pass, paid from your wallet, lowers it to 5% while it runs. The Driver plan page compares the options using your real fares from the last 7 days.' },
+  { q: 'A passenger paid cash. What do I do?', a: 'At the end of the trip, collect the fare shown and tap “Cash received” on the trip summary. The passenger’s app updates at once. Never accept more than the fare shown.' },
+  { q: 'A passenger did not pay or ran off.', a: 'Do not chase them. Report it from Complaints (category Payment or Passenger) with the trip selected. If you were threatened, report it in Safety too and call 117.' },
+  { q: 'Why do I need the passenger’s PIN?', a: 'It proves the person in your car is the one who booked. The trip cannot start without it. Ask the passenger to read it from their app; never accept it by message from someone else.' },
+  { q: 'Why did my trip complete on its own?', a: 'When your car reaches the drop-off (within about 150 m), the trip completes automatically so you do not have to touch the phone while driving. Your earning is recorded the same way.' },
+  { q: 'I think a rating is unfair.', a: 'One rating has little weight: your score uses your last 50 reviews. If a rating breaks the rules (insults, discrimination, revenge for a refused request), report it from Complaints with the category Rating.' },
+  { q: 'How do I become a Deluxe chauffeur?', a: 'Deluxe needs a recent high-end vehicle in excellent condition and a strong rating. Contact the team from the chat: an admin approves Deluxe chauffeurs after an inspection.' },
+  { q: 'My account is restricted. Why?', a: 'Usually an expired document, a serious incident under review or a very low rating. The reason appears on your Verification page or in Complaints. Fix the document or reply to the team to restore access.' },
+];
+
 const SAFETY_FAQS: { q: string; a: string }[] = [
   { q: 'How do I know I am getting into the right vehicle?', a: 'Before you get in, check that the plate number, the vehicle type and the driver’s name match what the app shows. Ask the driver to say your name rather than giving it yourself. Never get into a car or onto a moto that does not match.' },
   { q: 'Should I tell someone about my trip?', a: 'Yes, especially at night or on long trips. Share your trip from the Current ride screen, or tell someone in your Ubuntu Circle where you are going and when you expect to arrive.' },
@@ -281,6 +304,9 @@ const SAFETY_FAQS: { q: string; a: string }[] = [
 
 export function Support() {
   const { country } = useCountry();
+  const { profile } = useAuth();
+  const isDriver = profile?.role === 'driver';
+  const faqs = isDriver ? DRIVER_FAQS : SAFETY_FAQS;
   const emergency = contactsFor(country.code);
   const [open, setOpen] = useState<number | null>(0);
   const [messages, setMessages] = useState<{ from: 'me' | 'support'; text: string }[]>([
@@ -297,12 +323,12 @@ export function Support() {
 
   return (
     <>
-      <PageHeader title="Help & support" subtitle="Answers to common safety questions, emergency numbers, and a chat with our team." />
+      <PageHeader title="Help & support" subtitle={isDriver ? 'Answers for drivers: verification, earnings, trips and safety, plus emergency numbers and our team.' : 'Answers to common safety questions, emergency numbers, and a chat with our team.'} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
-          <SectionHeader title="Safety on public transport" subtitle="Rides, moto-taxis and co-rides" />
+          <SectionHeader title={isDriver ? 'Driver questions' : 'Safety on public transport'} subtitle={isDriver ? 'Verification, earnings, trips, ratings and safety' : 'Rides, moto-taxis and co-rides'} />
           <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">
-            {SAFETY_FAQS.map((f, i) => (
+            {faqs.map((f, i) => (
               <div key={f.q}>
                 <button onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left sm:px-6">
                   <span className="text-sm font-semibold text-[#0F172A]">{f.q}</span>
@@ -331,8 +357,19 @@ export function Support() {
             {emergency.medicalNote && <p className="border-t border-[#F1F5F9] px-5 py-3 text-[11px] leading-relaxed text-[#64748B] sm:px-6">{emergency.medicalNote}</p>}
           </Card>
 
+          {isDriver && (
+            <Card className="p-5">
+              <p className="text-sm font-semibold">Offices for drivers</p>
+              <ul className="mt-3 space-y-2.5 text-xs text-[#475569]">
+                <li><strong className="text-[#0F172A]">Délégation Régionale des Transports du Littoral (MINT), Douala</strong><br />Transport licences, authorisations and the approval of your MboaExpress dossier.</li>
+                <li><strong className="text-[#0F172A]">Your insurer</strong><br />Report any accident to them as soon as possible (policies usually set 5 working days), with the police report if there is one.</li>
+                <li><strong className="text-[#0F172A]">Commissariat or gendarmerie nearest the incident</strong><br />For a theft, an attack or an accident with injuries (call 117 / 113 first).</li>
+              </ul>
+              <p className="mt-3 text-[11px] text-[#94A3B8]">We do not list phone numbers we have not confirmed. Our team can give you the right contact in the chat.</p>
+            </Card>
+          )}
           <Card className="overflow-hidden">
-            <SectionHeader title="Chat with us" subtitle="For trips, payments and your account" />
+            <SectionHeader title="Chat with us" subtitle={isDriver ? 'For trips, earnings, verification and your account' : 'For trips, payments and your account'} />
             <div className="flex h-72 flex-col border-t border-[#F1F5F9]">
               <div className="flex-1 space-y-3 overflow-y-auto p-4">
                 {messages.map((m, i) => (
@@ -414,6 +451,15 @@ export function Promotions() {
   );
 }
 
+const DRIVER_COMPLAINT_CATEGORIES: { id: Complaint['category']; label: string; hint: string; icon: typeof AlertCircle }[] = [
+  { id: 'passenger', label: 'Passenger', hint: 'Behaviour, damage, no-show', icon: Users },
+  { id: 'payment', label: 'Payment', hint: 'Fare not paid, earnings, pass', icon: Wallet },
+  { id: 'rating', label: 'Rating', hint: 'Unfair rating or review', icon: Star },
+  { id: 'account', label: 'Account', hint: 'Verification, documents, access', icon: FileText },
+  { id: 'safety', label: 'Safety', hint: 'Threat, attack, accident', icon: ShieldAlert },
+  { id: 'general', label: 'Other', hint: 'App, item found, other', icon: MessageSquare },
+];
+
 const COMPLAINT_CATEGORIES: { id: Complaint['category']; label: string; hint: string; icon: typeof AlertCircle }[] = [
   { id: 'trip', label: 'Trip', hint: 'Route, delay, cancellation', icon: Navigation },
   { id: 'driver', label: 'Driver', hint: 'Behaviour, driving', icon: UserRound },
@@ -431,6 +477,8 @@ const COMPLAINT_STATUS: Record<Complaint['status'], { label: string; cls: string
 
 export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => void }) {
   const { user, profile } = useAuth();
+  const isDriver = profile?.role === 'driver';
+  const categories = isDriver ? DRIVER_COMPLAINT_CATEGORIES : COMPLAINT_CATEGORIES;
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [trips, setTrips] = useState<{ id: string; pickup: string; destination: string; created_at: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -483,7 +531,7 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
 
   return (
     <>
-      <PageHeader title="Complaints" subtitle="Tell us what went wrong. We read every report and reply here." action={
+      <PageHeader title="Complaints" subtitle={isDriver ? 'A problem with a passenger, a payment, a rating or your account? Tell us and follow our reply here.' : 'Tell us what went wrong. We read every report and reply here.'} action={
         !showForm && <button onClick={() => setShowForm(true)} className="flex w-fit items-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(4,120,87,0.25)] hover:bg-[#065F46]"><Plus size={16} /> New complaint</button>
       } />
       {msg && <p role="status" className={`mb-4 flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${msg.startsWith('Could') ? 'bg-[#FEF2F2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{msg.startsWith('Could') ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
@@ -498,7 +546,7 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
             <fieldset>
               <legend className={fieldLabel}>What is it about?</legend>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {COMPLAINT_CATEGORIES.map(({ id, label, hint, icon: Icon }) => {
+                {categories.map(({ id, label, hint, icon: Icon }) => {
                   const on = category === id;
                   return (
                     <button key={id} type="button" aria-pressed={on} onClick={() => setCategory(id)} className={`flex items-start gap-3 rounded-2xl border p-3 text-left transition ${on ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'}`}>
@@ -513,7 +561,7 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
             {category === 'safety' && (
               <div className="flex items-start gap-3 rounded-2xl bg-[#FEF2F2] p-4 ring-1 ring-[#FECACA]">
                 <Siren size={18} className="mt-0.5 shrink-0 text-[#DC2626]" />
-                <p className="text-xs leading-relaxed text-[#7F1D1D]"><strong>In danger now?</strong> Call the police on <a href="tel:117" className="font-bold underline">117</a> or use SOS in the Safety center. This form is for reporting after the fact.{onNavigate && <> <button onClick={() => onNavigate('safety')} className="font-semibold underline">Open Safety center</button></>}</p>
+                <p className="text-xs leading-relaxed text-[#7F1D1D]"><strong>In danger now?</strong> Call the police on <a href="tel:117" className="font-bold underline">117</a> or use SOS in the Safety center. This form is for reporting after the fact.{onNavigate && <> <button onClick={() => onNavigate(isDriver ? 'psafety' : 'safety')} className="font-semibold underline">Open Safety center</button></>}</p>
               </div>
             )}
 
@@ -528,10 +576,10 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
                   </label>
                 )}
                 <label className="block"><span className={fieldLabel}>Subject</span>
-                  <input value={subject} onChange={(e) => setSubject(e.target.value.slice(0, 120))} placeholder="e.g. Driver asked for more than the fare" className={field} />
+                  <input value={subject} onChange={(e) => setSubject(e.target.value.slice(0, 120))} placeholder={isDriver ? 'e.g. Passenger did not pay the cash fare' : 'e.g. Driver asked for more than the fare'} className={field} />
                 </label>
                 <label className="block"><span className={fieldLabel}>What happened?</span>
-                  <textarea value={description} onChange={(e) => setDescription(e.target.value.slice(0, 2000))} rows={4} placeholder="When and where it happened, the plate number if you have it, and what you would like us to do." className={field} />
+                  <textarea value={description} onChange={(e) => setDescription(e.target.value.slice(0, 2000))} rows={4} placeholder={isDriver ? 'When and where it happened, the passenger’s first name or the trip, and what you would like us to do.' : 'When and where it happened, the plate number if you have it, and what you would like us to do.'} className={field} />
                   <span className="mt-1 flex justify-between text-[11px] text-[#94A3B8]"><span>Never include card numbers or your Mobile Money PIN.</span><span>{description.length}/2000</span></span>
                 </label>
                 <button onClick={submit} disabled={busy || !subject.trim() || description.trim().length < 10} className="w-full rounded-xl bg-[#047857] py-3.5 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50">{busy ? 'Sending…' : 'Send complaint'}</button>
@@ -550,11 +598,11 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
       )}
 
       {complaints.length === 0 ? (
-        !showForm && <Card><EmptyState icon={<CheckCircle2 size={24} />} title="No complaints" subtitle="If something goes wrong on a trip, report it here and follow our reply." /></Card>
+        !showForm && <Card><EmptyState icon={<CheckCircle2 size={24} />} title="No complaints" subtitle={isDriver ? 'If something goes wrong with a passenger, a payment or your account, report it here.' : 'If something goes wrong on a trip, report it here and follow our reply.'} /></Card>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {shown.map((c) => {
-            const cat = COMPLAINT_CATEGORIES.find((x) => x.id === c.category) ?? COMPLAINT_CATEGORIES[5];
+            const cat = [...categories, ...COMPLAINT_CATEGORIES, ...DRIVER_COMPLAINT_CATEGORIES].find((x) => x.id === c.category) ?? COMPLAINT_CATEGORIES[5];
             const st = COMPLAINT_STATUS[c.status];
             const Icon = cat.icon;
             return (

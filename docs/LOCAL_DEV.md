@@ -184,6 +184,23 @@ the same time.
    a voice provider is set, see `VOICE_PROVIDER` in `supabase/functions/.env`).
    **Share** creates a link; open it in another browser without signing in to
    follow the trip live.
+16. **Verification, step by step.** As Nadia: **Verification** shows her case
+   with the compliance team; **My vehicle** is locked. As admin: **Driver
+   verification > Needs action**, open Nadia, **Approve & send to authority**
+   (without a mail provider the dossier is "ready to deliver": click **Mark as
+   delivered by hand**), then enter a reference such as `DRT-LT/2026/0500` and
+   **Approved by the authority**. Nadia becomes active and gets a certificate.
+   As Eric: **My vehicle** is locked with his certificate; **Dossier** and
+   **Certificate** open printable pages (Save as PDF). A new driver goes
+   through Verification (identity & licence), My vehicle (details + 6 photos),
+   then submits: the photo check runs at once.
+17. **Driver plan.** As Eric: **Driver plan** compares pay-as-you-go with a day
+   or week pass on his last 7 days. Buying tops up the wallet by mobile money
+   first if needed (instant in demo mode); the next trip is charged 5%.
+18. **Driver pages.** Safety, Help & support and Complaints show driver content
+   when signed in as a driver; Quality score is calculated live.
+19. **No current ride.** As Amina after a trip: Current ride shows "Where to
+   next?", her last trip (Book again, Return trip, Rate) and recent trips.
 
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at

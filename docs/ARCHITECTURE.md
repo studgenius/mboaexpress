@@ -237,3 +237,30 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
   `shared_trip(token)` (also anon) returns first names, vehicle, plate,
   route, status and the live car position, never phone numbers, and nothing
   one hour after the trip ends. Opened at `/?track=<token>`.
+
+## Driver verification and plans
+
+- `verification_cases` / `verification_steps`: submitted → ai_check →
+  platform_review → sent_to_authority → authority_review → approved. Only the
+  functions change them: `submit_verification` (driver, checks the identity,
+  licence, vehicle, 6 photos and confirmations), `record_ai_check` (server),
+  `admin_review_verification`, `record_authority_dispatch` (server),
+  `admin_mark_dossier_sent`, `record_authority_decision` (admin, with the
+  authority's reference). Approval activates the driver, verifies the vehicle
+  and documents and issues a certificate number.
+- `vehicle-inspect`: downloads the photos (service key) and asks Claude for a
+  per-photo verdict when `ANTHROPIC_API_KEY` is set; otherwise a rules check.
+  It never approves on its own.
+- `authority-dispatch`: on the team's approval, builds a bilingual dossier
+  with 14-day private file links and emails it (`AUTHORITY_CHANNEL=email`,
+  Resend), or prepares it for hand delivery. There is no public authority API,
+  so the decision is recorded by the team.
+- Lock: from submission until changes are requested, vehicle fields and photos
+  cannot change (database triggers). Drivers can no longer set any
+  verification result themselves (applications, documents, vehicles,
+  provider applications).
+- Plans: `driver_plans` (day / week pass from the wallet). `record_driver_earning`
+  uses `driver_commission_rate`, so a pass lowers the commission to 5%.
+  `driver_plan_summary` compares the options on the last 7 days.
+- `driver_quality()`: 40 rating, 25 reliability, 20 documents & training,
+  15 safety, computed live with tips.

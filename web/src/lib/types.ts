@@ -266,7 +266,7 @@ export interface Complaint {
   ride_id: string | null;
   subject: string;
   description: string;
-  category: 'general' | 'driver' | 'trip' | 'payment' | 'safety' | 'vehicle';
+  category: 'general' | 'driver' | 'trip' | 'payment' | 'safety' | 'vehicle' | 'passenger' | 'rating' | 'account';
   status: 'open' | 'investigating' | 'resolved' | 'closed';
   admin_response: string | null;
   created_at: string;
@@ -422,6 +422,17 @@ export type ProviderQualityTier = 'pending' | 'verified' | 'active' | 'trusted' 
 export interface ProviderApplication {
   id: string;
   user_id: string;
+  legal_name?: string | null;
+  date_of_birth?: string | null;
+  address?: string | null;
+  nationality?: string | null;
+  id_type?: string | null;
+  id_number?: string | null;
+  licence_number?: string | null;
+  licence_category?: string | null;
+  licence_expiry?: string | null;
+  transport_authorization?: string | null;
+  capacity_certificate?: string | null;
   lifecycle_stage: ProviderLifecycle;
   compliance_status: ComplianceStatus;
   selected_services: string[];

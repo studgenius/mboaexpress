@@ -455,6 +455,12 @@ export function DriverExtensions() {
   const [rides, setRides] = useState<Record<string, RideRequest>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [hourly, setHourly] = useState(0);
+  useEffect(() => {
+    if (!profile) return;
+    supabase.from('driver_hourly_rates').select('base_hourly_rate').eq('driver_id', profile.id).maybeSingle()
+      .then(({ data }) => setHourly(Number((data as { base_hourly_rate?: number } | null)?.base_hourly_rate ?? 0)));
+  }, [profile]);
 
   const load = () => {
     if (!profile) return;
@@ -474,7 +480,15 @@ export function DriverExtensions() {
     });
   };
 
-  useEffect(load, [profile]);
+  useEffect(() => {
+    load();
+    if (!profile) return;
+    const channel = supabase.channel(`driver-extensions-${profile.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'hourly_booking_extensions', filter: `driver_id=eq.${profile.id}` }, () => load())
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile]);
 
   const respond = async (extension: HourlyExtension, accept: boolean) => {
     setBusyId(extension.id);
@@ -489,9 +503,17 @@ export function DriverExtensions() {
     load();
   };
 
+  const pending = extensions.filter((e) => e.status === 'pending');
+  const acceptedHours = extensions.filter((e) => e.status === 'accepted').reduce((n, e) => n + e.requested_hours, 0);
+
   return (
     <>
-      <PageHeader title="Hourly extension requests" subtitle="Accept or decline customer requests to extend a booking." />
+      <PageHeader title="Extension requests" subtitle="Passengers on hourly bookings can ask for more time. You decide." />
+      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+        <Card className="p-5"><p className="text-xs text-[#64748B]">Waiting for you</p><p className="mt-1 font-display text-3xl font-bold">{pending.length}</p><p className="text-[11px] text-[#94A3B8]">Answer quickly: the passenger is waiting</p></Card>
+        <Card className="p-5"><p className="text-xs text-[#64748B]">Extra hours accepted</p><p className="mt-1 font-display text-3xl font-bold">{acceptedHours} h</p><p className="text-[11px] text-[#94A3B8]">{hourly ? `≈ ${formatXaf(acceptedHours * hourly)} at your hourly rate` : 'Set your hourly rate to see the value'}</p></Card>
+        <Card className="p-5"><p className="text-xs font-semibold text-[#0F172A]">Before you accept</p><ul className="mt-1.5 space-y-1 text-[11px] text-[#64748B]"><li>• Bookings are capped at 12 hours a day.</li><li>• Extra time is paid at the booking's hourly rate.</li><li>• Decline if you are tired or have another trip.</li></ul></Card>
+      </div>
       <Card>
         {loading ? <Spinner /> : extensions.length === 0 ? (
           <EmptyState icon={<Clock size={24} />} title="No extension requests" subtitle="Customers can request extra hours from the active ride screen." />
@@ -505,8 +527,8 @@ export function DriverExtensions() {
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FFFBEB] text-[#B45309]"><Clock size={18} /></div>
                       <div>
-                        <p className="text-sm font-semibold">+{ext.requested_hours}h extension</p>
-                        <p className="mt-0.5 text-[11px] text-[#64748B]">{ride ? `${ride.pickup} · ${ride.payment_method}` : 'Hourly booking'} · {formatRelative(ext.created_at)}</p>
+                        <p className="text-sm font-semibold">+{ext.requested_hours} h{ride ? ` · ${(ride.approved_hours ?? 1)} h booked → ${Math.min(12, (ride.approved_hours ?? 1) + ext.requested_hours)} h` : ''}</p>
+                        <p className="mt-0.5 text-[11px] text-[#64748B]">{ride ? `${ride.pickup.split(',')[0]} · ${ride.payment_method}` : 'Hourly booking'} · {formatRelative(ext.created_at)}{hourly ? ` · ≈ ${formatXaf(ext.requested_hours * hourly)}` : ''}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -683,47 +705,89 @@ export function DriverTripHistory() {
   );
 }
 
+// Passenger feedback, made useful: distribution, trend, recurring themes and
+// what to work on. Passengers are shown by first name only.
+const THEMES: { key: string; label: string; good: boolean; words: RegExp }[] = [
+  { key: 'punctual', label: 'On time', good: true, words: /ponctuel|punctual|on time|à l'heure|rapide/i },
+  { key: 'clean', label: 'Clean car', good: true, words: /propre|clean|neat/i },
+  { key: 'polite', label: 'Polite', good: true, words: /poli|courtois|polite|friendly|gentil|sympa|respect/i },
+  { key: 'safe', label: 'Safe driving', good: true, words: /prudent|safe|careful|sécur/i },
+  { key: 'late', label: 'Late', good: false, words: /retard|late|attendu|waited/i },
+  { key: 'speed', label: 'Too fast', good: false, words: /trop vite|too fast|speed|dangereu|reckless/i },
+  { key: 'dirty', label: 'Dirty car', good: false, words: /sale|dirty|odeur|smell/i },
+  { key: 'rude', label: 'Rude', good: false, words: /impoli|rude|agressi|insult/i },
+  { key: 'route', label: 'Route / detour', good: false, words: /détour|detour|wrong way|route/i },
+];
+const THEME_TIPS: Record<string, string> = {
+  late: 'Accept only trips you can reach quickly, and message the passenger if traffic delays you.',
+  speed: 'Keep to speed limits, especially on moto: passengers rate calm driving highly.',
+  dirty: 'A quick clean and air between trips makes a visible difference to ratings.',
+  rude: 'Greet passengers by name and confirm the destination: small courtesies lift ratings.',
+  route: 'Follow the suggested route, or explain before taking another one.',
+};
+
 export function DriverRatings() {
   const { profile } = useAuth();
-  const [reviews, setReviews] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<{ id: string; rating: number; comment: string | null; reviewer_name: string | null; created_at: string }[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!profile) return;
-    supabase.from('ride_reviews').select('*').eq('driver_id', profile.id).order('created_at', { ascending: false }).then(({ data }) => {
-      setReviews(data ?? []);
+    supabase.from('ride_reviews').select('id, rating, comment, reviewer_name, created_at').eq('driver_id', profile.id).order('created_at', { ascending: false }).limit(200).then(({ data }) => {
+      setReviews((data as typeof reviews) ?? []);
       setLoading(false);
     });
   }, [profile]);
 
-  const avgRating = reviews.length ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1) : (profile?.rating?.toFixed(1) ?? '5.0');
+  if (loading) return <Spinner />;
+  const avg = (list: typeof reviews) => (list.length ? list.reduce((s, r) => s + r.rating, 0) / list.length : null);
+  const all = avg(reviews.slice(0, 50));
+  const monthAgo = Date.now() - 30 * 86400_000;
+  const recent = avg(reviews.filter((r) => new Date(r.created_at).getTime() > monthAgo));
+  const before = avg(reviews.filter((r) => new Date(r.created_at).getTime() <= monthAgo).slice(0, 50));
+  const dist = [5, 4, 3, 2, 1].map((n) => ({ n, count: reviews.filter((r) => r.rating === n).length }));
+  const maxCount = Math.max(1, ...dist.map((d) => d.count));
+  const themes = THEMES.map((t) => ({ ...t, count: reviews.filter((r) => r.comment && t.words.test(r.comment)).length })).filter((t) => t.count > 0).sort((a, b) => b.count - a.count);
+  const tips = themes.filter((t) => !t.good).map((t) => THEME_TIPS[t.key]).filter(Boolean);
+  const firstName = (n: string | null) => (!n || n.includes('@') ? 'Passenger' : n.split(' ')[0]);
 
   return (
     <>
-      <PageHeader title="Ratings & reviews" subtitle="What passengers say about your service." />
+      <PageHeader title="Ratings & reviews" subtitle="What passengers say, what they like, and what to work on." />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Average rating" value={avgRating} change="0.1" trend="up" icon={<Star size={18} />} tint="orange" />
-        <StatCard label="Total reviews" value={String(reviews.length)} change="5" trend="up" icon={<MessageSquare size={18} />} tint="teal" />
-        <StatCard label="Total trips" value={String(profile?.total_trips ?? 0)} change="8" trend="up" icon={<Navigation size={18} />} tint="blue" />
+        <Card className="p-5"><p className="text-xs text-[#64748B]">Your rating (last 50)</p><p className="mt-1 flex items-center gap-2 font-display text-3xl font-bold">{all ? all.toFixed(2) : '—'}<Star size={22} className="text-[#F59E0B]" fill="currentColor" /></p><p className="text-[11px] text-[#94A3B8]">{reviews.length} review{reviews.length === 1 ? '' : 's'} in total</p></Card>
+        <Card className="p-5"><p className="text-xs text-[#64748B]">Last 30 days</p><p className="mt-1 font-display text-3xl font-bold">{recent ? recent.toFixed(2) : '—'}</p><p className={`text-[11px] font-semibold ${recent && before ? (recent >= before ? 'text-[#047857]' : 'text-[#B91C1C]') : 'text-[#94A3B8]'}`}>{recent && before ? `${recent >= before ? '▲' : '▼'} ${Math.abs(recent - before).toFixed(2)} vs before` : 'Not enough history yet'}</p></Card>
+        <Card className="p-5"><p className="text-xs text-[#64748B]">Trips completed</p><p className="mt-1 font-display text-3xl font-bold">{profile?.total_trips ?? 0}</p><p className="text-[11px] text-[#94A3B8]">{reviews.length && profile?.total_trips ? `${Math.round((reviews.length / profile.total_trips) * 100)}% of trips rated` : 'Ratings come after completed trips'}</p></Card>
+      </div>
+      <div className="mb-6 grid gap-5 lg:grid-cols-2">
+        <Card className="p-5">
+          <p className="text-sm font-semibold">Stars</p>
+          <div className="mt-3 space-y-2">
+            {dist.map((d) => (
+              <div key={d.n} className="flex items-center gap-3 text-xs"><span className="w-6 font-semibold">{d.n}★</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-[#F1F5F9]"><div className={`h-full rounded-full ${d.n >= 4 ? 'bg-[#10B981]' : d.n === 3 ? 'bg-[#F59E0B]' : 'bg-[#EF4444]'}`} style={{ width: `${(d.count / maxCount) * 100}%` }} /></div><span className="w-6 text-right text-[#64748B]">{d.count}</span></div>
+            ))}
+          </div>
+        </Card>
+        <Card className="p-5">
+          <p className="text-sm font-semibold">What passengers mention</p>
+          {themes.length === 0 ? <p className="mt-2 text-xs text-[#64748B]">Themes appear once passengers leave comments.</p> : (
+            <div className="mt-3 flex flex-wrap gap-2">{themes.map((t) => <span key={t.key} className={`rounded-full px-3 py-1 text-xs font-semibold ${t.good ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{t.label} · {t.count}</span>)}</div>
+          )}
+          {tips.length > 0 && <ul className="mt-4 space-y-1.5 text-xs text-[#475569]">{tips.map((t) => <li key={t} className="flex items-start gap-2"><CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[#047857]" />{t}</li>)}</ul>}
+          <p className="mt-4 text-[11px] text-[#94A3B8]">A rating you think breaks the rules can be reported from Complaints (category Rating).</p>
+        </Card>
       </div>
       <Card>
-        <SectionHeader title="Passenger reviews" subtitle="Recent feedback from your riders" />
-        {loading ? <Spinner /> : reviews.length === 0 ? (
+        <SectionHeader title="Passenger reviews" subtitle="Most recent first" />
+        {reviews.length === 0 ? (
           <EmptyState icon={<Star size={24} />} title="No reviews yet" subtitle="Passenger reviews will appear here after completed trips." />
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
-            {reviews.map((r) => (
+            {reviews.slice(0, 30).map((r) => (
               <div key={r.id} className="px-5 py-4 sm:px-6">
                 <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm font-semibold">{r.reviewer_name}</p>
-                    <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(r.created_at)}</p>
-                  </div>
-                  <div className="flex items-center gap-0.5">
-                    {Array.from({ length: 5 }, (_, i) => (
-                      <Star key={i} size={14} className={i < r.rating ? 'text-[#F59E0B]' : 'text-[#E2E8F0]'} fill="currentColor" />
-                    ))}
-                  </div>
+                  <div><p className="text-sm font-semibold">{firstName(r.reviewer_name)}</p><p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(r.created_at)}</p></div>
+                  <div className="flex items-center gap-0.5">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={14} className={i < r.rating ? 'text-[#F59E0B]' : 'text-[#E2E8F0]'} fill="currentColor" />)}</div>
                 </div>
                 {r.comment && <p className="mt-2 text-xs text-[#475569]">{r.comment}</p>}
               </div>

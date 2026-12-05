@@ -902,4 +902,121 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM driver_earnings WHERE ride_id = '00000000-0000-0000-0000-000000000079') THEN PERFORM t_fail('no earnings after auto-complete'); END IF;
 END $$;
 
+\echo '22. Driver verification: no self-approval, lock, AI step, authority decision'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-000000000081', 'newdriver22@test', '{"full_name":"Vic Verif","role":"driver"}');
+SELECT t_as('00000000-0000-0000-0000-000000000081');
+SET ROLE authenticated;
+DO $$ DECLARE app uuid; r jsonb; BEGIN
+  INSERT INTO provider_applications (user_id, legal_name, id_number, licence_number, licence_expiry, selected_services)
+  VALUES (auth.uid(), 'Vic Verif', 'ID123456', 'CM-LIC-1', '2030-01-01', ARRAY['standard']);
+  BEGIN UPDATE provider_applications SET identity_verified = true WHERE user_id = auth.uid(); PERFORM t_fail('driver verified own identity'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN UPDATE provider_applications SET compliance_status = 'active' WHERE user_id = auth.uid(); PERFORM t_fail('driver activated own application'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO provider_documents (provider_id, document_type, verification_status) VALUES (auth.uid(), 'insurance', 'verified'); PERFORM t_fail('driver inserted a verified document'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO provider_documents (provider_id, document_type, document_number) VALUES (auth.uid(), 'insurance', 'POL-1');
+  INSERT INTO driver_applications (driver_id, full_name, phone, vehicle_type, vehicle_model, license_plate, license_number, insurance_provider,
+                                   background_check_consent, safety_quiz_confirmed, terms_accepted)
+  VALUES (auth.uid(), 'Vic Verif', '+237690000081', 'Car', 'Toyota Corolla', 'LT 900 VV', 'CM-LIC-1', 'Activa', true, true, true)
+  RETURNING id INTO app;
+  BEGIN UPDATE driver_applications SET status = 'approved' WHERE id = app; PERFORM t_fail('driver approved own application'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO driver_vehicle_photos (application_id, driver_id, photo_type, storage_path, review_status, ai_notes)
+  SELECT app, auth.uid(), t, auth.uid() || '/' || app || '/' || t || '.jpg', 'passed', 'looks great'
+  FROM unnest(ARRAY['inside', 'outside_front', 'outside_back', 'outside_side', 'license_document']) t;
+  IF EXISTS (SELECT 1 FROM driver_vehicle_photos WHERE application_id = app AND review_status <> 'queued') THEN PERFORM t_fail('driver set own photo review'); END IF;
+  r := submit_verification();
+  IF (r ->> 'ok')::boolean OR NOT (r -> 'missing') ? 'photo:insurance_document' THEN PERFORM t_fail('submitted with a missing photo: ' || r::text); END IF;
+  INSERT INTO driver_vehicle_photos (application_id, driver_id, photo_type, storage_path) VALUES (app, auth.uid(), 'insurance_document', auth.uid() || '/' || app || '/ins.jpg');
+  r := submit_verification();
+  IF NOT (r ->> 'ok')::boolean THEN PERFORM t_fail('could not submit: ' || r::text); END IF;
+  PERFORM set_config('t.case', r ->> 'case_id', false);
+  IF (SELECT current_step FROM verification_cases WHERE id = (r ->> 'case_id')::uuid) <> 'ai_check' THEN PERFORM t_fail('case not at the AI step'); END IF;
+  IF (SELECT count(*) FROM verification_steps WHERE case_id = (r ->> 'case_id')::uuid) <> 6 THEN PERFORM t_fail('steps missing'); END IF;
+  BEGIN UPDATE driver_applications SET license_plate = 'XX 1' WHERE id = app; PERFORM t_fail('edited a locked vehicle'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN DELETE FROM driver_vehicle_photos WHERE application_id = app; PERFORM t_fail('deleted locked photos'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM record_ai_check((r ->> 'case_id')::uuid, '{"overall":"pass"}'); PERFORM t_fail('driver recorded own AI check'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_review_verification((r ->> 'case_id')::uuid, 'approve'); PERFORM t_fail('driver approved own case'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF (verification_ai_context((r ->> 'case_id')::uuid) -> 'photos') IS NULL THEN PERFORM t_fail('no AI context'); END IF;
+END $$;
+RESET ROLE;
+SET ROLE service_role;
+SELECT record_ai_check(current_setting('t.case')::uuid, jsonb_build_object('overall', 'needs_review', 'summary', 'Rear photo is blurry.',
+  'photos', (SELECT jsonb_agg(jsonb_build_object('id', id, 'verdict', CASE WHEN photo_type = 'outside_back' THEN 'needs_review' ELSE 'pass' END, 'notes', 'checked'))
+             FROM driver_vehicle_photos WHERE driver_id = '00000000-0000-0000-0000-000000000081')));
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT current_step FROM verification_cases WHERE id = current_setting('t.case')::uuid) <> 'platform_review' THEN PERFORM t_fail('not with the team after AI'); END IF;
+  IF (SELECT status FROM verification_steps WHERE case_id = current_setting('t.case')::uuid AND step = 'ai_check') <> 'attention' THEN PERFORM t_fail('AI flag not shown'); END IF;
+  IF (SELECT review_status FROM driver_vehicle_photos WHERE driver_id = '00000000-0000-0000-0000-000000000081' AND photo_type = 'outside_back') <> 'needs_review' THEN PERFORM t_fail('photo verdict not saved'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE d jsonb; BEGIN
+  d := admin_review_verification(current_setting('t.case')::uuid, 'approve', 'Documents match.');
+  IF d #>> '{dossier,vehicle,plate}' <> 'LT 900 VV' OR jsonb_array_length(d -> 'files') <> 6 THEN PERFORM t_fail('dossier incomplete: ' || d::text); END IF;
+END $$;
+RESET ROLE;
+SET ROLE service_role;
+SELECT record_authority_dispatch(current_setting('t.case')::uuid, 'email', true, 'Emailed to the delegation.');
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE d jsonb; BEGIN
+  BEGIN PERFORM record_authority_decision(current_setting('t.case')::uuid, true, ''); PERFORM t_fail('decision without reference'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  d := record_authority_decision(current_setting('t.case')::uuid, true, 'DRT-LT/2026/0999');
+  IF d ->> 'status' <> 'approved' OR (d ->> 'certificate_number') NOT LIKE 'MBX-%' THEN PERFORM t_fail('not approved: ' || d::text); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT provider_status FROM profiles WHERE id = '00000000-0000-0000-0000-000000000081') <> 'active' THEN PERFORM t_fail('driver not activated'); END IF;
+  IF (SELECT verification_status FROM provider_documents WHERE provider_id = '00000000-0000-0000-0000-000000000081' LIMIT 1) <> 'verified' THEN PERFORM t_fail('documents not verified'); END IF;
+  IF NOT vehicle_locked('00000000-0000-0000-0000-000000000081') THEN PERFORM t_fail('approved vehicle not locked'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-000000000081');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM request_vehicle_change('New plate after re-registration');
+  IF (SELECT change_request FROM verification_cases WHERE id = current_setting('t.case')::uuid) IS NULL THEN PERFORM t_fail('change request not saved'); END IF;
+  IF (submit_verification() ->> 'already')::boolean IS NOT TRUE THEN PERFORM t_fail('second case while approved'); END IF;
+END $$;
+RESET ROLE;
+
+\echo '23. Driver plans: pass paid from the wallet lowers the commission'
+RESET ROLE;
+UPDATE profiles SET wallet_balance = 15000 WHERE id = '00000000-0000-0000-0000-000000000072';
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  BEGIN PERFORM buy_driver_plan('month'); PERFORM t_fail('unknown plan sold'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  r := buy_driver_plan('week');
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 5000 THEN PERFORM t_fail('week pass not debited'); END IF;
+  BEGIN PERFORM buy_driver_plan('week'); PERFORM t_fail('pass sold without enough money'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INSUFFICIENT%' THEN RAISE; END IF; END;
+  IF (driver_plan_summary() ->> 'plan') <> 'week' THEN PERFORM t_fail('summary does not show the pass'); END IF;
+END $$;
+RESET ROLE;
+INSERT INTO ride_requests (id, user_id, driver_id, driver_name, pickup, destination, fare, status, payment_method, service_type, vehicle_type)
+VALUES ('00000000-0000-0000-0000-00000000007a', '00000000-0000-0000-0000-000000000071', '00000000-0000-0000-0000-000000000072', 'Dan Driver',
+        'A', 'B', 10000, 'in_progress', 'Cash', 'standard', 'Car');
+UPDATE ride_requests SET status = 'completed' WHERE id = '00000000-0000-0000-0000-00000000007a';
+DO $$ BEGIN
+  IF (SELECT amount FROM driver_earnings WHERE ride_id = '00000000-0000-0000-0000-00000000007a') <> 9500 THEN PERFORM t_fail('pass commission not applied'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-000000000071');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM buy_driver_plan('day'); PERFORM t_fail('passenger bought a driver pass'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF EXISTS (SELECT 1 FROM driver_plans) THEN PERFORM t_fail('passenger sees driver plans'); END IF;
+END $$;
+RESET ROLE;
+
+\echo '24. Driver quality score and driver complaint categories'
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+SET ROLE authenticated;
+DO $$ DECLARE q jsonb; BEGIN
+  q := driver_quality();
+  IF (q ->> 'score')::int NOT BETWEEN 0 AND 100 OR jsonb_array_length(q -> 'parts') <> 4 OR jsonb_array_length(q -> 'tips') = 0 THEN PERFORM t_fail('quality score malformed: ' || q::text); END IF;
+  INSERT INTO complaints (user_id, user_name, subject, description, category) VALUES (auth.uid(), 'Dan', 'Fare not paid', 'Passenger left without paying cash.', 'passenger');
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

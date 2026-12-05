@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Bike, Briefcase, Building2, CarFront, Check, CheckCircle2, FileCheck2, IdCard, LockKeyhole, MapPin, Package, Plane, Plus, Route, Shield, ShieldCheck, Upload, Users, X } from 'lucide-react';
+import { AlertTriangle, Bike, Briefcase, Building2, CarFront, Check, CheckCircle2, Download, FileCheck2, IdCard, LockKeyhole, MapPin, Package, Plane, Plus, Route, Shield, ShieldCheck, Upload, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
+import { useVerification, printDossier, printCertificate, openOriginal, PHOTO_LABELS } from '@/lib/verification';
+import { VerificationTracker } from '@/components/VerificationTracker';
+import { SafetyCenter } from '@/components/SharedViews';
 import type { ComplianceStatus, ProviderApplication, ProviderDocument, ProviderQualityScore, ProviderVehicle, SafetyTraining, ServiceType } from '@/lib/types';
 
 type ProviderServiceChoice = { id: ServiceType; label: string; description: string; icon: React.ReactNode; tint: string };
@@ -26,16 +29,20 @@ const steps = [
   { label: 'Review', icon: <CheckCircle2 size={16} /> },
 ];
 
-export default function ProviderOnboarding() {
+export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view: string) => void }) {
   const { user, profile, refreshProfile } = useAuth();
+  const { vcase, steps: vSteps, locked, reload: reloadCase } = useVerification();
   const [step, setStep] = useState(0);
   const [selectedServices, setSelectedServices] = useState<ServiceType[]>([]);
   const [application, setApplication] = useState<ProviderApplication | null>(null);
   const [vehicle, setVehicle] = useState<ProviderVehicle | null>(null);
   const [documents, setDocuments] = useState<ProviderDocument[]>([]);
   const [training, setTraining] = useState<SafetyTraining | null>(null);
+  const [vehicleReady, setVehicleReady] = useState<{ app: boolean; photos: number; files: { photo_type: string; storage_path: string; review_status: string; ai_notes: string }[] }>({ app: false, photos: 0, files: [] });
   const [status, setStatus] = useState('');
+  const [hubMsg, setHubMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showForm, setShowForm] = useState(false);
   const [identity, setIdentity] = useState({ fullName: profile?.full_name ?? '', dob: '', address: '', nationality: 'Cameroonian', idType: 'National ID', idNumber: '' });
   const [credentials, setCredentials] = useState({ licenceNumber: '', category: 'B', expiry: '', transportNumber: '', capacityNumber: '' });
   const [vehicleForm, setVehicleForm] = useState({ type: 'Car', make: '', model: '', year: '', color: '', registration: '', vin: '', seats: '4' });
@@ -45,16 +52,19 @@ export default function ProviderOnboarding() {
   useEffect(() => {
     if (!user) return;
     const load = async () => {
-      const [applicationResult, vehicleResult, documentsResult, trainingResult] = await Promise.all([
+      const [applicationResult, vehicleResult, documentsResult, trainingResult, driverAppResult] = await Promise.all([
         supabase.from('provider_applications').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
         supabase.from('provider_vehicles').select('*').eq('provider_id', user.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
         supabase.from('provider_documents').select('*').eq('provider_id', user.id).order('created_at', { ascending: false }),
         supabase.from('safety_trainings').select('*').eq('provider_id', user.id).eq('training_type', 'road_safety').maybeSingle(),
+        supabase.from('driver_applications').select('id').eq('driver_id', user.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (applicationResult.data) {
         const record = applicationResult.data as ProviderApplication;
         setApplication(record);
         setSelectedServices(record.selected_services as ServiceType[]);
+        setIdentity((v) => ({ fullName: record.legal_name ?? v.fullName, dob: record.date_of_birth ?? '', address: record.address ?? '', nationality: record.nationality ?? v.nationality, idType: record.id_type ?? v.idType, idNumber: record.id_number ?? '' }));
+        setCredentials((v) => ({ licenceNumber: record.licence_number ?? '', category: record.licence_category ?? v.category, expiry: record.licence_expiry ?? '', transportNumber: record.transport_authorization ?? '', capacityNumber: record.capacity_certificate ?? '' }));
         setStep(record.lifecycle_stage === 'registered' ? 0 : Math.min(6, record.lifecycle_stage === 'admin_approval' ? 6 : 1));
       }
       if (vehicleResult.data) {
@@ -64,9 +74,15 @@ export default function ProviderOnboarding() {
       }
       if (documentsResult.data) setDocuments(documentsResult.data as ProviderDocument[]);
       if (trainingResult.data) setTraining(trainingResult.data as SafetyTraining);
+      if (driverAppResult.data) {
+        const { data: ph } = await supabase.from('driver_vehicle_photos').select('photo_type, storage_path, review_status, ai_notes, created_at').eq('application_id', (driverAppResult.data as { id: string }).id).order('created_at', { ascending: false });
+        const seen = new Set<string>();
+        const files = ((ph ?? []) as { photo_type: string; storage_path: string; review_status: string; ai_notes: string }[]).filter((p) => (seen.has(p.photo_type) ? false : (seen.add(p.photo_type), true)));
+        setVehicleReady({ app: true, photos: files.length, files });
+      }
     };
     load();
-  }, [user]);
+  }, [user, vcase?.id]);
 
   const complianceStatus = (application?.compliance_status ?? profile?.provider_status ?? 'pending') as ComplianceStatus;
   const statusLabel = complianceStatus.replace(/_/g, ' ');
@@ -76,6 +92,8 @@ export default function ProviderOnboarding() {
     if (selectedServices.includes('standard') || selectedServices.includes('coride')) list.push('vehicle_registration');
     return [...new Set(list)];
   }, [selectedServices]);
+  const identityDone = Boolean(application?.licence_number && application?.id_number);
+  const wizardDone = identityDone && Boolean(training?.completed);
 
   const updateApplication = async (patch: Record<string, unknown>, nextStage?: string) => {
     if (!user) return false;
@@ -83,9 +101,33 @@ export default function ProviderOnboarding() {
     const result = application
       ? await supabase.from('provider_applications').update(payload).eq('id', application.id).select().maybeSingle()
       : await supabase.from('provider_applications').insert({ user_id: user.id, ...payload }).select().maybeSingle();
-    if (result.error || !result.data) { setStatus('We could not save this step. Please try again.'); return false; }
+    if (result.error || !result.data) { setStatus(result.error?.message.includes('LOCKED') ? 'Your details are locked during verification.' : 'We could not save this step. Please try again.'); return false; }
     setApplication(result.data as ProviderApplication);
     return true;
+  };
+
+  const submitForVerification = async () => {
+    setBusy(true); setHubMsg('');
+    const { data, error } = await supabase.rpc('submit_verification');
+    const r = data as { ok: boolean; case_id?: string; missing?: string[] } | null;
+    if (error || !r) { setBusy(false); setHubMsg('Could not submit. Please try again.'); return; }
+    if (!r.ok) {
+      const labels = (r.missing ?? []).map((m) => m.startsWith('photo:') ? `photo: ${PHOTO_LABELS[m.slice(6)] ?? m.slice(6)}` : m === 'identity_and_licence' ? 'identity & licence (form below)' : m === 'vehicle_details' ? 'vehicle details (My vehicle)' : m === 'safety_confirmations' ? 'safety confirmations (My vehicle)' : m);
+      setBusy(false); setHubMsg(`Still needed: ${labels.join(', ')}.`); return;
+    }
+    setHubMsg('Submitted. Checking your photos…');
+    if (r.case_id) await supabase.functions.invoke('vehicle-inspect', { body: { case_id: r.case_id } }).catch(() => null);
+    await Promise.all([reloadCase(), refreshProfile()]);
+    setBusy(false); setHubMsg('');
+  };
+
+  const rerunCheck = async () => {
+    if (!vcase) return;
+    setBusy(true); setHubMsg('');
+    const { error } = await supabase.functions.invoke('vehicle-inspect', { body: { case_id: vcase.id } });
+    await reloadCase();
+    setBusy(false);
+    setHubMsg(error ? 'The photo check could not run. The compliance team will review your photos.' : 'Photo check finished.');
   };
 
   const saveStep = async () => {
@@ -97,11 +139,11 @@ export default function ProviderOnboarding() {
       if (ok) setStep(1);
     } else if (step === 1) {
       if (!identity.fullName || !identity.dob || !identity.address || !identity.idNumber) { setStatus('Complete your identity details first.'); setBusy(false); return; }
-      const ok = await updateApplication({ lifecycle_stage: 'documents_submitted' });
+      const ok = await updateApplication({ lifecycle_stage: 'documents_submitted', legal_name: identity.fullName, date_of_birth: identity.dob, address: identity.address, nationality: identity.nationality, id_type: identity.idType, id_number: identity.idNumber });
       if (ok) setStep(2);
     } else if (step === 2) {
       if (!credentials.licenceNumber || !credentials.expiry) { setStatus('Add a valid driving licence number and expiry date.'); setBusy(false); return; }
-      const ok = await updateApplication({ lifecycle_stage: 'verification' });
+      const ok = await updateApplication({ lifecycle_stage: 'verification', licence_number: credentials.licenceNumber, licence_category: credentials.category, licence_expiry: credentials.expiry, transport_authorization: credentials.transportNumber || null, capacity_certificate: credentials.capacityNumber || null });
       if (ok) setStep(3);
     } else if (step === 3) {
       if (!vehicleForm.make || !vehicleForm.model || !vehicleForm.registration) { setStatus('Add the vehicle details required for your service.'); setBusy(false); return; }
@@ -114,7 +156,7 @@ export default function ProviderOnboarding() {
       if (!insurance.provider || !insurance.policyNumber || !insurance.expiry) { setStatus('Add valid insurance details.'); setBusy(false); return; }
       const rows = [
         { provider_id: user.id, vehicle_id: vehicle?.id ?? null, document_type: 'insurance', document_number: insurance.policyNumber, expiry_date: insurance.expiry, verification_status: 'pending' },
-        { provider_id: user.id, vehicle_id: vehicle?.id ?? null, document_type: 'transport_authorization', document_number: insurance.authorizationNumber || null, verification_status: insurance.authorizationNumber ? 'pending' : 'pending' },
+        { provider_id: user.id, vehicle_id: vehicle?.id ?? null, document_type: 'transport_authorization', document_number: insurance.authorizationNumber || null, verification_status: 'pending' },
       ];
       const result = await supabase.from('provider_documents').insert(rows).select();
       if (result.error) setStatus('We could not save your insurance details.');
@@ -123,9 +165,17 @@ export default function ProviderOnboarding() {
       if (!safetyConfirmed) { setStatus('Confirm the safety requirements before continuing.'); setBusy(false); return; }
       const result = await supabase.from('safety_trainings').upsert({ provider_id: user.id, training_type: 'road_safety', completed: true, score: 100, completed_at: new Date().toISOString() }, { onConflict: 'provider_id,training_type' }).select().maybeSingle();
       if (result.error) setStatus('We could not save the safety training.');
-      else { setTraining(result.data as SafetyTraining); await updateApplication({ lifecycle_stage: 'admin_approval', safety_training_completed: true, submitted_at: new Date().toISOString(), compliance_status: 'under_review' }); await supabase.from('profiles').update({ provider_status: 'under_review' }).eq('id', user.id); await refreshProfile(); setStep(6); }
+      else {
+        setTraining(result.data as SafetyTraining);
+        await updateApplication({ lifecycle_stage: 'admin_approval', safety_training_completed: true, submitted_at: new Date().toISOString(), compliance_status: 'under_review' });
+        await supabase.from('profiles').update({ provider_status: 'under_review' }).eq('id', user.id);
+        await refreshProfile(); setStep(6); setShowForm(false);
+        setBusy(false);
+        await submitForVerification();
+        return;
+      }
     } else {
-      setStatus('Your application is under review. You cannot go online until an administrator approves it.');
+      setShowForm(false);
     }
     setBusy(false);
   };
@@ -133,27 +183,84 @@ export default function ProviderOnboarding() {
   const toggleService = (service: ServiceType) => setSelectedServices((current) => current.includes(service) ? current.filter((item) => item !== service) : [...current, service]);
 
   if (!user) return <Spinner />;
+  const formOpen = !locked && (showForm || !wizardDone);
   return (
     <>
-      <PageHeader title="Become a Provider" subtitle="One account for taking rides and providing safe transportation." />
+      <PageHeader title="Verification" subtitle="From your documents to the authority's approval, every step in one place." />
       <div className="mx-auto max-w-5xl space-y-5">
-        <div className="flex items-center justify-between gap-2 overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white p-3">
-          {steps.map((item, index) => <div key={item.label} className={`flex min-w-fit items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${step === index ? 'bg-[#0F172A] text-white' : index < step ? 'bg-[#D1FAE5] text-[#065F46]' : 'text-[#64748B]'}`}><span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20">{index < step ? <Check size={14} /> : item.icon}</span>{item.label}</div>)}
-        </div>
+        {vcase && (vcase.status === 'in_progress' || vcase.status === 'approved' || vcase.status === 'rejected') ? (
+          <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+            <Card className="p-6"><VerificationTracker vcase={vcase} steps={vSteps} /></Card>
+            <div className="space-y-4">
+              <Card className="p-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Authority</p>
+                <p className="mt-1 text-sm font-semibold">{vcase.authority_name ?? 'Transport authority'}</p>
+                <p className="mt-0.5 text-xs text-[#64748B]">{vcase.authority_reference ? `Reference ${vcase.authority_reference}` : vcase.current_step === 'authority_review' ? 'Dossier received. Decisions usually take a few working days.' : 'Your dossier is sent automatically once the compliance team approves it.'}</p>
+                {vcase.status === 'approved' && <p className="mt-3 rounded-xl bg-[#F0FDF4] p-3 text-xs font-semibold text-[#065F46]">Certificate {vcase.certificate_number} · valid until {vcase.valid_until ? new Date(vcase.valid_until).toLocaleDateString() : '—'}</p>}
+              </Card>
+              <Card className="p-5">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Your documents</p>
+                <div className="mt-3 grid gap-2">
+                  <button onClick={() => printDossier(vcase, vSteps, vehicleReady.files)} className="flex items-center justify-between rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-xs font-semibold hover:bg-[#F8FAFC]"><span className="flex items-center gap-2"><FileCheck2 size={15} className="text-[#047857]" /> Verification dossier (PDF)</span><Download size={14} /></button>
+                  {vcase.status === 'approved' && <button onClick={() => printCertificate(vcase)} className="flex items-center justify-between rounded-xl bg-[#0F172A] px-3 py-2.5 text-xs font-semibold text-white"><span className="flex items-center gap-2"><ShieldCheck size={15} className="text-[#FACC15]" /> Approval certificate (PDF)</span><Download size={14} /></button>}
+                  {vehicleReady.files.map((f) => (
+                    <button key={f.photo_type} onClick={() => openOriginal(f.storage_path)} className="flex items-center justify-between rounded-xl px-3 py-2 text-xs text-[#334155] hover:bg-[#F8FAFC]"><span>{PHOTO_LABELS[f.photo_type] ?? f.photo_type}</span><span className="flex items-center gap-1 text-[#047857]"><Download size={12} /> Original</span></button>
+                  ))}
+                </div>
+                <p className="mt-3 text-[11px] text-[#94A3B8]">“PDF” opens a printable page: choose Save as PDF.</p>
+              </Card>
+              {vcase.status === 'in_progress' && vcase.current_step === 'ai_check' && (
+                <button onClick={rerunCheck} disabled={busy} className="w-full rounded-xl border border-[#E2E8F0] bg-white py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-60">{busy ? 'Checking…' : 'Run the photo check again'}</button>
+              )}
+              {vcase.status === 'rejected' && <button onClick={submitForVerification} disabled={busy} className="w-full rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white disabled:opacity-60">Submit a new application</button>}
+              {hubMsg && <p role="status" className="text-xs font-semibold text-[#047857]">{hubMsg}</p>}
+            </div>
+          </div>
+        ) : (
+          <Card className="p-6">
+            {vcase?.status === 'changes_requested' && (
+              <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] p-4"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-[#C2410C]" /><div><p className="text-sm font-semibold text-[#C2410C]">Changes requested</p><p className="mt-0.5 text-xs text-[#9A3412]">{vSteps.find((st) => st.status === 'failed')?.note ?? 'Update your details and submit again.'}</p></div></div>
+            )}
+            <h2 className="font-display text-xl font-semibold">Get verified in 3 steps</h2>
+            <p className="mt-1 text-sm text-[#64748B]">Then an AI check, the MboaExpress review and the authority's approval follow automatically. You can follow each step here.</p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              {[
+                { n: 1, title: 'Identity & licence', done: wizardDone, sub: wizardDone ? 'Saved' : 'Form below', go: () => setShowForm(true) },
+                { n: 2, title: 'Vehicle & photos', done: vehicleReady.app && vehicleReady.photos >= 6, sub: vehicleReady.app ? `${vehicleReady.photos} of 6 photos` : 'Not started', go: () => onNavigate?.('application') },
+                { n: 3, title: 'Submit', done: false, sub: 'Sends everything for checks', go: submitForVerification },
+              ].map((c) => (
+                <button key={c.n} onClick={c.go} disabled={busy} className={`flex items-center gap-3 rounded-2xl border-2 p-4 text-left transition ${c.done ? 'border-[#10B981] bg-[#ECFDF5]' : c.n === 3 ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] hover:border-[#CBD5E1]'}`}>
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${c.done ? 'bg-[#047857] text-white' : c.n === 3 ? 'bg-[#FACC15] text-[#0F172A]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{c.done ? <Check size={16} /> : c.n}</span>
+                  <span><span className="block text-sm font-semibold">{c.title}</span><span className={`block text-[11px] ${c.n === 3 && !c.done ? 'text-[#CBD5E1]' : 'text-[#64748B]'}`}>{busy && c.n === 3 ? 'Submitting…' : c.sub}</span></span>
+                </button>
+              ))}
+            </div>
+            {hubMsg && <p role="status" className="mt-4 rounded-xl bg-[#FFF7ED] px-4 py-3 text-sm font-semibold text-[#C2410C]">{hubMsg}</p>}
+          </Card>
+        )}
 
-        <div className="flex items-start gap-3 rounded-2xl border border-[#D1FAE5] bg-[#ECFDF5] p-4"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><LockKeyhole size={17} /></div><div className="min-w-0"><p className="text-sm font-semibold capitalize text-[#047857]">Compliance status: {statusLabel}</p><p className="mt-1 text-xs leading-relaxed text-[#475569]">Registration does not grant driving access. A provider must complete every check, pass admin review, and reach Active before accepting a booking.</p></div></div>
-
-        <Card className="p-6 sm:p-8">
-          {step === 0 && <ServiceStep selected={selectedServices} onToggle={toggleService} />}
-          {step === 1 && <IdentityStep value={identity} onChange={(value) => setIdentity(value as typeof identity)} />}
-          {step === 2 && <CredentialsStep value={credentials} onChange={(value) => setCredentials(value as typeof credentials)} services={selectedServices} />}
-          {step === 3 && <VehicleStep value={vehicleForm} onChange={(value) => setVehicleForm(value as typeof vehicleForm)} services={selectedServices} />}
-          {step === 4 && <InsuranceStep value={insurance} onChange={(value) => setInsurance(value as typeof insurance)} documents={documents} requiredDocuments={requiredDocuments} />}
-          {step === 5 && <SafetyStep confirmed={safetyConfirmed} onConfirm={setSafetyConfirmed} services={selectedServices} training={training} />}
-          {step === 6 && <ReviewStep application={application} services={selectedServices} documents={documents} vehicle={vehicle} training={training} />}
-          {status && <div className="mt-5 flex items-start gap-2 rounded-xl bg-[#FFF7ED] px-4 py-3 text-sm font-semibold text-[#C2410C]"><AlertTriangle size={17} className="mt-0.5 shrink-0" />{status}</div>}
-          <div className="mt-7 flex items-center justify-between gap-3 border-t border-[#F1F5F9] pt-5"><button onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={step === 0 || busy} className="rounded-xl border border-[#E2E8F0] px-4 py-3 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC] disabled:invisible">Back</button><button onClick={saveStep} disabled={busy} className="flex items-center gap-2 rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-60">{busy ? 'Saving...' : step === 6 ? 'Application submitted' : step === 5 ? 'Submit for review' : 'Continue'} {!busy && step < 6 && <Check size={16} />}</button></div>
-        </Card>
+        {formOpen && (
+          <>
+            <div className="flex items-center justify-between gap-2 overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white p-3">
+              {steps.map((item, index) => <div key={item.label} className={`flex min-w-fit items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${step === index ? 'bg-[#0F172A] text-white' : index < step ? 'bg-[#D1FAE5] text-[#065F46]' : 'text-[#64748B]'}`}><span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20">{index < step ? <Check size={14} /> : item.icon}</span>{item.label}</div>)}
+            </div>
+            <div className="flex items-start gap-3 rounded-2xl border border-[#D1FAE5] bg-[#ECFDF5] p-4"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><LockKeyhole size={17} /></div><div className="min-w-0"><p className="text-sm font-semibold capitalize text-[#047857]">Compliance status: {statusLabel}</p><p className="mt-1 text-xs leading-relaxed text-[#475569]">Registration does not grant driving access. You can take rides once the transport authority has approved your dossier.</p></div></div>
+            <Card className="p-6 sm:p-8">
+              {step === 0 && <ServiceStep selected={selectedServices} onToggle={toggleService} />}
+              {step === 1 && <IdentityStep value={identity} onChange={(value) => setIdentity(value as typeof identity)} />}
+              {step === 2 && <CredentialsStep value={credentials} onChange={(value) => setCredentials(value as typeof credentials)} services={selectedServices} />}
+              {step === 3 && <VehicleStep value={vehicleForm} onChange={(value) => setVehicleForm(value as typeof vehicleForm)} services={selectedServices} />}
+              {step === 4 && <InsuranceStep value={insurance} onChange={(value) => setInsurance(value as typeof insurance)} documents={documents} requiredDocuments={requiredDocuments} />}
+              {step === 5 && <SafetyStep confirmed={safetyConfirmed} onConfirm={setSafetyConfirmed} services={selectedServices} training={training} />}
+              {step === 6 && <ReviewStep application={application} services={selectedServices} documents={documents} vehicle={vehicle} training={training} />}
+              {status && <div className="mt-5 flex items-start gap-2 rounded-xl bg-[#FFF7ED] px-4 py-3 text-sm font-semibold text-[#C2410C]"><AlertTriangle size={17} className="mt-0.5 shrink-0" />{status}</div>}
+              <div className="mt-7 flex items-center justify-between gap-3 border-t border-[#F1F5F9] pt-5"><button onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={step === 0 || busy} className="rounded-xl border border-[#E2E8F0] px-4 py-3 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC] disabled:invisible">Back</button><button onClick={saveStep} disabled={busy} className="flex items-center gap-2 rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-60">{busy ? 'Saving...' : step === 6 ? 'Close' : step === 5 ? 'Save and submit' : 'Continue'} {!busy && step < 6 && <Check size={16} />}</button></div>
+            </Card>
+          </>
+        )}
+        {!formOpen && !locked && wizardDone && (
+          <button onClick={() => { setShowForm(true); setStep(1); }} className="text-xs font-semibold text-[#047857] hover:underline">Edit identity & licence details</button>
+        )}
       </div>
     </>
   );
@@ -190,23 +297,127 @@ function ReviewStep({ application, services, documents, vehicle, training }: { a
   return <div><SectionIntro icon={<CheckCircle2 size={21} />} title="Application review" subtitle="Your application is now queued for verification. An administrator must approve it before you can go online." /><div className="grid gap-3 sm:grid-cols-2">{checks.map((check) => <div key={check.label} className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] p-4"><div className={`flex h-8 w-8 items-center justify-center rounded-full ${check.passed ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FFF7ED] text-[#C2410C]'}`}>{check.passed ? <Check size={16} /> : <AlertTriangle size={16} />}</div><span className="text-sm font-semibold">{check.label}</span></div>)}</div><div className="mt-5 rounded-2xl bg-[#0F172A] p-5 text-white"><p className="text-sm font-semibold">Current status: {application?.compliance_status?.replace(/_/g, ' ') ?? 'pending'}</p><p className="mt-1 text-xs leading-relaxed text-[#CBD5E1]">Do not accept rides until the status changes to active. The platform will automatically restrict expired or suspended providers.</p></div></div>;
 }
 
-export function ProviderSafetyCenter() {
+// Driver safety: the shared Safety center (SOS, Ubuntu Circle) with driver
+// content, plus incident reports for what drivers face on the road.
+const DRIVER_INCIDENTS: { id: string; label: string; category: string; risk: 'medium' | 'high' | 'critical' }[] = [
+  { id: 'aggression', label: 'Passenger aggression or threats', category: 'harassment', risk: 'high' },
+  { id: 'robbery', label: 'Robbery or attack', category: 'suspicious_activity', risk: 'critical' },
+  { id: 'accident', label: 'Road accident', category: 'accident', risk: 'high' },
+  { id: 'unpaid', label: 'Fare not paid', category: 'payment_dispute', risk: 'medium' },
+  { id: 'damage', label: 'Vehicle damaged by a passenger', category: 'other', risk: 'medium' },
+  { id: 'found', label: 'Item left in my car', category: 'lost_property', risk: 'medium' },
+  { id: 'other', label: 'Something else', category: 'other', risk: 'medium' },
+];
+
+export function ProviderSafetyCenter({ onNavigate }: { onNavigate: (view: string) => void }) {
   const { user } = useAuth();
-  const [contacts, setContacts] = useState<Array<{ id: string; name: string; relationship: string; phone: string }>>([]);
-  const [contact, setContact] = useState({ name: '', relationship: '', phone: '' });
+  const [kind, setKind] = useState(DRIVER_INCIDENTS[0].id);
+  const [rideId, setRideId] = useState('');
+  const [description, setDescription] = useState('');
+  const [trips, setTrips] = useState<{ id: string; pickup: string; destination: string; created_at: string }[]>([]);
+  const [reports, setReports] = useState<{ id: string; category: string; description: string; status: string; created_at: string }[]>([]);
   const [message, setMessage] = useState('');
-  const [incident, setIncident] = useState({ category: 'unsafe_driving', description: '' });
-  useEffect(() => { if (user) supabase.from('emergency_contacts').select('id,name,relationship,phone').eq('user_id', user.id).then(({ data }) => setContacts(data ?? [])); }, [user]);
-  const addContact = async () => { if (!user || !contact.name || !contact.relationship || !contact.phone) return; const { data, error } = await supabase.from('emergency_contacts').insert({ user_id: user.id, ...contact, is_primary: contacts.length === 0 }).select('id,name,relationship,phone').maybeSingle(); if (error) setMessage('Could not save emergency contact.'); else if (data) { setContacts((current) => [...current, data]); setContact({ name: '', relationship: '', phone: '' }); setMessage('Emergency contact saved.'); } };
-  const reportIncident = async () => { if (!user || !incident.description) return; const { error } = await supabase.from('incident_reports').insert({ reporter_id: user.id, category: incident.category, description: incident.description, risk_level: incident.category === 'accident' || incident.category === 'harassment' ? 'high' : 'medium' }); setMessage(error ? 'Could not submit the report.' : 'Safety report submitted to the review team.'); if (!error) setIncident({ category: 'unsafe_driving', description: '' }); };
-  return <><PageHeader title="Safety Center" subtitle="Protect yourself, your passengers, and the people you share the road with." /><div className="grid gap-5 lg:grid-cols-2"><Card className="p-6"><SectionIntro icon={<Shield size={21} />} title="Before every trip" subtitle="Keep these protections ready." /><div className="space-y-3">{['Confirm your identity and vehicle match the booking.', 'Keep GPS and trip monitoring available.', 'Use the SOS flow for immediate danger.', 'Report incidents promptly so access can be reviewed.'].map((item) => <div key={item} className="flex items-start gap-3 rounded-xl bg-[#F8FAFC] p-3 text-sm text-[#334155]"><ShieldCheck size={16} className="mt-0.5 text-[#047857]" />{item}</div>)}</div></Card><Card className="p-6"><SectionIntro icon={<Users size={21} />} title="Emergency contacts" subtitle="People who should be reached if something goes wrong." />{contacts.length === 0 ? <EmptyState icon={<Users size={22} />} title="No contacts yet" subtitle="Add a trusted contact below." /> : <div className="space-y-2">{contacts.map((item) => <div key={item.id} className="flex items-center justify-between rounded-xl bg-[#F8FAFC] p-3"><div><p className="text-sm font-semibold">{item.name}</p><p className="text-xs text-[#64748B]">{item.relationship} · {item.phone}</p></div><CheckCircle2 size={17} className="text-[#047857]" /></div>)}</div>}<div className="mt-4 grid gap-2 sm:grid-cols-3"><input value={contact.name} onChange={(event) => setContact({ ...contact, name: event.target.value })} placeholder="Name" className="rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" /><input value={contact.relationship} onChange={(event) => setContact({ ...contact, relationship: event.target.value })} placeholder="Relationship" className="rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" /><input value={contact.phone} onChange={(event) => setContact({ ...contact, phone: event.target.value })} placeholder="Phone" className="rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" /></div><button onClick={addContact} className="mt-3 flex items-center gap-2 rounded-xl bg-[#047857] px-4 py-2.5 text-xs font-semibold text-white"><Plus size={15} /> Add contact</button></Card><Card className="p-6 lg:col-span-2"><SectionIntro icon={<AlertTriangle size={21} />} title="Report a safety issue" subtitle="Serious incidents may immediately restrict a provider from accepting new trips while they are investigated." /><div className="grid gap-3 sm:grid-cols-[220px_1fr_auto]"><select value={incident.category} onChange={(event) => setIncident({ ...incident, category: event.target.value })} className="rounded-xl border border-[#E2E8F0] px-3 py-3 text-sm outline-none focus:border-[#047857]"><option value="unsafe_driving">Unsafe driving</option><option value="accident">Accident</option><option value="wrong_vehicle">Wrong vehicle</option><option value="suspicious_activity">Suspicious activity</option><option value="payment_dispute">Payment dispute</option><option value="other">Other</option></select><input value={incident.description} onChange={(event) => setIncident({ ...incident, description: event.target.value })} placeholder="Describe what happened" className="rounded-xl border border-[#E2E8F0] px-3 py-3 text-sm outline-none focus:border-[#047857]" /><button onClick={reportIncident} className="rounded-xl bg-[#C2410C] px-4 py-3 text-sm font-semibold text-white">Submit report</button></div>{message && <p className="mt-4 text-sm font-semibold text-[#047857]">{message}</p>}</Card></div></>;
+
+  const load = () => {
+    if (!user) return;
+    supabase.from('ride_requests').select('id, pickup, destination, created_at').eq('driver_id', user.id).order('created_at', { ascending: false }).limit(10).then(({ data }) => setTrips((data as typeof trips) ?? []));
+    supabase.from('incident_reports').select('id, category, description, status, created_at').eq('reporter_id', user.id).order('created_at', { ascending: false }).limit(5).then(({ data }) => setReports((data as typeof reports) ?? []));
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [user]);
+
+  const report = async () => {
+    const it = DRIVER_INCIDENTS.find((i) => i.id === kind)!;
+    if (!user || description.trim().length < 10) return;
+    const { error } = await supabase.from('incident_reports').insert({ reporter_id: user.id, provider_id: user.id, ride_id: rideId || null, category: it.category, description: `${it.label}: ${description.trim()}`.slice(0, 2000), risk_level: it.risk });
+    setMessage(error ? 'Could not submit the report.' : 'Report sent to the safety team. They will contact you.');
+    if (!error) { setDescription(''); setRideId(''); load(); }
+  };
+
+  return (
+    <>
+      <SafetyCenter onNavigate={onNavigate} />
+      <Card className="mt-6 p-6" >
+        <div id="driver-incident" className="scroll-mt-6" />
+        <SectionIntro icon={<AlertTriangle size={21} />} title="Report an incident" subtitle="In danger now? Call 117 first. Then report here so the safety team can act and protect other drivers." />
+        <div className="grid gap-3 lg:grid-cols-2">
+          <label className="block"><span className="mb-1.5 block text-sm font-semibold">What happened?</span>
+            <select value={kind} onChange={(e) => setKind(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-sm outline-none focus:border-[#047857]">
+              {DRIVER_INCIDENTS.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
+            </select>
+          </label>
+          <label className="block"><span className="mb-1.5 block text-sm font-semibold">Which trip? <span className="font-normal text-[#94A3B8]">(optional)</span></span>
+            <select value={rideId} onChange={(e) => setRideId(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-sm outline-none focus:border-[#047857]">
+              <option value="">Not about a specific trip</option>
+              {trips.map((t) => <option key={t.id} value={t.id}>{t.pickup.split(',')[0]} → {t.destination.split(',')[0]} · {new Date(t.created_at).toLocaleDateString()}</option>)}
+            </select>
+          </label>
+        </div>
+        <textarea value={description} onChange={(e) => setDescription(e.target.value.slice(0, 1800))} rows={3} placeholder="When and where, what happened, and whether anyone was hurt. Never include card numbers or PINs." className="mt-3 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm outline-none focus:border-[#047857]" />
+        {kind === 'accident' && <p className="mt-2 rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#854D0E]">After an accident: make the area safe, call 117/118 if anyone is hurt, take photos, exchange insurance details, and tell your insurer quickly.</p>}
+        {kind === 'found' && <p className="mt-2 rounded-xl bg-[#F0FDF4] p-3 text-xs text-[#065F46]">Thank you. Keep the item safe; the team will put you in touch with the passenger. Do not post it online.</p>}
+        <button onClick={report} disabled={description.trim().length < 10} className="mt-3 rounded-xl bg-[#C2410C] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">Send report</button>
+        {message && <p className="mt-3 text-sm font-semibold text-[#047857]">{message}</p>}
+        {reports.length > 0 && (
+          <div className="mt-5 border-t border-[#F1F5F9] pt-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Your reports</p>
+            <div className="mt-2 divide-y divide-[#F1F5F9]">
+              {reports.map((r) => <div key={r.id} className="flex items-start justify-between gap-3 py-2.5 text-xs"><span className="min-w-0 text-[#334155]">{r.description.slice(0, 120)}</span><span className="shrink-0 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold capitalize text-[#475569]">{r.status}</span></div>)}
+            </div>
+          </div>
+        )}
+      </Card>
+    </>
+  );
 }
 
+interface QualityPart { key: string; label: string; points: number; max: number; detail: string }
+interface Quality { score: number; tier: string; parts: QualityPart[]; tips: string[] }
+
+const TIER_INFO: Record<string, { label: string; cls: string; text: string }> = {
+  trusted: { label: 'Trusted', cls: 'bg-[#0F172A] text-[#FACC15]', text: 'Priority for airport and scheduled trips.' },
+  active: { label: 'Active', cls: 'bg-[#D1FAE5] text-[#065F46]', text: 'In good standing. 85+ makes you Trusted.' },
+  verified: { label: 'Verified', cls: 'bg-[#EFF6FF] text-[#1D4ED8]', text: 'Working towards Active (70+).' },
+  restricted: { label: 'At risk', cls: 'bg-[#FEE2E2] text-[#991B1B]', text: 'Below 50: the team may review your access.' },
+};
+
 export function ProviderQuality() {
-  const { user } = useAuth();
-  const [quality, setQuality] = useState<ProviderQualityScore | null>(null);
-  useEffect(() => { if (user) supabase.from('provider_quality_scores').select('*').eq('provider_id', user.id).maybeSingle().then(({ data }) => setQuality(data as ProviderQualityScore | null)); }, [user]);
-  return <><PageHeader title="Provider quality" subtitle="Understand the signals that shape your provider tier." /><Card className="p-6"><div className="flex items-center gap-4"><div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FACC15] text-2xl font-bold text-[#0F172A]">{quality?.score ?? 0}</div><div><p className="text-lg font-semibold capitalize">{quality?.tier ?? 'pending'} tier</p><p className="text-sm text-[#64748B]">Updated quality score</p></div></div><div className="mt-6 grid gap-3 sm:grid-cols-4">{[['Rating', quality?.average_rating?.toFixed(2) ?? '0.00'], ['Completed trips', String(quality?.completed_trips ?? 0)], ['Document compliance', `${quality?.document_compliance ?? 0}%`], ['Serious incidents', String(quality?.serious_incidents ?? 0)]].map(([label, value]) => <div key={label} className="rounded-xl bg-[#F8FAFC] p-4"><p className="text-xs text-[#64748B]">{label}</p><p className="mt-1 text-lg font-semibold">{value}</p></div>)}</div><p className="mt-5 text-xs leading-relaxed text-[#64748B]">Your score is explainable: ratings, completed trips, cancellations, incidents, document compliance, and training all contribute. Status changes are reviewed before access is restored.</p></Card></>;
+  const [q, setQ] = useState<Quality | null>(null);
+  useEffect(() => { supabase.rpc('driver_quality').then(({ data }) => setQ(data as Quality)); }, []);
+  if (!q) return <Spinner />;
+  const tier = TIER_INFO[q.tier] ?? TIER_INFO.verified;
+  const ring = `conic-gradient(#047857 ${q.score * 3.6}deg, #E2E8F0 0deg)`;
+  return (
+    <>
+      <PageHeader title="Quality score" subtitle="Calculated live from your trips, ratings, documents and safety. Here is exactly how." />
+      <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
+        <Card className="flex flex-col items-center p-6 text-center">
+          <div className="relative flex h-36 w-36 items-center justify-center rounded-full" style={{ background: ring }}>
+            <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-white"><span className="font-display text-4xl font-bold">{q.score}</span><span className="text-[11px] text-[#64748B]">out of 100</span></div>
+          </div>
+          <span className={`mt-4 rounded-full px-3 py-1 text-xs font-bold ${tier.cls}`}>{tier.label}</span>
+          <p className="mt-2 text-xs text-[#64748B]">{tier.text}</p>
+        </Card>
+        <Card className="p-6">
+          <p className="text-sm font-semibold">What makes your score</p>
+          <div className="mt-4 space-y-4">
+            {q.parts.map((p) => (
+              <div key={p.key}>
+                <div className="flex items-baseline justify-between text-sm"><span className="font-semibold">{p.label}</span><span className="font-display font-bold">{Math.round(p.points)}<span className="text-xs font-normal text-[#94A3B8]"> / {p.max}</span></span></div>
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F1F5F9]"><div className="h-full rounded-full bg-gradient-to-r from-[#047857] to-[#10B981]" style={{ width: `${Math.min(100, (p.points / p.max) * 100)}%` }} /></div>
+                <p className="mt-1 text-[11px] text-[#64748B]">{p.detail}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card className="p-6 lg:col-span-2">
+          <p className="text-sm font-semibold">How to raise it</p>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">{q.tips.map((t) => <li key={t} className="flex items-start gap-2 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#334155]"><CheckCircle2 size={15} className="mt-0.5 shrink-0 text-[#047857]" />{t}</li>)}</ul>
+          <p className="mt-4 text-[11px] text-[#94A3B8]">Your score uses your last 50 reviews, the last 30 days of trips and the last 90 days of incidents, so it recovers as you drive well.</p>
+        </Card>
+      </div>
+    </>
+  );
 }
 
 function SectionIntro({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) { return <div className="mb-6 flex items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]">{icon}</div><div><h2 className="font-display text-xl font-semibold">{title}</h2><p className="mt-1 text-sm text-[#64748B]">{subtitle}</p></div></div>; }
