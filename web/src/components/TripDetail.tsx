@@ -9,13 +9,14 @@ import { haversineKm } from '@/lib/geo';
 import { Drawer, DetailRow } from '@/components/Drawer';
 import { RouteStops } from '@/components/RouteStops';
 import { printDriverReceipt, printPassengerReceipt } from '@/lib/receipt';
+import { breakdownLines, printTripReceipt, type TripReceipt } from '@/lib/finance';
 import type { RideRequest } from '@/lib/types';
 
 interface Extra {
   driver: { full_name: string | null; vehicle_type: string | null; vehicle_plate: string | null; phone: string | null } | null;
   passenger: { full_name: string | null; phone: string | null } | null;
   tip: number; review: { rating: number; comment: string | null } | null; earning: number | null;
-  messages: number; complaints: number; pinLocked: boolean;
+  messages: number; complaints: number; pinLocked: boolean; receipt: TripReceipt | null; taxId: string | null;
 }
 
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : null);
@@ -36,7 +37,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
     setX(null);
     if (!ride) return;
     (async () => {
-      const [drv, pax, tip, rev, earn, msgs, comps, pin] = await Promise.all([
+      const [drv, pax, tip, rev, earn, msgs, comps, pin, rc, me] = await Promise.all([
         ride.driver_id ? supabase.from('profiles').select('full_name, vehicle_type, vehicle_plate, phone').eq('id', ride.driver_id).maybeSingle() : Promise.resolve({ data: null }),
         mode !== 'passenger' && ride.user_id ? supabase.from('profiles').select(mode === 'admin' ? 'full_name, phone' : 'full_name').eq('id', ride.user_id).maybeSingle() : Promise.resolve({ data: null }),
         supabase.from('ride_tips').select('amount, status').eq('ride_id', ride.id).maybeSingle(),
@@ -45,6 +46,8 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
         mode === 'admin' ? supabase.from('ride_messages').select('id', { count: 'exact', head: true }).eq('ride_id', ride.id) : Promise.resolve({ count: 0 }),
         mode === 'admin' ? supabase.from('complaints').select('id', { count: 'exact', head: true }).eq('ride_id', ride.id) : Promise.resolve({ count: 0 }),
         mode === 'admin' ? supabase.from('ride_pins').select('locked_until').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
+        mode !== 'passenger' && ride.status === 'completed' ? supabase.from('trip_receipts').select('*').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
+        mode === 'driver' && ride.driver_id ? supabase.from('profiles').select('tax_id').eq('id', ride.driver_id).maybeSingle() : Promise.resolve({ data: null }),
       ]);
       const t = tip.data as { amount: number; status: string } | null;
       setX({
@@ -53,6 +56,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
         earning: (earn.data as { amount: number } | null)?.amount ?? null,
         messages: (msgs as { count: number | null }).count ?? 0, complaints: (comps as { count: number | null }).count ?? 0,
         pinLocked: Boolean((pin.data as { locked_until: string | null } | null)?.locked_until),
+        receipt: (rc.data as TripReceipt | null) ?? null, taxId: (me.data as { tax_id: string | null } | null)?.tax_id ?? null,
       });
     })();
   }, [ride, mode]);
@@ -84,7 +88,8 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
         </div>
       ) : mode === 'driver' ? (
         <div className="grid grid-cols-2 gap-2">
-          {ride.status === 'completed' && <button onClick={() => printDriverReceipt({
+          {ride.status === 'completed' && x?.receipt && <button onClick={() => printTripReceipt(x.receipt!, { pickup: ride.pickup, destination: ride.destination, driver: driverName ?? '', plate: x.driver?.vehicle_plate, taxId: x.taxId, tip: x.tip })} className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white"><Download size={16} /> Download receipt (PDF)</button>}
+          {ride.status === 'completed' && !x?.receipt && <button onClick={() => printDriverReceipt({
             id: ride.id, date: when(ride.completed_at ?? ride.created_at) ?? '', pickup: ride.pickup, destination: ride.destination,
             service: rideTypeLabel(ride.vehicle_type, ride.service_type), distanceKm: km, durationMin: minutes,
             passenger: x?.passenger?.full_name?.split(' ')[0] ?? 'Passenger', driver: driverName ?? '', plate: x?.driver?.vehicle_plate ?? null,
@@ -101,11 +106,28 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
           <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${st.cls}`}>{st.label}</span>
           <span className="font-display text-2xl font-bold">{formatXaf(ride.fare)}</span>
         </div>
-        {mode === 'driver' && ride.status === 'completed' && x && (
-          <div className="rounded-2xl bg-gradient-to-br from-[#047857] to-[#065F46] p-4 text-white">
-            <p className="text-[11px] text-[#D1FAE5]">You earned</p>
-            <p className="font-display text-2xl font-bold">{formatXaf((x.earning ?? 0) + x.tip)}</p>
-            <p className="mt-0.5 text-[11px] text-[#D1FAE5]">Fare {formatXaf(ride.fare)} · commission {formatXaf(x.earning != null ? Math.max(0, ride.fare - x.earning) : 0)}{x.tip ? ` · tip ${formatXaf(x.tip)}` : ''}</p>
+        {mode !== 'passenger' && ride.status === 'completed' && x && (
+          <div className="overflow-hidden rounded-2xl ring-1 ring-[#D1FAE5]">
+            <div className="bg-gradient-to-br from-[#047857] to-[#065F46] p-4 text-white">
+              <p className="text-[11px] text-[#D1FAE5]">{mode === 'driver' ? 'You earned' : 'Driver earned'}</p>
+              <p className="font-display text-2xl font-bold">{formatXaf((x.earning ?? 0) + x.tip)}</p>
+              {x.receipt && <p className="mt-0.5 text-[11px] text-[#D1FAE5]">Receipt {x.receipt.receipt_no}</p>}
+            </div>
+            {x.receipt ? (
+              <div className="bg-white p-4">
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">How it was calculated</p>
+                <ul className="space-y-1.5 text-sm">
+                  {breakdownLines(x.receipt, x.tip).map((l, i) => (
+                    <li key={i} className={`flex items-baseline justify-between gap-3 ${l.kind === 'total' ? 'border-t border-[#E2E8F0] pt-1.5 font-semibold' : l.kind === 'grand' ? 'border-t-2 border-[#0F172A] pt-2 font-display text-base font-bold' : ''}`}>
+                      <span className="min-w-0">{l.label}{l.detail && <span className="ml-1 text-[11px] font-normal text-[#94A3B8]">{l.detail}</span>}</span>
+                      <span className={`shrink-0 tabular-nums ${l.amount < 0 ? 'text-[#B91C1C]' : ''}`}>{l.amount < 0 ? '− ' : ''}{formatXaf(Math.abs(l.amount))}</span>
+                    </li>
+                  ))}
+                </ul>
+                {x.receipt.estimated && <p className="mt-2 text-[10px] text-[#94A3B8]">Distance and time worked out from the map for this trip.</p>}
+                <p className="mt-2 text-[10px] text-[#94A3B8]">Tax withheld by MboaExpress: 0 XAF. You declare this income.</p>
+              </div>
+            ) : <p className="bg-white p-4 text-[11px] text-[#64748B]">Fare {formatXaf(ride.fare)} · commission {formatXaf(x.earning != null ? Math.max(0, ride.fare - x.earning) : 0)}{x.tip ? ` · tip ${formatXaf(x.tip)}` : ''}</p>}
           </div>
         )}
         <RouteStops pickup={ride.pickup} destination={ride.destination} />

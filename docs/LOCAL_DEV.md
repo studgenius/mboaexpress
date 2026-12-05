@@ -270,6 +270,10 @@ the same time.
    then send the link to the insurer (needs the insurer's claims contact in
    admin › Payouts & training › Insurers), by SMS/email to any number, or
    by WhatsApp. The link opens a printable report without signing in.
+36. **Receipts and Finances (Eric).** Trip history › tap a trip: "How it was
+   calculated" (base, distance, time, minimum, adjustments, commission,
+   tip). Finances & tax: income by period, receipts, statement PDF, CSV,
+   and "Create a verifiable statement" (the code/link opens a public page).
 
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at

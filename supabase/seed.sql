@@ -232,3 +232,12 @@ ON CONFLICT (code) DO NOTHING;
 -- Gabon is further along: legal and payments partly done.
 UPDATE public.country_launch_tasks SET done = true
 WHERE country_code = 'GA' AND (area = 'legal' AND sort <= 20 OR area = 'payments' AND sort = 10);
+
+-- Earnings (and so receipts) for the sample trips completed above.
+INSERT INTO public.driver_earnings (driver_id, amount, payment_method, description, ride_id, created_at)
+SELECT r.driver_id, round(r.fare * (100 - public.driver_commission_rate(r.driver_id, r.service_type)) / 100)::int, coalesce(r.payment_method, 'Cash'),
+       left(r.pickup || ' → ' || r.destination, 300), r.id, coalesce(r.completed_at, r.created_at)
+FROM public.ride_requests r
+WHERE r.status = 'completed' AND r.driver_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM public.driver_earnings e WHERE e.ride_id = r.id)
+ON CONFLICT DO NOTHING;

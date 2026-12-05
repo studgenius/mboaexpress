@@ -374,3 +374,19 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
   opens a high/critical incident for the safety team),
   `accident_report_public(token)` for the shared page (30 days, revocable),
   `accident-share` function sends the link by SMS/email and records it.
+
+## Trip receipts and driver finances (tax)
+
+- `trip_receipts`: one numbered receipt per completed trip (`MBX-YYYY-000001`),
+  built when the earning is recorded: base fare, distance × rate, time ×
+  rate, minimum-fare top-up, other adjustments (promotions, shared seats,
+  hourly bookings, rounding), fare, commission (% and pass), driver
+  earning. Lines always add up to the fare; `estimated` marks trips whose
+  distance was worked out from the map. Prices come from `service_config`
+  at completion.
+- `driver_finances(from, to)`: totals, months, cash vs digital, passes,
+  payouts, tips. `profiles.tax_id` holds the driver's NIU.
+- `create_tax_statement` freezes a period's figures with a 12-character
+  verification code; `verify_tax_statement(token or code)` is the public
+  page for the tax office (`/?statement=...`). No tax is withheld by the
+  platform yet (`tax_withheld` = 0).

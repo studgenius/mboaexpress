@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles } from 'lucide-react';
+import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles, Receipt } from 'lucide-react';
 import { buildJourneyInsights, estimateDistanceKm, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { supabase } from '@/lib/supabase';
@@ -735,7 +735,8 @@ export function DriverTripHistory({ onNavigate }: { onNavigate?: (view: string) 
 
   return (
     <>
-      <PageHeader title="Trip history" subtitle="Every trip you drove. Tap one for the journey, your earning and a statement." />
+      <PageHeader title="Trip history" subtitle="Every trip you drove. Tap one for the journey, how the fare was calculated, and its receipt."
+        action={onNavigate ? <button onClick={() => onNavigate('dfinances')} className="flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#0F172A] ring-1 ring-[#E2E8F0] hover:bg-[#F8FAFC]"><Receipt size={15} /> Finances & tax</button> : undefined} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Trips, 30 days" tone="emerald" icon={<Navigation size={17} />} value={done30.length} sub={`${trips.filter((t) => t.status === 'completed').length} completed in total`} />
         <StatCard label="Earned, 30 days" tone="sky" icon={<TrendingUp size={17} />} value={formatXaf(earned30)} sub={done30.length ? `${formatXaf(Math.round(earned30 / done30.length))} per trip` : 'after commission'} />

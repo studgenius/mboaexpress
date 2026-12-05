@@ -24,6 +24,7 @@ export interface Profile {
   role: UserRole;
   vehicle_type: string | null;
   vehicle_plate: string | null;
+  tax_id?: string | null;
   is_online: boolean;
   rating: number;
   total_trips: number;

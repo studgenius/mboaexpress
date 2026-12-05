@@ -20,6 +20,7 @@ import { AdminCountries } from '@/components/AdminCountries';
 import { DriverWallet } from '@/components/DriverMoney';
 import { AdminDriverServices } from '@/components/AdminDriverServices';
 import { DriverAccident, AccidentPublic } from '@/components/AccidentReport';
+import { DriverFinances, StatementVerify } from '@/components/DriverFinances';
 import { MfaChallenge, useMfaGate } from '@/components/Mfa';
 import { ConsentGate } from '@/components/Legal';
 import { TrackTrip } from '@/components/TrackTrip';
@@ -120,6 +121,7 @@ function Dashboard() {
       case 'acountries': return <AdminCountries />;
       case 'adriverservices': return <AdminDriverServices />;
       case 'accident': return <DriverAccident onNavigate={setActiveView} />;
+      case 'dfinances': return <DriverFinances />;
       case 'profile': return <Profile onNavigate={setActiveView} />;
       case 'safety': return <SafetyCenter onNavigate={setActiveView} />;
       case 'support': return <Support />;
@@ -232,6 +234,9 @@ function App() {
   // Accident reports shared with an insurer or the police (no sign-in).
   const accidentToken = params.get('accident');
   if (accidentToken) return <AccidentPublic token={accidentToken} />;
+  // Income statements a driver gives to the tax office.
+  const statementToken = params.get('statement');
+  if (statementToken) return <StatementVerify token={statementToken} />;
   return (
     <AuthProvider>
       <CountryProvider>

@@ -1349,4 +1349,38 @@ DO $$ DECLARE pid uuid := (SELECT substr(name, 8)::uuid FROM t_ids WHERE name LI
 END $$;
 RESET ROLE;
 
+\echo '33. Trip receipts (fare breakdown) and driver tax statements'
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+SET ROLE authenticated;
+DO $$ DECLARE r trip_receipts%ROWTYPE; f jsonb; st jsonb; BEGIN
+  SELECT * INTO r FROM trip_receipts WHERE driver_id = auth.uid() ORDER BY issued_at DESC LIMIT 1;
+  IF r.ride_id IS NULL THEN PERFORM t_fail('no receipt for completed trip'); END IF;
+  IF r.receipt_no !~ '^MBX-\d{4}-\d{6}$' THEN PERFORM t_fail('receipt number format'); END IF;
+  IF r.base_fare + r.distance_amount + r.time_amount + r.minimum_topup + r.adjustment <> r.fare THEN PERFORM t_fail('fare breakdown does not add up'); END IF;
+  IF r.fare - r.commission <> r.driver_earning THEN PERFORM t_fail('earning breakdown does not add up'); END IF;
+  UPDATE profiles SET tax_id = 'M012345678901X' WHERE id = auth.uid();
+  f := driver_finances(current_date - 30, current_date);
+  IF (f ->> 'trips')::int < 1 OR (f ->> 'gross_fares')::int - (f ->> 'commission')::int <> (f ->> 'net_earnings')::int THEN PERFORM t_fail('finances do not add up'); END IF;
+  IF f -> 'driver' ->> 'tax_id' <> 'M012345678901X' THEN PERFORM t_fail('tax id missing'); END IF;
+  BEGIN PERFORM driver_finances(current_date - 1000, current_date); PERFORM t_fail('period too long accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  st := create_tax_statement(current_date - 30, current_date);
+  INSERT INTO t_ids VALUES ('stmt:' || (st ->> 'token'), NULL);
+  INSERT INTO t_ids VALUES ('code:' || (st ->> 'verify_code'), NULL);
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM trip_receipts WHERE driver_id = '00000000-0000-0000-0000-00000000000d' AND passenger_id IS DISTINCT FROM auth.uid()) THEN PERFORM t_fail('read another driver''s receipts'); END IF;
+  IF EXISTS (SELECT 1 FROM tax_statements) THEN PERFORM t_fail('read another driver''s statement'); END IF;
+END $$;
+RESET ROLE;
+SET ROLE anon;
+SELECT set_config('request.jwt.claims', '{"role":"anon"}', false);
+DO $$ DECLARE tok text := (SELECT substr(name, 6) FROM t_ids WHERE name LIKE 'stmt:%' LIMIT 1); code text := (SELECT substr(name, 6) FROM t_ids WHERE name LIKE 'code:%' LIMIT 1); BEGIN
+  IF verify_tax_statement(tok) IS NULL OR verify_tax_statement(lower(code)) IS NULL THEN PERFORM t_fail('statement not verifiable'); END IF;
+  IF verify_tax_statement('ABC') IS NOT NULL THEN PERFORM t_fail('bad code verified'); END IF;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'
