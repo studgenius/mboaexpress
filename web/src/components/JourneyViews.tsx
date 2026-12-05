@@ -13,6 +13,7 @@ import { useAssignedDriver } from '@/lib/live-map';
 import { haversineKm } from '@/lib/geo';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { NoCurrentRide } from '@/components/NoCurrentRide';
+import { TipPicker } from '@/components/TipPicker';
 
 type JourneyPhase = 'searching' | 'accepted' | 'arriving' | 'in_progress' | 'completed' | 'cancelled';
 
@@ -141,6 +142,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     const km = haversineKm(driverVehicle, { lat: ride.pickup_lat, lng: ride.pickup_lng });
     setApproachStart((s) => (s && s.ride === ride.id && s.km >= km ? s : { ride: ride.id, km }));
   }, [ride?.id, ride?.status, ride?.pickup_lat, ride?.pickup_lng, driverVehicle?.lat, driverVehicle?.lng]);
+
+  const [tipHidden, setTipHidden] = useState(false);
 
   // When the trip ends (by the driver or automatically on arrival): payment, then review. Once per ride.
   const [showFinish, setShowFinish] = useState(false);
@@ -308,6 +311,12 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 <div className="mt-2 flex justify-between text-[10px] text-[#94A3B8]">
                   <span>Pickup</span><span>{middleLabel}{phase === 'in_progress' || phase === 'accepted' ? ` · ${Math.round(progress)}%` : ''}</span><span>Destination</span>
                 </div>
+                {phase === 'in_progress' && remainKm != null && remainKm < 1.2 && !tipHidden && ride.driver_id && (
+                  <div className="relative mt-4">
+                    <TipPicker rideId={ride.id} fare={ride.fare} driverName={driverName} />
+                    <button onClick={() => setTipHidden(true)} className="absolute right-3 top-3 text-[11px] font-semibold text-[#94A3B8] hover:text-[#475569]">Not now</button>
+                  </div>
+                )}
                 {phase === 'arriving' && (
                   <div className="mt-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3.5" role="status" aria-live="polite">
                     <p className="text-sm font-semibold text-[#065F46]">{ride.driver_name?.split(' ')[0] ?? 'Your driver'} is waiting at the pickup{ride.arrived_at ? ` since ${new Date(ride.arrived_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}.</p>
@@ -657,6 +666,7 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
   const [note, setNote] = useState('');
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
+  const [showTip, setShowTip] = useState(false);
   const first = driverName.split(' ')[0];
   const operator = operatorFor(ride.payment_method ?? '');
   const isCash = /cash/i.test(ride.payment_method ?? '');
@@ -741,7 +751,12 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
                   </button>
                 ))}
               </div>
-              <textarea value={comment} onChange={(e) => setComment(e.target.value.slice(0, 500))} rows={3} placeholder="What went well? (optional)" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm outline-none focus:border-[#047857]" />
+              <textarea value={comment} onChange={(e) => setComment(e.target.value.slice(0, 500))} rows={3} placeholder={rating <= 2 ? 'What went wrong? (optional, helps us act)' : 'What went well? (optional)'} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm outline-none focus:border-[#047857]" />
+              {rating >= 4 || showTip ? (
+                <div className="mt-4"><TipPicker rideId={ride.id} fare={ride.fare} driverName={driverName} rating={rating} variant="inline" /></div>
+              ) : rating === 3 ? (
+                <button onClick={() => setShowTip(true)} className="mt-3 text-xs font-semibold text-[#047857] hover:underline">Add a tip anyway</button>
+              ) : null}
               {note && <p className="mt-2 text-xs text-[#DC2626]">{note}</p>}
               <div className="mt-4 grid grid-cols-[1fr_2fr] gap-2">
                 <button onClick={onClose} className="rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#475569]">Later</button>

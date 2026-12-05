@@ -264,3 +264,27 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
   `driver_plan_summary` compares the options on the last 7 days.
 - `driver_quality()`: 40 rating, 25 reliability, 20 documents & training,
   15 safety, computed live with tips.
+
+## Operations, protocols and tips
+
+- Services: `service_config` rows can be added by admins (validated key and
+  ranges). A ride's `service_type` must exist there or be built in
+  (`check_ride_service_type`), so a new service is quoted and booked with no
+  code change. Keys starting with `moto` are served by motorbikes.
+- `admin_analytics(days)`: KPIs vs the previous period, daily series, demand
+  by hour (Douala time), service and payment mix, top drivers, cancellation
+  reasons. `admin-insights` turns it into findings (Claude with only
+  aggregates; rules otherwise).
+- Driver status: `admin_set_driver_status` (active / suspended / restricted,
+  reason required, audit + SIEM). Only active drivers can be online
+  (`guard_driver_online`). Automatic protocols: 2 critical incident reports
+  from different people in 30 days → suspended; trip-PIN lockouts on 2 trips
+  in 7 days → restricted (one report alone is only flagged).
+  `driver_risk_signals()` feeds the admin security watch.
+- `admin_passenger_contact` returns a passenger's contact card (email from
+  auth.users) and logs each opening.
+- Tips: `ride_tips`, `add_tip` (during the trip or 24 h after; 100–cap XAF,
+  cap = min(10,000, 50% of the fare); wallet = instant transfer, cash =
+  pledged then confirmed by the driver). No commission on tips.
+  `driver_savings` + `move_savings` (jar inside the wallet),
+  `ownership_interest` (non-binding register only: no securities, no money).

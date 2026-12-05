@@ -287,7 +287,7 @@ export interface Commission {
 
 export interface ServiceConfig {
   id: string;
-  service_type: ServiceType;
+  service_type: string; // built-in ServiceType or a key added by an admin
   label: string;
   base_fare: number;
   per_km_rate: number;

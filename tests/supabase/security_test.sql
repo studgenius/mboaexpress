@@ -1019,4 +1019,103 @@ DO $$ DECLARE q jsonb; BEGIN
 END $$;
 RESET ROLE;
 
+\echo '25. Services: admins add services; unknown services are refused'
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ BEGIN
+  INSERT INTO service_config (service_type, label, base_fare, per_km_rate, min_fare, max_passengers, commission_rate)
+  VALUES ('women_only', 'Women only', 600, 300, 1200, 4, 15);
+  BEGIN INSERT INTO service_config (service_type, label, commission_rate) VALUES ('Bad Key!', 'x', 10); PERFORM t_fail('bad service key accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN UPDATE service_config SET commission_rate = 80 WHERE service_type = 'women_only'; PERFORM t_fail('80% commission accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  IF (admin_analytics(7) -> 'kpis') IS NULL THEN PERFORM t_fail('analytics empty'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type) VALUES ('00000000-0000-0000-0000-000000000071', 'A', 'B', 1000, 'cancelled', 'women_only');
+  BEGIN INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type) VALUES ('00000000-0000-0000-0000-000000000071', 'A', 'B', 1000, 'cancelled', 'teleport'); PERFORM t_fail('unknown service booked'); EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-000000000071');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM admin_analytics(7); PERFORM t_fail('passenger read analytics'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM driver_risk_signals(); PERFORM t_fail('passenger read risk signals'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_passenger_contact(auth.uid()); PERFORM t_fail('passenger read contact card'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+\echo '26. Suspension, reactivation and automatic protocols'
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM admin_set_driver_status('00000000-0000-0000-0000-000000000072', 'suspended', ''); PERFORM t_fail('suspended without a reason'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM admin_set_driver_status('00000000-0000-0000-0000-000000000072', 'suspended', 'Investigating a complaint');
+  IF (admin_passenger_contact('00000000-0000-0000-0000-000000000071') ->> 'email') <> 'rider21@test' THEN PERFORM t_fail('contact card without email'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+SET ROLE authenticated;
+DO $$ BEGIN
+  UPDATE profiles SET is_online = true WHERE id = auth.uid();
+  IF (SELECT is_online FROM profiles WHERE id = auth.uid()) THEN PERFORM t_fail('suspended driver went online'); END IF;
+  BEGIN PERFORM admin_set_driver_status(auth.uid(), 'active', 'I am fine now'); PERFORM t_fail('driver reactivated self'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+SELECT admin_set_driver_status('00000000-0000-0000-0000-000000000072', 'active', 'Complaint closed, driver cleared');
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT provider_status FROM profiles WHERE id = '00000000-0000-0000-0000-000000000072') <> 'active' THEN PERFORM t_fail('not reactivated'); END IF;
+  -- One critical report: flagged only.
+  INSERT INTO incident_reports (reporter_id, provider_id, category, description, risk_level) VALUES ('00000000-0000-0000-0000-000000000071', '00000000-0000-0000-0000-000000000072', 'harassment', 'Threatened me', 'critical');
+  IF (SELECT provider_status FROM profiles WHERE id = '00000000-0000-0000-0000-000000000072') <> 'active' THEN PERFORM t_fail('one report suspended the driver'); END IF;
+  -- A second person: suspended automatically.
+  INSERT INTO incident_reports (reporter_id, provider_id, category, description, risk_level) VALUES ('00000000-0000-0000-0000-000000000073', '00000000-0000-0000-0000-000000000072', 'harassment', 'Same driver threatened me', 'critical');
+  IF (SELECT provider_status FROM profiles WHERE id = '00000000-0000-0000-0000-000000000072') <> 'suspended' THEN PERFORM t_fail('two reports did not suspend'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM provider_audit_logs WHERE provider_id = '00000000-0000-0000-0000-000000000072' AND action = 'auto_suspended') THEN PERFORM t_fail('no audit of the automatic suspension'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE w jsonb; BEGIN
+  w := driver_risk_signals();
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(w) e WHERE e ->> 'id' = '00000000-0000-0000-0000-000000000072' AND e ->> 'level' IN ('high', 'critical')) THEN PERFORM t_fail('driver not on the watch list: ' || w::text); END IF;
+  PERFORM admin_set_driver_status('00000000-0000-0000-0000-000000000072', 'active', 'Reports reviewed, cleared');
+END $$;
+RESET ROLE;
+
+\echo '27. Tips: wallet tip goes to the driver, limits, savings, interest register'
+UPDATE profiles SET wallet_balance = 3000 WHERE id = '00000000-0000-0000-0000-000000000071';
+UPDATE profiles SET wallet_balance = 0 WHERE id = '00000000-0000-0000-0000-000000000072';
+SELECT t_as('00000000-0000-0000-0000-000000000071');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM add_tip('00000000-0000-0000-0000-000000000079', 5000, 'wallet'); PERFORM t_fail('tip above the cap'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TIP_RANGE%' THEN RAISE; END IF; END;
+  PERFORM add_tip('00000000-0000-0000-0000-000000000079', 500, 'wallet', 'Merci !');
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 2500 THEN PERFORM t_fail('tip not debited'); END IF;
+  BEGIN PERFORM add_tip('00000000-0000-0000-0000-000000000079', 200, 'wallet'); PERFORM t_fail('tipped twice'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM add_tip('00000000-0000-0000-0000-00000000007a', 300, 'cash');
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-000000000073');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM add_tip('00000000-0000-0000-0000-000000000079', 200, 'wallet'); PERFORM t_fail('stranger tipped on another ride'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF EXISTS (SELECT 1 FROM ride_tips) THEN PERFORM t_fail('stranger sees tips'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+SET ROLE authenticated;
+DO $$ DECLARE s jsonb; BEGIN
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 500 THEN PERFORM t_fail('driver did not receive the tip'); END IF;
+  s := driver_tips_summary();
+  IF (s ->> 'total')::int <> 500 OR jsonb_array_length(s -> 'pledged') <> 1 THEN PERFORM t_fail('tips summary wrong: ' || s::text); END IF;
+  PERFORM confirm_cash_tip(((s -> 'pledged') -> 0 ->> 'id')::uuid);
+  PERFORM move_savings(400, true, 'Tyres', 60000);
+  IF (SELECT balance FROM driver_savings WHERE driver_id = auth.uid()) <> 400 OR (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 100 THEN PERFORM t_fail('savings move wrong'); END IF;
+  BEGIN PERFORM move_savings(1000, false); PERFORM t_fail('withdrew more than saved'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM set_ownership_interest(true, 5000);
+  IF (driver_tips_summary() -> 'ownership') IS NULL THEN PERFORM t_fail('interest not registered'); END IF;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

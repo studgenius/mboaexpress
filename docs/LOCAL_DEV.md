@@ -201,6 +201,21 @@ the same time.
    when signed in as a driver; Quality score is calculated live.
 19. **No current ride.** As Amina after a trip: Current ride shows "Where to
    next?", her last trip (Book again, Return trip, Rate) and recent trips.
+20. **Tips.** During a trip, when the car is under ~1.2 km from the drop-off,
+   Amina sees "Almost there. Add a tip?" (suggested amounts, 10% of the fare,
+   or her own; wallet or cash). After the trip, a 4–5★ rating offers the tip
+   again (3★: "Add a tip anyway"; 1–2★: no tip). As Eric: **Tips & savings**
+   shows tips, cash tips to confirm, and three uses: a day pass, a savings
+   goal, and the (non-binding) ownership-programme interest register.
+21. **Driver pages.** Eric's **Current trip** without a trip shows requests
+   waiting, today's numbers, cash to confirm and readiness. **Earnings**: tap
+   a trip for the full detail and a downloadable statement.
+22. **Admin.** **Drivers**: security watch, then a driver to suspend, restrict
+   or reactivate (reason required, logged). **Passengers**: tap one for the
+   contact card (call, WhatsApp, email). **Pricing**: edit a service or **New
+   service** (it appears in quotes). **Promotions**: ticket-style codes with a
+   live preview. **Analytics**: 7/30/90 days, charts, and **Analyse** for
+   insights (AI with an Anthropic key, rules otherwise).
 
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at

@@ -204,3 +204,10 @@ VALUES
   ('c0000000-0000-4000-8000-000000000006', 'sent_to_authority', 4, 'pending', NULL, NULL, NULL),
   ('c0000000-0000-4000-8000-000000000006', 'authority_review', 5, 'pending', NULL, NULL, NULL),
   ('c0000000-0000-4000-8000-000000000006', 'approved', 6, 'pending', NULL, NULL, NULL);
+
+-- A tip from Amina on her completed trip with Eric (Tips & savings demo).
+INSERT INTO public.ride_tips (ride_id, passenger_id, driver_id, amount, method, status, message, created_at)
+SELECT r.id, r.user_id, r.driver_id, 500, 'wallet', 'paid', 'Merci, trajet très agréable !', r.created_at + interval '30 minutes'
+FROM public.ride_requests r
+WHERE r.status = 'completed' AND r.driver_id = 'a0000000-0000-4000-8000-000000000004' AND r.user_id = 'a0000000-0000-4000-8000-000000000002'
+ORDER BY r.created_at DESC LIMIT 1;

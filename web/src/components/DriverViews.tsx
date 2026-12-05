@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin } from 'lucide-react';
+import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin, ChevronRight, Download } from 'lucide-react';
 import { buildJourneyInsights, estimateDistanceKm, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { supabase } from '@/lib/supabase';
@@ -13,6 +13,11 @@ import { useTestDrive, TEST_DRIVE_AVAILABLE } from '@/lib/live-map';
 import { FlightPopup } from '@/components/FlightPopup';
 import { DeluxeDetails } from '@/components/DeluxeViews';
 import { CallButton } from '@/components/TripActions';
+import { DriverIdle } from '@/components/DriverIdle';
+import { Drawer, DetailRow } from '@/components/Drawer';
+import { printDriverReceipt } from '@/lib/receipt';
+import { haversineKm } from '@/lib/geo';
+
 
 interface HourlyExtension {
   id: string;
@@ -233,51 +238,156 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
   );
 }
 
+// Earnings: every trip with what was paid, kept and tipped. Tap a trip for
+// the full detail and a downloadable statement.
+interface EarningRow { id: string; amount: number; payment_method: string; description: string; created_at: string; ride_id: string | null }
+
 export function DriverEarnings() {
   const { profile } = useAuth();
-  const [earnings, setEarnings] = useState<DriverEarning[]>([]);
+  const [rows, setRows] = useState<EarningRow[]>([]);
+  const [rides, setRides] = useState<Record<string, RideRequest>>({});
+  const [tips, setTips] = useState<Record<string, number>>({});
+  const [ratings, setRatings] = useState<Record<string, { rating: number; comment: string | null }>>({});
+  const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
-  const [total, setTotal] = useState(0);
+  const [open, setOpen] = useState<EarningRow | null>(null);
+  const [range, setRange] = useState<'week' | 'month' | 'all'>('month');
 
   useEffect(() => {
     if (!profile) return;
-    supabase.from('driver_earnings').select('*').eq('driver_id', profile.id).order('created_at', { ascending: false }).then(({ data }) => {
-      const list = (data as DriverEarning[]) ?? [];
-      setEarnings(list);
-      setTotal(list.reduce((s, e) => s + e.amount, 0));
+    (async () => {
+      const { data } = await supabase.from('driver_earnings').select('id, amount, payment_method, description, created_at, ride_id').eq('driver_id', profile.id).order('created_at', { ascending: false }).limit(300);
+      const list = (data as EarningRow[]) ?? [];
+      setRows(list);
+      const ids = list.map((e) => e.ride_id).filter(Boolean) as string[];
+      if (ids.length) {
+        const [r, t, v] = await Promise.all([
+          supabase.from('ride_requests').select('*').in('id', ids),
+          supabase.from('ride_tips').select('ride_id, amount, status').in('ride_id', ids),
+          supabase.from('ride_reviews').select('ride_id, rating, comment').in('ride_id', ids),
+        ]);
+        const rideMap = Object.fromEntries(((r.data as RideRequest[]) ?? []).map((x) => [x.id, x]));
+        setRides(rideMap);
+        setTips(Object.fromEntries(((t.data ?? []) as { ride_id: string; amount: number; status: string }[]).filter((x) => x.status !== 'pledged').map((x) => [x.ride_id, x.amount])));
+        setRatings(Object.fromEntries(((v.data ?? []) as { ride_id: string; rating: number; comment: string | null }[]).map((x) => [x.ride_id, { rating: x.rating, comment: x.comment }])));
+        const users = [...new Set(Object.values(rideMap).map((x) => x.user_id).filter(Boolean))] as string[];
+        if (users.length) {
+          const { data: ppl } = await supabase.from('profiles').select('id, full_name').in('id', users);
+          setNames(Object.fromEntries(((ppl ?? []) as { id: string; full_name: string }[]).map((x) => [x.id, x.full_name?.split(' ')[0] ?? 'Passenger'])));
+        }
+      }
       setLoading(false);
-    });
+    })();
   }, [profile]);
+
+  if (loading) return <Spinner />;
+  const since = range === 'week' ? Date.now() - 7 * 86400_000 : range === 'month' ? Date.now() - 30 * 86400_000 : 0;
+  const shown = rows.filter((e) => new Date(e.created_at).getTime() >= since);
+  const earned = shown.reduce((s, e) => s + e.amount, 0);
+  const tipSum = shown.reduce((s, e) => s + (e.ride_id ? tips[e.ride_id] ?? 0 : 0), 0);
+  const fares = shown.reduce((s, e) => s + (e.ride_id && rides[e.ride_id] ? rides[e.ride_id].fare : e.amount), 0);
+  const byDay = shown.reduce<Record<string, EarningRow[]>>((acc, e) => { const d = new Date(e.created_at).toDateString(); (acc[d] ||= []).push(e); return acc; }, {});
+
+  const detail = (e: EarningRow) => {
+    const r = e.ride_id ? rides[e.ride_id] : undefined;
+    const fare = r?.fare ?? e.amount;
+    const commission = Math.max(0, fare - e.amount);
+    const pct = fare ? Math.round((commission / fare) * 100) : 0;
+    const km = r && r.pickup_lat != null && r.pickup_lng != null && r.destination_lat != null && r.destination_lng != null ? haversineKm({ lat: r.pickup_lat, lng: r.pickup_lng }, { lat: r.destination_lat, lng: r.destination_lng }) * 1.35 : null;
+    const minutes = r?.started_at && r?.completed_at ? Math.max(1, Math.round((new Date(r.completed_at).getTime() - new Date(r.started_at).getTime()) / 60000)) : null;
+    return { r, fare, commission, pct, km, minutes, tip: e.ride_id ? tips[e.ride_id] ?? 0 : 0 };
+  };
 
   return (
     <>
-      <PageHeader title="Earnings" subtitle="Your trip income and payment breakdown." />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Total earnings" value={formatXaf(total).replace(' XAF', '')} suffix="XAF" change="14%" trend="up" icon={<TrendingUp size={18} />} tint="teal" />
-        <StatCard label="Total trips" value={String(earnings.length)} change="8%" trend="up" icon={<Navigation size={18} />} tint="lime" />
-        <StatCard label="Avg. per trip" value={earnings.length ? formatXaf(Math.round(total / earnings.length)).replace(' XAF', '') : '0'} suffix="XAF" change="3%" trend="up" icon={<Star size={18} />} tint="orange" />
+      <PageHeader title="Earnings" subtitle="What each trip paid, what MboaExpress kept and what you earned. Tap a trip for details." action={
+        <div className="flex rounded-xl border border-[#E2E8F0] bg-white p-1">{([['week', '7 days'], ['month', '30 days'], ['all', 'All']] as const).map(([k, t]) => <button key={k} onClick={() => setRange(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${range === k ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{t}</button>)}</div>
+      } />
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Card className="p-4"><p className="text-[11px] text-[#64748B]">You earned</p><p className="mt-1 font-display text-xl font-bold text-[#047857]">{formatXaf(earned)}</p></Card>
+        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Tips</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(tipSum)}</p></Card>
+        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Trips</p><p className="mt-1 font-display text-xl font-bold">{shown.length}</p><p className="text-[10px] text-[#94A3B8]">{shown.length ? `${formatXaf(Math.round(earned / shown.length))} per trip` : ''}</p></Card>
+        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Commission paid</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(Math.max(0, fares - earned))}</p><p className="text-[10px] text-[#94A3B8]">{fares ? `${Math.round(((fares - earned) / fares) * 100)}% of fares` : ''}</p></Card>
       </div>
-      <Card>
-        <SectionHeader title="Transaction history" subtitle="Every earning entry." />
-        {loading ? <Spinner /> : earnings.length === 0 ? (
-          <EmptyState icon={<TrendingUp size={24} />} title="No earnings yet" subtitle="Accepted rides will show income here." />
-        ) : (
-          <div className="divide-y divide-[#F1F5F9]">
-            {earnings.map((e) => (
-              <div key={e.id} className="flex items-center justify-between px-5 py-4 sm:px-6">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#D1FAE5] text-[#065F46]"><ArrowUpRight size={16} /></div>
-                  <div>
-                    <p className="text-sm font-semibold">{e.description}</p>
-                    <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(e.created_at)} · {e.payment_method}</p>
-                  </div>
-                </div>
-                <span className="text-sm font-semibold text-[#065F46]">+{formatXaf(e.amount)}</span>
+      {shown.length === 0 ? (
+        <Card><EmptyState icon={<TrendingUp size={24} />} title="No earnings in this period" subtitle="Completed trips appear here with their full detail." /></Card>
+      ) : (
+        <div className="space-y-4">
+          {Object.entries(byDay).map(([day, list]) => (
+            <Card key={day} className="overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[#F1F5F9] bg-[#F8FAFC] px-5 py-2.5 text-xs"><span className="font-semibold text-[#334155]">{new Date(day).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span><span className="font-semibold text-[#047857]">{formatXaf(list.reduce((s, e) => s + e.amount, 0))}</span></div>
+              <div className="divide-y divide-[#F1F5F9]">
+                {list.map((e) => {
+                  const d = detail(e);
+                  return (
+                    <button key={e.id} onClick={() => setOpen(e)} className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-[#F8FAFC]">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{d.r ? `${d.r.pickup.split(',')[0]} → ${d.r.destination.split(',')[0]}` : e.description}</p>
+                        <p className="mt-0.5 text-[11px] text-[#64748B]">{new Date(e.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {e.payment_method}{d.tip ? ` · tip ${formatXaf(d.tip)}` : ''}</p>
+                      </div>
+                      <span className="flex shrink-0 items-center gap-2"><span className="text-sm font-semibold text-[#065F46]">+{formatXaf(e.amount + d.tip)}</span><ChevronRight size={15} className="text-[#CBD5E1]" /></span>
+                    </button>
+                  );
+                })}
               </div>
-            ))}
-          </div>
-        )}
-      </Card>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {open && (() => {
+        const d = detail(open);
+        const r = d.r;
+        const passenger = r?.user_id ? names[r.user_id] ?? 'Passenger' : 'Passenger';
+        const rating = open.ride_id ? ratings[open.ride_id] : undefined;
+        return (
+          <Drawer open onClose={() => setOpen(null)} title={r ? `${r.pickup.split(',')[0]} → ${r.destination.split(',')[0]}` : open.description}
+            subtitle={new Date(open.created_at).toLocaleString([], { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+            footer={<button onClick={() => printDriverReceipt({
+              id: r?.id ?? open.id, date: new Date(open.created_at).toLocaleString(), pickup: r?.pickup ?? '', destination: r?.destination ?? '',
+              service: rideTypeLabel(r?.vehicle_type, r?.service_type), distanceKm: d.km, durationMin: d.minutes, passenger,
+              driver: profile?.full_name ?? '', plate: profile?.vehicle_plate ?? null, fare: d.fare, commission: d.commission, commissionPct: d.pct,
+              earning: open.amount, tip: d.tip, paymentMethod: open.payment_method, paymentStatus: r?.payment_status === 'paid' ? 'Paid' : r?.payment_status ?? '—',
+            })} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC]"><Download size={16} /> Download statement (PDF)</button>}>
+            <div className="space-y-5">
+              <div className="rounded-2xl bg-gradient-to-br from-[#047857] to-[#065F46] p-5 text-white">
+                <p className="text-xs text-[#D1FAE5]">Total for you</p>
+                <p className="font-display text-3xl font-bold">{formatXaf(open.amount + d.tip)}</p>
+                <p className="mt-1 text-[11px] text-[#D1FAE5]">Earning {formatXaf(open.amount)}{d.tip ? ` + tip ${formatXaf(d.tip)}` : ''}</p>
+              </div>
+              {r && <RouteStops pickup={r.pickup} destination={r.destination} />}
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Amounts</p>
+                <div className="divide-y divide-[#F1F5F9]">
+                  <DetailRow label="Fare paid" value={formatXaf(d.fare)} />
+                  <DetailRow label={`Commission (${d.pct}%)`} value={`− ${formatXaf(d.commission)}`} />
+                  <DetailRow label="Your earning" value={formatXaf(open.amount)} />
+                  <DetailRow label="Tip (100% yours)" value={formatXaf(d.tip)} />
+                  <DetailRow label="Payment" value={`${open.payment_method}${r?.payment_status ? ` · ${r.payment_status === 'paid' ? 'paid' : r.payment_status.replace(/_/g, ' ')}` : ''}`} />
+                </div>
+              </div>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Trip</p>
+                <div className="divide-y divide-[#F1F5F9]">
+                  <DetailRow label="Service" value={rideTypeLabel(r?.vehicle_type, r?.service_type)} />
+                  <DetailRow label="Passenger" value={passenger} />
+                  <DetailRow label="Distance (est.)" value={d.km ? `${d.km.toFixed(1)} km` : '—'} />
+                  <DetailRow label="Duration" value={d.minutes ? `${d.minutes} min` : '—'} />
+                  <DetailRow label="Completed" value={r?.completed_by === 'auto' ? 'Automatically at the drop-off' : 'By you'} />
+                  <DetailRow label="Trip no." value={<span className="font-mono text-xs">{(r?.id ?? open.id).slice(0, 8).toUpperCase()}</span>} />
+                </div>
+              </div>
+              {rating && (
+                <div className="rounded-2xl bg-[#FFFBEB] p-4 ring-1 ring-[#FDE68A]">
+                  <p className="flex items-center gap-1 text-sm font-semibold">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={14} className={i < rating.rating ? 'text-[#F59E0B]' : 'text-[#E2E8F0]'} fill="currentColor" />)}<span className="ml-1">from {passenger}</span></p>
+                  {rating.comment && <p className="mt-1 text-xs text-[#475569]">“{rating.comment}”</p>}
+                </div>
+              )}
+              <p className="text-[11px] text-[#94A3B8]">A problem with this trip (unpaid fare, damage)? Report it from Complaints with the trip selected.</p>
+            </div>
+          </Drawer>
+        );
+      })()}
     </>
   );
 }
@@ -799,7 +909,7 @@ export function DriverRatings() {
   );
 }
 
-export function DriverNavigation() {
+export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) => void }) {
   const { profile } = useAuth();
   const [activeRide, setActiveRide] = useState<RideRequest | null>(null);
   const [loading, setLoading] = useState(true);
@@ -916,7 +1026,7 @@ export function DriverNavigation() {
 
   return (
     <>
-      <PageHeader title="Current trip" subtitle={started ? 'Drive your passenger to the drop-off.' : 'Go to the pickup, check the passenger, then start with their PIN.'} />
+      {(activeRide || finished) && <PageHeader title="Current trip" subtitle={started ? 'Drive your passenger to the drop-off.' : 'Go to the pickup, check the passenger, then start with their PIN.'} />}
       {!activeRide && finished ? (
         <div className="mx-auto max-w-lg">
           <Card className="overflow-hidden">
@@ -942,7 +1052,7 @@ export function DriverNavigation() {
           </Card>
         </div>
       ) : !activeRide ? (
-        <Card><EmptyState icon={<Navigation size={24} />} title="No active ride" subtitle="Accept a ride request to start navigation." /></Card>
+        <DriverIdle onNavigate={onNavigate} />
       ) : (
         <div className="mx-auto max-w-lg">
           <Card className="overflow-hidden">

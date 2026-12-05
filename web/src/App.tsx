@@ -17,6 +17,7 @@ import { AdminHome, AdminDrivers, AdminPassengers, AdminTrips, AdminPricing, Adm
 import { DeluxePage } from '@/components/DeluxeViews';
 import { TrackTrip } from '@/components/TrackTrip';
 import { DriverPlans } from '@/components/DriverPlans';
+import { DriverTips } from '@/components/DriverTips';
 import { SiemDashboard, AiSecurityScanner } from '@/components/SecurityViews';
 import DriverRegistration from '@/components/DriverRegistration';
 import ProviderOnboarding, { ProviderSafetyCenter, ProviderQuality } from '@/components/ProviderOnboarding';
@@ -81,9 +82,10 @@ function Dashboard() {
       case 'history': return <TripHistory />;
       case 'promotions': return <Promotions />;
       case 'requests': return <DriverHome onNavigate={setActiveView} />;
-      case 'navigation': return <DriverNavigation />;
+      case 'navigation': return <DriverNavigation onNavigate={setActiveView} />;
       case 'earnings': return <DriverEarnings />;
       case 'plan': return <DriverPlans onNavigate={setActiveView} />;
+      case 'tips': return <DriverTips onNavigate={setActiveView} />;
       case 'rates': return <DriverHourlyRates />;
       case 'extensions': return <DriverExtensions />;
       case 'messages': return <DriverMessages />;

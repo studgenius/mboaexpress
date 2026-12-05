@@ -54,3 +54,5 @@ svg.lucide { stroke-width: 1.75; flex-shrink: 0; vertical-align: middle; }
 .mbx-map .mbx-osm { filter: saturate(0.65) brightness(1.03) contrast(0.95); }
 /* Bolder icons where a heavier line reads better (e.g. counter buttons) */
 .mbx-strong svg.lucide { stroke-width: 2.5; }
+@keyframes slidein { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .animate-\[slidein_\.22s_ease-out\] { animation: none; } }
