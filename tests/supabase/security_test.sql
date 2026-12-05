@@ -1203,7 +1203,7 @@ DELETE FROM auth.mfa_factors;
 RESET ROLE;
 UPDATE ride_requests SET status = 'cancelled' WHERE user_id = '00000000-0000-0000-0000-00000000000f' AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
 UPDATE profiles SET phone = '+237 690 11 22 33' WHERE id = '00000000-0000-0000-0000-00000000000f';
-INSERT INTO cameroonian_locations (name, city, latitude, longitude, is_popular) VALUES ('Akwa Test', 'Douala', 4.0500, 9.7000, true), ('Bonamoussadi Test', 'Douala', 4.0900, 9.7400, true) ON CONFLICT (name, city) DO NOTHING;
+INSERT INTO cameroonian_locations (name, city, latitude, longitude, is_popular) VALUES ('Akwa Test', 'Douala', 4.0500, 9.7000, true), ('Bonamoussadi Test', 'Douala', 4.0900, 9.7400, true), ('Rond-point Déïdo Test', 'Douala', 4.0600, 9.7100, false) ON CONFLICT (name, city) DO NOTHING;
 SELECT t_as('00000000-0000-0000-0000-00000000000f');
 SET ROLE authenticated;
 DO $$ BEGIN
@@ -1217,6 +1217,7 @@ DO $$ DECLARE b jsonb; s jsonb; q jsonb; rid uuid; BEGIN
   IF channel_user('6 90 11 22 33') IS DISTINCT FROM '00000000-0000-0000-0000-00000000000f' THEN PERFORM t_fail('number not recognised'); END IF;
   IF channel_user('237699999999') IS NOT NULL THEN PERFORM t_fail('unknown number matched'); END IF;
   IF (SELECT count(*) FROM channel_find_place('akwa test')) <> 1 THEN PERFORM t_fail('place not found'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM channel_find_place('rond point deido test')) THEN PERFORM t_fail('accent-free place not found'); END IF;
   q := channel_quote(4.05, 9.70, 4.09, 9.74);
   IF (q -> 'prices' ->> 'moto')::int <= 0 OR (q -> 'prices' ->> 'standard')::int <= (q -> 'prices' ->> 'moto')::int THEN PERFORM t_fail('channel prices wrong'); END IF;
   b := channel_book('whatsapp', '+237690112233', 'moto', 'Akwa Test, Douala', 4.05, 9.70, 'Bonamoussadi Test, Douala', 4.09, 9.74);
