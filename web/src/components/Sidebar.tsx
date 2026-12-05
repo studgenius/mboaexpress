@@ -1,7 +1,8 @@
 import { Logo } from '@/components/Logo';
-import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList } from 'lucide-react';
+import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
+import { SteeringWheel } from '@/components/icons';
 import type { UserRole } from '@/lib/types';
 
 export interface NavItem {
@@ -73,6 +74,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
       ],
       secondary: [
         { id: 'apricing', label: 'Pricing', icon: Tag },
+        { id: 'acountries', label: 'Countries & rollout', icon: Globe2 },
         { id: 'apromotions', label: 'Promotions', icon: Megaphone },
         { id: 'aanalytics', label: 'Analytics', icon: BarChart3 },
         { id: 'aiscanner', label: 'Scans & isolation', icon: Cpu },
@@ -181,5 +183,5 @@ function NavButton({ item, active, onClick }: { item: NavItem; active: boolean; 
 }
 
 export function getRoleIcon(role: UserRole) {
-  return role === 'driver' ? Bike : role === 'owner' ? CarFront : role === 'admin' ? ShieldCheck : Users;
+  return role === 'driver' ? SteeringWheel : role === 'owner' ? CarFront : role === 'admin' ? ShieldCheck : Users;
 }

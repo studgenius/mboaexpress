@@ -244,6 +244,17 @@ the same time.
 29. **Become a driver.** Choose one service or several: the page explains
    what each needs, blocks moto + car together (one vehicle per account) and
    the vehicle step follows the choice.
+30. **Book by WhatsApp, SMS, USSD or phone (Amina).** The page runs the
+   real conversation for her number: "Hi", then 1, a place (e.g. Akwa),
+   a destination, then 1 Moto or 2 Car, or one line: "moto from Akwa to
+   Bonamoussadi". Prices come from the server; the reply gives the trip
+   PIN. Needs the functions running. Places need coordinates in
+   `cameroonian_locations` (or `GOOGLE_MAPS_API_KEY`). Channel numbers are
+   set per country in admin › Countries & rollout › Channels & safety.
+31. **Countries & rollout (admin).** Gabon is being prepared, Côte d'Ivoire
+   and Senegal are planned. Open one: tick the checklist, fill settings,
+   channels and emergency numbers, then Launch › Open a pilot (only once
+   every required task is done).
 
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at

@@ -28,6 +28,11 @@ export interface CountryConfig {
   commission_rate: number;
   is_active: boolean;
   is_default: boolean;
+  /** Booking channels: WhatsApp number, SMS number, USSD code, phone line. */
+  channels?: { whatsapp?: string; sms?: string; ussd?: string; phone?: string };
+  launch_status?: 'planned' | 'preparing' | 'pilot' | 'live' | 'paused';
+  cities?: string[];
+  emergency?: { label: string; number: string }[];
 }
 
 const DEFAULT_CONFIG: CountryConfig = {

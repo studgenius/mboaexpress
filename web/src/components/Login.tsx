@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { CarFront, Bike, Users, ArrowRight, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe, Eye, EyeOff, Check, BadgeCheck, Wallet, ChevronDown, KeyRound } from 'lucide-react';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
+import { SteeringWheel } from '@/components/icons';
 import { useAuth } from '@/lib/auth';
 import { Logo, LogoMark } from '@/components/Logo';
 import { useCountry } from '@/lib/country-config';
@@ -11,7 +12,7 @@ import { supabase } from '@/lib/supabase';
 // sign-up (the database also refuses it).
 const roles: { id: UserRole; label: string; desc: string; icon: typeof CarFront }[] = [
   { id: 'customer', label: 'Passenger', desc: 'Book rides', icon: Users },
-  { id: 'driver', label: 'Driver', desc: 'Drive and earn', icon: Bike },
+  { id: 'driver', label: 'Driver', desc: 'Car or moto, earn', icon: SteeringWheel },
   { id: 'owner', label: 'Private owner', desc: 'Share seats', icon: CarFront },
 ];
 

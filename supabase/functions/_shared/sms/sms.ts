@@ -10,6 +10,8 @@
 //           sender address), optional ORANGE_SMS_SENDER_NAME (approved by
 //           Orange, 11 characters max).
 //   twilio  TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM.
+//   africastalking  AT_USERNAME, AT_API_KEY, optional AT_SMS_SENDER (an
+//           approved sender ID or short code); AT_ENV=sandbox for tests.
 //   log     (default) nothing is sent; the message is written to the
 //           function log. For local testing.
 
@@ -101,10 +103,29 @@ async function twilio(env: Env, to: string, text: string, doFetch: FetchLike): P
   return res.ok ? { ok: true, provider: 'twilio' } : { ok: false, provider: 'twilio', error: `send HTTP ${res.status}` };
 }
 
+async function africasTalking(env: Env, to: string, text: string, doFetch: FetchLike): Promise<SmsResult> {
+  const username = env('AT_USERNAME'), apiKey = env('AT_API_KEY');
+  if (!username || !apiKey) return { ok: false, provider: 'africastalking', error: 'not configured' };
+  const host = env('AT_ENV') === 'sandbox' ? 'https://api.sandbox.africastalking.com' : 'https://api.africastalking.com';
+  const form = new URLSearchParams({ username, to, message: text });
+  const sender = env('AT_SMS_SENDER');
+  if (sender) form.set('from', sender);
+  const res = await doFetch(`${host}/version1/messaging`, {
+    method: 'POST',
+    headers: { apiKey, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.toString(),
+  });
+  if (!res.ok) return { ok: false, provider: 'africastalking', error: `send HTTP ${res.status}` };
+  const body = await res.json().catch(() => null);
+  const status = body?.SMSMessageData?.Recipients?.[0]?.status;
+  return status && !/success|sent|queued/i.test(String(status)) ? { ok: false, provider: 'africastalking', error: String(status).slice(0, 100) } : { ok: true, provider: 'africastalking' };
+}
+
 async function sendWith(provider: string, env: Env, to: string, text: string, doFetch: FetchLike): Promise<SmsResult> {
   try {
     if (provider === 'orange') return await orange(env, to, text, doFetch);
     if (provider === 'twilio') return await twilio(env, to, text, doFetch);
+    if (provider === 'africastalking' || provider === 'at') return await africasTalking(env, to, text, doFetch);
     console.log(`[sms:log] to ${to.slice(0, 7)}•••• : ${text}`);
     return { ok: true, provider: 'log' };
   } catch (error) {

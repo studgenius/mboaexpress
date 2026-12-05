@@ -115,7 +115,7 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
 export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { user, profile } = useAuth();
   const { country } = useCountry();
-  const emergency = contactsFor(country.code);
+  const emergency = contactsFor(country.code, country.emergency, country.name);
   const quickDial = emergency.contacts.filter((c) => c.kind === 'police' || c.kind === 'gendarmerie' || c.kind === 'fire');
   const [showSos, setShowSos] = useState(false);
   const [sosActive, setSosActive] = useState(false);
@@ -328,7 +328,7 @@ export function Support() {
   const { profile } = useAuth();
   const isDriver = profile?.role === 'driver';
   const faqs = isDriver ? DRIVER_FAQS : SAFETY_FAQS;
-  const emergency = contactsFor(country.code);
+  const emergency = contactsFor(country.code, country.emergency, country.name);
   const [open, setOpen] = useState<number | null>(0);
   return (
     <>

@@ -220,3 +220,15 @@ INSERT INTO public.survey_responses (user_id, survey_key, nps, scores, comment, 
   ('a0000000-0000-4000-8000-000000000005', 'pulse-2026-q4', 7, '{"earnings":3,"passengers":4,"payments":3,"support":3}', 'La commission est lourde sans le pass; long wait for passengers at Ndokoti.', now() - interval '2 days'),
   ('a0000000-0000-4000-8000-000000000007', 'pulse-2026-q4', 10, '{"ease":5,"safety":5,"price":4,"drivers":5}', 'Very safe, the PIN check reassures me.', now() - interval '1 day')
 ON CONFLICT (user_id, survey_key) DO NOTHING;
+
+-- Countries being prepared (admin › Countries & rollout). Planned countries
+-- are hidden from users and get the standard launch checklist.
+INSERT INTO public.countries (code, name, dial_code, currency_code, currency_symbol, currency_locale, primary_language, languages, flag_emoji, timezone, cities, launch_status, is_active, is_default)
+VALUES
+  ('GA', 'Gabon', '+241', 'XAF', 'FCFA', 'fr-FR', 'fr', '{fr}', '🇬🇦', 'Africa/Libreville', '{Libreville}', 'preparing', false, false),
+  ('CI', 'Côte d''Ivoire', '+225', 'XOF', 'FCFA', 'fr-FR', 'fr', '{fr}', '🇨🇮', 'Africa/Abidjan', '{Abidjan}', 'planned', false, false),
+  ('SN', 'Senegal', '+221', 'XOF', 'FCFA', 'fr-FR', 'fr', '{fr,wo}', '🇸🇳', 'Africa/Dakar', '{Dakar}', 'planned', false, false)
+ON CONFLICT (code) DO NOTHING;
+-- Gabon is further along: legal and payments partly done.
+UPDATE public.country_launch_tasks SET done = true
+WHERE country_code = 'GA' AND (area = 'legal' AND sort <= 20 OR area = 'payments' AND sort = 10);

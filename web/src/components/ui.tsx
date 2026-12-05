@@ -21,14 +21,35 @@ export function StatCard({ label, value, suffix, change, trend, icon, tint }: { 
   );
 }
 
-export function PageHeader({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
+// Light, friendly header card at the top of every page. Each page gets its
+// own soft colour (picked from the title, so it stays the same), or a `tone`.
+const HEADER_TONES = {
+  emerald: { bg: 'from-[#ECFDF5] via-[#F0FDF9] to-white', ring: 'ring-[#D1FAE5]', blob1: 'bg-[#A7F3D0]', blob2: 'bg-[#FDE68A]', bar: 'bg-[#10B981]' },
+  sky: { bg: 'from-[#EFF6FF] via-[#F0F9FF] to-white', ring: 'ring-[#DBEAFE]', blob1: 'bg-[#BFDBFE]', blob2: 'bg-[#A5F3FC]', bar: 'bg-[#3B82F6]' },
+  amber: { bg: 'from-[#FFFBEB] via-[#FEFCE8] to-white', ring: 'ring-[#FEF3C7]', blob1: 'bg-[#FDE68A]', blob2: 'bg-[#FED7AA]', bar: 'bg-[#F59E0B]' },
+  violet: { bg: 'from-[#F5F3FF] via-[#FAF5FF] to-white', ring: 'ring-[#EDE9FE]', blob1: 'bg-[#DDD6FE]', blob2: 'bg-[#FBCFE8]', bar: 'bg-[#8B5CF6]' },
+  rose: { bg: 'from-[#FFF1F2] via-[#FFF7F7] to-white', ring: 'ring-[#FFE4E6]', blob1: 'bg-[#FECDD3]', blob2: 'bg-[#FDE68A]', bar: 'bg-[#F43F5E]' },
+  teal: { bg: 'from-[#F0FDFA] via-[#ECFEFF] to-white', ring: 'ring-[#CCFBF1]', blob1: 'bg-[#99F6E4]', blob2: 'bg-[#BAE6FD]', bar: 'bg-[#14B8A6]' },
+  lime: { bg: 'from-[#F7FEE7] via-[#FEFCE8] to-white', ring: 'ring-[#ECFCCB]', blob1: 'bg-[#D9F99D]', blob2: 'bg-[#A7F3D0]', bar: 'bg-[#84CC16]' },
+} as const;
+export type HeaderTone = keyof typeof HEADER_TONES;
+const TONE_KEYS = Object.keys(HEADER_TONES) as HeaderTone[];
+const toneFor = (title: string): HeaderTone => TONE_KEYS[[...title].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % TONE_KEYS.length];
+
+export function PageHeader({ title, subtitle, action, tone }: { title: string; subtitle: string; action?: React.ReactNode; tone?: HeaderTone }) {
+  const t = HEADER_TONES[tone ?? toneFor(title)];
   return (
-    <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div>
-        <h2 className="font-display text-3xl font-semibold tracking-[-0.04em] sm:text-[34px]">{title}</h2>
-        <p className="mt-1 text-sm text-[#64748B]">{subtitle}</p>
+    <div className={`relative mb-7 overflow-hidden rounded-3xl bg-gradient-to-br ${t.bg} px-5 py-5 ring-1 ${t.ring} sm:px-7 sm:py-6`}>
+      <div className={`pointer-events-none absolute -right-10 -top-14 h-44 w-44 rounded-full ${t.blob1} opacity-40 blur-2xl`} aria-hidden="true" />
+      <div className={`pointer-events-none absolute -bottom-16 right-28 h-36 w-36 rounded-full ${t.blob2} opacity-30 blur-2xl`} aria-hidden="true" />
+      <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="min-w-0">
+          <span className={`mb-3 block h-1 w-10 rounded-full ${t.bar}`} aria-hidden="true" />
+          <h2 className="font-display text-[26px] font-semibold leading-tight tracking-[-0.04em] text-[#0F172A] sm:text-[32px]">{title}</h2>
+          <p className="mt-1.5 max-w-2xl text-sm text-[#475569]">{subtitle}</p>
+        </div>
+        {action && <div className="relative shrink-0">{action}</div>}
       </div>
-      {action}
     </div>
   );
 }

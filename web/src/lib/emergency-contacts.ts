@@ -32,6 +32,20 @@ export const EMERGENCY_CONTACTS: Record<string, { country: string; contacts: Eme
   },
 };
 
-export function contactsFor(countryCode: string | null | undefined) {
-  return EMERGENCY_CONTACTS[(countryCode ?? 'CM').toUpperCase()] ?? EMERGENCY_CONTACTS.CM;
+/** A country's verified list; for a newer country, the numbers its admin
+ *  entered in Countries & rollout (`custom`), else Cameroon's. */
+export function contactsFor(countryCode: string | null | undefined, custom?: { label: string; number: string }[], countryName?: string) {
+  const code = (countryCode ?? 'CM').toUpperCase();
+  if (EMERGENCY_CONTACTS[code]) return EMERGENCY_CONTACTS[code];
+  if (custom?.length) {
+    return {
+      country: countryName ?? code,
+      contacts: custom.map((c, i): EmergencyContact => ({
+        id: `custom-${i}`, label: c.label, number: c.number, dial: c.number.replace(/[^\d+]/g, ''),
+        kind: /police/i.test(c.label) ? 'police' : /gendarm/i.test(c.label) ? 'gendarmerie' : /fire|pompier/i.test(c.label) ? 'fire' : /ambul|medic|samu|sant/i.test(c.label) ? 'medical' : 'local',
+        source: 'Entered by an administrator (Countries & rollout)',
+      })),
+    };
+  }
+  return EMERGENCY_CONTACTS.CM;
 }

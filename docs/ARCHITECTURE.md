@@ -318,3 +318,38 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
 - **Card payments**: operator `card` in `start_payment`/`payment_attempts`;
   the Notch Pay adapter opens its hosted, PCI-DSS checkout without a locked
   mobile channel. No card data reaches MboaExpress.
+
+## Booking by WhatsApp, SMS, USSD and phone
+
+- One conversation engine (`_shared/channels/conversation.ts`, unit-tested)
+  serves every channel: register (name + YES to the terms, consent recorded
+  at sign-up), menu (1 book, 2 my trip, 3 cancel, 0 help), pickup and
+  destination (landmarks, Google geocoding, or a WhatsApp location pin),
+  Moto/Car with server prices, booking with the trip PIN. French or English
+  is detected from the first message. USSD uses the same steps on short
+  CON/END screens; the phone line is keypad-only (status, book the last trip
+  again, cancel, transfer to the team, emergency numbers).
+- Functions: `channel-whatsapp` (Meta Cloud API, signature checked),
+  `channel-sms`, `channel-ussd`, `channel-voice` (Africa's Talking, secret
+  key in the callback URL), `channel-notify` (sends `channel_outbox`:
+  driver coming with PIN, arrived, started, finished, cancelled; schedule
+  it every minute with Supabase Cron), `channel-try` (the in-app preview,
+  with the user's token).
+- Database (service role only): `channel_session`, `channel_find_place`,
+  `channel_quote`, `channel_book` (priced from coordinates, cash, one active
+  trip per person, isolated accounts refused), `channel_rebook`,
+  `channel_ride_status`, `channel_cancel`; `ride_requests.booking_channel`.
+- New numbers get an account through the Auth admin API (phone confirmed by
+  the operator).
+
+## Countries & rollout
+
+- `countries.launch_status`: planned, preparing, pilot, live, paused.
+  `is_active` follows it, so users only see pilot and live countries.
+- `country_launch_tasks`: the standard checklist (legal, payments, safety,
+  operations, channels, marketing) is added to each new country. Moving to
+  pilot or live goes through `admin_set_country_status` and needs every
+  required task done; changes are logged in the Security Center.
+- Per country: currency, payment methods, languages, time zone, cities,
+  booking channels, emergency numbers (used by Safety and Help & support
+  for countries not in the verified list), regulator, data law.

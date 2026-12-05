@@ -16,6 +16,7 @@ import { ActiveJourney, TopDrivers } from '@/components/JourneyViews';
 import { AdminHome, AdminDrivers, AdminPassengers, AdminTrips, AdminPricing, AdminComplaints, AdminVerification, AdminPromotions, AdminAnalytics } from '@/components/AdminViews';
 import { DeluxePage } from '@/components/DeluxeViews';
 import { AdminSurveys } from '@/components/Feedback';
+import { AdminCountries } from '@/components/AdminCountries';
 import { MfaChallenge, useMfaGate } from '@/components/Mfa';
 import { ConsentGate } from '@/components/Legal';
 import { TrackTrip } from '@/components/TrackTrip';
@@ -113,6 +114,7 @@ function Dashboard() {
       case 'aiscanner': return <AiSecurityScanner />;
       case 'complaintai': return <AiComplaintRouter />;
       case 'asurveys': return <AdminSurveys />;
+      case 'acountries': return <AdminCountries />;
       case 'profile': return <Profile onNavigate={setActiveView} />;
       case 'safety': return <SafetyCenter onNavigate={setActiveView} />;
       case 'support': return <Support />;

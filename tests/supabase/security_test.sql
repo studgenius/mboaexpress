@@ -1199,4 +1199,71 @@ END $$;
 RESET ROLE;
 DELETE FROM auth.mfa_factors;
 
+\echo '30. Booking by WhatsApp, SMS, USSD and phone: server only, priced on the server, status messages queued'
+RESET ROLE;
+UPDATE ride_requests SET status = 'cancelled' WHERE user_id = '00000000-0000-0000-0000-00000000000f' AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+UPDATE profiles SET phone = '+237 690 11 22 33' WHERE id = '00000000-0000-0000-0000-00000000000f';
+INSERT INTO cameroonian_locations (name, city, latitude, longitude, is_popular) VALUES ('Akwa Test', 'Douala', 4.0500, 9.7000, true), ('Bonamoussadi Test', 'Douala', 4.0900, 9.7400, true) ON CONFLICT (name, city) DO NOTHING;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM channel_book('whatsapp', '237690112233', 'moto', 'A', 4.05, 9.70, 'B', 4.09, 9.74); PERFORM t_fail('client booked through a channel function'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM channel_ride_status('237690112233'); PERFORM t_fail('client read a channel status'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+SET ROLE service_role;
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', false);
+DO $$ DECLARE b jsonb; s jsonb; q jsonb; rid uuid; BEGIN
+  IF channel_user('6 90 11 22 33') IS DISTINCT FROM '00000000-0000-0000-0000-00000000000f' THEN PERFORM t_fail('number not recognised'); END IF;
+  IF channel_user('237699999999') IS NOT NULL THEN PERFORM t_fail('unknown number matched'); END IF;
+  IF (SELECT count(*) FROM channel_find_place('akwa test')) <> 1 THEN PERFORM t_fail('place not found'); END IF;
+  q := channel_quote(4.05, 9.70, 4.09, 9.74);
+  IF (q -> 'prices' ->> 'moto')::int <= 0 OR (q -> 'prices' ->> 'standard')::int <= (q -> 'prices' ->> 'moto')::int THEN PERFORM t_fail('channel prices wrong'); END IF;
+  b := channel_book('whatsapp', '+237690112233', 'moto', 'Akwa Test, Douala', 4.05, 9.70, 'Bonamoussadi Test, Douala', 4.09, 9.74);
+  rid := (b ->> 'ride_id')::uuid;
+  IF (b ->> 'fare')::int <> (q -> 'prices' ->> 'moto')::int OR length(b ->> 'pin') < 4 THEN PERFORM t_fail('channel booking fare/pin wrong'); END IF;
+  IF (SELECT booking_channel FROM ride_requests WHERE id = rid) <> 'whatsapp' THEN PERFORM t_fail('channel not recorded'); END IF;
+  BEGIN PERFORM channel_book('sms', '237690112233', 'moto', 'A', 4.05, 9.70, 'B', 4.09, 9.74); PERFORM t_fail('second active booking accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'ACTIVE_RIDE%' THEN RAISE; END IF; END;
+  BEGIN PERFORM channel_book('sms', '237699999999', 'moto', 'A', 4.05, 9.70, 'B', 4.09, 9.74); PERFORM t_fail('unknown number booked'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'UNKNOWN_NUMBER%' THEN RAISE; END IF; END;
+  s := channel_ride_status('237690112233');
+  IF NOT (s ->> 'active')::boolean OR s ->> 'pin' IS NULL THEN PERFORM t_fail('channel status wrong'); END IF;
+  UPDATE ride_requests SET status = 'accepted', driver_id = '00000000-0000-0000-0000-00000000000d' WHERE id = rid;
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE ride_id = rid AND channel = 'whatsapp' AND body LIKE '%PIN%') THEN PERFORM t_fail('no status message queued'); END IF;
+  IF (SELECT count(*) FROM channel_outbox_take(10)) < 1 THEN PERFORM t_fail('outbox not taken'); END IF;
+  IF NOT (channel_cancel('237690112233') ->> 'cancelled')::boolean THEN PERFORM t_fail('channel cancel failed'); END IF;
+  PERFORM channel_save_session('sms', '237690112233', '{"step":"pickup"}');
+  IF channel_session('sms', '+237 6 90 11 22 33') -> 'state' ->> 'step' <> 'pickup' THEN PERFORM t_fail('session not kept'); END IF;
+END $$;
+RESET ROLE;
+
+\echo '31. Country rollout: checklist gates pilot/live; users see only pilot and live countries'
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  INSERT INTO countries (code, name, dial_code, currency_code, launch_status) VALUES ('ga', 'Gabon', '+241', 'XAF', 'planned');
+  IF (SELECT count(*) FROM country_launch_tasks WHERE country_code = 'GA') < 10 THEN PERFORM t_fail('default checklist missing'); END IF;
+  IF (SELECT is_active FROM countries WHERE code = 'GA') THEN PERFORM t_fail('planned country is active'); END IF;
+  BEGIN UPDATE countries SET launch_status = 'live' WHERE code = 'GA'; PERFORM t_fail('status changed without the checklist'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO countries (code, name, currency_code, launch_status) VALUES ('SN', 'Senegal', 'XOF', 'live'); PERFORM t_fail('country inserted as live'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_set_country_status('GA', 'pilot'); PERFORM t_fail('pilot with open checklist'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CHECKLIST_OPEN%' THEN RAISE; END IF; END;
+  UPDATE country_launch_tasks SET done = true WHERE country_code = 'GA';
+  IF EXISTS (SELECT 1 FROM country_launch_tasks WHERE country_code = 'GA' AND (done_at IS NULL OR done_by IS NULL)) THEN PERFORM t_fail('task not stamped'); END IF;
+  PERFORM admin_set_country_status('GA', 'pilot', 'Libreville pilot');
+  IF NOT (SELECT is_active FROM countries WHERE code = 'GA') THEN PERFORM t_fail('pilot country not active'); END IF;
+  BEGIN PERFORM admin_set_country_status('CM', 'paused'); PERFORM t_fail('default country paused'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'DEFAULT_COUNTRY%' THEN RAISE; END IF; END;
+  r := admin_country_readiness();
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r) e WHERE e ->> 'code' = 'GA' AND (e ->> 'required_open')::int = 0) THEN PERFORM t_fail('readiness wrong'); END IF;
+  PERFORM admin_set_country_status('GA', 'paused');
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM countries WHERE code = 'GA') THEN PERFORM t_fail('paused country visible to users'); END IF;
+  IF EXISTS (SELECT 1 FROM country_launch_tasks) THEN PERFORM t_fail('user read launch tasks'); END IF;
+  BEGIN PERFORM admin_country_readiness(); PERFORM t_fail('user read readiness'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_set_country_status('CM', 'live'); PERFORM t_fail('user changed a country'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'
