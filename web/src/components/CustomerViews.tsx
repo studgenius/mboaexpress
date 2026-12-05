@@ -1010,7 +1010,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       </div>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(13,47,53,0.10)] backdrop-blur-md safe-bottom xl:hidden"><div className="mx-auto flex max-w-lg items-center justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">{vehicleLabel}</p><p className="font-display text-xl font-semibold text-[#0F172A]">{formatCurrency(fare)}</p></div><button onClick={() => setShowPayment(true)} disabled={!!status || !canOpenPayment} className="flex-1 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white disabled:opacity-60">{status || 'Choose payment'}</button></div></div><div className="h-20 xl:hidden" />
       {showPayment && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-4" onClick={closePayment}>
+        <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-4" onClick={closePayment}>
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
             <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-4">
               <div className="flex items-center gap-2.5"><span className="text-[#047857]"><Smartphone size={18} /></span><h3 className="text-base font-semibold text-[#0F172A]">How would you like to pay?</h3></div>

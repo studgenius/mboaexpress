@@ -212,7 +212,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
       <PageHeader title="Active ride" subtitle="Track your driver's journey in real time." />
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card className="overflow-hidden">
-          <div className="relative h-[400px] overflow-hidden">
+          <div className="relative isolate h-[400px] overflow-hidden">
             <LiveMap
               pickup={pickupPoint}
               destination={ride.destination_lat != null && ride.destination_lng != null ? { lat: ride.destination_lat, lng: ride.destination_lng } : null}
@@ -377,7 +377,7 @@ function ReviewModal({ driverName, rating, setRating, comment, setComment, msg, 
   driverName: string; rating: number; setRating: (n: number) => void; comment: string; setComment: (s: string) => void; msg: string; onSubmit: () => void; onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-5">
+    <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-5">
       <div className="w-full max-w-lg rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">
         <div className="mb-6 flex items-start justify-between">
           <div>
@@ -437,7 +437,7 @@ function MessageModal({ rideId, driverName, onClose }: { rideId: string; driverN
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-5">
+    <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-5">
       <div className="flex h-[80vh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:h-[70vh] sm:rounded-3xl">
         <div className="flex items-center justify-between border-b border-[#F1F5F9] p-4">
           <div className="flex items-center gap-3">

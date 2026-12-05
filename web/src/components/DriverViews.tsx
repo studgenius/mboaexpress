@@ -9,6 +9,7 @@ import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner } from '
 import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { LiveMap } from '@/components/LiveMap';
+import { useTestDrive, TEST_DRIVE_AVAILABLE } from '@/lib/live-map';
 import { FlightPopup } from '@/components/FlightPopup';
 import { DeluxeDetails } from '@/components/DeluxeViews';
 
@@ -741,6 +742,8 @@ export function DriverNavigation() {
   const [pinMsg, setPinMsg] = useState<{ tone: 'error' | 'ok'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [showFlight, setShowFlight] = useState(false);
+  const [testDrive, setTestDrive] = useState(true);
+  const simulated = useTestDrive(profile?.id, activeRide, testDrive && Boolean(activeRide));
 
   const load = useCallback(() => {
     if (!profile) return;
@@ -802,8 +805,13 @@ export function DriverNavigation() {
       ) : (
         <div className="mx-auto max-w-lg">
           <Card className="overflow-hidden">
-            <div className="relative h-[280px]">
-              <LiveMap pickup={pickupPoint} destination={destPoint} />
+            <div className="relative isolate h-[280px]">
+              <LiveMap pickup={pickupPoint} destination={destPoint} vehicles={simulated ? [{ ...simulated, kind: /moto/i.test(profile?.vehicle_type ?? '') ? 'moto' : 'car', assigned: true }] : []} />
+              {TEST_DRIVE_AVAILABLE && (
+                <button onClick={() => setTestDrive((v) => !v)} className="absolute bottom-3 left-3 z-[500] rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[11px] font-semibold text-white shadow-card">
+                  Test drive: {testDrive ? 'on' : 'off'}
+                </button>
+              )}
               <span className={`absolute left-3 top-3 z-[500] rounded-full px-3 py-1.5 text-[11px] font-semibold shadow-card ${started ? 'bg-[#047857] text-white' : 'bg-white text-[#0F172A]'}`}>
                 {started ? 'Trip in progress' : 'Heading to pickup'}
               </span>

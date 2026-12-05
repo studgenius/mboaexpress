@@ -172,7 +172,7 @@ function TopUpDrawer({ methods, onClose, onDone, formatCurrency }: { methods: st
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div className="w-full max-w-md overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-4">
           <h3 className="font-display text-lg font-semibold text-[#0F172A]">Add money</h3>

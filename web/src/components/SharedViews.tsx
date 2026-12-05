@@ -245,7 +245,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
       </div>
 
       {showSos && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/60 backdrop-blur-sm sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="SOS">
+        <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#0F172A]/60 backdrop-blur-sm sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="SOS">
           <div className="relative w-full max-w-md rounded-t-3xl bg-white p-6 text-center shadow-2xl sm:rounded-3xl">
             <button onClick={() => setShowSos(false)} className="absolute right-4 top-4 rounded-full bg-[#F1F5F9] p-2 text-[#475569] hover:bg-[#E2E8F0]" aria-label="Close"><X size={18} /></button>
             <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${sosActive ? 'bg-[#FEF2F2]' : 'bg-[#D1FAE5]'}`}>

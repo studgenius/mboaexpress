@@ -41,7 +41,7 @@ svg.lucide { stroke-width: 1.75; flex-shrink: 0; vertical-align: middle; }
 .shadow-card { box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06); }
 
 /* Live map */
-.mbx-map { background: #E5EDEA; font-family: inherit; }
+.mbx-map { background: #E5EDEA; font-family: inherit; isolation: isolate; }
 .mbx-map .leaflet-control-attribution { font-size: 9px; background: rgb(255 255 255 / 0.8); border-radius: 8px 0 0 0; }
 .mbx-map .leaflet-control-zoom { border: none; box-shadow: 0 4px 16px rgb(15 23 42 / 0.12); border-radius: 12px; overflow: hidden; }
 .mbx-map .leaflet-control-zoom a { color: #0F172A; width: 32px; height: 32px; line-height: 32px; }

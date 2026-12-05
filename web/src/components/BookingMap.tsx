@@ -39,7 +39,7 @@ export function BookingMap({ pickup, destination, stage, distanceKm, durationMin
   const motos = vehicles.filter((v) => v.kind === 'moto').length;
 
   return (
-    <div className="relative h-[340px] overflow-hidden rounded-2xl border border-[#E2E8F0] shadow-card xl:h-[520px]">
+    <div className="relative isolate h-[340px] overflow-hidden rounded-2xl border border-[#E2E8F0] shadow-card xl:h-[520px]">
       <LiveMap pickup={pickupCoords} destination={destinationCoords} vehicles={vehicles} />
 
       {/* Status and live vehicles */}

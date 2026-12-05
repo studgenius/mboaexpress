@@ -99,3 +99,60 @@ export function useShareDriverLocation(userId: string | undefined, online: boole
   }, [userId, online]);
   return problem;
 }
+
+/**
+ * Local testing only (never in a production build): moves the driver's map
+ * position from where it is toward the pickup, then toward the destination
+ * once the trip has started, so both apps can be tested from outside Cameroon.
+ */
+export const TEST_DRIVE_AVAILABLE = import.meta.env.DEV;
+
+export function useTestDrive(
+  userId: string | undefined,
+  ride: { status: string; pickup_lat?: number | null; pickup_lng?: number | null; destination_lat?: number | null; destination_lng?: number | null } | null,
+  enabled: boolean,
+): LatLng | null {
+  const [pos, setPos] = useState<LatLng | null>(null);
+  const status = ride?.status;
+  const target = !ride ? null
+    : status === 'in_progress' ? (ride.destination_lat != null && ride.destination_lng != null ? { lat: ride.destination_lat, lng: ride.destination_lng } : null)
+    : status === 'accepted' ? (ride.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null)
+    : null;
+  const tLat = target?.lat;
+  const tLng = target?.lng;
+
+  useEffect(() => {
+    if (!TEST_DRIVE_AVAILABLE || !enabled || !userId) return;
+    let alive = true;
+    let here: LatLng | null = null;
+    const STEP_KM = 0.12; // about 140 km/h of simulated time: fast enough to watch
+    const tick = async () => {
+      if (!here) {
+        const { data } = await supabase.from('user_locations').select('latitude, longitude').eq('user_id', userId).maybeSingle();
+        here = data ? { lat: Number(data.latitude), lng: Number(data.longitude) } : (tLat != null && tLng != null ? { lat: tLat + 0.01, lng: tLng - 0.01 } : DOUALA_CENTER);
+      }
+      if (!alive) return;
+      let heading: number | null = null;
+      if (tLat != null && tLng != null) {
+        const dLat = tLat - here.lat;
+        const dLng = (tLng - here.lng) * Math.cos((here.lat * Math.PI) / 180);
+        const km = Math.hypot(dLat, dLng) * 111;
+        if (km > 0.01) {
+          heading = (Math.atan2(dLng, dLat) * 180) / Math.PI;
+          const f = Math.min(1, STEP_KM / km);
+          here = { lat: here.lat + (tLat - here.lat) * f, lng: here.lng + (tLng - here.lng) * f };
+        }
+      }
+      setPos(here);
+      await supabase.from('user_locations').upsert({
+        user_id: userId, latitude: here.lat, longitude: here.lng,
+        heading: heading == null ? null : (heading + 360) % 360, updated_at: new Date().toISOString(),
+      }, { onConflict: 'user_id' });
+    };
+    tick();
+    const timer = window.setInterval(tick, 3_000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [userId, enabled, tLat, tLng]);
+
+  return enabled && TEST_DRIVE_AVAILABLE ? pos : null;
+}
