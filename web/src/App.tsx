@@ -15,6 +15,7 @@ import { Profile, SafetyCenter, Support, SettingsView, Promotions, ComplaintsVie
 import { ActiveJourney, TopDrivers } from '@/components/JourneyViews';
 import { AdminHome, AdminDrivers, AdminPassengers, AdminTrips, AdminPricing, AdminComplaints, AdminVerification, AdminPromotions, AdminAnalytics } from '@/components/AdminViews';
 import { DeluxePage } from '@/components/DeluxeViews';
+import { TrackTrip } from '@/components/TrackTrip';
 import { SiemDashboard, AiSecurityScanner } from '@/components/SecurityViews';
 import DriverRegistration from '@/components/DriverRegistration';
 import ProviderOnboarding, { ProviderSafetyCenter, ProviderQuality } from '@/components/ProviderOnboarding';
@@ -204,6 +205,9 @@ function AppInner() {
 }
 
 function App() {
+  // Shared trip links (/?track=…) open without signing in.
+  const trackToken = new URLSearchParams(window.location.search).get('track');
+  if (trackToken) return <TrackTrip token={trackToken} />;
   return (
     <AuthProvider>
       <CountryProvider>

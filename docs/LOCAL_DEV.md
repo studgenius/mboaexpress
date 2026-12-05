@@ -173,6 +173,17 @@ the same time.
    amenities. Eric (an approved Deluxe chauffeur) sees the request with a gold
    Deluxe box; Joël does not. As admin, **Drivers > Approve Deluxe** adds a
    chauffeur. Booking Deluxe again needs a reset (her wallet is lower).
+14. **A whole trip, hands-free.** Amina books Akwa → Carrefour Ndokoti; Eric
+   accepts and opens **Current trip** (Test drive on). His car drives to the
+   pickup; within ~120 m the ride switches to "at the pickup" and an automatic
+   "I'm here" message appears in the chat. Eric types Amina's PIN; the car
+   drives on and, within ~150 m of the drop-off, the trip completes by itself.
+   Amina sees "You have arrived": pay (cash: Eric taps **Cash received**), then
+   rate. The progress bar follows the real distance all the way.
+15. **Call and Share.** **Call** opens your phone's dialler (masked calls once
+   a voice provider is set, see `VOICE_PROVIDER` in `supabase/functions/.env`).
+   **Share** creates a link; open it in another browser without signing in to
+   follow the trip live.
 
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at

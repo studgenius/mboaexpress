@@ -91,6 +91,10 @@ export interface RideRequest {
   flight_international?: boolean | null;
   luggage_count?: number | null;
   deluxe_details?: DeluxeDetails | null;
+  arrived_at?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  completed_by?: 'driver' | 'auto' | 'admin' | null;
   intercity_mode?: string | null;
   scheduled_time?: string | null;
   passenger_count?: number;

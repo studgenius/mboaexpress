@@ -215,3 +215,25 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
 - Chauffeurs: `profiles.deluxe_approved` is set only by an admin through
   `set_deluxe_driver` (logged in the Security Center); `driver_can_take`
   hides Deluxe requests from other drivers.
+
+## Trip automation, calls and sharing
+
+- Positions saved in `user_locations` run `trip_geofence()`: within 120 m of
+  the pickup an accepted ride becomes `arrived`; within 150 m of the drop-off
+  (and at least 30 s after the PIN start) an in-progress ride is completed
+  with `completed_by = 'auto'`. Hourly and private-driver bookings are never
+  auto-completed. Radii live in `app_settings.trip_automation`.
+- `ride_status_messages()` posts the automatic "I'm here" / "We have arrived"
+  messages in the driver's name. `arrived_at`, `started_at`, `completed_at`
+  are set by the server only.
+- Payment at the end: wallet rides are already paid; cash is confirmed by the
+  driver (`confirm_cash_payment`); mobile money can be paid from the end
+  screen (`start_payment` accepts completed rides that are still pending).
+- Calls: `call-bridge` + `start_call_session` (active trip or 30 min after,
+  5 calls / 10 min). Without a provider it returns the number for the
+  dialler; with Africa's Talking it calls the user and bridges, so numbers
+  stay hidden. Sessions are logged in `call_sessions` (admins only).
+- Sharing: `create_trip_share` (passenger only) gives a 12 h token;
+  `shared_trip(token)` (also anon) returns first names, vehicle, plate,
+  route, status and the live car position, never phone numbers, and nothing
+  one hour after the trip ends. Opened at `/?track=<token>`.

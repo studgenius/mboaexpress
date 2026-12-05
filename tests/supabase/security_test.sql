@@ -826,4 +826,80 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+\echo '21. Trip automation: arrival, auto-complete, cash, calls, sharing'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-000000000071', 'rider21@test', '{"full_name":"Rita Test"}'),
+  ('00000000-0000-0000-0000-000000000072', 'driver21@test', '{"full_name":"Dan Driver","role":"driver"}'),
+  ('00000000-0000-0000-0000-000000000073', 'other21@test', '{"full_name":"Olga Other"}');
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Car', vehicle_plate = 'LT 1 AA', phone = '+237690000021' WHERE id = '00000000-0000-0000-0000-000000000072';
+UPDATE profiles SET phone = '+237690000022' WHERE id = '00000000-0000-0000-0000-000000000071';
+INSERT INTO ride_requests (id, user_id, driver_id, driver_name, pickup, destination, fare, status, payment_method, payment_status,
+                           pickup_lat, pickup_lng, destination_lat, destination_lng, service_type, vehicle_type)
+VALUES ('00000000-0000-0000-0000-000000000079', '00000000-0000-0000-0000-000000000071', '00000000-0000-0000-0000-000000000072', 'Dan Driver',
+        'Akwa, Douala', 'Carrefour Ndokoti, Douala', 3000, 'accepted', 'Cash', 'pay_on_arrival',
+        4.0511, 9.7043, 4.0450, 9.7420, 'standard', 'Car');
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+SET ROLE authenticated;
+DO $$ BEGIN
+  -- Far away: nothing happens.
+  INSERT INTO user_locations (user_id, latitude, longitude) VALUES (auth.uid(), 4.0600, 9.7200)
+    ON CONFLICT (user_id) DO UPDATE SET latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude;
+  IF (SELECT status FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') <> 'accepted' THEN PERFORM t_fail('arrived while far away'); END IF;
+  -- 50 m from the pickup: arrived + automatic message.
+  UPDATE user_locations SET latitude = 4.0515, longitude = 9.7045 WHERE user_id = auth.uid();
+  IF (SELECT status FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') <> 'arrived' THEN PERFORM t_fail('not arrived at the pickup'); END IF;
+  IF (SELECT arrived_at FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') IS NULL THEN PERFORM t_fail('arrived_at not set'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM ride_messages WHERE ride_id = '00000000-0000-0000-0000-000000000079' AND body LIKE '[Automatic] I''m here%LT 1 AA%') THEN PERFORM t_fail('no automatic I am here message'); END IF;
+  IF (call_context('00000000-0000-0000-0000-000000000079') ->> 'callee_phone') <> '+237690000022' THEN PERFORM t_fail('driver cannot reach the passenger'); END IF;
+  BEGIN PERFORM confirm_cash_payment('00000000-0000-0000-0000-000000000079'); PERFORM t_fail('cash confirmed before the end'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+-- Trip started 2 minutes ago (as if by PIN).
+UPDATE ride_requests SET status = 'in_progress' WHERE id = '00000000-0000-0000-0000-000000000079';
+UPDATE ride_requests SET started_at = now() - interval '2 minutes' WHERE id = '00000000-0000-0000-0000-000000000079';
+SELECT t_as('00000000-0000-0000-0000-000000000071');
+SET ROLE authenticated;
+DO $$ DECLARE tok text; BEGIN
+  UPDATE ride_requests SET started_at = now() WHERE id = '00000000-0000-0000-0000-000000000079';
+  IF (call_context('00000000-0000-0000-0000-000000000079') ->> 'callee_phone') <> '+237690000021' THEN PERFORM t_fail('passenger cannot reach the driver'); END IF;
+  tok := create_trip_share('00000000-0000-0000-0000-000000000079');
+  IF length(tok) < 32 THEN PERFORM t_fail('share token too short'); END IF;
+  IF create_trip_share('00000000-0000-0000-0000-000000000079') <> tok THEN PERFORM t_fail('share token not reused'); END IF;
+  PERFORM set_config('t.share', tok, false);
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT started_at FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') > now() - interval '1 minute' THEN PERFORM t_fail('client changed started_at'); END IF;
+END $$;
+SET ROLE anon;
+DO $$ DECLARE j jsonb; BEGIN
+  j := shared_trip(current_setting('t.share'));
+  IF j IS NULL OR j ->> 'driver' <> 'Dan' OR j ->> 'plate' <> 'LT 1 AA' OR (j ->> 'driver_lat') IS NULL THEN PERFORM t_fail('shared link does not show the trip'); END IF;
+  IF j::text LIKE '%+2376%' THEN PERFORM t_fail('shared link leaks a phone number'); END IF;
+  IF shared_trip('nope') IS NOT NULL OR shared_trip(repeat('a', 64)) IS NOT NULL THEN PERFORM t_fail('bad token shows a trip'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-000000000073');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM call_context('00000000-0000-0000-0000-000000000079'); PERFORM t_fail('stranger got a phone number'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM create_trip_share('00000000-0000-0000-0000-000000000079'); PERFORM t_fail('stranger shared a trip'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+DO $$ BEGIN
+  -- Near the destination: completed automatically, earnings recorded.
+  UPDATE user_locations SET latitude = 4.0455, longitude = 9.7415 WHERE user_id = auth.uid();
+  IF (SELECT status FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') <> 'completed' THEN PERFORM t_fail('not completed at the destination'); END IF;
+  IF (SELECT completed_by FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') <> 'auto' THEN PERFORM t_fail('completed_by not auto'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM ride_messages WHERE ride_id = '00000000-0000-0000-0000-000000000079' AND body LIKE '[Automatic] We have arrived%') THEN PERFORM t_fail('no arrival message'); END IF;
+  PERFORM confirm_cash_payment('00000000-0000-0000-0000-000000000079');
+  IF (SELECT payment_status FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') <> 'paid' THEN PERFORM t_fail('cash not confirmed'); END IF;
+  BEGIN PERFORM driver_arrived('00000000-0000-0000-0000-000000000079'); PERFORM t_fail('arrived after completion'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM driver_earnings WHERE ride_id = '00000000-0000-0000-0000-000000000079') THEN PERFORM t_fail('no earnings after auto-complete'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'
