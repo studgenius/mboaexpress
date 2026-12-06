@@ -96,6 +96,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         redirectTo: window.location.origin,
         // Microsoft only sends the address when asked.
         scopes: provider === 'azure' ? 'email openid profile' : undefined,
+        // Always show the account chooser, so a shared phone or a second
+        // Gmail account never signs in the wrong person silently.
+        queryParams: provider === 'google' || provider === 'azure' ? { prompt: 'select_account' } : undefined,
       },
     });
     if (error && /not enabled|unsupported provider/i.test(error.message)) {
