@@ -196,6 +196,19 @@ Both providers send people back to the same Supabase address (your
    the client ID and the secret value, leave **Azure Tenant URL** empty (or
    `https://login.microsoftonline.com/common`), Save.
 
+If Microsoft says `unauthorized_client: The client does not exist or is
+not enabled for consumers`: the ID in Supabase is usually the Directory
+(tenant) ID or Object ID instead of the **Application (client) ID**, or the
+Azure Tenant URL is filled in. Also check Supported accounts = "Any Entra ID
+Tenant + Personal Microsoft accounts".
+
+The Microsoft client secret expires (24 months): before then, create a new
+one in Certificates & secrets and paste its Value into Supabase.
+
+A personal Microsoft account needs a directory to register apps: create a
+free Azure account (a card is asked for identity only; app registrations
+stay free).
+
 ### Show the buttons
 
 Vercel › Settings › Environment Variables › add `VITE_SOCIAL_LOGINS` =
