@@ -6,7 +6,9 @@
 # Usage: npx supabase link --project-ref <ref>   (once), then: bash scripts/deploy-functions.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NO_JWT="payment-webhook call-bridge channel-whatsapp channel-sms channel-ussd channel-voice channel-notify"
+# errand-assist checks the session itself (through the database), which also
+# works with the new publishable keys and JWT signing keys.
+NO_JWT="payment-webhook call-bridge channel-whatsapp channel-sms channel-ussd channel-voice channel-notify errand-assist"
 for dir in supabase/functions/*/; do
   name="$(basename "$dir")"
   [ "$name" = "_shared" ] && continue
