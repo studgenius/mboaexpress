@@ -53,10 +53,12 @@ async function itemsFor(profile: Profile): Promise<BellItem[]> {
       break;
     }
     case 'admin': {
-      const [apps, payouts] = await Promise.all([
+      const [apps, payouts, declined] = await Promise.all([
         count(supabase.from('vendors').select('id', { count: 'exact', head: true }).eq('status', 'applied')),
         count(supabase.from('vendor_payouts').select('id', { count: 'exact', head: true }).eq('status', 'requested')),
+        count(supabase.from('vendors').select('id', { count: 'exact', head: true }).eq('status', 'contract_draft').gte('updated_at', since(24 * 7))),
       ]);
+      if (declined) out.push({ id: 'declined', title: `${declined} offer${declined > 1 ? 's' : ''} to redraft`, desc: 'A business asked for changes to its contract.', view: 'apartners', urgent: true });
       if (apps) out.push({ id: 'apps', title: `${apps} partner application${apps > 1 ? 's' : ''}`, desc: 'Draft their contracts in Partners.', view: 'apartners', urgent: true });
       if (payouts) out.push({ id: 'payouts', title: `${payouts} partner payout${payouts > 1 ? 's' : ''} to send`, desc: 'Pay by mobile money, then enter the transaction id.', view: 'apartners', urgent: true });
       break;

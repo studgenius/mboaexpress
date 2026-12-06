@@ -20,6 +20,7 @@ import {
   CATEGORY_LABEL, VENDOR_STATUS_TEXT, contractBlocks, mediaUrl, uploadVendorMedia,
   type Vendor, type VendorCategory, type VendorContract, type VendorLedger, type VendorPayout, type VendorProduct,
 } from '@/lib/partners';
+import { ContractDocument, ContractDocumentById, DownloadContractButton, useContractDocument } from '@/components/ContractDocument';
 import { PROFILE_FIELDS, missingRequired, productFlags, profileBadges, type BusinessProfile } from '@/lib/business-profiles';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
@@ -178,49 +179,102 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
 }
 
 function ApplicationStatus({ vendor, onChange }: { vendor: Vendor; onChange: () => void }) {
-  const [contract, setContract] = useState<VendorContract | null>(null);
+  const [contractId, setContractId] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    supabase.from('vendor_contracts').select('id').eq('vendor_id', vendor.id).eq('status', 'approved').order('version', { ascending: false }).limit(1)
+      .then(({ data }) => setContractId(((data as { id: string }[]) ?? [])[0]?.id ?? null));
+  }, [vendor.id, vendor.status]);
+  return (
+    <>
+      <PageHeader title={vendor.name} subtitle={`Partner application · ${VENDOR_STATUS_TEXT[vendor.status]}`} tone="violet" />
+      {contractId === undefined ? <Loader2 className="mx-auto animate-spin text-[#94A3B8]" /> : !contractId ? (
+        <div className="space-y-5">
+          <Card className="flex items-center gap-3 p-6 text-sm text-[#475569]"><Clock size={18} className="text-[#7C3AED]" /> {vendor.status === 'contract_draft'
+            ? 'Thank you. We are preparing a new version of your offer. You will get an SMS when it is ready to read here.'
+            : 'Thank you. We are reviewing your application and preparing your partnership offer. You will get an SMS when it is ready to read here.'}</Card>
+          <ProfileEditor vendor={vendor} onChange={onChange} />
+        </div>
+      ) : <ContractOffer contractId={contractId} vendor={vendor} onChange={onChange} />}
+    </>
+  );
+}
+
+/** The offer: the document on the left, approve or decline on the right. */
+function ContractOffer({ contractId, vendor, onChange }: { contractId: string; vendor: Vendor; onChange: () => void }) {
+  const { doc, error: loadError } = useContractDocument(contractId);
+  const [mode, setMode] = useState<'approve' | 'decline'>('approve');
   const [name, setName] = useState(vendor.contact_name);
   const [title, setTitle] = useState(vendor.contact_title ?? '');
   const [signature, setSignature] = useState('');
   const [agree, setAgree] = useState(false);
+  const [kind, setKind] = useState<'changes' | 'refuse'>('changes');
+  const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => {
-    supabase.from('vendor_contracts').select('*').eq('vendor_id', vendor.id).eq('status', 'approved').order('version', { ascending: false }).limit(1)
-      .then(({ data }) => setContract(((data as VendorContract[]) ?? [])[0] ?? null));
-  }, [vendor.id, vendor.status]);
+  if (loadError) return <Card className="p-6 text-sm text-[#B91C1C]">{loadError}</Card>;
+  if (!doc) return <Loader2 className="mx-auto animate-spin text-[#94A3B8]" />;
+  const expired = Boolean(doc.offer_expires_at && new Date(doc.offer_expires_at).getTime() < Date.now());
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true); setError('');
     try { await fn(); onChange(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
+  const approve = () => act(() => rpc('accept_vendor_contract', { p_contract: doc.id, p_hash: doc.body_hash, p_name: name, p_title: title, p_signature: signature, p_ip: null, p_user_agent: navigator.userAgent }));
+  const decline = () => {
+    if (kind === 'refuse' && !window.confirm(`Decline the partnership with MboaExpress? Your application will be closed; you can apply again later.`)) return;
+    act(() => rpc('decline_vendor_contract', { p_contract: doc.id, p_reason: reason, p_kind: kind }));
+  };
+  const tab = (m: 'approve' | 'decline', label: string) => <button onClick={() => setMode(m)} aria-pressed={mode === m} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${mode === m ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{label}</button>;
   return (
-    <>
-      <PageHeader title={vendor.name} subtitle={`Partner application · ${VENDOR_STATUS_TEXT[vendor.status]}`} tone="violet" />
-      {!contract ? (
-        <div className="space-y-5">
-          <Card className="flex items-center gap-3 p-6 text-sm text-[#475569]"><Clock size={18} className="text-[#7C3AED]" /> Thank you. We are reviewing your application and preparing your contract. You will get an SMS when it is ready to read here.</Card>
-          <ProfileEditor vendor={vendor} onChange={onChange} />
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-[#475569]">Read the whole offer before answering. {doc.offer_expires_at && !expired ? `It is valid until ${new Date(doc.offer_expires_at).toLocaleDateString()}.` : ''}</p>
+          <DownloadContractButton doc={doc} />
         </div>
-      ) : (
-        <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-          <Card className="max-h-[70vh] overflow-y-auto p-6"><ContractText body={contract.body} /></Card>
-          <Card className="p-5 lg:sticky lg:top-4 lg:self-start">
-            <SectionHeader title="Accept the contract" subtitle={`Version ${contract.version} · commission ${contract.terms.commission_pct ?? vendor.commission_pct}% on goods · payouts ${contract.terms.payout_frequency ?? vendor.payout_frequency}`} />
-            <div className="space-y-3">
-              <label className="block"><span className={label}>Full name</span><input value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>
-              <label className="block"><span className={label}>Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} className={field} /></label>
-              <label className="block"><span className={label}>Signature (type your name)</span><input value={signature} onChange={(e) => setSignature(e.target.value)} className={`${field} font-serif italic`} /></label>
-              <label className="flex items-start gap-2 text-xs text-[#475569]"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#047857]" /> I have read the contract and accept it on behalf of {vendor.name}. My electronic acceptance has the value of a signature.</label>
-            </div>
-            {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
-            <button disabled={busy || !agree || signature.trim().length < 3 || name.trim().length < 3} onClick={() => act(() => rpc('accept_vendor_contract', { p_contract: contract.id, p_hash: contract.body_hash, p_name: name, p_title: title, p_signature: signature, p_ip: null, p_user_agent: navigator.userAgent }))} className={`${primary} mt-4 w-full`}>
-              {busy ? <Loader2 size={16} className="animate-spin" /> : <FileSignature size={16} />} Accept and open my shop
-            </button>
-            <button disabled={busy} onClick={() => { const r = window.prompt('What would you like changed?'); if (r !== null) act(() => rpc('decline_vendor_contract', { p_contract: contract.id, p_reason: r })); }} className={`${ghost} mt-2 w-full py-2.5`}>Ask for changes</button>
-          </Card>
-        </div>
-      )}
-    </>
+        <ContractDocument doc={doc} />
+      </div>
+      <Card className="p-5 xl:sticky xl:top-4 xl:self-start">
+        <SectionHeader title="Your answer" subtitle={`${doc.reference ?? ''} · commission ${doc.terms.commission_pct ?? vendor.commission_pct}% · payouts ${doc.terms.payout_frequency ?? vendor.payout_frequency}`} />
+        {expired ? (
+          <p className="rounded-xl bg-[#FFFBEB] px-3 py-3 text-sm text-[#92400E]">This offer expired on {new Date(doc.offer_expires_at!).toLocaleDateString()}. Contact MboaExpress from Help & support to receive a new one.</p>
+        ) : (
+          <>
+            <div className="mb-4 flex gap-1 rounded-xl bg-[#F1F5F9] p-1">{tab('approve', 'Approve and sign')}{tab('decline', 'Decline')}</div>
+            {mode === 'approve' ? (
+              <div className="space-y-3">
+                <label className="block"><span className={label}>Full name</span><input value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>
+                <label className="block"><span className={label}>Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Owner, manager…" className={field} /></label>
+                <label className="block"><span className={label}>Signature (type your name)</span><input value={signature} onChange={(e) => setSignature(e.target.value)} className={`${field} font-serif text-lg italic`} /></label>
+                <label className="flex items-start gap-2 text-xs text-[#475569]"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#047857]" /> I have read the whole offer and accept it on behalf of {vendor.name}, whom I am authorised to represent. My electronic signature has the value of a handwritten signature.</label>
+                <button disabled={busy || !agree || signature.trim().length < 3 || name.trim().length < 3} onClick={approve} className={`${primary} w-full`}>
+                  {busy ? <Loader2 size={16} className="animate-spin" /> : <FileSignature size={16} />} Approve and sign
+                </button>
+                <p className="text-[11px] text-[#94A3B8]">Your shop opens as soon as you sign. The signed document stays in My business › Shop.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <label className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${kind === 'changes' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}>
+                    <input type="radio" checked={kind === 'changes'} onChange={() => setKind('changes')} className="mt-1 accent-[#047857]" />
+                    <span><b>Ask for changes</b><span className="block text-xs text-[#64748B]">MboaExpress prepares a new version with your remarks.</span></span>
+                  </label>
+                  <label className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${kind === 'refuse' ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#E2E8F0]'}`}>
+                    <input type="radio" checked={kind === 'refuse'} onChange={() => setKind('refuse')} className="mt-1 accent-[#B91C1C]" />
+                    <span><b>Decline the partnership</b><span className="block text-xs text-[#64748B]">Your application is closed. You can apply again later.</span></span>
+                  </label>
+                </div>
+                <label className="block"><span className={label}>{kind === 'changes' ? 'What would you like changed? *' : 'Reason (optional)'}</span>
+                  <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={4} placeholder={kind === 'changes' ? 'e.g. a 12% commission, daily payouts, 30 minutes preparation…' : ''} className={field} /></label>
+                <button disabled={busy || (kind === 'changes' && reason.trim().length < 3)} onClick={decline} className={`w-full rounded-xl px-4 py-3 text-sm font-semibold text-white disabled:opacity-50 ${kind === 'refuse' ? 'bg-[#B91C1C] hover:bg-[#991B1B]' : 'bg-[#0F172A] hover:bg-[#1E293B]'}`}>
+                  {busy ? <Loader2 size={16} className="mx-auto animate-spin" /> : kind === 'refuse' ? 'Decline the offer' : 'Send my remarks'}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+        {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
+      </Card>
+    </div>
   );
 }
 
@@ -433,9 +487,9 @@ function AcceptedContract({ vendorId }: { vendorId: string }) {
   if (!c) return null;
   return (
     <div className="mt-3">
-      <p className="text-xs text-[#64748B]">Version {c.version} accepted by {c.accept_name} on {c.accepted_at ? new Date(c.accepted_at).toLocaleString('fr-FR') : ''}.</p>
-      <button onClick={() => setOpen(!open)} className={`${ghost} mt-2`}><FileSignature size={13} /> {open ? 'Hide' : 'Read'} the contract</button>
-      {open && <div className="mt-3 max-h-96 overflow-y-auto rounded-xl bg-[#F8FAFC] p-4"><ContractText body={c.body} /></div>}
+      <p className="text-xs text-[#64748B]">{(c as VendorContract & { reference?: string }).reference ?? `Version ${c.version}`} · signed by {c.accept_name} on {c.accepted_at ? new Date(c.accepted_at).toLocaleString('fr-FR') : ''}.</p>
+      <button onClick={() => setOpen(!open)} className={`${ghost} mt-2`}><FileSignature size={13} /> {open ? 'Hide' : 'Open'} the signed contract</button>
+      {open && <div className="mt-3"><ContractDocumentById id={c.id} /></div>}
     </div>
   );
 }

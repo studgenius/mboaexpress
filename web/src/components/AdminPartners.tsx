@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { Card, EmptyState, PageHeader, SectionHeader, StatCard } from '@/components/ui';
 import { Drawer, DetailRow } from '@/components/Drawer';
 import { ContractText } from '@/components/Partners';
+import { ContractDocumentById } from '@/components/ContractDocument';
 import { rpc, xaf } from '@/lib/errands';
 import { PROFILE_FIELDS, missingRequired, type BusinessProfile } from '@/lib/business-profiles';
 import { CATEGORY_LABEL, VENDOR_STATUS_TEXT, type Vendor, type VendorContract, type VendorPayout, type VendorStatus } from '@/lib/partners';
@@ -149,10 +150,12 @@ function VendorDrawer({ vendor, onClose, onChange }: { vendor: Vendor; onClose: 
                   <p className="text-xs text-[#64748B]">Version {current.version} · {current.status} · written by {current.drafted_by === 'ai' ? 'the assistant' : current.drafted_by}{current.terms.commission_pct != null ? ` · ${current.terms.commission_pct}%` : ''}</p>
                   {current.status === 'draft' && <button onClick={() => setPreview(!preview)} className={ghost}>{preview ? 'Edit text' : 'Preview'}</button>}
                 </div>
-                {current.status === 'declined' && current.decline_reason && <p className="mb-2 rounded-xl bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">The business asked for changes: {current.decline_reason}</p>}
+                {current.status === 'declined' && <p className="mb-2 rounded-xl bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">{(current as VendorContract & { decline_kind?: string }).decline_kind === 'refuse' ? 'The business declined the partnership' : 'The business asked for changes'}{current.decline_reason ? `: “${current.decline_reason}”` : '.'} Redraft to send a new version.</p>}
                 {current.status === 'draft' && !preview
                   ? <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={18} className={`${field} font-mono text-xs`} />
-                  : <div className="max-h-[50vh] overflow-y-auto rounded-xl bg-[#F8FAFC] p-4"><ContractText body={current.status === 'draft' ? draft : current.body} /></div>}
+                  : current.status === 'draft'
+                    ? <div className="max-h-[50vh] overflow-y-auto rounded-xl bg-[#F8FAFC] p-4"><ContractText body={draft} /><p className="mt-4 border-t border-[#E2E8F0] pt-3 text-[11px] text-[#64748B]">Once approved, the business sees it as a full document: letterhead, reference, key terms, this text and the signature blocks.</p></div>
+                    : <div className="max-h-[60vh] overflow-y-auto"><ContractDocumentById id={current.id} /></div>}
                 {current.status === 'draft' && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {draft !== current.body && <button onClick={() => run('save', () => rpc('update_vendor_contract', { p_contract: current.id, p_body: draft }), 'Draft saved.')} disabled={!!busy} className={ghost}><Save size={13} /> Save edits</button>}
@@ -172,7 +175,7 @@ function VendorDrawer({ vendor, onClose, onChange }: { vendor: Vendor; onClose: 
           return (
             <Card className="p-4">
               <SectionHeader title="Signed contract" subtitle={`Version ${c.version}, accepted by ${c.accept_name}${c.accept_title ? ` (${c.accept_title})` : ''} on ${c.accepted_at ? new Date(c.accepted_at).toLocaleString('fr-FR') : ''}. Fingerprint ${c.body_hash.slice(0, 12)}…`} />
-              <details><summary className="cursor-pointer text-xs font-semibold text-[#047857]">Read it</summary><div className="mt-2 max-h-80 overflow-y-auto rounded-xl bg-[#F8FAFC] p-4"><ContractText body={c.body} /></div></details>
+              <details><summary className="cursor-pointer text-xs font-semibold text-[#047857]">Open the signed document</summary><div className="mt-2 max-h-[60vh] overflow-y-auto"><ContractDocumentById id={c.id} /></div></details>
             </Card>
           );
         })()}

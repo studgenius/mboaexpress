@@ -89,3 +89,15 @@ test("cors: other addresses of the same Vercel project, and announced headers", 
   assert.match(h, /traceparent/);
   assert.doesNotMatch(h, /bad header/);
 });
+
+test("contract: complete articles, numbered without gaps, in both languages", () => {
+  const fr = templateContract(ctx({ terms: { ...ctx().terms, clauses: ["commission_payouts", "data_protection"] } }));
+  const nums = [...fr.matchAll(/^## Article (\d+) – /gm)].map((m) => Number(m[1]));
+  assert.deepEqual(nums, nums.map((_, i) => i + 1));
+  for (const t of ["Objet", "Définitions", "Durée et entrée en vigueur", "Obligations de MboaExpress", "Commission et versements", "Données personnelles", "Force majeure", "Résiliation", "Notifications", "Acceptation électronique et preuve"]) assert.match(fr, new RegExp(`– ${t}`));
+  assert.doesNotMatch(fr, /Qualité et hygiène/);
+  assert.match(fr, /loi n° 2010\/021/);
+  const en = templateContract(ctx({ language: "en" }));
+  for (const t of ["Purpose", "Obligations of MboaExpress", "Commission and payouts", "Quality and hygiene", "Termination", "Electronic acceptance and evidence"]) assert.match(en, new RegExp(`^## \\d+\\. ${t}$`, "m"));
+  assert.match(en, /\*\*15%\*\*/);
+});

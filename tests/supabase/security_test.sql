@@ -2067,4 +2067,71 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+
+-- 41. The offer document: reference, validity, approve or decline ------------------
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM vendor_contracts WHERE reference IS NULL) THEN PERFORM t_fail('contract without a reference'); END IF;
+  IF (SELECT offer_expires_at FROM vendor_contracts WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'contract')) IS NULL THEN PERFORM t_fail('approved offer without a validity date'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000fd001');
+SET ROLE authenticated;
+DO $$ DECLARE d jsonb := contract_document((SELECT v::uuid FROM t_j WHERE k = 'contract')); BEGIN
+  IF d ->> 'reference' NOT LIKE 'MBX-PART-%' OR d -> 'company' ->> 'name' IS NULL OR d -> 'vendor' ->> 'name' <> 'Resto Ndolé' OR (d -> 'terms' ->> 'commission_pct')::numeric <> 12 OR d ->> 'accept_signature' IS NULL THEN
+    PERFORM t_fail('contract document incomplete');
+  END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fd002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM contract_document((SELECT v::uuid FROM t_j WHERE k = 'contract')); PERFORM t_fail('a customer read a partner contract'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+-- Two businesses: one asks for changes, one turns the offer down.
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000fe001', 'cave@test', '{"full_name":"Cave A","role":"partner","phone":"+237690000961"}'),
+  ('00000000-0000-0000-0000-0000000fe002', 'epicerie@test', '{"full_name":"Epicerie B","role":"partner","phone":"+237690000962"}');
+SELECT t_as('00000000-0000-0000-0000-0000000fe001');
+SET ROLE authenticated;
+SELECT apply_vendor('{"name":"Cave A","category":"bar","address":"Akwa, Douala","phone":"690000961","contact_name":"Cave A"}');
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fe002');
+SET ROLE authenticated;
+SELECT apply_vendor('{"name":"Epicerie B","category":"grocery","address":"Deido, Douala","phone":"690000962","contact_name":"Epicerie B"}');
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; v record; BEGIN
+  FOR v IN SELECT id, name FROM vendors WHERE name IN ('Cave A', 'Epicerie B') LOOP
+    r := save_vendor_contract(v.id, '# CONTRAT' || repeat(' Article.', 60), '{"commission_pct": 15}', 'template');
+    PERFORM approve_vendor_contract((r ->> 'id')::uuid);
+    INSERT INTO t_j VALUES (v.name, r ->> 'id');
+  END LOOP;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fe001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM decline_vendor_contract((SELECT v::uuid FROM t_j WHERE k = 'Cave A'), '', 'changes'); PERFORM t_fail('changes asked without saying which'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM decline_vendor_contract((SELECT v::uuid FROM t_j WHERE k = 'Cave A'), 'Commission 12% please', 'changes');
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fe002');
+SET ROLE authenticated;
+SELECT decline_vendor_contract((SELECT v::uuid FROM t_j WHERE k = 'Epicerie B'), 'Not now', 'refuse');
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT status FROM vendors WHERE name = 'Cave A') <> 'contract_draft' OR (SELECT decline_kind FROM vendor_contracts WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'Cave A')) <> 'changes' THEN PERFORM t_fail('asking for changes did not reopen the draft'); END IF;
+  IF (SELECT status FROM vendors WHERE name = 'Epicerie B') <> 'rejected' OR (SELECT admin_note FROM vendors WHERE name = 'Epicerie B') NOT LIKE '%declined by the business%' THEN PERFORM t_fail('refusing the offer did not close the application'); END IF;
+END $$;
+-- An expired offer can no longer be signed.
+UPDATE vendor_contracts SET status = 'approved', offer_expires_at = now() - interval '1 day' WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'Cave A');
+SELECT t_as('00000000-0000-0000-0000-0000000fe001');
+SET ROLE authenticated;
+DO $$ DECLARE c vendor_contracts%ROWTYPE; BEGIN
+  SELECT * INTO c FROM vendor_contracts WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'Cave A');
+  BEGIN PERFORM accept_vendor_contract(c.id, c.body_hash, 'Cave A', 'Gérant', 'Cave A'); PERFORM t_fail('expired offer accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'
