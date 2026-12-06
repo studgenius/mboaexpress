@@ -28,10 +28,12 @@ minutes the first time. Testing costs nothing:
    ```bash
    npx supabase login
    npx supabase link --project-ref <reference-id>
-   npx supabase db push --include-seed
+   npx supabase db push --remote --include-seed
    ```
 
-   This creates every table and loads the sample accounts
+   Recent versions of the Supabase CLI target the local stack unless you
+   add `--remote`: check that the first line says `Target: … mboaexpress-test`,
+   not `127.0.0.1`. This creates every table and loads the sample accounts
    (`admin@mboa.test`, `amina@mboa.test`, `driver.eric@mboa.test`, …).
    Their password `MboaTest2026!` is written in the repository, so section
    3 replaces it before you share the link.
