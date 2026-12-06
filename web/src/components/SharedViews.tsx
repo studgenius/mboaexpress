@@ -1,6 +1,7 @@
 import { SupportBot, SurveyCard } from '@/components/Feedback';
 import { MfaSettings } from '@/components/Mfa';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
+import { roleLabel } from '@/lib/roles';
 import { useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users, UserRound, Wallet, ShieldAlert, Car, MessageSquare, Plus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -30,7 +31,7 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
     if (!user || profile?.role !== 'customer') return;
     supabase.from('ride_requests').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'completed').then(({ count }) => setTripCount(count ?? 0));
   }, [user, profile?.role]);
-  const roleLabel: Record<string, string> = { customer: 'Passenger', driver: 'Driver', owner: 'Private owner', admin: 'Administrator' };
+  const isBusiness = profile?.role === 'partner';
 
   const save = async () => {
     setMsg('');
@@ -50,7 +51,7 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
 
   return (
     <>
-      <PageHeader title="Profile" subtitle={profile?.role === 'admin' ? 'Your administrator account.' : isProvider ? 'Your details as passengers see them.' : 'Your details as drivers see them.'} />
+      <PageHeader title="Profile" subtitle={profile?.role === 'admin' ? 'Your administrator account.' : isBusiness ? 'The contact person for your business. Shop details are in My business.' : isProvider ? 'Your details as passengers see them.' : 'Your details as drivers see them.'} />
       <div className="mx-auto max-w-lg space-y-5">
         <Card className="overflow-hidden">
           <div className="bg-gradient-to-br from-[#0F172A] to-[#065F46] px-6 pb-6 pt-7 text-white">
@@ -58,7 +59,7 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FACC15] font-display text-2xl font-bold text-[#0F172A]">{profile?.full_name?.charAt(0).toUpperCase() ?? 'U'}</div>
               <div className="min-w-0">
                 <p className="truncate text-lg font-semibold">{profile?.full_name}</p>
-                <p className="text-sm text-white/70">{roleLabel[profile?.role ?? 'customer']}{profile?.created_at ? ` · since ${new Date(profile.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : ''}</p>
+                <p className="text-sm text-white/70">{roleLabel(profile?.role)}{profile?.created_at ? ` · since ${new Date(profile.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : ''}</p>
               </div>
             </div>
             {/* Drivers see their rating; passengers their trips and wallet; admins their account security. */}
@@ -67,6 +68,11 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
                 <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="flex items-center gap-1.5 text-lg font-semibold"><Star size={15} className="text-[#FACC15]" fill="currentColor" />{profile?.rating?.toFixed(1) ?? '5.0'}</p><p className="text-[11px] text-white/70">Rating from passengers</p></div>
                 <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{profile?.total_trips ?? 0}</p><p className="text-[11px] text-white/70">Trips completed</p></div>
               </div>
+            ) : isBusiness ? (
+              <button onClick={() => onNavigate?.('home')} className="mt-5 flex w-full items-center justify-between rounded-xl bg-white/10 px-3 py-2.5 text-left hover:bg-white/15">
+                <span><span className="flex items-center gap-1.5 text-sm font-semibold"><Building2 size={14} className="text-[#FACC15]" /> My business</span><span className="text-[11px] text-white/70">Shop profile, products, orders and payouts</span></span>
+                <ChevronRight size={16} className="text-white/60" />
+              </button>
             ) : profile?.role === 'admin' ? (
               <button onClick={() => onNavigate?.('settings')} className="mt-5 flex w-full items-center justify-between rounded-xl bg-white/10 px-3 py-2.5 text-left hover:bg-white/15">
                 <span><span className="flex items-center gap-1.5 text-sm font-semibold"><Lock size={14} className="text-[#FACC15]" /> Account security</span><span className="text-[11px] text-white/70">Set up 2-step verification in Settings</span></span>
@@ -80,7 +86,7 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
             )}
           </div>
           <div className="space-y-4 p-6">
-            <label className="block"><span className={label}>Full name</span><input value={fullName} onChange={(e) => setFullName(e.target.value)} className={field} autoComplete="name" /></label>
+            <label className="block"><span className={label}>{isBusiness ? 'Contact person' : 'Full name'}</span><input value={fullName} onChange={(e) => setFullName(e.target.value)} className={field} autoComplete="name" /></label>
             <label className="block"><span className={label}>Phone (Mobile Money)</span><input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} inputMode="tel" autoComplete="tel" placeholder="6XX XX XX XX" /></label>
             <div><span className={label}>Email</span><p className="rounded-xl border border-[#F1F5F9] bg-white px-3 py-3 text-sm text-[#64748B]">{user?.email ?? '—'}</p></div>
             {isProvider && (
@@ -190,9 +196,17 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
     { key: 'circle', icon: <Users size={22} />, tint: 'bg-[#F5F3FF] text-[#7C3AED]', title: 'Ubuntu Circle', text: circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} texted if you press SOS.` : 'Add family or a colleague to text if you press SOS on a shift.', action: 'Manage my circle', go: () => onNavigate('circle') },
     { key: 'report', icon: <AlertCircle size={22} />, tint: 'bg-[#FFF7ED] text-[#C2410C]', title: 'Report an incident', text: 'Aggression, unpaid fare, accident or damage: report it below so the team can act.', action: 'Report now', go: () => document.getElementById('driver-incident')?.scrollIntoView({ behavior: 'smooth' }) },
   ];
-  const tools = isDriver ? driverTools : customerTools;
+  const isOwner = profile?.role === 'owner';
+  const ownerTools = [
+    { key: 'bookings', icon: <Users size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Know who rides with you', text: 'Check the names and seats booked before you leave, and wait at the agreed meeting point.', action: 'Open bookings', go: () => onNavigate('bookings') },
+    driverTools[1],
+    { key: 'help', icon: <Phone size={22} />, tint: 'bg-[#FFF7ED] text-[#C2410C]', title: 'Something went wrong?', text: 'An aggressive passenger, an accident or damage: tell our team from Help & support.', action: 'Open Help & support', go: () => onNavigate('support') },
+  ];
+  const tools = isDriver ? driverTools : isOwner ? ownerTools : customerTools;
 
-  const checklist = isDriver
+  const checklist = isOwner
+    ? ['Check tyres, brakes, lights and fuel before you leave', 'Take only the passengers who booked, and only the seats you offered', 'Keep to the price shown in the app; nothing extra in cash', 'Rest 15 minutes every 2 hours on long trips', 'Refuse a passenger who is aggressive or drunk']
+    : isDriver
     ? ['Check tyres, brakes, lights and fuel before your shift', 'Start a trip only with the passenger’s PIN', 'Keep doors locked until you have checked the passenger', 'Rest 15 minutes every 2 hours; stop when tired', 'Carry little cash; prefer in-app payment', 'Refuse a trip that feels unsafe or exceeds your seats']
     : ['Match the plate and car before you get in', 'Share your trip with someone you trust', 'Wear your seatbelt, or a helmet on a moto', 'Pay in the app or the fare shown, nothing more'];
 
@@ -241,7 +255,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
         <Card className="p-5 sm:p-6">
           <div className="mb-4 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={20} /></div>
-            <div><h3 className="font-display text-base font-semibold">{isDriver ? 'Every shift' : 'Before every ride'}</h3><p className="text-xs text-[#64748B]">{isDriver ? 'Habits that prevent most incidents' : 'Four checks that take ten seconds'}</p></div>
+            <div><h3 className="font-display text-base font-semibold">{isDriver || isOwner ? 'Every trip you drive' : 'Before every ride'}</h3><p className="text-xs text-[#64748B]">{isDriver ? 'Habits that prevent most incidents' : 'Four checks that take ten seconds'}</p></div>
           </div>
           <ol className="space-y-2.5">
             {checklist.map((item, i) => (
@@ -311,6 +325,16 @@ const DRIVER_FAQS: { q: string; a: string }[] = [
   { q: 'My account is restricted. Why?', a: 'Usually an expired document, a serious incident under review or a very low rating. The reason appears on your Verification page or in Complaints. Fix the document or reply to the team to restore access.' },
 ];
 
+const PARTNER_FAQS: { q: string; a: string }[] = [
+  { q: 'How do I start selling?', a: 'Set up your business in My business: kind of business, address, contact and the questions for your kind of shop. Our team prepares your partnership contract; you get an SMS when it is ready. Read it, accept it with your signature, add your products and open the shop.' },
+  { q: 'How do orders work?', a: 'A new order appears in Orders. Accept it (or say you cannot, and the customer is refunded in full), prepare it within your preparation time, then press Ready for pick-up. An MboaExpress courier collects it and delivers it with the customer’s 4-digit code.' },
+  { q: 'When and how am I paid?', a: 'At each delivery your share (the goods minus the commission in your contract) is added to your balance in Money. Ask for a payout to MTN MoMo or Orange Money from the minimum shown; our team sends it and records the transaction id. Delivery fees are paid by the customer and go to the courier and MboaExpress.' },
+  { q: 'I sell alcohol, tobacco or medicines. What are the rules?', a: 'Mark alcohol and tobacco as 18+ in Products: the customer must confirm they are an adult and the courier checks an ID at the door. Pharmacies mark prescription medicines as Rx: they are shown in the app but sold only at the pharmacy, on prescription.' },
+  { q: 'Can I close the shop for a while?', a: 'Yes. Press the Open button at the top of My business to close; customers then see the shop as closed. Untick Available on any product that runs out.' },
+  { q: 'Who sees my customers’ details?', a: 'You see what you need to prepare the order. Under Law No. 2024/017 you may use customers’ details only for their order, not for your own marketing, and must not keep them longer than needed.' },
+  { q: 'Can I book rides with this account?', a: 'No. A business account runs the shop only. For rides, errands and orders, use a personal MboaExpress account.' },
+];
+
 const SAFETY_FAQS: { q: string; a: string }[] = [
   { q: 'How do I know I am getting into the right vehicle?', a: 'Before you get in, check that the plate number, the vehicle type and the driver’s name match what the app shows. Ask the driver to say your name rather than giving it yourself. Never get into a car or onto a moto that does not match.' },
   { q: 'Should I tell someone about my trip?', a: 'Yes, especially at night or on long trips. Share your trip from the Current ride screen, or tell someone in your Ubuntu Circle where you are going and when you expect to arrive.' },
@@ -328,15 +352,16 @@ export function Support() {
   const { country } = useCountry();
   const { profile } = useAuth();
   const isDriver = profile?.role === 'driver';
-  const faqs = isDriver ? DRIVER_FAQS : SAFETY_FAQS;
+  const isBusiness = profile?.role === 'partner';
+  const faqs = isDriver ? DRIVER_FAQS : isBusiness ? PARTNER_FAQS : SAFETY_FAQS;
   const emergency = contactsFor(country.code, country.emergency, country.name);
   const [open, setOpen] = useState<number | null>(0);
   return (
     <>
-      <PageHeader title="Help & support" subtitle={isDriver ? 'Answers for drivers: verification, earnings, trips and safety, plus emergency numbers and our team.' : 'Answers to common safety questions, emergency numbers, and a chat with our team.'} />
+      <PageHeader title="Help & support" subtitle={isDriver ? 'Answers for drivers: verification, earnings, trips and safety, plus emergency numbers and our team.' : isBusiness ? 'Answers for partner businesses: orders, payouts, products and rules, plus a chat with our team.' : 'Answers to common safety questions, emergency numbers, and a chat with our team.'} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
-          <SectionHeader title={isDriver ? 'Driver questions' : 'Safety on public transport'} subtitle={isDriver ? 'Verification, earnings, trips, ratings and safety' : 'Rides, moto-taxis and co-rides'} />
+          <SectionHeader title={isDriver ? 'Driver questions' : isBusiness ? 'Partner questions' : 'Safety on public transport'} subtitle={isDriver ? 'Verification, earnings, trips, ratings and safety' : isBusiness ? 'Orders, payouts, products and rules' : 'Rides, moto-taxis and co-rides'} />
           <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">
             {faqs.map((f, i) => (
               <div key={f.q}>
@@ -379,7 +404,7 @@ export function Support() {
             </Card>
           )}
           <SupportBot faqs={faqs} isDriver={isDriver} />
-          <SurveyCard compact />
+          {!isBusiness && <SurveyCard compact />}
         </div>
       </div>
     </>
@@ -692,8 +717,21 @@ export function SettingsView() {
   };
 
   const isProvider = profile?.role === 'driver' || profile?.role === 'owner';
-  const prefItems: { key: keyof NotificationPreference; label: string; desc: string; providerOnly?: boolean }[] = [
-    { key: 'ride_updates', label: 'Trip updates', desc: 'Ride status and driver arrivals' },
+  const isBusiness = profile?.role === 'partner';
+  const isAdmin = profile?.role === 'admin';
+  // Each account type sees the alerts that concern it, in its own words.
+  const prefItems: { key: keyof NotificationPreference; label: string; desc: string; providerOnly?: boolean }[] = isBusiness ? [
+    { key: 'ride_updates', label: 'Order updates', desc: 'New orders, pick-ups and deliveries' },
+    { key: 'earnings_updates', label: 'Payouts', desc: 'Your balance, statements and payouts' },
+    { key: 'security_alerts', label: 'Security alerts', desc: 'Sign-ins and suspicious activity' },
+    { key: 'account_updates', label: 'Account updates', desc: 'Your contract and changes to your account' },
+    { key: 'promotions', label: 'Partner news', desc: 'Offers and features for partner businesses' },
+  ] : isAdmin ? [
+    { key: 'safety_alerts', label: 'Safety alerts', desc: 'SOS and safety notifications' },
+    { key: 'security_alerts', label: 'Security alerts', desc: 'Sign-ins and suspicious activity' },
+    { key: 'account_updates', label: 'Account updates', desc: 'Changes to your account' },
+  ] : [
+    { key: 'ride_updates', label: 'Trip updates', desc: isProvider ? 'Trip status and passenger messages' : 'Ride and errand status, driver arrivals' },
     { key: 'driver_requests', label: 'Ride requests', desc: 'New requests near you', providerOnly: true },
     { key: 'earnings_updates', label: 'Earnings', desc: 'Payouts and earnings', providerOnly: true },
     { key: 'safety_alerts', label: 'Safety alerts', desc: 'SOS and safety notifications' },
@@ -725,7 +763,7 @@ export function SettingsView() {
                 </button>
               </div>
             ))}
-            <EmailSummariesSetting />
+            {profile?.role === 'customer' && <EmailSummariesSetting />}
           </div>
         </Card>
         <Card>
@@ -758,7 +796,7 @@ export function SettingsView() {
         <Card>
           {sectionTitle(<Tag size={20} />, 'Account', 'Fixed for your account')}
           <div className="divide-y divide-[#F1F5F9]">
-            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Account type</p><p className="text-xs capitalize text-[#64748B]">{profile?.role}</p></div>
+            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Account type</p><p className="text-xs text-[#64748B]">{roleLabel(profile?.role)}</p></div>
             <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Currency</p><p className="text-xs text-[#64748B]">XAF (CFA franc)</p></div>
           </div>
         </Card>

@@ -8,26 +8,44 @@ import { SERVICES, getService, calculateCommission } from '@/lib/services';
 import type { RideRequest, Profile, Complaint, Promotion, ServiceConfig, ServiceType } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { TripDetail, tripStatus } from '@/components/TripDetail';
+import { LiveMap } from '@/components/LiveMap';
+import type { MapVehicle } from '@/lib/live-map';
 
 export function AdminHome() {
-  const [stats, setStats] = useState({ trips: 0, drivers: 0, passengers: 0, revenue: 0, activeRides: 0, complaints: 0 });
+  const [stats, setStats] = useState({ trips: 0, drivers: 0, online: 0, passengers: 0, businesses: 0, revenue: 0, activeRides: 0, complaints: 0, errands: 0, shops: 0 });
   const [recentTrips, setRecentTrips] = useState<RideRequest[]>([]);
+  const [vehicles, setVehicles] = useState<MapVehicle[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const n = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then((r) => r.count ?? 0);
+    const head = { count: 'exact' as const, head: true };
     Promise.all([
       supabase.from('ride_requests').select('*').order('created_at', { ascending: false }).limit(10),
-      supabase.from('profiles').select('*'),
-      supabase.from('complaints').select('*').eq('status', 'open'),
-    ]).then(([tripsRes, profilesRes, complaintsRes]) => {
-      const trips = (tripsRes.data as RideRequest[]) ?? [];
-      const profiles = (profilesRes.data as Profile[]) ?? [];
-      const drivers = profiles.filter((p) => p.role === 'driver');
-      const passengers = profiles.filter((p) => p.role === 'customer');
-      const activeRides = trips.filter((t) => t.status === 'searching' || t.status === 'accepted' || t.status === 'in_progress');
-      const revenue = trips.filter((t) => t.status === 'completed').reduce((s, t) => s + t.fare, 0);
-      setRecentTrips(trips);
-      setStats({ trips: trips.length, drivers: drivers.length, passengers: passengers.length, revenue, activeRides: activeRides.length, complaints: (complaintsRes.data ?? []).length });
+      n(supabase.from('ride_requests').select('id', head)),
+      n(supabase.from('profiles').select('id', head).eq('role', 'driver').in('provider_status', ['approved', 'active'])),
+      n(supabase.from('profiles').select('id', head).eq('role', 'driver').eq('is_online', true)),
+      n(supabase.from('profiles').select('id', head).eq('role', 'customer')),
+      n(supabase.from('profiles').select('id', head).eq('role', 'partner')),
+      n(supabase.from('complaints').select('id', head).eq('status', 'open')),
+      n(supabase.from('errands').select('id', head).not('status', 'in', '(delivered,cancelled)')),
+      n(supabase.from('vendors').select('id', head).eq('status', 'active')),
+      supabase.from('ride_requests').select('id, driver_id, vehicle_type').in('status', ['accepted', 'arrived', 'in_progress']).limit(200),
+      // Fares of completed trips (the last 5,000; Analytics has the full picture by period).
+      supabase.from('ride_requests').select('fare').eq('status', 'completed').order('created_at', { ascending: false }).limit(5000),
+    ]).then(async ([tripsRes, trips, drivers, online, passengers, businesses, complaints, errands, shops, activeRes, faresRes]) => {
+      const active = (activeRes.data as { id: string; driver_id: string | null; vehicle_type: string }[]) ?? [];
+      const revenue = ((faresRes.data as { fare: number }[]) ?? []).reduce((s, t) => s + (t.fare ?? 0), 0);
+      setRecentTrips((tripsRes.data as RideRequest[]) ?? []);
+      setStats({ trips, drivers, online, passengers, businesses, revenue, activeRides: active.length, complaints, errands, shops });
+      const ids = active.map((a) => a.driver_id).filter(Boolean) as string[];
+      if (ids.length) {
+        const { data: locs } = await supabase.from('user_locations').select('user_id, latitude, longitude, heading').in('user_id', ids);
+        setVehicles(((locs as { user_id: string; latitude: number; longitude: number; heading: number | null }[]) ?? []).map((l) => ({
+          lat: l.latitude, lng: l.longitude, heading: l.heading, assigned: true,
+          kind: /moto/i.test(active.find((a) => a.driver_id === l.user_id)?.vehicle_type ?? '') ? 'moto' : 'car',
+        })));
+      }
       setLoading(false);
     });
   }, []);
@@ -37,27 +55,22 @@ export function AdminHome() {
   return (
     <>
       <PageHeader title="Admin Dashboard" subtitle="Platform overview and live operations." />
-      <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total trips" tone="emerald" value={stats.trips} sub="all time" icon={<Navigation size={17} />} />
-        <StatCard label="Active drivers" tone="sky" value={stats.drivers} sub="approved accounts" icon={<CarFront size={17} />} />
-        <StatCard label="Passengers" tone="violet" value={stats.passengers} sub="registered" icon={<Users size={17} />} />
-        <StatCard label="Revenue" tone="amber" value={formatXaf(stats.revenue)} sub="fares of completed trips" icon={<TrendingUp size={17} />} />
+        <StatCard label="Approved drivers" tone="sky" value={stats.drivers} sub={`${stats.online} online now`} icon={<CarFront size={17} />} />
+        <StatCard label="Passengers" tone="violet" value={stats.passengers} sub={`${stats.businesses} business account${stats.businesses === 1 ? '' : 's'}`} icon={<Users size={17} />} />
+        <StatCard label="Trip fares" tone="amber" value={formatXaf(stats.revenue)} sub="completed trips" icon={<TrendingUp size={17} />} />
+      </div>
+      <div className="mb-7 grid gap-4 sm:grid-cols-3">
+        <StatCard label="Errands in progress" tone="emerald" value={stats.errands} sub="baskets, gas & water, moves, shop orders" icon={<Package size={17} />} />
+        <StatCard label="Live shops" tone="violet" value={stats.shops} sub="partner businesses" icon={<Briefcase size={17} />} />
+        <StatCard label="Open complaints" tone="rose" value={stats.complaints} sub="waiting for the team" icon={<AlertTriangle size={17} />} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <SectionHeader title="Live operations map" subtitle="Active rides across Cameroon" />
-          <div className="relative h-[300px] overflow-hidden rounded-xl bg-[#ECFDF5]">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_35%,rgba(125,175,150,.28),transparent_21%),radial-gradient(circle_at_75%_65%,rgba(125,175,150,.24),transparent_20%)]" />
-            <div className="absolute left-[5%] top-[48%] h-[3px] w-[90%] rotate-[17deg] bg-white/70" />
-            <div className="absolute left-[40%] top-[-10%] h-[120%] w-[4px] rotate-[31deg] bg-white/70" />
-            {recentTrips.filter((t) => t.status === 'accepted' || t.status === 'in_progress').slice(0, 5).map((trip, i) => (
-              <div key={trip.id} className="absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full border-2 border-white bg-[#047857] text-[9px] font-bold text-white shadow-md" style={{ left: `${20 + i * 15}%`, top: `${25 + i * 12}%` }}>
-                {trip.vehicle_type === 'Moto' ? <Bike size={11} /> : <CarFront size={11} />}
-              </div>
-            ))}
-            <div className="absolute bottom-3 left-3 flex gap-2 rounded-lg bg-white/90 px-2.5 py-1.5 text-[10px] font-medium text-[#475569] shadow-sm">
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#047857]" /> {stats.activeRides} active</span>
-            </div>
+          <SectionHeader title="Live operations map" subtitle={`${stats.activeRides} active ride${stats.activeRides === 1 ? '' : 's'}; drivers shown where they last reported`} />
+          <div className="relative isolate h-[300px] overflow-hidden rounded-xl">
+            <LiveMap vehicles={vehicles} />
           </div>
         </Card>
         <Card>

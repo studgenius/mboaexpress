@@ -29,6 +29,8 @@ import { AdminErrands } from '@/components/AdminErrands';
 import { PartnerHub, PendingAccountType, Shops } from '@/components/Partners';
 import { AdminPartners } from '@/components/AdminPartners';
 import { SummaryPage } from '@/components/Summary';
+import { roleLabel } from '@/lib/roles';
+import { useBell } from '@/lib/notifications';
 import { TrackTrip } from '@/components/TrackTrip';
 import { DriverPlans } from '@/components/DriverPlans';
 import { DriverTips } from '@/components/DriverTips';
@@ -44,7 +46,6 @@ function Dashboard() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState<{ id: string; title: string; desc: string; time: string; read: boolean }[]>([]);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const notifRef = useRef<HTMLDivElement | null>(null);
 
@@ -57,28 +58,13 @@ function Dashboard() {
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
-  useEffect(() => {
-    // Generate contextual notifications based on role
-    const baseNotifs = [
-      { id: '1', title: 'Welcome to MboaExpress', desc: 'Your account is set up and ready to go.', time: '2m', read: false },
-      { id: '2', title: 'Safety reminder', desc: 'Always verify your driver before starting a ride.', time: '1h', read: false },
-      { id: '3', title: 'New features available', desc: 'Check out the new language selector and notification settings.', time: '3h', read: true },
-    ];
-    if (profile?.role === 'driver') {
-      baseNotifs.unshift(
-        { id: 'd1', title: 'New ride request', desc: 'A passenger nearby needs a ride to Bastos.', time: '1m', read: false },
-        { id: 'd2', title: 'Earnings update', desc: 'You earned 12,500 XAF today.', time: '30m', read: false },
-      );
-    }
-    setNotifications(baseNotifs);
-  }, [profile]);
+  const bell = useBell(profile);
 
   // Drivers share their position while online, on every page.
   const locationProblem = useShareDriverLocation(profile?.id, profile?.role === 'driver' && Boolean(profile?.is_online));
   if (!profile) return <Spinner />;
 
   const role = profile.role;
-  const unreadCount = notifications.filter((n) => !n.read).length;
 
   // A role can only open its own pages; anything else shows its home page.
   const view = canOpen(role, activeView) ? activeView : 'home';
@@ -160,9 +146,9 @@ function Dashboard() {
           <div className="flex items-center gap-3">
             {/* Notifications */}
             <div ref={notifRef} className="relative">
-              <button onClick={() => setNotifOpen(!notifOpen)} className="relative rounded-xl border border-[#E2E8F0] p-2.5 text-[#334155] hover:bg-[#F8FAFC]">
+              <button onClick={() => { setNotifOpen(!notifOpen); if (!notifOpen) window.setTimeout(bell.markSeen, 1500); }} aria-label="Notifications" className="relative rounded-xl border border-[#E2E8F0] p-2.5 text-[#334155] hover:bg-[#F8FAFC]">
                 <Bell size={18} />
-                {unreadCount > 0 && <span className="absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F97316] px-1 text-[9px] font-bold text-white">{unreadCount}</span>}
+                {bell.unread > 0 && <span className="absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F97316] px-1 text-[9px] font-bold text-white">{bell.unread}</span>}
               </button>
               {notifOpen && (
                 <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl">
@@ -171,15 +157,15 @@ function Dashboard() {
                     <button onClick={() => setNotifOpen(false)} className="text-[#94A3B8] hover:text-[#334155]"><X size={16} /></button>
                   </div>
                   <div className="max-h-80 overflow-y-auto">
-                    {notifications.map((n) => (
-                      <div key={n.id} className={`flex items-start gap-3 border-b border-[#F1F5F9] p-4 transition hover:bg-[#F8FAFC] ${!n.read ? 'bg-[#ECFDF5]' : ''}`}>
-                        {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#047857]" />}
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold">{n.title}</p>
-                          <p className="mt-0.5 text-xs text-[#64748B]">{n.desc}</p>
-                          <p className="mt-1 text-[10px] text-[#94A3B8]">{n.time} ago</p>
-                        </div>
-                      </div>
+                    {bell.items.length === 0 && <p className="p-5 text-center text-xs text-[#64748B]">Nothing needs your attention right now.</p>}
+                    {bell.items.map((n) => (
+                      <button key={n.id} onClick={() => { if (n.view) setActiveView(n.view); setNotifOpen(false); }} className={`flex w-full items-start gap-3 border-b border-[#F1F5F9] p-4 text-left transition hover:bg-[#F8FAFC] ${!bell.seen.includes(n.id) ? 'bg-[#ECFDF5]' : ''}`}>
+                        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.urgent ? 'bg-[#F97316]' : 'bg-[#047857]'}`} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold">{n.title}</span>
+                          <span className="mt-0.5 block text-xs text-[#64748B]">{n.desc}</span>
+                        </span>
+                      </button>
                     ))}
                   </div>
                   <button onClick={() => { setActiveView('settings'); setNotifOpen(false); }} className="w-full border-t border-[#F1F5F9] p-3 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">Manage notification preferences</button>
@@ -193,7 +179,7 @@ function Dashboard() {
             <div ref={dropdownRef} className="relative">
               <button onClick={() => setDropdownOpen(!dropdownOpen)} className="flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-[#F8FAFC]">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E2E8F0] text-xs font-semibold text-[#064E3B]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
-                <span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{profile.full_name}</span><span className="block text-[10px] capitalize text-[#64748B]">{role}</span></span>
+                <span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{profile.full_name}</span><span className="block text-[10px] text-[#64748B]">{roleLabel(role)}</span></span>
                 <ChevronDown size={15} className={`text-[#64748B] transition ${dropdownOpen ? 'rotate-180' : ''}`} />
               </button>
               {dropdownOpen && (
@@ -201,7 +187,7 @@ function Dashboard() {
                   <div className="border-b border-[#F1F5F9] p-4">
                     <div className="flex items-center gap-3">
                       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E2E8F0] text-sm font-semibold text-[#064E3B]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
-                      <div className="min-w-0"><p className="truncate text-sm font-semibold">{profile.full_name}</p><p className="text-[10px] capitalize text-[#64748B]">{role}</p></div>
+                      <div className="min-w-0"><p className="truncate text-sm font-semibold">{profile.full_name}</p><p className="text-[10px] text-[#64748B]">{roleLabel(role)}</p></div>
                     </div>
                   </div>
                   <div className="p-2">

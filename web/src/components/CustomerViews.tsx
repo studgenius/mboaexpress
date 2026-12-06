@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown, Crown, Archive, Download } from 'lucide-react';
+import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown, Crown, Archive, Download, ShoppingBasket, Store } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { supabase } from '@/lib/supabase';
@@ -131,6 +131,20 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
         </div>
         <ChevronRight size={22} className="shrink-0 text-[#94A3B8] transition group-hover:translate-x-0.5 group-hover:text-[#047857]" />
       </button>
+
+      {/* Errands and partner shops: the other half of the app */}
+      <div className="mb-7 grid gap-3 sm:grid-cols-2">
+        <button onClick={() => onNavigate('errands')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1]">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><ShoppingBasket size={20} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Errands</span><span className="block text-[11px] text-[#64748B]">Market basket, gas and water, moving</span></span>
+          <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
+        </button>
+        <button onClick={() => onNavigate('shops')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1]">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED]"><Store size={20} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Shops</span><span className="block text-[11px] text-[#64748B]">Bakeries, restaurants, supermarkets near you</span></span>
+          <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
+        </button>
+      </div>
 
       {/* Deluxe: only for premium members */}
       {deluxeMember && (

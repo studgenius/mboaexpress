@@ -2,6 +2,7 @@ import { Logo } from '@/components/Logo';
 import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { ROLE_LABEL } from '@/lib/roles';
 import { useAuth } from '@/lib/auth';
 import { SteeringWheel } from '@/components/icons';
 import type { UserRole } from '@/lib/types';
@@ -143,7 +144,7 @@ export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignO
   const { profile } = useAuth();
   const role = profile?.role ?? 'customer';
   const { primary, secondary } = getNavItems(role);
-  const roleLabel = role === 'customer' ? 'Customer' : role === 'driver' ? 'Driver' : role === 'admin' ? 'Administrator' : role === 'partner' ? 'Business' : 'Private owner';
+  const roleLabel = ROLE_LABEL[role] ?? 'Passenger';
   const [moreOpen, setMoreOpen] = useState(false);
   // Anyone who runs a partner shop (whatever their account type) gets "My shop".
   const [hasShop, setHasShop] = useState(false);

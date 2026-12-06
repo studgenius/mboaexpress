@@ -4,7 +4,8 @@ import { supabase } from './supabase';
 import type { Profile, UserRole } from './types';
 
 /** Bump when the terms or privacy notice change; users are asked again. */
-export const PRIVACY_NOTICE_VERSION = '2026-12';
+// Bumped when the terms or privacy notice change: everyone accepts the new version once.
+export const PRIVACY_NOTICE_VERSION = '2026-12-2';
 
 interface AuthContextValue {
   user: User | null;

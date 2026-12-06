@@ -508,6 +508,18 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
 - Wallet credit is closed-loop: it pays rides, errands, shop orders and tips
   inside MboaExpress and cannot be withdrawn as cash by customers.
 
+## Account types at a glance
+
+| Account | Menu | Notes |
+| --- | --- | --- |
+| Passenger (`customer`) | Home, Book a ride, Co-ride, Deluxe, Errands, Shops, WhatsApp/SMS, Current ride, Trip history, Wallet; More: Promotions, Safety, Help, Complaints, Become a driver | Summary emails switch in Settings |
+| Driver (`driver`) | Requests, Current trip, Errands, Messages, Earnings (trips and errands), Driver plan, Tips, Wallet, Trip history, Finances & tax (trips and errands); More: vehicle, verification, ratings, quality, rates, extensions, safety, accident report, help, complaints | |
+| Private owner (`owner`) | Dashboard, My co-rides, Create co-ride, Bookings; More: Safety (owner tools), Help | |
+| Business (`partner`) | My business; More: Help (partner answers) | Database refuses rides, errands, orders and driver applications |
+| Administrator (`admin`) | Dashboard (all-time counts, live map from driver positions, errands, shops, complaints) and the admin pages | |
+
+Labels come from `web/src/lib/roles.ts`; the bell (`web/src/lib/notifications.ts`) shows only real items for each account type, each opening its page. Changing the terms or privacy notice bumps `PRIVACY_NOTICE_VERSION` (`web/src/lib/auth.tsx`), so everyone accepts the new version once.
+
 ## Summary pages and backup emails (trips and errands)
 
 - `summary_links`: one token per trip or errand (64 characters), owned by

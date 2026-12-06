@@ -64,12 +64,14 @@ ${r.estimated ? '<p class="muted">Distance and time worked out from the map (not
 export interface Finances {
   from: string; to: string; trips: number; gross_fares: number; commission: number; net_earnings: number; tips: number; passes: number;
   cash_fares: number; digital_fares: number; distance_km: number; paid_out: number; tax_withheld: number;
-  monthly: { month: string; trips: number; gross: number; commission: number; net: number }[];
+  monthly: { month: string; trips: number; gross: number; commission: number; net: number; errands?: number; errand_net?: number }[];
+  /** Errands delivered in the period (older frozen statements do not have them). */
+  errands?: number; errand_fees?: number; errand_commission?: number; errand_earnings?: number; errand_tips?: number;
   by_method?: Record<string, number>;
   driver: { name: string | null; phone: string | null; tax_id: string | null };
 }
 
-export const totalIncome = (f: Finances) => f.net_earnings + f.tips;
+export const totalIncome = (f: Finances) => f.net_earnings + f.tips + (f.errand_earnings ?? 0) + (f.errand_tips ?? 0);
 
 export function printStatement(f: Finances, verify?: { code: string; link: string }) {
   const month = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
@@ -77,12 +79,12 @@ export function printStatement(f: Finances, verify?: { code: string; link: strin
   open(`<!doctype html><html><head><meta charset="utf-8"><title>Statement ${esc(f.from)} to ${esc(f.to)}</title><style>${CSS}</style></head><body>
 <div class="head"><div><h1>MboaExpress</h1><div class="muted">Driver income statement</div></div><div style="text-align:right"><b>${esc(new Date(f.from).toLocaleDateString('fr-FR'))} – ${esc(new Date(f.to).toLocaleDateString('fr-FR'))}</b><div class="muted">Issued ${esc(new Date().toLocaleDateString('fr-FR'))}</div></div></div>
 <table><tr><td>Driver</td><td class="r">${esc(f.driver.name)}</td></tr><tr><td>Phone</td><td class="r">${esc(f.driver.phone)}</td></tr><tr><td>Taxpayer number (NIU)</td><td class="r">${esc(f.driver.tax_id || 'not provided')}</td></tr></table>
-<h2>Summary</h2><table>${row(`Fares paid by passengers (${f.trips} trips)`, f.gross_fares)}${row('MboaExpress commission', -f.commission)}${row('Net earnings from trips', f.net_earnings, 'tot')}${row('Tips', f.tips)}${row('Total income', totalIncome(f), 'grand')}</table>
+<h2>Summary</h2><table>${row(`Fares paid by passengers (${f.trips} trips)`, f.gross_fares)}${row('MboaExpress commission', -f.commission)}${row('Net earnings from trips', f.net_earnings, 'tot')}${row('Tips on trips', f.tips)}${f.errands ? `${row(`Delivery fees on errands (${f.errands} errands)`, f.errand_fees ?? 0)}${row('MboaExpress commission on errands', -(f.errand_commission ?? 0))}${row('Net earnings from errands', f.errand_earnings ?? 0, 'tot')}${row('Tips on errands', f.errand_tips ?? 0)}` : ''}${row('Total income', totalIncome(f), 'grand')}</table>
 <table>${row('of which paid in cash', f.cash_fares)}${row('of which paid digitally', f.digital_fares)}${row('Driver passes bought (business expense)', f.passes)}${row('Paid out to mobile money', f.paid_out)}${row('Tax withheld by MboaExpress', f.tax_withheld)}</table>
-<h2>By month</h2><table><tr><th>Month</th><th class="r">Trips</th><th class="r">Fares</th><th class="r">Commission</th><th class="r">Net</th></tr>
-${f.monthly.map((m) => `<tr><td>${esc(month(m.month))}</td><td class="r">${m.trips}</td><td class="r">${esc(xaf(m.gross))}</td><td class="r">${esc(xaf(m.commission))}</td><td class="r">${esc(xaf(m.net))}</td></tr>`).join('')}</table>
+<h2>By month</h2><table><tr><th>Month</th><th class="r">Trips</th><th class="r">Fares</th><th class="r">Commission</th><th class="r">Net (trips)</th><th class="r">Errands</th><th class="r">Net (errands)</th></tr>
+${f.monthly.map((m) => `<tr><td>${esc(month(m.month))}</td><td class="r">${m.trips}</td><td class="r">${esc(xaf(m.gross))}</td><td class="r">${esc(xaf(m.commission))}</td><td class="r">${esc(xaf(m.net))}</td><td class="r">${m.errands ?? 0}</td><td class="r">${esc(xaf(m.errand_net ?? 0))}</td></tr>`).join('')}</table>
 ${verify ? `<div class="box">Verification code <b>${esc(verify.code)}</b>. The tax office can check these figures at ${esc(verify.link)}</div>` : '<div class="box">Create a verifiable statement in the app to add a verification code for the tax office.</div>'}
-<p class="foot">Figures from MboaExpress trip records, in CFA francs (XAF). Taxes are declared by the driver; MboaExpress has withheld none in this period.</p>
+<p class="foot">Figures from MboaExpress trip and errand records, in CFA francs (XAF). Taxes are declared by the driver; MboaExpress has withheld none in this period.</p>
 <script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
 }
 

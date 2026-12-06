@@ -1923,4 +1923,31 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+
+-- 38. "Download my data" covers the newer features --------------------------------
+SELECT t_as('00000000-0000-0000-0000-0000000ab001');
+SET ROLE authenticated;
+DO $$ DECLARE d jsonb := export_my_data(); BEGIN
+  IF jsonb_array_length(d -> 'errands') < 2 OR NOT d ? 'summary_emails' OR NOT d ? 'gifts_sent' OR NOT d ? 'ride_tips_given' THEN PERFORM t_fail('export misses newer features'); END IF;
+  IF d::text LIKE '%Kofi%' AND d -> 'errands' -> 0 ->> 'customer_id' <> auth.uid()::text THEN PERFORM t_fail('export holds someone else''s errand'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000bc001');
+SET ROLE authenticated;
+DO $$ DECLARE d jsonb := export_my_data(); BEGIN
+  IF jsonb_array_length(d -> 'businesses') <> 1 OR jsonb_array_length(d -> 'business_memberships') <> 1 THEN PERFORM t_fail('export misses the business'); END IF;
+END $$;
+RESET ROLE;
+
+
+-- 39. Errand income in the driver's finances ----------------------------------------
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+SET ROLE authenticated;
+DO $$ DECLARE f jsonb := driver_finances(current_date - 30, current_date); BEGIN
+  IF (f ->> 'errands')::int < 1 OR f ->> 'errand_earnings' IS NULL OR f ->> 'errand_tips' IS NULL THEN PERFORM t_fail('errands missing from driver finances'); END IF;
+  IF (f ->> 'errand_fees')::int < (f ->> 'errand_earnings')::int THEN PERFORM t_fail('errand earnings above fees'); END IF;
+  IF NOT (f -> 'monthly' -> 0) ? 'errand_net' THEN PERFORM t_fail('monthly rows miss errands'); END IF;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

@@ -100,19 +100,19 @@ export function DriverFinances() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Fares collected" tone="sky" icon={<Receipt size={17} />} value={formatXaf(f.gross_fares)} sub={`${f.trips} trip${f.trips === 1 ? '' : 's'} · ${label}`} />
             <StatCard label="Commission" tone="rose" icon={<Calculator size={17} />} value={formatXaf(f.commission)} sub={f.gross_fares ? `${Math.round((f.commission / f.gross_fares) * 1000) / 10}% of fares` : 'MboaExpress share'} />
-            <StatCard label="Net earnings" tone="emerald" icon={<TrendingUp size={17} />} value={formatXaf(f.net_earnings)} sub={`+ ${formatXaf(f.tips)} tips`} />
-            <StatCard label="Total income" tone="violet" icon={<Wallet size={17} />} value={formatXaf(totalIncome(f))} sub="earnings + tips, to declare" />
+            <StatCard label="Net earnings" tone="emerald" icon={<TrendingUp size={17} />} value={formatXaf(f.net_earnings + (f.errand_earnings ?? 0))} sub={`trips ${formatXaf(f.net_earnings)} · errands ${formatXaf(f.errand_earnings ?? 0)} (${f.errands ?? 0})`} />
+            <StatCard label="Total income" tone="violet" icon={<Wallet size={17} />} value={formatXaf(totalIncome(f))} sub={`earnings + ${formatXaf(f.tips + (f.errand_tips ?? 0))} tips, to declare`} />
           </div>
 
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <Card className="p-5">
               <div className="flex items-baseline justify-between"><p className="text-sm font-semibold">Net earnings by month</p><p className="text-[11px] text-[#94A3B8]">{label}</p></div>
-              {f.monthly.length === 0 ? <p className="mt-4 text-sm text-[#64748B]">No trips in this period.</p> : (
+              {f.monthly.length === 0 ? <p className="mt-4 text-sm text-[#64748B]">No trips or errands in this period.</p> : (
                 <>
-                  <div className="mt-3"><BarChart data={f.monthly.map((m) => ({ label: new Date(`${m.month}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'short' }), hint: `${new Date(`${m.month}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} · ${m.trips} trips`, value: m.net }))} label="Net earnings by month" height={150} highlightMax /></div>
+                  <div className="mt-3"><BarChart data={f.monthly.map((m) => ({ label: new Date(`${m.month}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'short' }), hint: `${new Date(`${m.month}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} · ${m.trips} trips${m.errands ? `, ${m.errands} errands` : ''}`, value: m.net + (m.errand_net ?? 0) }))} label="Net earnings by month" height={150} highlightMax /></div>
                   <table className="mt-3 w-full text-xs">
-                    <thead><tr className="text-left text-[10px] uppercase tracking-wider text-[#94A3B8]"><th className="py-1.5">Month</th><th className="text-right">Trips</th><th className="text-right">Fares</th><th className="text-right">Commission</th><th className="text-right">Net</th></tr></thead>
-                    <tbody className="divide-y divide-[#F1F5F9]">{f.monthly.map((m) => <tr key={m.month}><td className="py-2 font-semibold">{new Date(`${m.month}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</td><td className="text-right">{m.trips}</td><td className="text-right">{formatXaf(m.gross)}</td><td className="text-right text-[#B91C1C]">−{formatXaf(m.commission)}</td><td className="text-right font-semibold text-[#047857]">{formatXaf(m.net)}</td></tr>)}</tbody>
+                    <thead><tr className="text-left text-[10px] uppercase tracking-wider text-[#94A3B8]"><th className="py-1.5">Month</th><th className="text-right">Trips</th><th className="text-right">Fares</th><th className="text-right">Commission</th><th className="text-right">Net (trips + errands)</th></tr></thead>
+                    <tbody className="divide-y divide-[#F1F5F9]">{f.monthly.map((m) => <tr key={m.month}><td className="py-2 font-semibold">{new Date(`${m.month}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</td><td className="text-right">{m.trips}</td><td className="text-right">{formatXaf(m.gross)}</td><td className="text-right text-[#B91C1C]">−{formatXaf(m.commission)}</td><td className="text-right font-semibold text-[#047857]">{formatXaf(m.net + (m.errand_net ?? 0))}{m.errands ? <span className="block text-[10px] font-normal text-[#64748B]">incl. {m.errands} errand{m.errands > 1 ? 's' : ''}</span> : null}</td></tr>)}</tbody>
                   </table>
                 </>
               )}
@@ -132,7 +132,7 @@ export function DriverFinances() {
                     <div className="flex gap-2"><input value={taxId} onChange={(e) => setTaxId(e.target.value)} placeholder="e.g. M0123456789012X" className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm uppercase outline-none focus:border-[#047857]" /><button onClick={saveTaxId} className="flex items-center gap-1 rounded-xl bg-[#F1F5F9] px-3 text-xs font-semibold"><Save size={13} /> Save</button></div>
                     {taxMsg && <span className="mt-1 block text-[11px] text-[#047857]">{taxMsg}</span>}
                   </label>
-                  <button onClick={createStatement} disabled={busy || f.trips === 0} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={15} className="animate-spin" /> : <BadgeCheck size={15} />} Create a verifiable statement</button>
+                  <button onClick={createStatement} disabled={busy || (f.trips === 0 && !f.errands)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={15} className="animate-spin" /> : <BadgeCheck size={15} />} Create a verifiable statement</button>
                   {stmt && (
                     <div className="rounded-2xl bg-[#ECFDF5] p-3 ring-1 ring-[#A7F3D0]">
                       <p className="text-[11px] text-[#047857]">Verification code</p>
@@ -146,7 +146,7 @@ export function DriverFinances() {
                     </div>
                   )}
                   <div className="grid grid-cols-2 gap-2">
-                    <button onClick={() => printStatement(f)} disabled={f.trips === 0} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2 text-xs font-semibold disabled:opacity-50"><Download size={13} /> Statement PDF</button>
+                    <button onClick={() => printStatement(f)} disabled={f.trips === 0 && !f.errands} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2 text-xs font-semibold disabled:opacity-50"><Download size={13} /> Statement PDF</button>
                     <button onClick={csv} disabled={rows.length === 0} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2 text-xs font-semibold disabled:opacity-50"><FileSpreadsheet size={13} /> Receipts CSV</button>
                   </div>
                   <p className="text-[10px] leading-relaxed text-[#94A3B8]">MboaExpress does not withhold tax for you at the moment: declare your total income yourself, or with an accountant. Ask the tax office which regime applies to you.</p>
@@ -208,9 +208,10 @@ export function StatementVerify({ token }: { token: string }) {
           {kv('Driver / Chauffeur', f.driver.name ?? '—')}{kv('NIU', f.driver.tax_id ?? 'not provided')}
           {kv(`Fares / Courses (${f.trips})`, formatXaf(f.gross_fares))}{kv('Commission MboaExpress', `− ${formatXaf(f.commission)}`)}
           {kv('Net earnings / Gains nets', formatXaf(f.net_earnings))}{kv('Tips / Pourboires', formatXaf(f.tips))}
+          {f.errands ? <>{kv(`Errands / Courses à domicile (${f.errands})`, formatXaf(f.errand_fees ?? 0))}{kv('Net earnings, errands / Gains nets, courses', formatXaf(f.errand_earnings ?? 0))}{kv('Tips, errands / Pourboires, courses', formatXaf(f.errand_tips ?? 0))}</> : null}
           {kv('Total income / Revenu total', formatXaf(totalIncome(f)), true)}{kv('Tax withheld / Impôt retenu', formatXaf(f.tax_withheld))}
         </div>
-        <p className="mt-5 text-[11px] text-[#94A3B8]">These figures were frozen when the statement was issued and come from MboaExpress trip records. Ces montants proviennent des enregistrements de courses MboaExpress.</p>
+        <p className="mt-5 text-[11px] text-[#94A3B8]">These figures were frozen when the statement was issued and come from MboaExpress trip and errand records. Ces montants proviennent des enregistrements de courses et de commissions MboaExpress.</p>
       </div>
     </div>
   );

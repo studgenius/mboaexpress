@@ -19,6 +19,7 @@ import { printDriverReceipt } from '@/lib/receipt';
 import { haversineKm } from '@/lib/geo';
 import { TripDetail, tripStatus } from '@/components/TripDetail';
 import { LineChart } from '@/components/Charts';
+import { KIND_LABEL } from '@/lib/errands';
 
 
 interface HourlyExtension {
@@ -57,9 +58,14 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
   useEffect(() => {
     if (!profile) return;
     const start = new Date(); start.setHours(0, 0, 0, 0);
-    supabase.from('driver_earnings').select('amount').eq('driver_id', profile.id).gte('created_at', start.toISOString()).then(({ data }) => {
-      setTodayEarnings((data ?? []).reduce((s, e) => s + e.amount, 0));
-      setTripsToday(data?.length ?? 0);
+    Promise.all([
+      supabase.from('driver_earnings').select('amount').eq('driver_id', profile.id).gte('created_at', start.toISOString()),
+      supabase.from('errands').select('driver_earning').eq('driver_id', profile.id).eq('status', 'delivered').gte('delivered_at', start.toISOString()),
+    ]).then(([{ data }, { data: er }]) => {
+      const trips = (data ?? []) as { amount: number }[];
+      const errands = (er ?? []) as { driver_earning: number | null }[];
+      setTodayEarnings(trips.reduce((s, e) => s + e.amount, 0) + errands.reduce((s, e) => s + (e.driver_earning ?? 0), 0));
+      setTripsToday(trips.length + errands.length);
     });
   }, [profile]);
 
@@ -137,7 +143,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
       )}
       <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Earnings today" tone="emerald" value={formatXaf(todayEarnings)} sub="after commission" icon={<TrendingUp size={17} />} />
-        <StatCard label="Trips today" tone="sky" value={tripsToday} sub="completed" icon={<Navigation size={17} />} />
+        <StatCard label="Jobs today" tone="sky" value={tripsToday} sub="trips and errands completed" icon={<Navigation size={17} />} />
         <StatCard label="Rating" tone="amber" value={profile?.rating ? profile.rating.toFixed(1) : '—'} sub={`${profile?.total_trips ?? 0} trips in total`} icon={<Star size={17} />} />
         <StatCard label="Status" tone={online ? 'emerald' : 'slate'} value={online ? 'Online' : 'Offline'} sub={online ? 'Receiving requests' : 'Go online to receive requests'} icon={<Power size={17} />} />
       </div>
@@ -242,7 +248,7 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
 
 // Earnings: every trip with what was paid, kept and tipped. Tap a trip for
 // the full detail and a downloadable statement.
-interface EarningRow { id: string; amount: number; payment_method: string; description: string; created_at: string; ride_id: string | null }
+interface EarningRow { id: string; amount: number; payment_method: string; description: string; created_at: string; ride_id: string | null; fee?: number; tip?: number; errand?: boolean }
 
 export function DriverEarnings() {
   const { profile } = useAuth();
@@ -259,7 +265,17 @@ export function DriverEarnings() {
     if (!profile) return;
     (async () => {
       const { data } = await supabase.from('driver_earnings').select('id, amount, payment_method, description, created_at, ride_id').eq('driver_id', profile.id).order('created_at', { ascending: false }).limit(300);
-      const list = (data as EarningRow[]) ?? [];
+      const tripRows = (data as EarningRow[]) ?? [];
+      // Errands: the driver's share of the delivery fee, credited at delivery.
+      const { data: er } = await supabase.from('errands').select('id, code, kind, delivery_fee, driver_earning, delivered_at, payment_method').eq('driver_id', profile.id).eq('status', 'delivered').order('delivered_at', { ascending: false }).limit(300);
+      const errands = (er as { id: string; code: string; kind: string; delivery_fee: number; driver_earning: number | null; delivered_at: string; payment_method: string }[]) ?? [];
+      const { data: et } = errands.length ? await supabase.from('errand_tips').select('errand_id, amount, status').in('errand_id', errands.map((x) => x.id)) : { data: [] };
+      const errandTip = Object.fromEntries(((et ?? []) as { errand_id: string; amount: number; status: string }[]).filter((x) => x.status !== 'pledged').map((x) => [x.errand_id, x.amount]));
+      const errandRows: EarningRow[] = errands.map((x) => ({
+        id: x.id, amount: x.driver_earning ?? 0, payment_method: x.payment_method === 'cash' ? 'Cash' : 'Wallet', created_at: x.delivered_at, ride_id: null,
+        description: `Errand ${x.code} · ${KIND_LABEL[x.kind as keyof typeof KIND_LABEL] ?? x.kind}`, fee: x.delivery_fee, tip: errandTip[x.id] ?? 0, errand: true,
+      }));
+      const list = [...tripRows, ...errandRows].sort((a, b) => b.created_at.localeCompare(a.created_at));
       setRows(list);
       const ids = list.map((e) => e.ride_id).filter(Boolean) as string[];
       if (ids.length) {
@@ -286,33 +302,33 @@ export function DriverEarnings() {
   const since = range === 'week' ? Date.now() - 7 * 86400_000 : range === 'month' ? Date.now() - 30 * 86400_000 : 0;
   const shown = rows.filter((e) => new Date(e.created_at).getTime() >= since);
   const earned = shown.reduce((s, e) => s + e.amount, 0);
-  const tipSum = shown.reduce((s, e) => s + (e.ride_id ? tips[e.ride_id] ?? 0 : 0), 0);
-  const fares = shown.reduce((s, e) => s + (e.ride_id && rides[e.ride_id] ? rides[e.ride_id].fare : e.amount), 0);
+  const tipSum = shown.reduce((s, e) => s + (e.ride_id ? tips[e.ride_id] ?? 0 : e.tip ?? 0), 0);
+  const fares = shown.reduce((s, e) => s + (e.ride_id && rides[e.ride_id] ? rides[e.ride_id].fare : e.fee ?? e.amount), 0);
   const byDay = shown.reduce<Record<string, EarningRow[]>>((acc, e) => { const d = new Date(e.created_at).toDateString(); (acc[d] ||= []).push(e); return acc; }, {});
 
   const detail = (e: EarningRow) => {
     const r = e.ride_id ? rides[e.ride_id] : undefined;
-    const fare = r?.fare ?? e.amount;
+    const fare = r?.fare ?? e.fee ?? e.amount;
     const commission = Math.max(0, fare - e.amount);
     const pct = fare ? Math.round((commission / fare) * 100) : 0;
     const km = r && r.pickup_lat != null && r.pickup_lng != null && r.destination_lat != null && r.destination_lng != null ? haversineKm({ lat: r.pickup_lat, lng: r.pickup_lng }, { lat: r.destination_lat, lng: r.destination_lng }) * 1.35 : null;
     const minutes = r?.started_at && r?.completed_at ? Math.max(1, Math.round((new Date(r.completed_at).getTime() - new Date(r.started_at).getTime()) / 60000)) : null;
-    return { r, fare, commission, pct, km, minutes, tip: e.ride_id ? tips[e.ride_id] ?? 0 : 0 };
+    return { r, fare, commission, pct, km, minutes, tip: e.ride_id ? tips[e.ride_id] ?? 0 : e.tip ?? 0 };
   };
 
   return (
     <>
-      <PageHeader title="Earnings" subtitle="What each trip paid, what MboaExpress kept and what you earned. Tap a trip for details." action={
+      <PageHeader title="Earnings" subtitle="What each trip or errand paid, what MboaExpress kept and what you earned. Tap a line for details." action={
         <div className="flex rounded-xl border border-[#E2E8F0] bg-white p-1">{([['week', '7 days'], ['month', '30 days'], ['all', 'All']] as const).map(([k, t]) => <button key={k} onClick={() => setRange(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${range === k ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{t}</button>)}</div>
       } />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card className="p-4"><p className="text-[11px] text-[#64748B]">You earned</p><p className="mt-1 font-display text-xl font-bold text-[#047857]">{formatXaf(earned)}</p></Card>
         <Card className="p-4"><p className="text-[11px] text-[#64748B]">Tips</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(tipSum)}</p></Card>
-        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Trips</p><p className="mt-1 font-display text-xl font-bold">{shown.length}</p><p className="text-[10px] text-[#94A3B8]">{shown.length ? `${formatXaf(Math.round(earned / shown.length))} per trip` : ''}</p></Card>
+        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Trips & errands</p><p className="mt-1 font-display text-xl font-bold">{shown.length}</p><p className="text-[10px] text-[#94A3B8]">{shown.length ? `${formatXaf(Math.round(earned / shown.length))} per trip` : ''}</p></Card>
         <Card className="p-4"><p className="text-[11px] text-[#64748B]">Commission paid</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(Math.max(0, fares - earned))}</p><p className="text-[10px] text-[#94A3B8]">{fares ? `${Math.round(((fares - earned) / fares) * 100)}% of fares` : ''}</p></Card>
       </div>
       {shown.length === 0 ? (
-        <Card><EmptyState icon={<TrendingUp size={24} />} title="No earnings in this period" subtitle="Completed trips appear here with their full detail." /></Card>
+        <Card><EmptyState icon={<TrendingUp size={24} />} title="No earnings in this period" subtitle="Completed trips and delivered errands appear here with their full detail." /></Card>
       ) : (
         <div className="space-y-4">
           {Object.entries(byDay).map(([day, list]) => (
@@ -361,7 +377,7 @@ export function DriverEarnings() {
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Amounts</p>
                 <div className="divide-y divide-[#F1F5F9]">
-                  <DetailRow label="Fare paid" value={formatXaf(d.fare)} />
+                  <DetailRow label={open.errand ? 'Delivery fee paid' : 'Fare paid'} value={formatXaf(d.fare)} />
                   <DetailRow label={`Commission (${d.pct}%)`} value={`− ${formatXaf(d.commission)}`} />
                   <DetailRow label="Your earning" value={formatXaf(open.amount)} />
                   <DetailRow label="Tip (100% yours)" value={formatXaf(d.tip)} />
