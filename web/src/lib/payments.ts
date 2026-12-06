@@ -1,0 +1,67 @@
+// Mobile-money payments through the payment-collect / payment-status Edge
+// Functions. The server picks the provider (Campay, Notch Pay, MTN, Orange,
+// CamooPay, with failover) and credits the wallet / marks the ride paid only
+// after the provider confirms.
+
+import { supabase } from '@/lib/supabase';
+
+// 'card' = Visa / Mastercard on the provider's hosted checkout.
+export type MobileOperator = 'mtn' | 'orange' | 'card';
+export type PaymentState = 'pending' | 'success' | 'failed';
+
+export function operatorFor(method: string): MobileOperator | null {
+  if (/card|visa|mastercard/i.test(method)) return 'card';
+  if (/orange/i.test(method)) return 'orange';
+  if (/mtn|momo/i.test(method)) return 'mtn';
+  return null;
+}
+
+export interface StartedPayment {
+  reference: string;
+  state: PaymentState;
+  provider?: string;
+  demo?: boolean;
+  action?: { type: 'approve_on_phone'; ussdCode?: string } | { type: 'redirect'; url: string };
+}
+
+async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (error) {
+    // The function's JSON { error } explains what went wrong.
+    let message = 'Mobile money is unavailable right now. Please try again.';
+    const context = (error as { context?: Response }).context;
+    try {
+      const payload = context ? await context.json() : null;
+      if (payload?.error) message = String(payload.error);
+    } catch {
+      /* keep the generic message */
+    }
+    throw new Error(message);
+  }
+  return data as T;
+}
+
+export function startMobilePayment(body: {
+  purpose: 'wallet_topup' | 'ride';
+  operator: MobileOperator;
+  phone: string;
+  amount?: number;
+  ride_id?: string;
+}) {
+  return invoke<StartedPayment>('payment-collect', body);
+}
+
+/** Asks the server (which asks the provider) until the payment is final. */
+export async function waitForPayment(reference: string, { timeoutMs = 180_000, intervalMs = 5_000 } = {}): Promise<PaymentState> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    try {
+      const { state } = await invoke<{ state: PaymentState }>('payment-status', { reference });
+      if (state !== 'pending') return state;
+    } catch {
+      /* transient: try again */
+    }
+  }
+  return 'pending';
+}

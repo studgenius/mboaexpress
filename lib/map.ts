@@ -109,9 +109,10 @@ export const calculateDriverTimes = async ({
         dataToDestination.routes[0].legs[0].duration.value; // Time in seconds
 
       const totalTime = (timeToUser + timeToDestination) / 60; // Total time in minutes
-      const price = (totalTime * 0.5).toFixed(2); // Calculate price based on time
 
-      return { ...marker, time: totalTime, price };
+      // The price is no longer computed here: the server quotes it (see
+      // /ride/quote) and charges the same server-computed amount.
+      return { ...marker, time: totalTime };
     });
 
     return await Promise.all(timesPromises);

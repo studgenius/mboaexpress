@@ -58,20 +58,27 @@ export const googleSSO = async (startSSOFlow: any) => {
       session: createdSessionId,
     });
 
-    // Create your application user only when this
-    // was actually a new Clerk signup.
+    // Create the app's user row only for a brand-new Clerk sign-up. The server
+    // takes the Clerk user id from the session token (now active), so it is not
+    // sent. A failure here must not undo a successful sign-in; the endpoint is
+    // idempotent and can be retried later.
     if (signUp?.createdUserId) {
-      await fetchAPI("/(api)/user", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: `${signUp.firstName ?? ""} ${signUp.lastName ?? ""}`.trim(),
-          email: signUp.emailAddress,
-          clerkId: signUp.createdUserId,
-        }),
-      });
+      const email = signUp.emailAddress ?? "";
+      const name =
+        `${signUp.firstName ?? ""} ${signUp.lastName ?? ""}`.trim() ||
+        email.split("@")[0];
+
+      try {
+        await fetchAPI("/(api)/user", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ name, email }),
+        });
+      } catch (userError) {
+        console.warn("Could not create the app user record:", userError);
+      }
     }
 
     return {

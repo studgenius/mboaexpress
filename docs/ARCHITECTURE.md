@@ -1,0 +1,392 @@
+# MboaExpress — unified architecture
+
+This branch (`feat/unified-app`) merges the two former apps into one product:
+one backend, one account system, one booking and payment model.
+
+```
+                 ┌──────────────────────────────────────────────┐
+  Passengers ───▶│  Web app / PWA  (web/)                       │
+  Drivers    ───▶│  installable on Android & iOS, works on 3G   │
+  Owners     ───▶│  passenger · driver · owner · admin screens  │
+  Admins     ───▶└───────────────┬──────────────────────────────┘
+                                 │ supabase-js (anon key + user JWT)
+                 ┌───────────────▼──────────────────────────────┐
+                 │  Supabase  (single backend)                  │
+                 │  Auth  · Postgres + RLS · Storage · Edge Fns │
+                 │  quote_trip → book_ride_from_quote           │
+                 │  wallet_topup / wallet_pay / cancel_ride     │
+                 └───────┬───────────────────────────┬──────────┘
+                         │                           │
+          payment-webhook│(Edge Function)            │ Google Maps
+                 ┌───────▼────────┐          ┌───────▼────────┐
+                 │ MTN MoMo /     │          │ Geocoding for  │
+                 │ Orange Money   │          │ typed addresses│
+                 │ (aggregator)   │          └────────────────┘
+                 └────────────────┘
+
+  Native Expo app (repo root): kept, fixed, not deleted. Next step is to
+  point it at the same Supabase backend as a driver app (background GPS).
+```
+
+## What came from where
+
+| Capability | From | Where it lives now |
+| --- | --- | --- |
+| Roles (passenger, driver, owner, admin), provider onboarding & compliance, admin console, Ubuntu Circle (trusted emergency contacts), complaints routing, Cameroon country config (XAF, MoMo, Orange Money) | Web platform (Bolt) | `web/`, `supabase/migrations/` |
+| Server-side pricing from coordinates | Native app (`lib/server/pricing.ts`) | `quote_trip` / `trip_estimate` in `20261203120000_unified_trip_pricing.sql` |
+| "Never trust the client about money" payment model: pending → provider confirms → marked paid exactly once | Native app (Stripe flow, `lib/server/payments.ts`) | `wallet_topup` + `wallet_confirm_topup` + `supabase/functions/payment-webhook` |
+| Real geocoding (Google) | Native app (Places + Directions) | `web/src/lib/geo.ts` |
+| Card payments (Stripe) | Native app | Kept in the native app for card markets; Stripe does not onboard Cameroon-based businesses, so mobile money is the primary rail |
+
+## Why Supabase is the single backend
+
+- It already holds the richer domain: roles, compliance, wallet, XAF pricing,
+  mobile-money methods, Cameroonian landmarks.
+- Auth, database, storage and server functions in one place: one login, one
+  set of permissions (Row Level Security), fewer moving parts to operate.
+- The native app's Clerk + Neon stack covered only booking + card payment;
+  its valuable logic (server pricing, verified payments) was ported, not lost.
+
+## Deploy (production, Douala pilot)
+
+There are no real users yet (the old Bolt project held mock data), so
+production starts from a **new Supabase project**; nothing is migrated.
+
+1. Create the project in the chosen region (see the data protection
+   proposal: Paris `eu-west-3` for the pilot, under a transfer authorisation).
+2. `supabase link --project-ref <ref>` then `supabase db push`: applies every
+   file in `supabase/migrations/` in order.
+3. Enable the `pg_cron` extension, then re-run
+   `20261204110000_privacy_compliance.sql` (or its final `DO` block) so the
+   daily privacy job is scheduled.
+4. Set the Edge Function secrets (template: `supabase/functions/.env.example`)
+   and deploy: `supabase functions deploy payment-collect payment-status` and
+   `supabase functions deploy payment-webhook --no-verify-jwt`.
+5. Register each provider's callback URL:
+   `https://<ref>.supabase.co/functions/v1/payment-webhook?provider=<id>`
+   (`campay`, `notchpay`, `mtn_momo`, `orange_money`, `camoo`).
+6. Deploy the web app (`web/`) with `VITE_SUPABASE_URL`,
+   `VITE_SUPABASE_ANON_KEY` and `VITE_GOOGLE_MAPS_API_KEY`.
+7. Create the first admin by hand (SQL editor:
+   `update profiles set role = 'admin' where id = '<user id>'`); nobody can
+   grant themselves admin from the app.
+8. Keep `app_settings.demo_wallet_topups = false`.
+
+Tests before each deploy:
+
+```bash
+npm run test:server                                         # payments, pricing, auth
+TEST_PSQL="-h localhost -U postgres" npm run test:server        # + real SQL
+PSQL_FLAGS="-h localhost -U postgres" tests/supabase/run.sh     # schema security + privacy
+```
+
+## Mobile money
+
+`payment-collect` validates and prices the payment in the database
+(`start_payment`), then asks the providers in `PAYMENT_PROVIDER_ORDER`
+(default `campay,notchpay,mtn_momo,orange_money,camoo`), moving to the next
+one if a provider fails. Only providers whose secrets are set are used.
+Callbacks (`payment-webhook`) are checked against each provider's signature
+where one is documented, but the result always comes from the provider's
+status API; `payment-status` lets the app poll. `settle_payment` credits the
+wallet or marks the ride paid once, and refuses a different amount.
+
+| Provider | How the payer approves | Callback check |
+| --- | --- | --- |
+| Campay | Prompt on the phone (USSD) | JWT `signature`, HS256 with the webhook key |
+| Notch Pay | Hosted payment page | `x-notch-signature`, HMAC-SHA256 of the body |
+| MTN MoMo (direct) | Prompt on the phone | Not signed: status re-read |
+| Orange Money (direct) | Orange payment page | `notif_token` match + status re-read |
+| CamooPay | Prompt on the phone | `sig`, HMAC-SHA256 with the API secret |
+
+Orange Money and CamooPay endpoint URLs come from their onboarding documents
+and are configuration, not code.
+
+## Data protection
+
+See `docs/DATA_PROTECTION.md` and the full proposal document.
+
+## Roadmap after the merge
+
+| Phase | Work |
+| --- | --- |
+| 1 (this branch) | One backend, fixed security, server pricing, verified wallet, PWA |
+| 2 | Native driver app on Supabase (Expo): background GPS, live driver locations, push notifications; dispatch by distance using `ride_requests.pickup_lat/lng` |
+| 3 | Road distances (Google Routes or self-hosted OSRM) in an Edge Function; server-side quotes for hourly, airport and delivery bookings |
+| 4 | Multi-country: one `countries` row + one payment adapter per market |
+
+## Security Center (SIEM)
+
+Migration `supabase/migrations/20261205100000_siem.sql`, UI in
+`web/src/components/SecurityViews.tsx`, AI analyst in
+`supabase/functions/siem-analyst` (+ `_shared/siem/analyst.ts`).
+
+- **Detection in the database**, so it cannot be bypassed from the app:
+  booking bursts, SQL/script injection probes, repeated payment failures, one
+  mobile-money number used by several accounts, large payments, wallet credit
+  spikes, Mobile Money PIN/OTP requests in trip chat, card numbers in chat or
+  complaints (masked before they are stored), role and provider-status changes.
+- **Scan** (`run_security_scan()`, hourly if pg_cron is enabled, or on demand):
+  statistical payment outliers (more than 3 standard deviations above the
+  30-day mean), dormant accounts that suddenly pay, stuck payments, overdue
+  deletion requests and retention, incidents not reported to the Authority,
+  demo top-ups switched on, too many admins, drivers without verified documents.
+- **Tamper-resistant log**: only `siem_log()` writes events; admins can change
+  an event's status, never its content, and cannot delete events. Identities
+  are masked (`e***@domain`, `••••1234`).
+- **Isolation is enforced**: an isolated account cannot book, pay, top up or
+  accept rides (`ACCOUNT_RESTRICTED`) until an admin releases it. Admins
+  cannot be isolated; every isolation and release is logged.
+- **AI analyst**: sends `security_report()` (counts and masked identities, with
+  ids and anything resembling an email or phone number removed) to Claude when
+  `ANTHROPIC_API_KEY` is set, and falls back to a rule-based briefing
+  otherwise. Thresholds live in `app_settings.siem_thresholds`.
+- Not covered yet: failed sign-ins (Supabase Auth keeps them in its own logs;
+  forward them with a log drain or Auth hook when going live) and network-level
+  protection (rate limiting, WAF) at the hosting layer.
+
+## Live map
+
+`web/src/components/LiveMap.tsx` (Leaflet, OpenStreetMap data; CARTO Voyager
+style when `VITE_CARTO_KEY` is set, standard OpenStreetMap images otherwise,
+`VITE_MAP_TILE_URL` for any other provider), `web/src/lib/live-map.ts`,
+migration `20261206090000_live_map.sql`.
+
+- Drivers share GPS while online (every 10 s at most, only inside Cameroon)
+  into `user_locations`, which is purged after 30 days.
+- `nearby_drivers()` returns anonymous vehicles (kind and heading only),
+  rounded to about 100 m, for online approved drivers who are not on a trip.
+- `assigned_driver_location()` returns the exact position only to the
+  customer of that ride (or an admin) while the ride is under way.
+- The route line is drawn as an arc between pickup and destination; it is not
+  turn-by-turn routing. Add a routing service (e.g. OSRM or Google Directions)
+  before showing exact road paths.
+
+## Trip PIN and SOS texts
+
+Migration `20261206110000_trip_pin_and_sos_sms.sql`.
+
+- **Trip PIN**: `ride_pins` holds a 4-digit PIN per ride, readable only by the
+  ride's passenger. The driver starts the trip with `start_trip_with_pin()`;
+  the app cannot set `in_progress` itself and only a started trip can be
+  completed. Five wrong PINs lock starting for 2 minutes and log a Security
+  Center event. The PIN is deleted when the ride ends.
+- **SOS texts**: the app records the alert, then calls the `sos-notify` Edge
+  Function. `claim_sos_alert()` checks the alert is the caller's, sends once
+  per alert and at most 3 alerts an hour. The text (≤ 300 characters) carries
+  the first name, time, a map link, the current trip and vehicle plate, and
+  the police number. Providers in `_shared/sms/sms.ts`: Orange SMS API
+  (Cameroon sender `tel:+2370000`), Twilio, or `log` for testing; a comma list
+  falls back in order. Results are stored in `sos_notifications` (no phone
+  numbers).
+
+## Airport, intercity and flight details
+
+Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
+`web/src/components/SpecialTripPanel.tsx` and `FlightPopup.tsx`, function
+`supabase/functions/flight-info` (+ `_shared/flights/flights.ts`).
+
+- Airport and intercity trips are priced by `quote_trip` and booked with
+  `book_special_trip()`, which forces the airport side to the airport's real
+  name and position, checks the quote matches the trip (±1 km), the flight
+  number format, the time window and moto rules. Intercity needs a departure
+  time and an intercity-distance quote. The app can no longer insert these
+  rides directly, and other direct inserts cannot go below the minimum fare.
+- Timing advice: pickup at arrivals = landing + 45 min (international) or
+  25 min (domestic); drop-off = 3 h (international) or 1 h 30 (domestic)
+  before departure, minus the drive and 15 min.
+- Flight pop-up (driver, also passenger/admin): `flight_lookup_context()`
+  checks the caller is on the ride; AviationStack gives live status when
+  configured (cached 10 min per flight/day); Claude writes the briefing when
+  `ANTHROPIC_API_KEY` is set, rules otherwise. Only flight facts are sent.
+
+## Deluxe (premium membership)
+
+- Standard services stay as they are. Deluxe (executive sedan, luxury SUV,
+  luxury van) is visible and bookable only for members.
+- `premium_memberships` (one row per user). `enroll_premium(plan)` debits the
+  wallet and extends `expires_at`; no automatic renewal. Prices live in
+  `app_settings.premium` (monthly, yearly, stop fee, minimum notice).
+- `quote_rides` returns Deluxe prices only when `is_premium(auth.uid())`.
+  Deluxe rides can only be created by `book_deluxe_trip` (a trigger refuses
+  any other insert): member check, quote check, 45 min to 90 days ahead,
+  occasion/amenity lists, up to 3 stops at a fixed fee each. Details go in
+  `ride_requests.deluxe_details`.
+- Chauffeurs: `profiles.deluxe_approved` is set only by an admin through
+  `set_deluxe_driver` (logged in the Security Center); `driver_can_take`
+  hides Deluxe requests from other drivers.
+
+## Trip automation, calls and sharing
+
+- Positions saved in `user_locations` run `trip_geofence()`: within 120 m of
+  the pickup an accepted ride becomes `arrived`; within 150 m of the drop-off
+  (and at least 30 s after the PIN start) an in-progress ride is completed
+  with `completed_by = 'auto'`. Hourly and private-driver bookings are never
+  auto-completed. Radii live in `app_settings.trip_automation`.
+- `ride_status_messages()` posts the automatic "I'm here" / "We have arrived"
+  messages in the driver's name. `arrived_at`, `started_at`, `completed_at`
+  are set by the server only.
+- Payment at the end: wallet rides are already paid; cash is confirmed by the
+  driver (`confirm_cash_payment`); mobile money can be paid from the end
+  screen (`start_payment` accepts completed rides that are still pending).
+- Calls: `call-bridge` + `start_call_session` (active trip or 30 min after,
+  5 calls / 10 min). Without a provider it returns the number for the
+  dialler; with Africa's Talking it calls the user and bridges, so numbers
+  stay hidden. Sessions are logged in `call_sessions` (admins only).
+- Sharing: `create_trip_share` (passenger only) gives a 12 h token;
+  `shared_trip(token)` (also anon) returns first names, vehicle, plate,
+  route, status and the live car position, never phone numbers, and nothing
+  one hour after the trip ends. Opened at `/?track=<token>`.
+
+## Driver verification and plans
+
+- `verification_cases` / `verification_steps`: submitted → ai_check →
+  platform_review → sent_to_authority → authority_review → approved. Only the
+  functions change them: `submit_verification` (driver, checks the identity,
+  licence, vehicle, 6 photos and confirmations), `record_ai_check` (server),
+  `admin_review_verification`, `record_authority_dispatch` (server),
+  `admin_mark_dossier_sent`, `record_authority_decision` (admin, with the
+  authority's reference). Approval activates the driver, verifies the vehicle
+  and documents and issues a certificate number.
+- `vehicle-inspect`: downloads the photos (service key) and asks Claude for a
+  per-photo verdict when `ANTHROPIC_API_KEY` is set; otherwise a rules check.
+  It never approves on its own.
+- `authority-dispatch`: on the team's approval, builds a bilingual dossier
+  with 14-day private file links and emails it (`AUTHORITY_CHANNEL=email`,
+  Resend), or prepares it for hand delivery. There is no public authority API,
+  so the decision is recorded by the team.
+- Lock: from submission until changes are requested, vehicle fields and photos
+  cannot change (database triggers). Drivers can no longer set any
+  verification result themselves (applications, documents, vehicles,
+  provider applications).
+- Plans: `driver_plans` (day / week pass from the wallet). `record_driver_earning`
+  uses `driver_commission_rate`, so a pass lowers the commission to 5%.
+  `driver_plan_summary` compares the options on the last 7 days.
+- `driver_quality()`: 40 rating, 25 reliability, 20 documents & training,
+  15 safety, computed live with tips.
+
+## Operations, protocols and tips
+
+- Services: `service_config` rows can be added by admins (validated key and
+  ranges). A ride's `service_type` must exist there or be built in
+  (`check_ride_service_type`), so a new service is quoted and booked with no
+  code change. Keys starting with `moto` are served by motorbikes.
+- `admin_analytics(days)`: KPIs vs the previous period, daily series, demand
+  by hour (Douala time), service and payment mix, top drivers, cancellation
+  reasons. `admin-insights` turns it into findings (Claude with only
+  aggregates; rules otherwise).
+- Driver status: `admin_set_driver_status` (active / suspended / restricted,
+  reason required, audit + SIEM). Only active drivers can be online
+  (`guard_driver_online`). Automatic protocols: 2 critical incident reports
+  from different people in 30 days → suspended; trip-PIN lockouts on 2 trips
+  in 7 days → restricted (one report alone is only flagged).
+  `driver_risk_signals()` feeds the admin security watch.
+- `admin_passenger_contact` returns a passenger's contact card (email from
+  auth.users) and logs each opening.
+- Tips: `ride_tips`, `add_tip` (during the trip or 24 h after; 100–cap XAF,
+  cap = min(10,000, 50% of the fare); wallet = instant transfer, cash =
+  pledged then confirmed by the driver). No commission on tips.
+  `driver_savings` + `move_savings` (jar inside the wallet),
+  `ownership_interest` (non-binding register only: no securities, no money).
+
+## Feedback, complaints, legal and sign-in security
+
+- **Complaint triage** (`complaint-triage` function, `_shared/triage`): after
+  a complaint is filed, Claude (or keyword rules in French and English)
+  stores `ai_category`, `ai_nature`, `ai_priority`, `ai_sentiment`,
+  `ai_summary`, `ai_route`. Clients cannot write these fields
+  (`guard_complaint_triage`). It only suggests: an admin assigns teams or
+  records an authority referral in `complaint_routes`; nothing is sent to an
+  authority automatically.
+- **Support robot** (`support-assistant`, `_shared/assist`): answers from
+  the role's help articles; emergencies get 117/113 at once without waiting
+  for a model; phone numbers are masked; 60 questions a day per user
+  (`support_assist_allowance`). "Talk to a person" files a complaint.
+- **Surveys**: `survey_responses` (one per user per round, role and scores
+  cleaned by trigger). `survey_summary` gives admins anonymous aggregates;
+  `survey-assess` adds findings and actions (Claude or rules).
+- **Trip archive**: `trip_archive` (owner-only RLS). Completed trips older
+  than 180 days show in Archives; payment records are kept 10 years (OHADA),
+  precise traces anonymised after 24 months (`app_settings.retention`).
+- **Terms and privacy**: text in `web/src/components/Legal.tsx`; acceptance
+  is recorded in `consents` (purposes `terms`, `privacy_notice`) at sign-up
+  and by the consent gate when `PRIVACY_NOTICE_VERSION` changes.
+- **Two-step verification**: Supabase Auth TOTP. `is_admin()` is false for
+  an admin who has a verified factor until the session is `aal2`, so a
+  password alone cannot use admin powers, even through the API.
+  `mfa_overview()` counts who uses it.
+- **Card payments**: operator `card` in `start_payment`/`payment_attempts`;
+  the Notch Pay adapter opens its hosted, PCI-DSS checkout without a locked
+  mobile channel. No card data reaches MboaExpress.
+
+## Booking by WhatsApp, SMS, USSD and phone
+
+- One conversation engine (`_shared/channels/conversation.ts`, unit-tested)
+  serves every channel: register (name + YES to the terms, consent recorded
+  at sign-up), menu (1 book, 2 my trip, 3 cancel, 0 help), pickup and
+  destination (landmarks, Google geocoding, or a WhatsApp location pin),
+  Moto/Car with server prices, booking with the trip PIN. French or English
+  is detected from the first message. USSD uses the same steps on short
+  CON/END screens; the phone line is keypad-only (status, book the last trip
+  again, cancel, transfer to the team, emergency numbers).
+- Functions: `channel-whatsapp` (Meta Cloud API, signature checked),
+  `channel-sms`, `channel-ussd`, `channel-voice` (Africa's Talking, secret
+  key in the callback URL), `channel-notify` (sends `channel_outbox`:
+  driver coming with PIN, arrived, started, finished, cancelled; schedule
+  it every minute with Supabase Cron), `channel-try` (the in-app preview,
+  with the user's token).
+- Database (service role only): `channel_session`, `channel_find_place`,
+  `channel_quote`, `channel_book` (priced from coordinates, cash, one active
+  trip per person, isolated accounts refused), `channel_rebook`,
+  `channel_ride_status`, `channel_cancel`; `ride_requests.booking_channel`.
+- New numbers get an account through the Auth admin API (phone confirmed by
+  the operator).
+
+## Countries & rollout
+
+- `countries.launch_status`: planned, preparing, pilot, live, paused.
+  `is_active` follows it, so users only see pilot and live countries.
+- `country_launch_tasks`: the standard checklist (legal, payments, safety,
+  operations, channels, marketing) is added to each new country. Moving to
+  pilot or live goes through `admin_set_country_status` and needs every
+  required task done; changes are logged in the Security Center.
+- Per country: currency, payment methods, languages, time zone, cities,
+  booking channels, emergency numbers (used by Safety and Help & support
+  for countries not in the verified list), regulator, data law.
+
+## Driver wallet, payouts, training and accidents
+
+- **Wallet:** when a trip paid by wallet, mobile money or card is completed
+  and paid, `settle_driver_trip` credits the driver's earning (after
+  commission) once (`driver_settlements`). Cash trips are not credited:
+  the driver keeps the cash. `driver_wallet_summary()` feeds the page.
+- **Payouts:** `request_payout` (min 1 000 XAF, one open request, amount
+  held from the wallet), `cancel_payout`, `admin_process_payout` (paid with
+  the operator's reference, or rejected and refunded; logged).
+- **Training:** `training_modules` (lesson points, optional video, quiz;
+  answers readable by admins only), `training_catalog()`,
+  `submit_training_quiz()` graded on the server (5 tries a day). Each
+  certificate adds a point to "Documents & training" in `driver_quality()`
+  (up to 5 with the onboarding check). Accidents a driver reports
+  themselves no longer lower their safety score.
+- **Accidents:** `driver_accident_context()` (driver, vehicle, insurance,
+  insurer claims contact from `insurers`), `create_accident_report()` (also
+  opens a high/critical incident for the safety team),
+  `accident_report_public(token)` for the shared page (30 days, revocable),
+  `accident-share` function sends the link by SMS/email and records it.
+
+## Trip receipts and driver finances (tax)
+
+- `trip_receipts`: one numbered receipt per completed trip (`MBX-YYYY-000001`),
+  built when the earning is recorded: base fare, distance × rate, time ×
+  rate, minimum-fare top-up, other adjustments (promotions, shared seats,
+  hourly bookings, rounding), fare, commission (% and pass), driver
+  earning. Lines always add up to the fare; `estimated` marks trips whose
+  distance was worked out from the map. Prices come from `service_config`
+  at completion.
+- `driver_finances(from, to)`: totals, months, cash vs digital, passes,
+  payouts, tips. `profiles.tax_id` holds the driver's NIU.
+- `create_tax_statement` freezes a period's figures with a 12-character
+  verification code; `verify_tax_statement(token or code)` is the public
+  page for the tax office (`/?statement=...`). No tax is withheld by the
+  platform yet (`tax_withheld` = 0).

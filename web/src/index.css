@@ -1,0 +1,63 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; color: #0F172A; background: #F8FAFC; font-synthesis: none; }
+.font-display { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.02em; }
+button, input, select, textarea { font-family: inherit; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; -webkit-tap-highlight-color: transparent; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+
+/* Mobile safe area support */
+@supports (padding: env(safe-area-inset-bottom)) {
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+}
+
+/* Prevent text selection on buttons for better mobile UX */
+button { -webkit-user-select: none; user-select: none; }
+
+/* Smooth scrolling for mobile */
+* { -webkit-overflow-scrolling: touch; }
+
+/* Larger touch targets on mobile */
+@media (max-width: 768px) {
+  button, a { min-height: 36px; }
+  input, select, textarea { font-size: 16px; }
+}
+
+/* Hide scrollbar but keep functionality */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Icons: one consistent weight, never squashed inside flex rows */
+svg.lucide { stroke-width: 1.75; flex-shrink: 0; vertical-align: middle; }
+
+/* Clear keyboard focus in the brand colour */
+:focus-visible { outline: 2px solid #047857; outline-offset: 2px; }
+
+/* Soft, modern card elevation */
+.shadow-card { box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06); }
+
+/* Live map */
+.mbx-map { background: #E5EDEA; font-family: inherit; isolation: isolate; }
+.mbx-map .leaflet-control-attribution { font-size: 9px; background: rgb(255 255 255 / 0.8); border-radius: 8px 0 0 0; }
+.mbx-map .leaflet-control-zoom { border: none; box-shadow: 0 4px 16px rgb(15 23 42 / 0.12); border-radius: 12px; overflow: hidden; }
+.mbx-map .leaflet-control-zoom a { color: #0F172A; width: 32px; height: 32px; line-height: 32px; }
+.mbx-vehicle { position: relative; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 3px 4px rgb(15 23 42 / 0.35)); }
+.mbx-vehicle > div { transition: transform 0.6s ease; display: flex; }
+.mbx-pulse { position: absolute; inset: -6px; border-radius: 9999px; background: rgb(4 120 87 / 0.25); animation: mbx-pulse 1.8s ease-out infinite; }
+@keyframes mbx-pulse { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+.mbx-pin-dot { width: 30px; height: 30px; border-radius: 9999px; background: var(--c); border: 3px solid #fff; box-shadow: 0 4px 12px rgb(15 23 42 / 0.3); display: flex; align-items: center; justify-content: center; color: #fff; font: 700 11px/1 system-ui, sans-serif; }
+/* Softer look for the standard OpenStreetMap images (used without a CARTO key) */
+.mbx-map .mbx-osm { filter: saturate(0.65) brightness(1.03) contrast(0.95); }
+/* Bolder icons where a heavier line reads better (e.g. counter buttons) */
+.mbx-strong svg.lucide { stroke-width: 2.5; }
+@keyframes slidein { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .animate-\[slidein_\.22s_ease-out\] { animation: none; } }
+
+/* Support robot */
+@keyframes botfloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes botwave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-35deg); } }

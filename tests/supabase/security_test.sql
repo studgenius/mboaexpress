@@ -1,0 +1,1386 @@
+-- Security tests for the web platform's Supabase schema.
+-- Run with tests/supabase/run.sh (applies every migration to a scratch DB).
+-- Each check raises 'FAIL: ...' on a regression; the script stops at the first.
+\set ON_ERROR_STOP on
+SET client_min_messages = warning;
+
+-- Users: C customer (asks for admin at signup!), O another customer,
+-- D and D2 drivers, X admin.
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-00000000000c', 'c@test', '{"full_name":"Cathy","role":"admin"}'),
+  ('00000000-0000-0000-0000-00000000000f', 'o@test', '{"full_name":"Omar","role":"customer"}'),
+  ('00000000-0000-0000-0000-00000000000d', 'd@test', '{"full_name":"Dan","role":"driver"}'),
+  ('00000000-0000-0000-0000-0000000000d2', 'd2@test', '{"full_name":"Dee","role":"driver"}'),
+  ('00000000-0000-0000-0000-00000000000a', 'x@test', '{"full_name":"Xavier"}');
+UPDATE profiles SET role = 'admin' WHERE id = '00000000-0000-0000-0000-00000000000a';
+
+CREATE OR REPLACE FUNCTION public.t_as(uid text) RETURNS void LANGUAGE sql AS $$
+  SELECT set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, false);
+$$;
+CREATE OR REPLACE FUNCTION public.t_fail(msg text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'FAIL: %', msg; END $$;
+GRANT EXECUTE ON FUNCTION public.t_as(text), public.t_fail(text) TO authenticated;
+-- Test-only peek at a ride's PIN (what the passenger would read out).
+CREATE OR REPLACE FUNCTION public.t_pin(rid uuid) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT pin FROM public.ride_pins WHERE ride_id = rid;
+$$;
+GRANT EXECUTE ON FUNCTION public.t_pin(uuid) TO authenticated;
+
+\echo '1. signup cannot grant admin'
+DO $$ BEGIN
+  IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000c') <> 'customer' THEN
+    PERFORM t_fail('signup metadata role=admin was honoured');
+  END IF;
+  IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000d') <> 'driver' THEN
+    PERFORM t_fail('driver signup lost its role');
+  END IF;
+END $$;
+
+\echo '2. customers cannot edit protected profile fields'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN
+    UPDATE profiles SET role = 'admin' WHERE id = auth.uid();
+    PERFORM t_fail('self-promotion to admin allowed');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE profiles SET wallet_balance = 1000000 WHERE id = auth.uid();
+    PERFORM t_fail('self wallet edit allowed');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE profiles SET provider_status = 'active' WHERE id = auth.uid();
+    PERFORM t_fail('self provider activation allowed');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  UPDATE profiles SET full_name = 'Cathy N.', provider_status = 'under_review' WHERE id = auth.uid();
+  IF NOT FOUND THEN PERFORM t_fail('normal profile edit blocked'); END IF;
+END $$;
+
+\echo '3. top-ups stay pending until the provider confirms'
+DO $$ DECLARE r jsonb; BEGIN
+  r := wallet_topup(5000, 'MTN MoMo', 'REF-1');
+  IF r->>'status' <> 'pending' THEN PERFORM t_fail('top-up credited without payment'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 0 THEN PERFORM t_fail('balance changed on pending top-up'); END IF;
+  BEGIN
+    PERFORM wallet_confirm_topup('REF-1');
+    PERFORM t_fail('client could confirm its own top-up');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    INSERT INTO wallet_transactions (user_id, direction, amount) VALUES (auth.uid(), 'credit', 99999);
+    PERFORM t_fail('client wrote the ledger directly');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (wallet_confirm_topup('REF-1'))->>'changed' <> 'true' THEN PERFORM t_fail('server confirm failed'); END IF;
+  IF (wallet_confirm_topup('REF-1'))->>'changed' <> 'false' THEN PERFORM t_fail('top-up credited twice'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000c') <> 5000 THEN
+    PERFORM t_fail('confirmed top-up not credited');
+  END IF;
+END $$;
+
+\echo '4. ride money fields are server-controlled'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+CREATE TEMP TABLE IF NOT EXISTS t_ids (name text PRIMARY KEY, id uuid);
+GRANT ALL ON t_ids TO authenticated;
+DO $$ DECLARE rid uuid; rec ride_requests%ROWTYPE; BEGIN
+  INSERT INTO ride_requests (pickup, destination, fare, payment_method, payment_status, status, driver_id)
+  VALUES ('Akwa', 'Bonanjo', 3000, 'Njanga Wallet', 'paid', 'completed', '00000000-0000-0000-0000-00000000000d')
+  RETURNING * INTO rec;
+  IF rec.payment_status <> 'pending' OR rec.status <> 'searching' OR rec.driver_id IS NOT NULL
+     OR rec.user_id <> auth.uid() THEN
+    PERFORM t_fail('client insert kept forged status/payment/driver');
+  END IF;
+  INSERT INTO t_ids VALUES ('ride1', rec.id);
+  BEGIN
+    UPDATE ride_requests SET payment_status = 'paid' WHERE id = rec.id;
+    PERFORM t_fail('customer marked own ride paid');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE ride_requests SET fare = 1 WHERE id = rec.id;
+    PERFORM t_fail('customer changed fare');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM wallet_pay(1, 'cheap', rec.id);
+    PERFORM t_fail('wallet_pay accepted wrong amount');
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'AMOUNT_MISMATCH%' THEN RAISE; END IF;
+  END;
+  PERFORM wallet_pay(3000, 'Ride', rec.id);
+  IF (SELECT payment_status FROM ride_requests WHERE id = rec.id) <> 'paid' THEN PERFORM t_fail('wallet_pay did not mark paid'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 2000 THEN PERFORM t_fail('wallet not debited'); END IF;
+  BEGIN
+    PERFORM wallet_pay(3000, 'Ride', rec.id);
+    PERFORM t_fail('ride paid twice');
+  EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+
+\echo '5. ride visibility and driver claims'
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests) THEN PERFORM t_fail('customer sees another customer''s ride'); END IF;
+  BEGIN
+    PERFORM wallet_pay(3000, 'x', (SELECT id FROM t_ids WHERE name = 'ride1'));
+    PERFORM t_fail('paid for someone else''s ride');
+  EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+-- Drivers must be approved and have a registered vehicle to see open rides.
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Car'
+WHERE id IN ('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-0000000000d2');
+-- A second, unpaid open ride for the claim test.
+INSERT INTO ride_requests (pickup, destination, vehicle_type, fare, user_id) VALUES ('Bastos', 'Mvog-Mbi', 'Car', 2500, '00000000-0000-0000-0000-00000000000c')
+  RETURNING id AS ride2 \gset
+INSERT INTO t_ids VALUES ('ride2', :'ride2');
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+SET ROLE authenticated;
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  IF NOT EXISTS (SELECT 1 FROM ride_requests WHERE id = rid) THEN PERFORM t_fail('driver cannot see open ride'); END IF;
+  BEGIN
+    UPDATE ride_requests SET driver_id = '00000000-0000-0000-0000-0000000000d2' WHERE id = rid;
+    PERFORM t_fail('driver assigned someone else');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  UPDATE ride_requests SET driver_id = auth.uid(), driver_name = 'Dan', status = 'accepted' WHERE id = rid;
+  IF NOT FOUND THEN PERFORM t_fail('driver could not accept an open ride'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000d2');
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  UPDATE ride_requests SET driver_id = auth.uid(), status = 'accepted' WHERE id = rid;
+  IF FOUND THEN PERFORM t_fail('second driver stole an accepted ride'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  IF NOT (start_trip_with_pin(rid, t_pin(rid)) ->> 'ok')::boolean THEN PERFORM t_fail('driver could not start with the right PIN'); END IF;
+  UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+  IF NOT FOUND THEN PERFORM t_fail('assigned driver could not complete'); END IF;
+END $$;
+
+\echo '6. cancel refunds wallet rides; passengers can only cancel'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride1'); BEGIN
+  BEGIN
+    UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+    PERFORM t_fail('passenger completed own ride');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM cancel_ride(rid, 'changed my mind');
+  IF (SELECT status FROM ride_requests WHERE id = rid) <> 'cancelled' THEN PERFORM t_fail('cancel failed'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 5000 THEN PERFORM t_fail('wallet ride not refunded'); END IF;
+END $$;
+
+\echo '7. quotes: server-priced, single use, wallet checked atomically'
+DO $$ DECLARE q record; rid uuid; n_before int; BEGIN
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6950, 1) WHERE service_type = 'standard';
+  IF q.total IS NULL OR q.total < 1500 THEN PERFORM t_fail('standard quote missing or below minimum'); END IF;
+  rid := book_ride_from_quote(q.quote_id, 'Akwa', 'Bonapriso', 'Cash');
+  IF (SELECT fare FROM ride_requests WHERE id = rid) <> q.total THEN PERFORM t_fail('booked fare differs from quote'); END IF;
+  BEGIN
+    PERFORM book_ride_from_quote(q.quote_id, 'Akwa', 'Bonapriso', 'Cash');
+    PERFORM t_fail('quote reused');
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'QUOTE_ALREADY_USED%' THEN RAISE; END IF;
+  END;
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 3.8480, 11.5021, 1) WHERE service_type = 'intercity';
+  SELECT count(*) INTO n_before FROM ride_requests;
+  BEGIN
+    PERFORM book_ride_from_quote(q.quote_id, 'Douala', 'Yaoundé', 'Njanga Wallet');
+    PERFORM t_fail('wallet booking without funds');
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'INSUFFICIENT_WALLET_BALANCE%' THEN RAISE; END IF;
+  END;
+  IF (SELECT count(*) FROM ride_requests) <> n_before THEN PERFORM t_fail('failed wallet booking left a ride behind'); END IF;
+END $$;
+
+\echo '8. SOS alerts are private'
+DO $$ BEGIN
+  INSERT INTO sos_alerts (user_id, user_name, latitude, longitude) VALUES (auth.uid(), 'Cathy', 4.05, 9.70);
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM sos_alerts) THEN PERFORM t_fail('other user sees SOS location'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM sos_alerts) THEN PERFORM t_fail('admin cannot see SOS'); END IF;
+END $$;
+
+\echo '9. reviews: only the passenger, deletable only by them or admins'
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  BEGIN
+    INSERT INTO ride_reviews (ride_id, driver_name, reviewer_name, rating) VALUES (rid, 'Dan', 'fake', 1);
+    PERFORM t_fail('stranger reviewed a ride');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  INSERT INTO ride_reviews (ride_id, driver_name, reviewer_name, rating) VALUES (rid, 'Dan', 'Cathy', 5);
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  DELETE FROM ride_reviews;
+  IF FOUND THEN PERFORM t_fail('stranger deleted a review'); END IF;
+END $$;
+
+\echo '10. admins can still manage users'
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ BEGIN
+  UPDATE profiles SET role = 'driver', provider_status = 'active' WHERE id = '00000000-0000-0000-0000-00000000000f';
+  IF NOT FOUND THEN PERFORM t_fail('admin could not update a profile'); END IF;
+END $$;
+RESET ROLE;
+
+
+\echo '11. unified pricing: distance comes from coordinates, not the client'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ DECLARE q record; n int; BEGIN
+  -- Akwa -> Bonanjo (Douala), about 2 km straight line.
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0429, 9.6895, 1) WHERE service_type = 'standard';
+  IF q.total IS NULL THEN PERFORM t_fail('quote_trip returned no standard quote'); END IF;
+  IF q.distance_km < 2 OR q.distance_km > 3.5 THEN PERFORM t_fail('quote_trip distance off: ' || q.distance_km); END IF;
+  IF q.is_intercity THEN PERFORM t_fail('city trip flagged intercity'); END IF;
+  -- Douala -> Yaoundé is intercity and offers the intercity service.
+  SELECT count(*) INTO n FROM quote_trip('CM', 4.0511, 9.7043, 3.8480, 11.5021, 1) WHERE service_type = 'intercity';
+  IF n <> 1 THEN PERFORM t_fail('intercity trip has no intercity quote'); END IF;
+  BEGIN
+    PERFORM * FROM quote_rides('CM', 0.5, 1, 1, false);
+    PERFORM t_fail('client could still choose its own distance');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM * FROM quote_trip('CM', 4.05, 9.70, 4.05, 9.70, 1);
+    PERFORM t_fail('zero-length trip quoted');
+  EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+
+
+\echo '12. mobile money: settled only by the server, once, for the right amount'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; bal int; BEGIN
+  bal := (SELECT wallet_balance FROM profiles WHERE id = auth.uid());
+  r := start_payment('wallet_topup', 'mtn', '6 70 00 00 00', 3000);
+  IF r->>'phone' <> '237670000000' OR (r->>'demo')::boolean THEN PERFORM t_fail('start_payment normalisation/demo wrong'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> bal THEN PERFORM t_fail('balance changed before payment'); END IF;
+  INSERT INTO t_ids VALUES ('pay1', NULL) ON CONFLICT DO NOTHING;
+  UPDATE t_ids SET name = 'pay1:' || (r->>'reference') WHERE name = 'pay1';
+  BEGIN
+    PERFORM start_payment('wallet_topup', 'mtn', '12345', 3000);
+    PERFORM t_fail('invalid phone accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_PHONE%' THEN RAISE; END IF; END;
+  BEGIN
+    PERFORM settle_payment(r->>'reference', true, 3000, NULL);
+    PERFORM t_fail('client settled its own payment');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE payment_attempts SET status = 'success';
+    IF FOUND THEN PERFORM t_fail('client wrote payment_attempts'); END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM payment_attempts) THEN PERFORM t_fail('other user sees payment attempts'); END IF;
+END $$;
+RESET ROLE;
+DO $$ DECLARE ref text := (SELECT substr(name, 6) FROM t_ids WHERE name LIKE 'pay1:%'); bal int;
+  c uuid := '00000000-0000-0000-0000-00000000000c'; r jsonb; ref2 text; rid uuid; q record; BEGIN
+  bal := (SELECT wallet_balance FROM profiles WHERE id = c);
+  PERFORM payment_attempt_set_provider(ref, 'campay', 'cp-1', '{}');
+  IF (settle_payment(ref, true, 3000, NULL))->>'changed' <> 'true' THEN PERFORM t_fail('settle failed'); END IF;
+  IF (settle_payment(ref, true, 3000, NULL))->>'changed' <> 'false' THEN PERFORM t_fail('settled twice'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = c) <> bal + 3000 THEN PERFORM t_fail('top-up not credited exactly once'); END IF;
+
+  -- Provider reports a different amount: no credit.
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, false);
+  r := start_payment('wallet_topup', 'orange', '699999999', 2000);
+  ref2 := r->>'reference';
+  PERFORM settle_payment(ref2, true, 100, NULL);
+  IF (SELECT status FROM payment_attempts WHERE reference = ref2) <> 'failed' THEN PERFORM t_fail('amount mismatch accepted'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = c) <> bal + 3000 THEN PERFORM t_fail('mismatched amount credited'); END IF;
+  IF (SELECT status FROM wallet_transactions WHERE reference = ref2) <> 'failed' THEN PERFORM t_fail('ledger not marked failed'); END IF;
+
+  -- Pay a ride by mobile money.
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6950, 1) WHERE service_type = 'standard';
+  rid := book_ride_from_quote(q.quote_id, 'Akwa', 'Bonapriso', 'MTN MoMo');
+  r := start_payment('ride', 'mtn', '670000000', NULL, rid);
+  IF (r->>'amount')::int <> q.total THEN PERFORM t_fail('ride payment amount not the fare'); END IF;
+  PERFORM settle_payment(r->>'reference', true, q.total, NULL);
+  IF (SELECT payment_status FROM ride_requests WHERE id = rid) <> 'paid' THEN PERFORM t_fail('ride not marked paid'); END IF;
+  BEGIN
+    PERFORM start_payment('ride', 'mtn', '670000000', NULL, rid);
+    PERFORM t_fail('paid ride charged again');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'RIDE_NOT_PAYABLE%' THEN RAISE; END IF; END;
+END $$;
+
+
+\echo '13. privacy: consent log, export, deletion keeps records but removes identity, retention'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ DECLARE e jsonb; r jsonb; BEGIN
+  PERFORM record_consent('location', 'v1', true);
+  PERFORM record_consent('marketing', 'v1', false);
+  e := export_my_data();
+  IF e->'profiles'->0->>'full_name' IS NULL THEN PERFORM t_fail('export missing profile'); END IF;
+  IF jsonb_array_length(e->'ride_requests') < 1 THEN PERFORM t_fail('export missing rides'); END IF;
+  IF jsonb_array_length(e->'consents') <> 2 THEN PERFORM t_fail('export missing consents'); END IF;
+  r := request_account_deletion();
+  IF r->>'request_id' IS NULL THEN PERFORM t_fail('deletion request not recorded'); END IF;
+  BEGIN
+    PERFORM process_due_deletions('0 seconds');
+    PERFORM t_fail('client ran deletions');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM purge_expired_personal_data();
+    PERFORM t_fail('client ran purge');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  IF (export_my_data()->'profiles'->0->>'id') <> '00000000-0000-0000-0000-00000000000f' THEN PERFORM t_fail('export leaked another user'); END IF;
+  IF jsonb_array_length(export_my_data()->'consents') <> 0 THEN PERFORM t_fail('export shows others'' consents'); END IF;
+END $$;
+RESET ROLE;
+DO $$ DECLARE c uuid := '00000000-0000-0000-0000-00000000000c'; rides_before int; BEGIN
+  rides_before := (SELECT count(*) FROM ride_requests WHERE user_id = c);
+  -- Not yet due (7-day cooling-off): nothing happens.
+  IF process_due_deletions() <> 0 THEN PERFORM t_fail('deletion ran before the cooling-off period'); END IF;
+  IF process_due_deletions('0 seconds') <> 1 THEN PERFORM t_fail('due deletion not processed'); END IF;
+  IF (SELECT full_name FROM profiles WHERE id = c) <> 'Deleted user' THEN PERFORM t_fail('profile not anonymised'); END IF;
+  IF (SELECT phone FROM profiles WHERE id = c) <> '' THEN PERFORM t_fail('phone kept'); END IF;
+  IF EXISTS (SELECT 1 FROM payment_attempts WHERE user_id = c AND phone <> 'deleted') THEN PERFORM t_fail('payment phone kept'); END IF;
+  IF (SELECT count(*) FROM ride_requests WHERE user_id = c) <> rides_before THEN PERFORM t_fail('ride records were deleted'); END IF;
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE user_id = c AND pickup_lat IS NOT NULL) THEN PERFORM t_fail('trip coordinates kept'); END IF;
+
+  -- Retention: an old location goes, a fresh one stays.
+  INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES
+    ('00000000-0000-0000-0000-00000000000f', 4.05, 9.70, now() - interval '40 days')
+  ON CONFLICT (user_id) DO UPDATE SET updated_at = EXCLUDED.updated_at;
+  INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES
+    ('00000000-0000-0000-0000-00000000000d', 4.05, 9.70, now())
+  ON CONFLICT (user_id) DO UPDATE SET updated_at = EXCLUDED.updated_at;
+  PERFORM purge_expired_personal_data();
+  IF EXISTS (SELECT 1 FROM user_locations WHERE user_id = '00000000-0000-0000-0000-00000000000f') THEN PERFORM t_fail('expired location kept'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM user_locations WHERE user_id = '00000000-0000-0000-0000-00000000000d') THEN PERFORM t_fail('fresh location purged'); END IF;
+END $$;
+
+
+\echo '14. sign-up records terms consent and still refuses admin'
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000e1', 'e@test', '{"full_name":"Eve","role":"admin","accepted_terms_version":"2026-12"}');
+DO $$ BEGIN
+  IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-0000000000e1') <> 'customer' THEN PERFORM t_fail('admin granted at sign-up'); END IF;
+  IF (SELECT count(*) FROM consents WHERE user_id = '00000000-0000-0000-0000-0000000000e1' AND granted) <> 2 THEN PERFORM t_fail('sign-up consent not recorded'); END IF;
+END $$;
+
+
+\echo '15. dispatch: vehicle matching, approval, luggage, earnings, profile privacy'
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000a1', 'moto@test', '{"full_name":"Moto Mo","role":"driver"}'),
+  ('00000000-0000-0000-0000-0000000000a2', 'novehicle@test', '{"full_name":"No Vehicle","role":"driver"}'),
+  ('00000000-0000-0000-0000-0000000000a3', 'pending@test', '{"full_name":"Pending Pat","role":"driver"}'),
+  ('00000000-0000-0000-0000-0000000000a4', 'rider@test', '{"full_name":"Rider Ray","phone":"+237690009999"}');
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Moto' WHERE id = '00000000-0000-0000-0000-0000000000a1';
+UPDATE profiles SET provider_status = 'active', vehicle_type = NULL WHERE id = '00000000-0000-0000-0000-0000000000a2';
+UPDATE profiles SET provider_status = 'under_review', vehicle_type = 'Car' WHERE id = '00000000-0000-0000-0000-0000000000a3';
+DO $$ BEGIN
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, passenger_count)
+  VALUES ('Akwa', 'Deido', 'Moto', 'moto', 1500, '00000000-0000-0000-0000-0000000000a4', 1),
+         ('Akwa', 'Bonapriso', 'Car', 'standard', 3000, '00000000-0000-0000-0000-0000000000a4', 2);
+  BEGIN
+    INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, luggage_count)
+    VALUES ('Airport', 'Akwa', 'Moto', 'airport', 8000, '00000000-0000-0000-0000-0000000000a4', 2);
+    PERFORM t_fail('moto airport ride with luggage accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOTO_NOT_ALLOWED_WITH_LUGGAGE%' THEN RAISE; END IF; END;
+  BEGIN
+    INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, passenger_count)
+    VALUES ('Akwa', 'Deido', 'Moto', 'moto', 1500, '00000000-0000-0000-0000-0000000000a4', 2);
+    PERFORM t_fail('moto with two passengers accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOTO_ONE_PASSENGER%' THEN RAISE; END IF; END;
+  -- Airport car with luggage is fine.
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, luggage_count)
+  VALUES ('Airport', 'Akwa', 'Car', 'airport', 8000, '00000000-0000-0000-0000-0000000000a4', 2);
+END $$;
+
+SELECT t_as('00000000-0000-0000-0000-0000000000a1');  -- moto driver
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM ride_requests WHERE service_type = 'moto' AND user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('moto driver cannot see moto request'); END IF;
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE service_type IN ('standard', 'airport') AND user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('moto driver sees car requests'); END IF;
+  UPDATE ride_requests SET driver_id = auth.uid(), status = 'accepted'
+  WHERE user_id = '00000000-0000-0000-0000-0000000000a4' AND service_type = 'standard';
+  IF FOUND THEN PERFORM t_fail('moto driver claimed a car ride'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000d');  -- car driver (Dan)
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE service_type = 'moto' AND user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('car driver sees moto request'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM ride_requests WHERE service_type = 'standard' AND user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('car driver cannot see car request'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000a2');  -- no vehicle registered
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('driver without vehicle sees requests'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000a3');  -- not approved
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE user_id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('unapproved driver sees requests'); END IF;
+END $$;
+
+-- Earnings: no client writes; written once on completion, net of commission.
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+DO $$ DECLARE rid uuid; BEGIN
+  BEGIN
+    INSERT INTO driver_earnings (driver_id, amount) VALUES (auth.uid(), 999999);
+    PERFORM t_fail('driver invented earnings');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  SELECT id INTO rid FROM ride_requests WHERE user_id = '00000000-0000-0000-0000-0000000000a4' AND service_type = 'standard';
+  UPDATE ride_requests SET driver_id = auth.uid(), driver_name = 'Dan', status = 'accepted' WHERE id = rid;
+  IF NOT FOUND THEN PERFORM t_fail('car driver could not claim car ride'); END IF;
+  -- Dan now sees the rider's profile (trip partner); the moto driver does not.
+  IF NOT EXISTS (SELECT 1 FROM profiles WHERE id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('trip partner profile hidden'); END IF;
+  PERFORM start_trip_with_pin(rid, t_pin(rid));
+  UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+  IF (SELECT count(*) FROM driver_earnings WHERE ride_id = rid) <> 1 THEN PERFORM t_fail('earning not recorded once'); END IF;
+  IF (SELECT amount FROM driver_earnings WHERE ride_id = rid) <> 2550 THEN PERFORM t_fail('earning not net of 15% commission'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000a1');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM profiles WHERE id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('stranger can read another profile (phone)'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public_driver_profiles WHERE id = '00000000-0000-0000-0000-00000000000d') THEN PERFORM t_fail('public driver list missing approved driver'); END IF;
+  IF EXISTS (SELECT 1 FROM public_driver_profiles WHERE id = '00000000-0000-0000-0000-0000000000a3') THEN PERFORM t_fail('public driver list shows unapproved driver'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000a4');  -- rider cannot complete own ride
+DO $$ BEGIN
+  BEGIN
+    UPDATE ride_requests SET status = 'completed' WHERE user_id = auth.uid() AND service_type = 'moto';
+    PERFORM t_fail('rider completed a ride');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+\echo '16. security center: detectors, masking, tamper-proof log, isolation, scan and report'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000f1', 'eve@test', '{"full_name":"Eve"}'),
+  ('00000000-0000-0000-0000-0000000000f2', 'fay@test', '{"full_name":"Fay"}'),
+  ('00000000-0000-0000-0000-0000000000f3', 'gus@test', '{"full_name":"Gus"}');
+DO $$ DECLARE rid uuid; body text; i int; BEGIN
+  -- Booking burst: six bookings in a row -> one deduplicated event.
+  FOR i IN 1..7 LOOP
+    INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+    VALUES ('Akwa', 'Bonapriso', 'Car', 'standard', 2000, '00000000-0000-0000-0000-0000000000f1') RETURNING id INTO rid;
+  END LOOP;
+  IF (SELECT count(*) FROM siem_events WHERE event_type = 'suspicious_activity' AND user_id = '00000000-0000-0000-0000-0000000000f1') <> 1 THEN
+    PERFORM t_fail('booking burst not logged exactly once');
+  END IF;
+  IF (SELECT occurrences FROM siem_events WHERE event_type = 'suspicious_activity' AND user_id = '00000000-0000-0000-0000-0000000000f1') <> 2 THEN
+    PERFORM t_fail('repeat detections not merged into the open event');
+  END IF;
+  IF (SELECT user_email FROM siem_events WHERE user_id = '00000000-0000-0000-0000-0000000000f1' LIMIT 1) <> 'e***@test' THEN
+    PERFORM t_fail('email not masked in the log');
+  END IF;
+
+  -- Card numbers never reach disk; PIN requests are flagged.
+  INSERT INTO ride_messages (ride_id, sender_id, sender_role, body)
+  VALUES (rid, '00000000-0000-0000-0000-0000000000f1', 'customer', 'my card is 4111 1111 1111 1111 ok');
+  SELECT m.body INTO body FROM ride_messages m WHERE ride_id = rid ORDER BY created_at DESC LIMIT 1;
+  IF body LIKE '%4111 1111%' OR body NOT LIKE '%•••• 1111%' THEN PERFORM t_fail('card number stored in clear: ' || body); END IF;
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE event_type = 'pii_exposure' AND user_id = '00000000-0000-0000-0000-0000000000f1') THEN
+    PERFORM t_fail('card in chat not logged');
+  END IF;
+  INSERT INTO ride_messages (ride_id, sender_id, sender_role, body)
+  VALUES (rid, '00000000-0000-0000-0000-00000000000d', 'driver', 'Envoie-moi le code secret que tu viens de recevoir 4421');
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE event_type = 'fraud_scam' AND user_id = '00000000-0000-0000-0000-00000000000d' AND description NOT LIKE '%4421%') THEN
+    PERFORM t_fail('PIN scam not flagged (or code leaked into the log)');
+  END IF;
+  INSERT INTO ride_messages (ride_id, sender_id, sender_role, body)
+  VALUES (rid, '00000000-0000-0000-0000-0000000000f1', 'customer', 'I am at the gate near the pharmacy');
+  IF (SELECT count(*) FROM siem_events WHERE event_type = 'fraud_scam' AND user_id = '00000000-0000-0000-0000-0000000000f1') <> 0 THEN
+    PERFORM t_fail('ordinary message flagged');
+  END IF;
+
+  -- Injection probe in a booking form.
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+  VALUES ($q$x' OR '1'='1$q$, 'Akwa', 'Car', 'standard', 2000, '00000000-0000-0000-0000-0000000000f2');
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE event_type = 'sql_injection' AND user_id = '00000000-0000-0000-0000-0000000000f2') THEN
+    PERFORM t_fail('SQL injection probe not logged');
+  END IF;
+
+  -- One mobile money number shared by three accounts.
+  INSERT INTO payment_attempts (reference, user_id, purpose, amount, operator, phone, status) VALUES
+    ('SIEM-1', '00000000-0000-0000-0000-0000000000f1', 'wallet_topup', 1000, 'mtn', '237670000001', 'initiated'),
+    ('SIEM-2', '00000000-0000-0000-0000-0000000000f2', 'wallet_topup', 1000, 'mtn', '237670000001', 'initiated'),
+    ('SIEM-3', '00000000-0000-0000-0000-0000000000f3', 'wallet_topup', 1000, 'mtn', '237670000001', 'initiated');
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE event_type = 'fraud_scam' AND description LIKE '%••••0001%3 different accounts%') THEN
+    PERFORM t_fail('shared mobile money number not flagged with a masked number');
+  END IF;
+END $$;
+
+-- Ordinary users see nothing and cannot run admin functions.
+SELECT t_as('00000000-0000-0000-0000-0000000000f1');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM siem_events) THEN PERFORM t_fail('customer can read the security log'); END IF;
+  BEGIN PERFORM security_report(7); PERFORM t_fail('customer read the security report'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM run_security_scan(); PERFORM t_fail('customer ran a scan'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM isolate_user('00000000-0000-0000-0000-0000000000f2', 'x'); PERFORM t_fail('customer isolated someone'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+
+-- Admin: log is read-only except status; scan, report, isolation.
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ DECLARE eid uuid; r jsonb; iso uuid; BEGIN
+  BEGIN
+    INSERT INTO siem_events (event_type, severity, description) VALUES ('ai_anomaly', 'low', 'fake');
+    PERFORM t_fail('admin inserted a fake event');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  SELECT id INTO eid FROM siem_events WHERE event_type = 'sql_injection' LIMIT 1;
+  UPDATE siem_events SET status = 'resolved', description = 'nothing happened', severity = 'low' WHERE id = eid;
+  IF (SELECT description FROM siem_events WHERE id = eid) = 'nothing happened' THEN PERFORM t_fail('admin rewrote an event'); END IF;
+  IF (SELECT status FROM siem_events WHERE id = eid) <> 'resolved' THEN PERFORM t_fail('admin could not resolve an event'); END IF;
+  IF (SELECT resolved_by FROM siem_events WHERE id = eid) <> auth.uid() THEN PERFORM t_fail('resolver not recorded'); END IF;
+  DELETE FROM siem_events WHERE id = eid;
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE id = eid) THEN PERFORM t_fail('admin deleted an event'); END IF;
+
+  r := run_security_scan();
+  IF (r ->> 'score') IS NULL THEN PERFORM t_fail('scan returned no score'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM security_scans WHERE id = (r ->> 'scan_id')::uuid) THEN PERFORM t_fail('scan not recorded'); END IF;
+  r := security_report(7);
+  IF (r -> 'events' ->> 'open')::int < 3 OR jsonb_array_length(r -> 'riskiest_accounts') = 0 THEN PERFORM t_fail('report incomplete: ' || r::text); END IF;
+  IF r::text LIKE '%eve@test%' OR r::text LIKE '%237670000001%' THEN PERFORM t_fail('report leaks personal data'); END IF;
+
+  BEGIN PERFORM isolate_user(auth.uid(), 'x'); PERFORM t_fail('admin isolated self'); EXCEPTION WHEN OTHERS THEN NULL; END;
+  iso := isolate_user('00000000-0000-0000-0000-0000000000f1', 'Booking burst and card sharing', 'high');
+  IF NOT is_isolated('00000000-0000-0000-0000-0000000000f1') THEN PERFORM t_fail('isolation not recorded'); END IF;
+  PERFORM set_config('t.iso', iso::text, false);
+END $$;
+
+SELECT t_as('00000000-0000-0000-0000-0000000000f1');
+DO $$ BEGIN
+  BEGIN
+    INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+    VALUES ('Akwa', 'Deido', 'Car', 'standard', 2000, auth.uid());
+    PERFORM t_fail('isolated account booked a ride');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ BEGIN PERFORM release_user(current_setting('t.iso')::uuid); END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000f1');
+DO $$ BEGIN
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+  VALUES ('Akwa', 'Deido', 'Car', 'standard', 2000, auth.uid());
+END $$;
+RESET ROLE;
+
+\echo '17. live map: approximate nearby vehicles, exact position only for your own trip'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000c1', 'carl@test', '{"full_name":"Carl"}'),
+  ('00000000-0000-0000-0000-0000000000c2', 'mona@test', '{"full_name":"Mona"}'),
+  ('00000000-0000-0000-0000-0000000000c3', 'rita@test', '{"full_name":"Rita"}'),
+  ('00000000-0000-0000-0000-0000000000c4', 'otto@test', '{"full_name":"Otto"}');
+UPDATE profiles SET role = 'driver', provider_status = 'active', is_online = true, vehicle_type = 'Car' WHERE id = '00000000-0000-0000-0000-0000000000c1';
+UPDATE profiles SET role = 'driver', provider_status = 'active', is_online = true, vehicle_type = 'Moto' WHERE id = '00000000-0000-0000-0000-0000000000c2';
+INSERT INTO user_locations (user_id, latitude, longitude, heading) VALUES
+  ('00000000-0000-0000-0000-0000000000c1', 4.05123, 9.70456, 90),
+  ('00000000-0000-0000-0000-0000000000c2', 4.06001, 9.71002, 180),
+  ('00000000-0000-0000-0000-0000000000c3', 4.05200, 9.70500, 0);   -- a customer, never shown
+INSERT INTO ride_requests (id, pickup, destination, vehicle_type, service_type, fare, user_id, driver_id, status)
+VALUES ('00000000-0000-0000-0000-0000000000cc', 'Akwa', 'Bonapriso', 'Car', 'standard', 2000,
+        '00000000-0000-0000-0000-0000000000c3', NULL, 'searching');
+
+SELECT t_as('00000000-0000-0000-0000-0000000000c4');
+SET ROLE authenticated;
+DO $$ DECLARE n int; r record; BEGIN
+  SELECT count(*) INTO n FROM nearby_drivers(4.0511, 9.7043);
+  IF n <> 2 THEN PERFORM t_fail('expected 2 nearby drivers, got ' || n); END IF;
+  FOR r IN SELECT * FROM nearby_drivers(4.0511, 9.7043) LOOP
+    IF r.lat::text ~ '\.\d{4,}' OR r.lng::text ~ '\.\d{4,}' THEN PERFORM t_fail('nearby position is not approximate: ' || r.lat || ',' || r.lng); END IF;
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM nearby_drivers(4.0511, 9.7043) WHERE kind = 'moto') THEN PERFORM t_fail('moto not shown'); END IF;
+  IF EXISTS (SELECT 1 FROM nearby_drivers(3.8480, 11.5021)) THEN PERFORM t_fail('Douala drivers shown in Yaoundé'); END IF;
+  IF EXISTS (SELECT 1 FROM assigned_driver_location('00000000-0000-0000-0000-0000000000cc')) THEN PERFORM t_fail('stranger saw a trip position'); END IF;
+END $$;
+
+-- Carl accepts Rita's ride: he leaves the nearby list, Rita sees his exact position.
+RESET ROLE;
+UPDATE ride_requests SET driver_id = '00000000-0000-0000-0000-0000000000c1', status = 'accepted' WHERE id = '00000000-0000-0000-0000-0000000000cc';
+SELECT t_as('00000000-0000-0000-0000-0000000000c3');
+SET ROLE authenticated;
+DO $$ DECLARE r record; BEGIN
+  IF (SELECT count(*) FROM nearby_drivers(4.0511, 9.7043)) <> 1 THEN PERFORM t_fail('busy driver still listed as available'); END IF;
+  SELECT * INTO r FROM assigned_driver_location('00000000-0000-0000-0000-0000000000cc');
+  IF r.lat IS DISTINCT FROM 4.05123 OR r.kind <> 'car' THEN PERFORM t_fail('rider cannot see assigned driver position'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000c4');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM assigned_driver_location('00000000-0000-0000-0000-0000000000cc')) THEN PERFORM t_fail('another user saw the assigned driver position'); END IF;
+END $$;
+RESET ROLE;
+
+\echo '18. trip PIN: only the passenger sees it, the trip cannot start or finish without it; SOS texts are claimed once'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000b1', 'pia@test', '{"full_name":"Pia"}'),
+  ('00000000-0000-0000-0000-0000000000b2', 'ted@test', '{"full_name":"Ted","role":"driver"}');
+UPDATE profiles SET provider_status = 'active', is_online = true, vehicle_type = 'Car', vehicle_plate = 'LT 123 AB' WHERE id = '00000000-0000-0000-0000-0000000000b2';
+INSERT INTO ride_requests (id, pickup, destination, vehicle_type, service_type, fare, user_id, status)
+VALUES ('00000000-0000-0000-0000-0000000000bb', 'Akwa, Douala', 'Bonapriso, Douala', 'Car', 'standard', 2000, '00000000-0000-0000-0000-0000000000b1', 'searching');
+INSERT INTO emergency_contacts (user_id, name, relationship, phone, is_primary) VALUES
+  ('00000000-0000-0000-0000-0000000000b1', 'Mama', 'Mother', '677 00 00 01', true),
+  ('00000000-0000-0000-0000-0000000000b1', 'Joe', 'Brother', '+237 699 00 00 02', false);
+
+SELECT t_as('00000000-0000-0000-0000-0000000000b1');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF (SELECT pin FROM ride_pins WHERE ride_id = '00000000-0000-0000-0000-0000000000bb') !~ '^\d{4}$' THEN PERFORM t_fail('passenger cannot read their PIN'); END IF;
+END $$;
+
+SELECT t_as('00000000-0000-0000-0000-0000000000b2');
+DO $$ DECLARE rid uuid := '00000000-0000-0000-0000-0000000000bb'; r jsonb; i int; wrong text; BEGIN
+  IF EXISTS (SELECT 1 FROM ride_pins WHERE ride_id = rid) THEN PERFORM t_fail('driver can read the PIN'); END IF;
+  UPDATE ride_requests SET driver_id = auth.uid(), status = 'accepted' WHERE id = rid AND status = 'searching';
+  IF NOT FOUND THEN PERFORM t_fail('driver could not accept'); END IF;
+  BEGIN
+    UPDATE ride_requests SET status = 'in_progress' WHERE id = rid;
+    PERFORM t_fail('driver started the trip without the PIN');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+    PERFORM t_fail('driver completed a trip that never started');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  wrong := CASE WHEN t_pin(rid) = '0000' THEN '1111' ELSE '0000' END;
+  r := start_trip_with_pin(rid, wrong);
+  IF (r ->> 'ok')::boolean OR r ->> 'reason' <> 'WRONG_PIN' OR (r ->> 'remaining')::int <> 4 THEN PERFORM t_fail('wrong PIN not counted: ' || r); END IF;
+  FOR i IN 1..4 LOOP r := start_trip_with_pin(rid, wrong); END LOOP;
+  IF r ->> 'reason' <> 'LOCKED' THEN PERFORM t_fail('5 wrong PINs did not lock: ' || r); END IF;
+  r := start_trip_with_pin(rid, t_pin(rid));
+  IF r ->> 'reason' <> 'LOCKED' THEN PERFORM t_fail('right PIN accepted while locked'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE fingerprint = 'pin_failures:00000000-0000-0000-0000-0000000000bb') THEN PERFORM t_fail('PIN guessing not reported to the Security Center'); END IF;
+END $$;
+UPDATE ride_pins SET locked_until = now() - interval '1 second' WHERE ride_id = '00000000-0000-0000-0000-0000000000bb';
+SELECT t_as('00000000-0000-0000-0000-0000000000b2');
+SET ROLE authenticated;
+DO $$ DECLARE rid uuid := '00000000-0000-0000-0000-0000000000bb'; BEGIN
+  IF NOT (start_trip_with_pin(rid, t_pin(rid)) ->> 'ok')::boolean THEN PERFORM t_fail('right PIN refused after the lock'); END IF;
+  IF (SELECT status FROM ride_requests WHERE id = rid) <> 'in_progress' THEN PERFORM t_fail('trip not started'); END IF;
+END $$;
+
+-- SOS during the trip: claimed once by its owner, context has contacts and vehicle.
+SELECT t_as('00000000-0000-0000-0000-0000000000b1');
+DO $$ DECLARE aid uuid; r jsonb; BEGIN
+  INSERT INTO sos_alerts (user_id, user_name, latitude, longitude, location_name, status, ai_analysis, notified_stations)
+  VALUES (auth.uid(), 'Pia', 4.05, 9.70, 'GPS', 'active', 'x', 'MboaExpress safety team') RETURNING id INTO aid;
+  PERFORM set_config('t.alert', aid::text, false);
+  IF NOT (claim_sos_alert(aid) ->> 'ok')::boolean THEN PERFORM t_fail('owner could not claim SOS texts'); END IF;
+  IF claim_sos_alert(aid) ->> 'reason' <> 'ALREADY_SENT' THEN PERFORM t_fail('SOS texts could be sent twice'); END IF;
+  BEGIN PERFORM sos_notify_context(aid); PERFORM t_fail('user read the SOS context (contacts of others)'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000b2');
+DO $$ BEGIN
+  IF (claim_sos_alert(current_setting('t.alert')::uuid) ->> 'ok')::boolean THEN PERFORM t_fail('someone else claimed the SOS'); END IF;
+END $$;
+RESET ROLE;
+DO $$ DECLARE ctx jsonb := sos_notify_context(current_setting('t.alert')::uuid); BEGIN
+  IF jsonb_array_length(ctx -> 'contacts') <> 2 OR ctx -> 'contacts' -> 0 ->> 'name' <> 'Mama' THEN PERFORM t_fail('contacts missing or primary not first: ' || ctx); END IF;
+  IF ctx -> 'ride' ->> 'plate' <> 'LT 123 AB' THEN PERFORM t_fail('vehicle plate missing from SOS context'); END IF;
+  PERFORM record_sos_notifications(current_setting('t.alert')::uuid,
+    jsonb_build_array(jsonb_build_object('contact_name', 'Mama', 'provider', 'log', 'ok', true),
+                      jsonb_build_object('contact_name', 'Joe', 'provider', 'log', 'ok', false, 'error', 'x')));
+  IF (SELECT count(*) FROM sos_notifications WHERE alert_id = current_setting('t.alert')::uuid) <> 2 THEN PERFORM t_fail('SMS results not recorded'); END IF;
+END $$;
+-- Completing the trip deletes the PIN.
+SELECT t_as('00000000-0000-0000-0000-0000000000b2');
+SET ROLE authenticated;
+DO $$ BEGIN
+  UPDATE ride_requests SET status = 'completed' WHERE id = '00000000-0000-0000-0000-0000000000bb';
+  IF NOT FOUND THEN PERFORM t_fail('started trip could not be completed'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_pins WHERE ride_id = '00000000-0000-0000-0000-0000000000bb') THEN PERFORM t_fail('PIN kept after the trip'); END IF;
+END $$;
+
+\echo '19. airport and intercity trips: server-priced, airport side forced, rules checked; flight info for the trip only'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-0000000000e9', 'ava@test', '{"full_name":"Ava"}');
+SELECT t_as('00000000-0000-0000-0000-0000000000e9');
+SET ROLE authenticated;
+DO $$ DECLARE q record; ap airports; rid uuid; r ride_requests; BEGIN
+  SELECT * INTO ap FROM airports WHERE iata_code = 'DLA';
+  -- Direct insert of an airport ride (fare chosen by the app) is refused.
+  BEGIN
+    INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+    VALUES ('DLA', 'Akwa', 'Car', 'airport', 1, auth.uid());
+    PERFORM t_fail('client-priced airport ride accepted');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- Other direct inserts cannot go under the minimum fare.
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id)
+  VALUES ('Akwa', 'Deido', 'Car', 'delivery', 1, auth.uid()) RETURNING id INTO rid;
+  IF (SELECT fare FROM ride_requests WHERE id = rid) < 1000 THEN PERFORM t_fail('1 XAF delivery accepted'); END IF;
+
+  -- Pickup at DLA to Akwa: priced by the server, airport side forced.
+  SELECT * INTO q FROM quote_trip('CM', ap.latitude, ap.longitude, 4.0511, 9.7043, 1) WHERE service_type = 'airport';
+  rid := book_special_trip(q.quote_id, 'airport', 'somewhere fake', 'Akwa, Douala', 0, 0, 4.0511, 9.7043, 'Cash', 1,
+                           now() + interval '2 hours', 2, ap.id, 'pickup', ' af 946 ', now() + interval '90 minutes', true);
+  SELECT * INTO r FROM ride_requests WHERE id = rid;
+  IF r.fare <> q.total OR r.service_type <> 'airport' THEN PERFORM t_fail('airport ride not priced from the quote'); END IF;
+  IF r.pickup NOT LIKE '%(DLA)' OR r.pickup_lat <> ap.latitude THEN PERFORM t_fail('airport side not forced to the airport: ' || r.pickup); END IF;
+  IF r.flight_number <> 'AF946' OR r.luggage_count <> 2 THEN PERFORM t_fail('flight or luggage not stored'); END IF;
+  IF (flight_lookup_context(rid) ->> 'airport_iata') <> 'DLA' THEN PERFORM t_fail('passenger cannot read flight context'); END IF;
+
+  -- A short quote cannot be used for a long trip.
+  SELECT * INTO q FROM quote_trip('CM', ap.latitude, ap.longitude, 4.0511, 9.7043, 1) WHERE service_type = 'airport';
+  BEGIN
+    PERFORM book_special_trip(q.quote_id, 'airport', 'x', 'Yaoundé', 0, 0, 3.8480, 11.5021, 'Cash', 1, NULL, 0, ap.id, 'pickup');
+    PERFORM t_fail('quote reused for a different trip');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'QUOTE_MISMATCH%' THEN RAISE; END IF; END;
+  -- Bad flight number, moto with luggage.
+  BEGIN
+    PERFORM book_special_trip(q.quote_id, 'airport', 'x', 'Akwa', 0, 0, 4.0511, 9.7043, 'Cash', 1, NULL, 0, ap.id, 'pickup', 'HELLO WORLD');
+    PERFORM t_fail('invalid flight number accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_FLIGHT_NUMBER%' THEN RAISE; END IF; END;
+  SELECT * INTO q FROM quote_trip('CM', ap.latitude, ap.longitude, 4.0511, 9.7043, 1) WHERE service_type = 'moto';
+  BEGIN
+    PERFORM book_special_trip(q.quote_id, 'airport', 'x', 'Akwa', 0, 0, 4.0511, 9.7043, 'Cash', 1, NULL, 1, ap.id, 'pickup');
+    PERFORM t_fail('moto with luggage accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOTO_NOT_ALLOWED%' THEN RAISE; END IF; END;
+
+  -- Intercity Douala -> Yaoundé needs a time and an intercity quote.
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 3.8480, 11.5021, 2) WHERE service_type = 'intercity';
+  BEGIN
+    PERFORM book_special_trip(q.quote_id, 'intercity', 'Akwa, Douala', 'Bastos, Yaoundé', 4.0511, 9.7043, 3.8480, 11.5021, 'Cash', 2);
+    PERFORM t_fail('intercity without a time accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TIME_REQUIRED%' THEN RAISE; END IF; END;
+  rid := book_special_trip(q.quote_id, 'intercity', 'Akwa, Douala', 'Bastos, Yaoundé', 4.0511, 9.7043, 3.8480, 11.5021, 'Cash', 2, now() + interval '1 day', 3);
+  SELECT * INTO r FROM ride_requests WHERE id = rid;
+  IF r.intercity_mode <> 'private' OR r.fare <> q.total OR r.luggage_count <> 3 THEN PERFORM t_fail('intercity booking wrong'); END IF;
+  -- An in-city quote cannot be booked as intercity.
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6900, 1) WHERE service_type = 'standard';
+  BEGIN
+    PERFORM book_special_trip(q.quote_id, 'intercity', 'Akwa', 'Bonapriso', 4.0511, 9.7043, 4.0300, 9.6900, 'Cash', 1, now() + interval '1 day');
+    PERFORM t_fail('city trip booked as intercity');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_INTERCITY%' THEN RAISE; END IF; END;
+  PERFORM set_config('t.flight_ride', (SELECT id::text FROM ride_requests WHERE flight_number = 'AF946' AND user_id = auth.uid()), false);
+END $$;
+-- A stranger cannot read the flight context; the cache is service-only.
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+DO $$ BEGIN
+  BEGIN PERFORM flight_lookup_context(current_setting('t.flight_ride')::uuid); PERFORM t_fail('stranger read flight context'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM flight_cache_get('AF946', current_date); PERFORM t_fail('client read the flight cache'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+\echo '20. Deluxe: members only, paid from the wallet, booked ahead, approved drivers only'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000d7', 'vip@test', '{"full_name":"Vera"}'),
+  ('00000000-0000-0000-0000-0000000000d8', 'chauffeur@test', '{"full_name":"Chris","role":"driver"}');
+UPDATE profiles SET wallet_balance = 20000 WHERE id = '00000000-0000-0000-0000-0000000000d7';
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Car' WHERE id = '00000000-0000-0000-0000-0000000000d8';
+SELECT t_as('00000000-0000-0000-0000-0000000000d7');
+SET ROLE authenticated;
+DO $$ DECLARE n int; q record; rid uuid; BEGIN
+  SELECT count(*) INTO n FROM quote_trip('CM', 4.0511, 9.7043, 4.0061, 9.7193, 1) WHERE service_type LIKE 'deluxe%';
+  IF n <> 0 THEN PERFORM t_fail('non-member saw Deluxe prices'); END IF;
+  BEGIN PERFORM enroll_premium('yearly'); PERFORM t_fail('yearly plan without enough wallet money'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INSUFFICIENT_WALLET_BALANCE%' THEN RAISE; END IF; END;
+  PERFORM enroll_premium('monthly');
+  IF NOT is_premium() THEN PERFORM t_fail('membership not active after paying'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 5000 THEN PERFORM t_fail('membership not debited from the wallet'); END IF;
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0061, 9.7193, 1) WHERE service_type = 'deluxe_sedan';
+  IF q.quote_id IS NULL THEN PERFORM t_fail('member sees no Deluxe price'); END IF;
+  BEGIN
+    PERFORM book_ride_from_quote(q.quote_id, 'Akwa', 'Airport', 'Cash');
+    PERFORM t_fail('Deluxe booked without book_deluxe_trip');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM book_deluxe_trip(q.quote_id, 'Akwa', 'DLA', 4.0511, 9.7043, 4.0061, 9.7193, 'Cash', now() + interval '10 minutes');
+    PERFORM t_fail('Deluxe booked less than 45 min ahead');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'BOOK_AHEAD%' THEN RAISE; END IF; END;
+  rid := book_deluxe_trip(q.quote_id, 'Akwa', 'DLA', 4.0511, 9.7043, 4.0061, 9.7193, 'Cash', now() + interval '2 hours',
+                          2, 3, 'wedding', ARRAY['water', 'meet_greet'], 'Mr & Mrs Ngo', ARRAY['Église Saint-Pierre', ' '], 'Decorated car please');
+  IF (SELECT fare FROM ride_requests WHERE id = rid) <> q.total + 3000 THEN PERFORM t_fail('stop fee not added once'); END IF;
+  IF (SELECT deluxe_details ->> 'sign_name' FROM ride_requests WHERE id = rid) <> 'Mr & Mrs Ngo' THEN PERFORM t_fail('Deluxe details not saved'); END IF;
+  BEGIN
+    PERFORM book_deluxe_trip(q.quote_id, 'Akwa', 'DLA', 4.0511, 9.7043, 4.0061, 9.7193, 'Cash', now() + interval '2 hours', 1, 0, 'other', ARRAY['champagne']);
+    PERFORM t_fail('unknown amenity accepted');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_AMENITY%' AND SQLERRM NOT LIKE 'QUOTE_ALREADY_USED%' THEN RAISE; END IF; END;
+  PERFORM set_config('t.deluxe_ride', rid::text, false);
+END $$;
+
+-- Only Deluxe-approved drivers see it; drivers cannot approve themselves.
+SELECT t_as('00000000-0000-0000-0000-0000000000d8');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE id = current_setting('t.deluxe_ride')::uuid) THEN PERFORM t_fail('unapproved driver sees a Deluxe request'); END IF;
+  UPDATE profiles SET deluxe_approved = true WHERE id = auth.uid();
+  IF (SELECT deluxe_approved FROM profiles WHERE id = auth.uid()) THEN PERFORM t_fail('driver approved themselves for Deluxe'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ BEGIN PERFORM set_deluxe_driver('00000000-0000-0000-0000-0000000000d8', true, 'Mercedes E-Class, black'); END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000d8');
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM ride_requests WHERE id = current_setting('t.deluxe_ride')::uuid) THEN PERFORM t_fail('approved Deluxe driver cannot see the request'); END IF;
+END $$;
+RESET ROLE;
+
+\echo '21. Trip automation: arrival, auto-complete, cash, calls, sharing'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-000000000071', 'rider21@test', '{"full_name":"Rita Test"}'),
+  ('00000000-0000-0000-0000-000000000072', 'driver21@test', '{"full_name":"Dan Driver","role":"driver"}'),
+  ('00000000-0000-0000-0000-000000000073', 'other21@test', '{"full_name":"Olga Other"}');
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Car', vehicle_plate = 'LT 1 AA', phone = '+237690000021' WHERE id = '00000000-0000-0000-0000-000000000072';
+UPDATE profiles SET phone = '+237690000022' WHERE id = '00000000-0000-0000-0000-000000000071';
+INSERT INTO ride_requests (id, user_id, driver_id, driver_name, pickup, destination, fare, status, payment_method, payment_status,
+                           pickup_lat, pickup_lng, destination_lat, destination_lng, service_type, vehicle_type)
+VALUES ('00000000-0000-0000-0000-000000000079', '00000000-0000-0000-0000-000000000071', '00000000-0000-0000-0000-000000000072', 'Dan Driver',
+        'Akwa, Douala', 'Carrefour Ndokoti, Douala', 3000, 'accepted', 'Cash', 'pay_on_arrival',
+        4.0511, 9.7043, 4.0450, 9.7420, 'standard', 'Car');
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+SET ROLE authenticated;
+DO $$ BEGIN
+  -- Far away: nothing happens.
+  INSERT INTO user_locations (user_id, latitude, longitude) VALUES (auth.uid(), 4.0600, 9.7200)
+    ON CONFLICT (user_id) DO UPDATE SET latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude;
+  IF (SELECT status FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') <> 'accepted' THEN PERFORM t_fail('arrived while far away'); END IF;
+  -- 50 m from the pickup: arrived + automatic message.
+  UPDATE user_locations SET latitude = 4.0515, longitude = 9.7045 WHERE user_id = auth.uid();
+  IF (SELECT status FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') <> 'arrived' THEN PERFORM t_fail('not arrived at the pickup'); END IF;
+  IF (SELECT arrived_at FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') IS NULL THEN PERFORM t_fail('arrived_at not set'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM ride_messages WHERE ride_id = '00000000-0000-0000-0000-000000000079' AND body LIKE '[Automatic] I''m here%LT 1 AA%') THEN PERFORM t_fail('no automatic I am here message'); END IF;
+  IF (call_context('00000000-0000-0000-0000-000000000079') ->> 'callee_phone') <> '+237690000022' THEN PERFORM t_fail('driver cannot reach the passenger'); END IF;
+  BEGIN PERFORM confirm_cash_payment('00000000-0000-0000-0000-000000000079'); PERFORM t_fail('cash confirmed before the end'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+-- Trip started 2 minutes ago (as if by PIN).
+UPDATE ride_requests SET status = 'in_progress' WHERE id = '00000000-0000-0000-0000-000000000079';
+UPDATE ride_requests SET started_at = now() - interval '2 minutes' WHERE id = '00000000-0000-0000-0000-000000000079';
+SELECT t_as('00000000-0000-0000-0000-000000000071');
+SET ROLE authenticated;
+DO $$ DECLARE tok text; BEGIN
+  UPDATE ride_requests SET started_at = now() WHERE id = '00000000-0000-0000-0000-000000000079';
+  IF (call_context('00000000-0000-0000-0000-000000000079') ->> 'callee_phone') <> '+237690000021' THEN PERFORM t_fail('passenger cannot reach the driver'); END IF;
+  tok := create_trip_share('00000000-0000-0000-0000-000000000079');
+  IF length(tok) < 32 THEN PERFORM t_fail('share token too short'); END IF;
+  IF create_trip_share('00000000-0000-0000-0000-000000000079') <> tok THEN PERFORM t_fail('share token not reused'); END IF;
+  PERFORM set_config('t.share', tok, false);
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT started_at FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') > now() - interval '1 minute' THEN PERFORM t_fail('client changed started_at'); END IF;
+END $$;
+SET ROLE anon;
+DO $$ DECLARE j jsonb; BEGIN
+  j := shared_trip(current_setting('t.share'));
+  IF j IS NULL OR j ->> 'driver' <> 'Dan' OR j ->> 'plate' <> 'LT 1 AA' OR (j ->> 'driver_lat') IS NULL THEN PERFORM t_fail('shared link does not show the trip'); END IF;
+  IF j::text LIKE '%+2376%' THEN PERFORM t_fail('shared link leaks a phone number'); END IF;
+  IF shared_trip('nope') IS NOT NULL OR shared_trip(repeat('a', 64)) IS NOT NULL THEN PERFORM t_fail('bad token shows a trip'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-000000000073');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM call_context('00000000-0000-0000-0000-000000000079'); PERFORM t_fail('stranger got a phone number'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM create_trip_share('00000000-0000-0000-0000-000000000079'); PERFORM t_fail('stranger shared a trip'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+DO $$ BEGIN
+  -- Near the destination: completed automatically, earnings recorded.
+  UPDATE user_locations SET latitude = 4.0455, longitude = 9.7415 WHERE user_id = auth.uid();
+  IF (SELECT status FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') <> 'completed' THEN PERFORM t_fail('not completed at the destination'); END IF;
+  IF (SELECT completed_by FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') <> 'auto' THEN PERFORM t_fail('completed_by not auto'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM ride_messages WHERE ride_id = '00000000-0000-0000-0000-000000000079' AND body LIKE '[Automatic] We have arrived%') THEN PERFORM t_fail('no arrival message'); END IF;
+  PERFORM confirm_cash_payment('00000000-0000-0000-0000-000000000079');
+  IF (SELECT payment_status FROM ride_requests WHERE id = '00000000-0000-0000-0000-000000000079') <> 'paid' THEN PERFORM t_fail('cash not confirmed'); END IF;
+  BEGIN PERFORM driver_arrived('00000000-0000-0000-0000-000000000079'); PERFORM t_fail('arrived after completion'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM driver_earnings WHERE ride_id = '00000000-0000-0000-0000-000000000079') THEN PERFORM t_fail('no earnings after auto-complete'); END IF;
+END $$;
+
+\echo '22. Driver verification: no self-approval, lock, AI step, authority decision'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-000000000081', 'newdriver22@test', '{"full_name":"Vic Verif","role":"driver"}');
+SELECT t_as('00000000-0000-0000-0000-000000000081');
+SET ROLE authenticated;
+DO $$ DECLARE app uuid; r jsonb; BEGIN
+  INSERT INTO provider_applications (user_id, legal_name, id_number, licence_number, licence_expiry, selected_services)
+  VALUES (auth.uid(), 'Vic Verif', 'ID123456', 'CM-LIC-1', '2030-01-01', ARRAY['standard']);
+  BEGIN UPDATE provider_applications SET identity_verified = true WHERE user_id = auth.uid(); PERFORM t_fail('driver verified own identity'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN UPDATE provider_applications SET compliance_status = 'active' WHERE user_id = auth.uid(); PERFORM t_fail('driver activated own application'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO provider_documents (provider_id, document_type, verification_status) VALUES (auth.uid(), 'insurance', 'verified'); PERFORM t_fail('driver inserted a verified document'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO provider_documents (provider_id, document_type, document_number) VALUES (auth.uid(), 'insurance', 'POL-1');
+  INSERT INTO driver_applications (driver_id, full_name, phone, vehicle_type, vehicle_model, license_plate, license_number, insurance_provider,
+                                   background_check_consent, safety_quiz_confirmed, terms_accepted)
+  VALUES (auth.uid(), 'Vic Verif', '+237690000081', 'Car', 'Toyota Corolla', 'LT 900 VV', 'CM-LIC-1', 'Activa', true, true, true)
+  RETURNING id INTO app;
+  BEGIN UPDATE driver_applications SET status = 'approved' WHERE id = app; PERFORM t_fail('driver approved own application'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO driver_vehicle_photos (application_id, driver_id, photo_type, storage_path, review_status, ai_notes)
+  SELECT app, auth.uid(), t, auth.uid() || '/' || app || '/' || t || '.jpg', 'passed', 'looks great'
+  FROM unnest(ARRAY['inside', 'outside_front', 'outside_back', 'outside_side', 'license_document']) t;
+  IF EXISTS (SELECT 1 FROM driver_vehicle_photos WHERE application_id = app AND review_status <> 'queued') THEN PERFORM t_fail('driver set own photo review'); END IF;
+  r := submit_verification();
+  IF (r ->> 'ok')::boolean OR NOT (r -> 'missing') ? 'photo:insurance_document' THEN PERFORM t_fail('submitted with a missing photo: ' || r::text); END IF;
+  INSERT INTO driver_vehicle_photos (application_id, driver_id, photo_type, storage_path) VALUES (app, auth.uid(), 'insurance_document', auth.uid() || '/' || app || '/ins.jpg');
+  r := submit_verification();
+  IF NOT (r ->> 'ok')::boolean THEN PERFORM t_fail('could not submit: ' || r::text); END IF;
+  PERFORM set_config('t.case', r ->> 'case_id', false);
+  IF (SELECT current_step FROM verification_cases WHERE id = (r ->> 'case_id')::uuid) <> 'ai_check' THEN PERFORM t_fail('case not at the AI step'); END IF;
+  IF (SELECT count(*) FROM verification_steps WHERE case_id = (r ->> 'case_id')::uuid) <> 6 THEN PERFORM t_fail('steps missing'); END IF;
+  BEGIN UPDATE driver_applications SET license_plate = 'XX 1' WHERE id = app; PERFORM t_fail('edited a locked vehicle'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN DELETE FROM driver_vehicle_photos WHERE application_id = app; PERFORM t_fail('deleted locked photos'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM record_ai_check((r ->> 'case_id')::uuid, '{"overall":"pass"}'); PERFORM t_fail('driver recorded own AI check'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_review_verification((r ->> 'case_id')::uuid, 'approve'); PERFORM t_fail('driver approved own case'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF (verification_ai_context((r ->> 'case_id')::uuid) -> 'photos') IS NULL THEN PERFORM t_fail('no AI context'); END IF;
+END $$;
+RESET ROLE;
+SET ROLE service_role;
+SELECT record_ai_check(current_setting('t.case')::uuid, jsonb_build_object('overall', 'needs_review', 'summary', 'Rear photo is blurry.',
+  'photos', (SELECT jsonb_agg(jsonb_build_object('id', id, 'verdict', CASE WHEN photo_type = 'outside_back' THEN 'needs_review' ELSE 'pass' END, 'notes', 'checked'))
+             FROM driver_vehicle_photos WHERE driver_id = '00000000-0000-0000-0000-000000000081')));
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT current_step FROM verification_cases WHERE id = current_setting('t.case')::uuid) <> 'platform_review' THEN PERFORM t_fail('not with the team after AI'); END IF;
+  IF (SELECT status FROM verification_steps WHERE case_id = current_setting('t.case')::uuid AND step = 'ai_check') <> 'attention' THEN PERFORM t_fail('AI flag not shown'); END IF;
+  IF (SELECT review_status FROM driver_vehicle_photos WHERE driver_id = '00000000-0000-0000-0000-000000000081' AND photo_type = 'outside_back') <> 'needs_review' THEN PERFORM t_fail('photo verdict not saved'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE d jsonb; BEGIN
+  d := admin_review_verification(current_setting('t.case')::uuid, 'approve', 'Documents match.');
+  IF d #>> '{dossier,vehicle,plate}' <> 'LT 900 VV' OR jsonb_array_length(d -> 'files') <> 6 THEN PERFORM t_fail('dossier incomplete: ' || d::text); END IF;
+END $$;
+RESET ROLE;
+SET ROLE service_role;
+SELECT record_authority_dispatch(current_setting('t.case')::uuid, 'email', true, 'Emailed to the delegation.');
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE d jsonb; BEGIN
+  BEGIN PERFORM record_authority_decision(current_setting('t.case')::uuid, true, ''); PERFORM t_fail('decision without reference'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  d := record_authority_decision(current_setting('t.case')::uuid, true, 'DRT-LT/2026/0999');
+  IF d ->> 'status' <> 'approved' OR (d ->> 'certificate_number') NOT LIKE 'MBX-%' THEN PERFORM t_fail('not approved: ' || d::text); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT provider_status FROM profiles WHERE id = '00000000-0000-0000-0000-000000000081') <> 'active' THEN PERFORM t_fail('driver not activated'); END IF;
+  IF (SELECT verification_status FROM provider_documents WHERE provider_id = '00000000-0000-0000-0000-000000000081' LIMIT 1) <> 'verified' THEN PERFORM t_fail('documents not verified'); END IF;
+  IF NOT vehicle_locked('00000000-0000-0000-0000-000000000081') THEN PERFORM t_fail('approved vehicle not locked'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-000000000081');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM request_vehicle_change('New plate after re-registration');
+  IF (SELECT change_request FROM verification_cases WHERE id = current_setting('t.case')::uuid) IS NULL THEN PERFORM t_fail('change request not saved'); END IF;
+  IF (submit_verification() ->> 'already')::boolean IS NOT TRUE THEN PERFORM t_fail('second case while approved'); END IF;
+END $$;
+RESET ROLE;
+
+\echo '23. Driver plans: pass paid from the wallet lowers the commission'
+RESET ROLE;
+UPDATE profiles SET wallet_balance = 15000 WHERE id = '00000000-0000-0000-0000-000000000072';
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  BEGIN PERFORM buy_driver_plan('month'); PERFORM t_fail('unknown plan sold'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  r := buy_driver_plan('week');
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 5000 THEN PERFORM t_fail('week pass not debited'); END IF;
+  BEGIN PERFORM buy_driver_plan('week'); PERFORM t_fail('pass sold without enough money'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INSUFFICIENT%' THEN RAISE; END IF; END;
+  IF (driver_plan_summary() ->> 'plan') <> 'week' THEN PERFORM t_fail('summary does not show the pass'); END IF;
+END $$;
+RESET ROLE;
+INSERT INTO ride_requests (id, user_id, driver_id, driver_name, pickup, destination, fare, status, payment_method, service_type, vehicle_type)
+VALUES ('00000000-0000-0000-0000-00000000007a', '00000000-0000-0000-0000-000000000071', '00000000-0000-0000-0000-000000000072', 'Dan Driver',
+        'A', 'B', 10000, 'in_progress', 'Cash', 'standard', 'Car');
+UPDATE ride_requests SET status = 'completed' WHERE id = '00000000-0000-0000-0000-00000000007a';
+DO $$ BEGIN
+  IF (SELECT amount FROM driver_earnings WHERE ride_id = '00000000-0000-0000-0000-00000000007a') <> 9500 THEN PERFORM t_fail('pass commission not applied'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-000000000071');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM buy_driver_plan('day'); PERFORM t_fail('passenger bought a driver pass'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF EXISTS (SELECT 1 FROM driver_plans) THEN PERFORM t_fail('passenger sees driver plans'); END IF;
+END $$;
+RESET ROLE;
+
+\echo '24. Driver quality score and driver complaint categories'
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+SET ROLE authenticated;
+DO $$ DECLARE q jsonb; BEGIN
+  q := driver_quality();
+  IF (q ->> 'score')::int NOT BETWEEN 0 AND 100 OR jsonb_array_length(q -> 'parts') <> 4 OR jsonb_array_length(q -> 'tips') = 0 THEN PERFORM t_fail('quality score malformed: ' || q::text); END IF;
+  INSERT INTO complaints (user_id, user_name, subject, description, category) VALUES (auth.uid(), 'Dan', 'Fare not paid', 'Passenger left without paying cash.', 'passenger');
+END $$;
+RESET ROLE;
+
+\echo '25. Services: admins add services; unknown services are refused'
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ BEGIN
+  INSERT INTO service_config (service_type, label, base_fare, per_km_rate, min_fare, max_passengers, commission_rate)
+  VALUES ('women_only', 'Women only', 600, 300, 1200, 4, 15);
+  BEGIN INSERT INTO service_config (service_type, label, commission_rate) VALUES ('Bad Key!', 'x', 10); PERFORM t_fail('bad service key accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN UPDATE service_config SET commission_rate = 80 WHERE service_type = 'women_only'; PERFORM t_fail('80% commission accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  IF (admin_analytics(7) -> 'kpis') IS NULL THEN PERFORM t_fail('analytics empty'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type) VALUES ('00000000-0000-0000-0000-000000000071', 'A', 'B', 1000, 'cancelled', 'women_only');
+  BEGIN INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type) VALUES ('00000000-0000-0000-0000-000000000071', 'A', 'B', 1000, 'cancelled', 'teleport'); PERFORM t_fail('unknown service booked'); EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-000000000071');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM admin_analytics(7); PERFORM t_fail('passenger read analytics'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM driver_risk_signals(); PERFORM t_fail('passenger read risk signals'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_passenger_contact(auth.uid()); PERFORM t_fail('passenger read contact card'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+\echo '26. Suspension, reactivation and automatic protocols'
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM admin_set_driver_status('00000000-0000-0000-0000-000000000072', 'suspended', ''); PERFORM t_fail('suspended without a reason'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM admin_set_driver_status('00000000-0000-0000-0000-000000000072', 'suspended', 'Investigating a complaint');
+  IF (admin_passenger_contact('00000000-0000-0000-0000-000000000071') ->> 'email') <> 'rider21@test' THEN PERFORM t_fail('contact card without email'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+SET ROLE authenticated;
+DO $$ BEGIN
+  UPDATE profiles SET is_online = true WHERE id = auth.uid();
+  IF (SELECT is_online FROM profiles WHERE id = auth.uid()) THEN PERFORM t_fail('suspended driver went online'); END IF;
+  BEGIN PERFORM admin_set_driver_status(auth.uid(), 'active', 'I am fine now'); PERFORM t_fail('driver reactivated self'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+SELECT admin_set_driver_status('00000000-0000-0000-0000-000000000072', 'active', 'Complaint closed, driver cleared');
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT provider_status FROM profiles WHERE id = '00000000-0000-0000-0000-000000000072') <> 'active' THEN PERFORM t_fail('not reactivated'); END IF;
+  -- One critical report: flagged only.
+  INSERT INTO incident_reports (reporter_id, provider_id, category, description, risk_level) VALUES ('00000000-0000-0000-0000-000000000071', '00000000-0000-0000-0000-000000000072', 'harassment', 'Threatened me', 'critical');
+  IF (SELECT provider_status FROM profiles WHERE id = '00000000-0000-0000-0000-000000000072') <> 'active' THEN PERFORM t_fail('one report suspended the driver'); END IF;
+  -- A second person: suspended automatically.
+  INSERT INTO incident_reports (reporter_id, provider_id, category, description, risk_level) VALUES ('00000000-0000-0000-0000-000000000073', '00000000-0000-0000-0000-000000000072', 'harassment', 'Same driver threatened me', 'critical');
+  IF (SELECT provider_status FROM profiles WHERE id = '00000000-0000-0000-0000-000000000072') <> 'suspended' THEN PERFORM t_fail('two reports did not suspend'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM provider_audit_logs WHERE provider_id = '00000000-0000-0000-0000-000000000072' AND action = 'auto_suspended') THEN PERFORM t_fail('no audit of the automatic suspension'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE w jsonb; BEGIN
+  w := driver_risk_signals();
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(w) e WHERE e ->> 'id' = '00000000-0000-0000-0000-000000000072' AND e ->> 'level' IN ('high', 'critical')) THEN PERFORM t_fail('driver not on the watch list: ' || w::text); END IF;
+  PERFORM admin_set_driver_status('00000000-0000-0000-0000-000000000072', 'active', 'Reports reviewed, cleared');
+END $$;
+RESET ROLE;
+
+\echo '27. Tips: wallet tip goes to the driver, limits, savings, interest register'
+UPDATE profiles SET wallet_balance = 3000 WHERE id = '00000000-0000-0000-0000-000000000071';
+UPDATE profiles SET wallet_balance = 0 WHERE id = '00000000-0000-0000-0000-000000000072';
+SELECT t_as('00000000-0000-0000-0000-000000000071');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM add_tip('00000000-0000-0000-0000-000000000079', 5000, 'wallet'); PERFORM t_fail('tip above the cap'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TIP_RANGE%' THEN RAISE; END IF; END;
+  PERFORM add_tip('00000000-0000-0000-0000-000000000079', 500, 'wallet', 'Merci !');
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 2500 THEN PERFORM t_fail('tip not debited'); END IF;
+  BEGIN PERFORM add_tip('00000000-0000-0000-0000-000000000079', 200, 'wallet'); PERFORM t_fail('tipped twice'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM add_tip('00000000-0000-0000-0000-00000000007a', 300, 'cash');
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-000000000073');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM add_tip('00000000-0000-0000-0000-000000000079', 200, 'wallet'); PERFORM t_fail('stranger tipped on another ride'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF EXISTS (SELECT 1 FROM ride_tips) THEN PERFORM t_fail('stranger sees tips'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-000000000072');
+SET ROLE authenticated;
+DO $$ DECLARE s jsonb; BEGIN
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 500 THEN PERFORM t_fail('driver did not receive the tip'); END IF;
+  s := driver_tips_summary();
+  IF (s ->> 'total')::int <> 500 OR jsonb_array_length(s -> 'pledged') <> 1 THEN PERFORM t_fail('tips summary wrong: ' || s::text); END IF;
+  PERFORM confirm_cash_tip(((s -> 'pledged') -> 0 ->> 'id')::uuid);
+  PERFORM move_savings(400, true, 'Tyres', 60000);
+  IF (SELECT balance FROM driver_savings WHERE driver_id = auth.uid()) <> 400 OR (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 100 THEN PERFORM t_fail('savings move wrong'); END IF;
+  BEGIN PERFORM move_savings(1000, false); PERFORM t_fail('withdrew more than saved'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM set_ownership_interest(true, 5000);
+  IF (driver_tips_summary() -> 'ownership') IS NULL THEN PERFORM t_fail('interest not registered'); END IF;
+END $$;
+RESET ROLE;
+
+\echo '28. Contact card is not read-only; approval turns a passenger into a driver; security timeline'
+DO $$ BEGIN
+  IF (SELECT provolatile FROM pg_proc WHERE proname = 'admin_passenger_contact') <> 'v' THEN PERFORM t_fail('contact card still STABLE'); END IF;
+END $$;
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-000000000091', 'pax2drv@test', '{"full_name":"Paula Pax"}');
+INSERT INTO verification_cases (id, driver_id, status, current_step) VALUES ('00000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-000000000091', 'in_progress', 'authority_review');
+UPDATE verification_cases SET status = 'approved' WHERE id = '00000000-0000-0000-0000-000000000099';
+DO $$ BEGIN
+  IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-000000000091') <> 'driver' THEN PERFORM t_fail('approved passenger is not a driver'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE t jsonb; BEGIN
+  t := security_timeline(7);
+  IF jsonb_array_length(t -> 'daily') <> 7 OR jsonb_array_length(t -> 'by_hour') <> 24 THEN PERFORM t_fail('timeline malformed'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-000000000071');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM security_timeline(7); PERFORM t_fail('passenger read the security timeline'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+\echo '29. Complaint triage fields are server-only; trip archive is private; cards; surveys; support allowance; admin MFA'
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ DECLARE cid uuid; rid uuid; r jsonb; BEGIN
+  INSERT INTO complaints (user_id, user_name, subject, description, category) VALUES (auth.uid(), 'Cathy', 'Overcharged', 'The driver asked me for 2000 more', 'payment') RETURNING id INTO cid;
+  UPDATE complaints SET ai_priority = 'urgent', ai_route = 'police_report_advised' WHERE id = cid;
+  IF (SELECT ai_priority FROM complaints WHERE id = cid) IS NOT NULL THEN PERFORM t_fail('client set AI triage fields'); END IF;
+  IF (complaint_triage_context(cid) ->> 'category') <> 'payment' THEN PERFORM t_fail('triage context wrong'); END IF;
+  BEGIN PERFORM record_complaint_triage(cid, '{"priority":"low"}'); PERFORM t_fail('client recorded a triage'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- archive: own trip only
+  SELECT id INTO rid FROM ride_requests WHERE user_id = auth.uid() LIMIT 1;
+  IF rid IS NOT NULL THEN INSERT INTO trip_archive (user_id, ride_id) VALUES (auth.uid(), rid); END IF;
+  SELECT id INTO rid FROM ride_requests WHERE user_id IS DISTINCT FROM auth.uid() LIMIT 1;
+  IF rid IS NOT NULL THEN
+    BEGIN INSERT INTO trip_archive (user_id, ride_id) VALUES (auth.uid(), rid); PERFORM t_fail('archived someone else''s trip'); EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+  END IF;
+  -- card top-up: accepted, recorded as a card attempt
+  r := start_payment('wallet_topup', 'card', '6 70 00 00 00', 5000);
+  IF (SELECT operator FROM payment_attempts WHERE reference = r ->> 'reference') <> 'card' THEN PERFORM t_fail('card attempt not recorded'); END IF;
+  BEGIN PERFORM start_payment('wallet_topup', 'visa', '6 70 00 00 00', 5000); PERFORM t_fail('unknown operator accepted'); EXCEPTION WHEN OTHERS THEN NULL; END;
+  -- survey: one per round, role and scores cleaned
+  INSERT INTO survey_responses (survey_key, nps, scores, comment, role) VALUES ('pulse-test', 4, '{"price":2,"hack":9,"ease":7}', '  Too expensive ', 'admin');
+  IF (SELECT role FROM survey_responses WHERE user_id = auth.uid() AND survey_key = 'pulse-test') <> 'customer' THEN PERFORM t_fail('survey role not from profile'); END IF;
+  IF (SELECT scores FROM survey_responses WHERE user_id = auth.uid() AND survey_key = 'pulse-test') <> '{"price":2}'::jsonb THEN PERFORM t_fail('survey scores not cleaned'); END IF;
+  BEGIN INSERT INTO survey_responses (survey_key, nps) VALUES ('pulse-test', 9); PERFORM t_fail('second answer accepted'); EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN PERFORM survey_summary(90); PERFORM t_fail('customer read survey summary'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF (support_assist_allowance() ->> 'allowed')::boolean IS NOT TRUE THEN PERFORM t_fail('support allowance refused'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM survey_responses WHERE survey_key = 'pulse-test') THEN PERFORM t_fail('read another user''s survey'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE s jsonb; BEGIN
+  s := survey_summary(90);
+  IF (s ->> 'responses')::int < 1 OR (s ->> 'detractors')::int < 1 THEN PERFORM t_fail('survey summary wrong'); END IF;
+  IF s::text LIKE '%Cathy%' THEN PERFORM t_fail('survey summary leaks names'); END IF;
+END $$;
+RESET ROLE;
+-- An admin with a verified second factor is not an admin until the session passed it.
+INSERT INTO auth.mfa_factors (user_id, status) VALUES ('00000000-0000-0000-0000-00000000000a', 'verified');
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF is_admin() THEN PERFORM t_fail('admin powers without the second step'); END IF;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-00000000000a', 'role', 'authenticated', 'aal', 'aal2')::text, false);
+  IF NOT is_admin() THEN PERFORM t_fail('aal2 admin refused'); END IF;
+  IF (mfa_overview() ->> 'admins_with_mfa')::int <> 1 THEN PERFORM t_fail('mfa overview wrong'); END IF;
+END $$;
+RESET ROLE;
+DELETE FROM auth.mfa_factors;
+
+\echo '30. Booking by WhatsApp, SMS, USSD and phone: server only, priced on the server, status messages queued'
+RESET ROLE;
+UPDATE ride_requests SET status = 'cancelled' WHERE user_id = '00000000-0000-0000-0000-00000000000f' AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+UPDATE profiles SET phone = '+237 690 11 22 33' WHERE id = '00000000-0000-0000-0000-00000000000f';
+INSERT INTO cameroonian_locations (name, city, latitude, longitude, is_popular) VALUES ('Akwa Test', 'Douala', 4.0500, 9.7000, true), ('Bonamoussadi Test', 'Douala', 4.0900, 9.7400, true), ('Rond-point Déïdo Test', 'Douala', 4.0600, 9.7100, false) ON CONFLICT (name, city) DO NOTHING;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM channel_book('whatsapp', '237690112233', 'moto', 'A', 4.05, 9.70, 'B', 4.09, 9.74); PERFORM t_fail('client booked through a channel function'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM channel_ride_status('237690112233'); PERFORM t_fail('client read a channel status'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+SET ROLE service_role;
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', false);
+DO $$ DECLARE b jsonb; s jsonb; q jsonb; rid uuid; BEGIN
+  IF channel_user('6 90 11 22 33') IS DISTINCT FROM '00000000-0000-0000-0000-00000000000f' THEN PERFORM t_fail('number not recognised'); END IF;
+  IF channel_user('237699999999') IS NOT NULL THEN PERFORM t_fail('unknown number matched'); END IF;
+  IF (SELECT count(*) FROM channel_find_place('akwa test')) <> 1 THEN PERFORM t_fail('place not found'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM channel_find_place('rond point deido test')) THEN PERFORM t_fail('accent-free place not found'); END IF;
+  q := channel_quote(4.05, 9.70, 4.09, 9.74);
+  IF (q -> 'prices' ->> 'moto')::int <= 0 OR (q -> 'prices' ->> 'standard')::int <= (q -> 'prices' ->> 'moto')::int THEN PERFORM t_fail('channel prices wrong'); END IF;
+  b := channel_book('whatsapp', '+237690112233', 'moto', 'Akwa Test, Douala', 4.05, 9.70, 'Bonamoussadi Test, Douala', 4.09, 9.74);
+  rid := (b ->> 'ride_id')::uuid;
+  IF (b ->> 'fare')::int <> (q -> 'prices' ->> 'moto')::int OR length(b ->> 'pin') < 4 THEN PERFORM t_fail('channel booking fare/pin wrong'); END IF;
+  IF (SELECT booking_channel FROM ride_requests WHERE id = rid) <> 'whatsapp' THEN PERFORM t_fail('channel not recorded'); END IF;
+  BEGIN PERFORM channel_book('sms', '237690112233', 'moto', 'A', 4.05, 9.70, 'B', 4.09, 9.74); PERFORM t_fail('second active booking accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'ACTIVE_RIDE%' THEN RAISE; END IF; END;
+  BEGIN PERFORM channel_book('sms', '237699999999', 'moto', 'A', 4.05, 9.70, 'B', 4.09, 9.74); PERFORM t_fail('unknown number booked'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'UNKNOWN_NUMBER%' THEN RAISE; END IF; END;
+  s := channel_ride_status('237690112233');
+  IF NOT (s ->> 'active')::boolean OR s ->> 'pin' IS NULL THEN PERFORM t_fail('channel status wrong'); END IF;
+  UPDATE ride_requests SET status = 'accepted', driver_id = '00000000-0000-0000-0000-00000000000d' WHERE id = rid;
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE ride_id = rid AND channel = 'whatsapp' AND body LIKE '%PIN%') THEN PERFORM t_fail('no status message queued'); END IF;
+  IF (SELECT count(*) FROM channel_outbox_take(10)) < 1 THEN PERFORM t_fail('outbox not taken'); END IF;
+  IF NOT (channel_cancel('237690112233') ->> 'cancelled')::boolean THEN PERFORM t_fail('channel cancel failed'); END IF;
+  PERFORM channel_save_session('sms', '237690112233', '{"step":"pickup"}');
+  IF channel_session('sms', '+237 6 90 11 22 33') -> 'state' ->> 'step' <> 'pickup' THEN PERFORM t_fail('session not kept'); END IF;
+END $$;
+RESET ROLE;
+
+\echo '31. Country rollout: checklist gates pilot/live; users see only pilot and live countries'
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  INSERT INTO countries (code, name, dial_code, currency_code, launch_status) VALUES ('ga', 'Gabon', '+241', 'XAF', 'planned');
+  IF (SELECT count(*) FROM country_launch_tasks WHERE country_code = 'GA') < 10 THEN PERFORM t_fail('default checklist missing'); END IF;
+  IF (SELECT is_active FROM countries WHERE code = 'GA') THEN PERFORM t_fail('planned country is active'); END IF;
+  BEGIN UPDATE countries SET launch_status = 'live' WHERE code = 'GA'; PERFORM t_fail('status changed without the checklist'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO countries (code, name, currency_code, launch_status) VALUES ('SN', 'Senegal', 'XOF', 'live'); PERFORM t_fail('country inserted as live'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_set_country_status('GA', 'pilot'); PERFORM t_fail('pilot with open checklist'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CHECKLIST_OPEN%' THEN RAISE; END IF; END;
+  UPDATE country_launch_tasks SET done = true WHERE country_code = 'GA';
+  IF EXISTS (SELECT 1 FROM country_launch_tasks WHERE country_code = 'GA' AND (done_at IS NULL OR done_by IS NULL)) THEN PERFORM t_fail('task not stamped'); END IF;
+  PERFORM admin_set_country_status('GA', 'pilot', 'Libreville pilot');
+  IF NOT (SELECT is_active FROM countries WHERE code = 'GA') THEN PERFORM t_fail('pilot country not active'); END IF;
+  BEGIN PERFORM admin_set_country_status('CM', 'paused'); PERFORM t_fail('default country paused'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'DEFAULT_COUNTRY%' THEN RAISE; END IF; END;
+  r := admin_country_readiness();
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r) e WHERE e ->> 'code' = 'GA' AND (e ->> 'required_open')::int = 0) THEN PERFORM t_fail('readiness wrong'); END IF;
+  PERFORM admin_set_country_status('GA', 'paused');
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000c');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM countries WHERE code = 'GA') THEN PERFORM t_fail('paused country visible to users'); END IF;
+  IF EXISTS (SELECT 1 FROM country_launch_tasks) THEN PERFORM t_fail('user read launch tasks'); END IF;
+  BEGIN PERFORM admin_country_readiness(); PERFORM t_fail('user read readiness'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_set_country_status('CM', 'live'); PERFORM t_fail('user changed a country'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+\echo '32. Driver money (digital earnings, payouts), training certificates, accident reports'
+RESET ROLE;
+UPDATE ride_requests SET status = 'cancelled' WHERE driver_id = '00000000-0000-0000-0000-00000000000d' AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+UPDATE ride_requests SET status = 'cancelled' WHERE user_id = '00000000-0000-0000-0000-00000000000c' AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+DO $$ DECLARE rid uuid; bal0 int; bal1 int; BEGIN
+  SELECT coalesce(wallet_balance, 0) INTO bal0 FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000d';
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, fare, user_id, driver_id, status, payment_method, payment_status, service_type)
+  VALUES ('Akwa', 'Deido', 'Car', 4000, '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000d', 'in_progress', 'MTN MoMo', 'pending', 'standard') RETURNING id INTO rid;
+  UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+  SELECT coalesce(wallet_balance, 0) INTO bal1 FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000d';
+  IF bal1 <> bal0 THEN PERFORM t_fail('unpaid digital trip credited'); END IF;
+  UPDATE ride_requests SET payment_status = 'paid' WHERE id = rid;
+  SELECT coalesce(wallet_balance, 0) INTO bal1 FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000d';
+  IF bal1 - bal0 <> (SELECT amount FROM driver_earnings WHERE ride_id = rid) OR bal1 = bal0 THEN PERFORM t_fail('digital earning not credited'); END IF;
+  UPDATE ride_requests SET payment_status = 'paid', fare = fare WHERE id = rid;
+  PERFORM settle_driver_trip(rid);
+  IF (SELECT count(*) FROM driver_settlements WHERE ride_id = rid) <> 1 OR (SELECT coalesce(wallet_balance, 0) FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000d') <> bal1 THEN PERFORM t_fail('earning credited twice'); END IF;
+  -- cash trips stay with the driver
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, fare, user_id, driver_id, status, payment_method, payment_status, service_type)
+  VALUES ('Akwa', 'Bonapriso', 'Car', 3000, '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000d', 'in_progress', 'Cash', 'paid', 'standard') RETURNING id INTO rid;
+  UPDATE ride_requests SET status = 'completed' WHERE id = rid;
+  IF EXISTS (SELECT 1 FROM driver_settlements WHERE ride_id = rid) THEN PERFORM t_fail('cash trip credited to the wallet'); END IF;
+  UPDATE profiles SET wallet_balance = 5000 WHERE id = '00000000-0000-0000-0000-00000000000d';
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+SET ROLE authenticated;
+DO $$ DECLARE pid uuid; s jsonb; cat jsonb; m uuid; r jsonb; ctx jsonb; a jsonb; BEGIN
+  BEGIN PERFORM request_payout(9000, 'mtn', '690000004'); PERFORM t_fail('payout above balance'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INSUFFICIENT%' THEN RAISE; END IF; END;
+  BEGIN PERFORM request_payout(500, 'mtn', '690000004'); PERFORM t_fail('payout below minimum'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MIN_PAYOUT%' THEN RAISE; END IF; END;
+  pid := request_payout(3000, 'mtn', '6 90 00 00 04');
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 2000 THEN PERFORM t_fail('payout not held'); END IF;
+  BEGIN PERFORM request_payout(1000, 'orange', '690000004'); PERFORM t_fail('second open payout'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'PAYOUT_ALREADY%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_process_payout(pid, true, 'MP2612.1234'); PERFORM t_fail('driver paid own payout'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM cancel_payout(pid);
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 5000 THEN PERFORM t_fail('cancelled payout not returned'); END IF;
+  pid := request_payout(2000, 'orange', '690000004');
+  INSERT INTO t_ids VALUES ('payout', NULL) ON CONFLICT DO NOTHING;
+  UPDATE t_ids SET name = 'payout:' || pid WHERE name = 'payout';
+  s := driver_wallet_summary();
+  IF (s ->> 'pending_payout')::int <> 2000 OR jsonb_array_length(s -> 'daily_14') <> 14 THEN PERFORM t_fail('wallet summary wrong'); END IF;
+  -- training: answers never sent, graded on the server, certificate raises quality
+  cat := training_catalog();
+  IF jsonb_array_length(cat) < 5 OR (cat -> 0 -> 'questions' -> 0) ? 'answer' THEN PERFORM t_fail('training catalog leaks answers'); END IF;
+  IF EXISTS (SELECT 1 FROM training_modules) THEN PERFORM t_fail('driver read training answers'); END IF;
+  SELECT (e ->> 'id')::uuid INTO m FROM jsonb_array_elements(cat) e WHERE e ->> 'slug' = 'defensive-driving';
+  r := submit_training_quiz(m, ARRAY[0, 0, 0]);
+  IF (r ->> 'passed')::boolean THEN PERFORM t_fail('wrong answers passed'); END IF;
+  r := submit_training_quiz(m, ARRAY[2, 1, 0]);
+  IF NOT (r ->> 'passed')::boolean THEN PERFORM t_fail('right answers failed'); END IF;
+  IF (driver_quality() ->> 'certificates')::int <> 1 THEN PERFORM t_fail('certificate not counted in quality'); END IF;
+  BEGIN PERFORM submit_training_quiz(m, ARRAY[1]); PERFORM t_fail('incomplete quiz accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'ANSWER_EVERY%' THEN RAISE; END IF; END;
+  -- accident report and public share link
+  ctx := driver_accident_context();
+  IF ctx -> 'driver' IS NULL THEN PERFORM t_fail('accident context missing'); END IF;
+  a := create_accident_report('{"injuries":"minor","location_text":"Carrefour Ndokoti","lat":4.04,"lng":9.74,"police_called":true,"other_party":{"name":"Paul","plate":"LT 123 AB"},"description":"Rear-ended at the lights"}');
+  IF length(a ->> 'token') < 32 THEN PERFORM t_fail('no share token'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM incident_reports WHERE id = (SELECT incident_id FROM accident_reports WHERE id = (a ->> 'id')::uuid) AND category = 'accident' AND risk_level = 'high') THEN PERFORM t_fail('accident incident missing'); END IF;
+  PERFORM record_accident_share((a ->> 'id')::uuid, 'insurer', 'sms');
+  INSERT INTO t_ids VALUES ('acc', NULL) ON CONFLICT DO NOTHING;
+  UPDATE t_ids SET name = 'acc:' || (a ->> 'token') WHERE name = 'acc';
+END $$;
+RESET ROLE;
+GRANT SELECT ON t_ids TO anon;
+SET ROLE anon;
+SELECT set_config('request.jwt.claims', '{"role":"anon"}', false);
+DO $$ DECLARE tok text := (SELECT substr(name, 5) FROM t_ids WHERE name LIKE 'acc:%' LIMIT 1); r jsonb; BEGIN
+  r := accident_report_public(tok);
+  IF r IS NULL OR r -> 'other_party' ->> 'plate' <> 'LT 123 AB' THEN PERFORM t_fail('public accident page missing'); END IF;
+  IF accident_report_public('nope') IS NOT NULL OR accident_report_public(substr(tok, 1, 30)) IS NOT NULL THEN PERFORM t_fail('bad token accepted'); END IF;
+  IF EXISTS (SELECT 1 FROM accident_reports) THEN PERFORM t_fail('anon read accident table'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE pid uuid := (SELECT substr(name, 8)::uuid FROM t_ids WHERE name LIKE 'payout:%' LIMIT 1); BEGIN
+  BEGIN PERFORM admin_process_payout(pid, true, NULL); PERFORM t_fail('paid without reference'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'REFERENCE%' THEN RAISE; END IF; END;
+  PERFORM admin_process_payout(pid, true, 'OM-REF-7781');
+  IF (SELECT status FROM driver_payouts WHERE id = pid) <> 'paid' THEN PERFORM t_fail('payout not marked paid'); END IF;
+  IF (SELECT status FROM wallet_transactions WHERE reference = 'PO-' || upper(substr(replace(pid::text, '-', ''), 1, 12))) <> 'completed' THEN PERFORM t_fail('payout transaction not completed'); END IF;
+END $$;
+RESET ROLE;
+
+\echo '33. Trip receipts (fare breakdown) and driver tax statements'
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+SET ROLE authenticated;
+DO $$ DECLARE r trip_receipts%ROWTYPE; f jsonb; st jsonb; BEGIN
+  SELECT * INTO r FROM trip_receipts WHERE driver_id = auth.uid() ORDER BY issued_at DESC LIMIT 1;
+  IF r.ride_id IS NULL THEN PERFORM t_fail('no receipt for completed trip'); END IF;
+  IF r.receipt_no !~ '^MBX-\d{4}-\d{6}$' THEN PERFORM t_fail('receipt number format'); END IF;
+  IF r.base_fare + r.distance_amount + r.time_amount + r.minimum_topup + r.adjustment <> r.fare THEN PERFORM t_fail('fare breakdown does not add up'); END IF;
+  IF r.fare - r.commission <> r.driver_earning THEN PERFORM t_fail('earning breakdown does not add up'); END IF;
+  UPDATE profiles SET tax_id = 'M012345678901X' WHERE id = auth.uid();
+  f := driver_finances(current_date - 30, current_date);
+  IF (f ->> 'trips')::int < 1 OR (f ->> 'gross_fares')::int - (f ->> 'commission')::int <> (f ->> 'net_earnings')::int THEN PERFORM t_fail('finances do not add up'); END IF;
+  IF f -> 'driver' ->> 'tax_id' <> 'M012345678901X' THEN PERFORM t_fail('tax id missing'); END IF;
+  BEGIN PERFORM driver_finances(current_date - 1000, current_date); PERFORM t_fail('period too long accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  st := create_tax_statement(current_date - 30, current_date);
+  INSERT INTO t_ids VALUES ('stmt:' || (st ->> 'token'), NULL);
+  INSERT INTO t_ids VALUES ('code:' || (st ->> 'verify_code'), NULL);
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000f');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM trip_receipts WHERE driver_id = '00000000-0000-0000-0000-00000000000d' AND passenger_id IS DISTINCT FROM auth.uid()) THEN PERFORM t_fail('read another driver''s receipts'); END IF;
+  IF EXISTS (SELECT 1 FROM tax_statements) THEN PERFORM t_fail('read another driver''s statement'); END IF;
+END $$;
+RESET ROLE;
+SET ROLE anon;
+SELECT set_config('request.jwt.claims', '{"role":"anon"}', false);
+DO $$ DECLARE tok text := (SELECT substr(name, 6) FROM t_ids WHERE name LIKE 'stmt:%' LIMIT 1); code text := (SELECT substr(name, 6) FROM t_ids WHERE name LIKE 'code:%' LIMIT 1); BEGIN
+  IF verify_tax_statement(tok) IS NULL OR verify_tax_statement(lower(code)) IS NULL THEN PERFORM t_fail('statement not verifiable'); END IF;
+  IF verify_tax_statement('ABC') IS NOT NULL THEN PERFORM t_fail('bad code verified'); END IF;
+END $$;
+RESET ROLE;
+
+\echo 'ALL SECURITY TESTS PASSED'

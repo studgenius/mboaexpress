@@ -5,6 +5,7 @@ import { Image, Text, View } from "react-native";
 import Payment from "@/../components/Payment";
 import RideLayout from "@/../components/RideLayout";
 import { icons } from "@/constants";
+import { formatMoney } from "@/../lib/money";
 import { formatTime } from "@/../lib/utils";
 import { useDriverStore, useLocationStore } from "@/../store";
 
@@ -45,6 +46,9 @@ const BookRide = () => {
   }
 
   const email = user.emailAddresses[0]?.emailAddress;
+  const currency = driverDetails.currency ?? "eur";
+  const hasPrice =
+    driverDetails.price !== undefined && Number(driverDetails.price) > 0;
 
   if (!email) {
     return (
@@ -117,7 +121,9 @@ const BookRide = () => {
             <View className="w-full flex-row items-center justify-between border-b border-white py-3">
               <Text className="text-lg font-JakartaRegular">Ride Price</Text>
               <Text className="text-lg font-JakartaRegular text-[#0CC25F]">
-                €{Number(driverDetails.price ?? 0).toFixed(2)}
+                {hasPrice
+                  ? formatMoney(driverDetails.price!, currency)
+                  : "Unavailable"}
               </Text>
             </View>
 
@@ -162,9 +168,16 @@ const BookRide = () => {
             fullName={user.fullName ?? ""}
             email={email}
             amount={String(driverDetails.price ?? 0)}
+            currency={currency}
             driverId={driverDetails.id}
             rideTime={driverDetails.time ?? 0}
+            disabled={!hasPrice}
           />
+          {!hasPrice && (
+            <Text className="-mt-6 text-center text-sm font-JakartaRegular text-red-500">
+              We couldn&apos;t get a price for this trip. Go back and try again.
+            </Text>
+          )}
         </View>
       </RideLayout>
     </StripeProvider>

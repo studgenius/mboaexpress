@@ -1,59 +1,30 @@
-import Stripe from "stripe";
+import { authenticate } from "../../../../lib/server/auth";
+import { getSql } from "../../../../lib/server/db";
+import {
+  handle,
+  json,
+  readJson,
+  requirePositiveInt,
+} from "../../../../lib/server/http";
+import { verifyRidePayment } from "../../../../lib/server/payments";
+import { getStripeLike } from "../../../../lib/server/stripe";
 
+// Called by the app after the PaymentSheet finishes. The server asks Stripe
+// whether the ride's PaymentIntent really succeeded (and for the right amount)
+// before marking the ride paid. Payment confirmation itself now happens in the
+// PaymentSheet on the device, which also handles 3-D Secure.
 export async function POST(request: Request) {
-  try {
-    const secretKey = process.env.STRIPE_SECRET_KEY;
+  return handle("verify payment", async () => {
+    const { userId } = await authenticate(request);
+    const body = await readJson(request);
 
-    if (!secretKey) {
-      console.error("STRIPE_SECRET_KEY is missing");
-
-      return Response.json(
-        {
-          error: "Stripe secret key is not configured.",
-        },
-        { status: 500 },
-      );
-    }
-
-    const stripe = new Stripe(secretKey);
-
-    const body = await request.json();
-
-    const { payment_method_id, payment_intent_id, customer_id } = body;
-
-    if (!payment_method_id || !payment_intent_id || !customer_id) {
-      return Response.json(
-        {
-          error: "Missing required payment information.",
-        },
-        { status: 400 },
-      );
-    }
-
-    await stripe.paymentMethods.attach(payment_method_id, {
-      customer: customer_id,
+    const result = await verifyRidePayment({
+      stripe: getStripeLike(),
+      sql: getSql(),
+      userId,
+      rideId: requirePositiveInt(body, "ride_id"),
     });
 
-    const result = await stripe.paymentIntents.confirm(payment_intent_id, {
-      payment_method: payment_method_id,
-    });
-
-    return Response.json({
-      success: true,
-      message: "Payment successfully confirmed",
-      result,
-    });
-  } catch (error) {
-    console.error("Stripe payment error:", error);
-
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Payment confirmation failed.",
-      },
-      { status: 500 },
-    );
-  }
+    return json({ data: result });
+  });
 }

@@ -23,7 +23,9 @@ declare interface MarkerData {
   first_name: string;
   last_name: string;
   time?: number;
+  /** Server quote, major units ("12.50"). Undefined if no quote yet. */
   price?: string;
+  currency?: string;
 }
 
 declare interface MapProps {
@@ -44,6 +46,7 @@ declare interface Ride {
   destination_longitude: number;
   ride_time: number;
   fare_price: number;
+  currency?: string;
   payment_status: string;
   driver_id: number;
   user_id: string;
@@ -95,9 +98,12 @@ declare interface InputFieldProps extends TextInputProps {
 declare interface PaymentProps {
   fullName: string;
   email: string;
+  /** Displayed fare in major units; the server re-computes what it charges. */
   amount: string;
+  currency: string;
   driverId: number;
   rideTime: number;
+  disabled?: boolean;
 }
 
 declare interface LocationStore {

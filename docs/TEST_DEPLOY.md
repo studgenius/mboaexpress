@@ -1,0 +1,153 @@
+# Online test version (shareable link) and testing on a phone
+
+This puts MboaExpress online with its own **test** database, so you can
+share a link with testers and install it on phones. It uses the sample
+accounts, so it is for testing only, never for real users.
+
+You need: a free [Supabase](https://supabase.com) account, a free
+[Vercel](https://vercel.com) account (sign in with GitHub), and about 30
+minutes the first time. Testing costs nothing:
+
+- **Supabase Free**: 2 active projects, 500 MB database per project,
+  50,000 monthly users, 500,000 function calls a month. A free project is
+  **paused after a week without activity**: open the dashboard and press
+  Restore if testers find the app not loading.
+- **Vercel Hobby**: free, for personal, non-commercial use. A closed test
+  with invited testers is fine to start; move to Pro ($20/month) before the
+  public or paid launch.
+
+## 1. Create the online test database (Supabase)
+
+1. On supabase.com: **New project**. Name it `mboaexpress-test`, choose a
+   strong database password (keep it), region **West EU (Paris)**.
+2. When it is ready: **Project Settings › API**. Copy the **Project URL**
+   and the **anon public** key. You also need the **Reference ID** (Project
+   Settings › General).
+3. In VS Code's terminal, in the project folder:
+
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <reference-id>
+   npx supabase db push --remote --include-seed
+   ```
+
+   Recent versions of the Supabase CLI target the local stack unless you
+   add `--remote`: check that the first line says `Target: … mboaexpress-test`,
+   not `127.0.0.1`. This creates every table and loads the sample accounts
+   (`admin@mboa.test`, `amina@mboa.test`, `driver.eric@mboa.test`, …).
+   Their password `MboaTest2026!` is written in the repository, so section
+   3 replaces it before you share the link.
+4. In the Supabase dashboard:
+   - **Authentication › Sign In / Providers › Email**: turn off **Confirm
+     email** for the test project (testers can sign up without an email
+     server).
+   - **Authentication › Multi-Factor**: turn on **TOTP** (two-step sign-in).
+   - **Database › Extensions**: enable **pg_cron** (daily privacy clean-up).
+5. Edge Functions (payments, assistant, booking by message, accident links):
+   - Copy `supabase/functions/.env.example` to `supabase/functions/.env` and
+     fill in what you have. Set `APP_ORIGIN` and `PUBLIC_APP_URL` to your
+     Vercel address once you have it (step 2). Empty provider keys simply
+     switch those features to their demo/log mode.
+   - `npx supabase secrets set --env-file supabase/functions/.env`
+   - Run the VS Code task **MboaExpress: Deploy functions to the online
+     project** (or `bash scripts/deploy-functions.sh`).
+
+## 2. Put the web app online (Vercel)
+
+1. On vercel.com: **Add New › Project**, import `studgenius/mboaexpress`.
+2. **Root Directory**: `web`. Framework: Vite (detected). The build settings
+   come from `web/vercel.json`.
+3. **Environment Variables**:
+   - `VITE_SUPABASE_URL` = the Project URL from step 1
+   - `VITE_SUPABASE_ANON_KEY` = the anon public key
+   - `VITE_GOOGLE_MAPS_API_KEY` = optional (maps use OpenStreetMap without it)
+4. **Git branch**: Settings › Git › Production Branch = `feat/unified-app`
+   (or merge it into `main`).
+5. **Deploy**. You get an address like `https://mboaexpress.vercel.app`:
+   that is the link to share. Every push to the branch updates it.
+6. Back in Supabase: **Authentication › URL Configuration** › Site URL = that
+   address; add it to Redirect URLs too. Update `APP_ORIGIN` and
+   `PUBLIC_APP_URL` in the secrets and run `npx supabase secrets set
+   --env-file supabase/functions/.env` again.
+
+Before sharing, run `npm run typecheck` in `web/` once on your Mac. The
+online build skips the type check so that a typing detail never blocks a
+test; send any errors it prints so they can be fixed.
+
+## 3. Tester accounts (do this before sharing the link)
+
+1. Supabase dashboard › **SQL Editor** › **New query**.
+2. Paste the whole of `supabase/testers.sql` › **Run**.
+3. The result lists 23 accounts with new passwords. Copy them into your
+   private tester list (never into the repository or a public chat):
+
+   | Accounts | For | Ready with |
+   | --- | --- | --- |
+   | `tester.rider01` … `tester.rider10@mboa.test` | Passenger testers | 20,000 FCFA in the wallet |
+   | `tester.driver01` … `04@mboa.test` | Driver testers (car) | Approved, can go online |
+   | `tester.driver05`, `06@mboa.test` | Driver testers (moto) | Approved, can go online |
+   | `admin@mboa.test`, `owner.serge@mboa.test` | You only | Admin console, fleet owner |
+   | `amina`, `paul`, `driver.eric`, `driver.joel`, `driver.nadia` | Demos | Sample history |
+
+The script only runs on a project seeded as a test project, and it gives
+the sample accounts new passwords so nobody can use `MboaTest2026!`.
+Run it again whenever you want to cut off past testers: every password
+changes and everyone is signed out. Run it again after a reset (section 6),
+which brings the old passwords back.
+
+Testers can also create their own account with any email (Confirm email is
+off on the test project). A driver who signs up goes through onboarding and
+waits for you to approve them in the admin console.
+
+Message to send each tester (fill in the link, email and password):
+
+> Bonjour ! Merci de tester MboaExpress (version test, aucun vrai paiement).
+> 1. Ouvrez <lien> sur votre téléphone (Safari sur iPhone, Chrome sur Android).
+> 2. Installez-la : iPhone › Partager › « Sur l'écran d'accueil » ;
+>    Android › menu ⋮ › « Installer l'application ».
+> 3. Connectez-vous : <email> / <mot de passe>, et autorisez la localisation.
+> 4. Signalez tout problème avec le robot d'aide dans l'application
+>    ou en répondant à ce message (capture d'écran bienvenue).
+
+## 4. Install it on a phone (like an app)
+
+The link works in the phone's browser, and it installs like an app (full
+screen, its own icon, works offline for the app shell):
+
+- **iPhone (Safari)**: open the link › Share › **Add to Home Screen**.
+- **Android (Chrome)**: open the link › menu ⋮ › **Install app** (or Add to
+  Home screen).
+
+The phone asks for location the first time: allow it (it is needed for
+pickup and the driver's position). Location only works on `https://`
+addresses, which the Vercel link is.
+
+To test a trip with two phones: sign in as a rider tester on one and as a
+driver tester on the other (the driver goes online first). Testers in Cameroon need no fake
+location. From outside Cameroon, use a laptop and set Douala as location
+(Chrome DevTools › Sensors: 4.0511, 9.7043, Akwa).
+
+## 5. What about Expo Go?
+
+Expo Go runs **React Native** apps. The Expo app at the root of the
+repository is the **old** native app (Clerk, Neon, Stripe): it does not have
+the unified app's features (verification, wallet, Deluxe, channels,
+finances…). Everything built since lives in the web app in `web/`.
+
+So for testing today, use the installed web app (section 4): it is the real,
+complete app. For the App Store and Google Play later there are two routes:
+
+| Route | What it is | Effort |
+| --- | --- | --- |
+| Native shell (Expo + WebView) | A small Expo app that opens the web app full screen, adds push notifications and background location, built with EAS for the stores | Days |
+| Full native rewrite | Rebuild each screen in React Native | Months |
+
+The shell route keeps one codebase and is what most teams do first.
+
+## 6. Look after the test project
+
+- Reset the test data: `npx supabase db reset --linked` (erases the online
+  test database and reloads the sample accounts). Run `supabase/testers.sql`
+  again afterwards.
+- Never put real users on this project. Production starts from a new
+  Supabase project without `--include-seed` (see ARCHITECTURE.md › Deploy).

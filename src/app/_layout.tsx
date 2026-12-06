@@ -4,11 +4,26 @@ import "../global.css";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { View, Text, StyleSheet } from "react-native";
 
-import { ClerkProvider, ClerkLoaded } from "@clerk/expo";
+import { ClerkProvider, ClerkLoaded, useAuth } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
+
+import { setAuthTokenGetter } from "../../lib/fetch";
+
+// Lets lib/fetch.ts attach the Clerk session token to API calls. A layout
+// effect runs before any screen's data-fetching effects.
+function ApiAuthBridge() {
+  const { getToken } = useAuth();
+
+  useLayoutEffect(() => {
+    setAuthTokenGetter(() => getToken());
+    return () => setAuthTokenGetter(null);
+  }, [getToken]);
+
+  return null;
+}
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
@@ -86,6 +101,7 @@ export default function RootLayout(): React.JSX.Element | null {
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <ClerkLoaded>
+        <ApiAuthBridge />
         <Stack>
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />

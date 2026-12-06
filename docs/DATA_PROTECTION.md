@@ -1,0 +1,27 @@
+# Data protection (Cameroon Law No. 2024/017)
+
+The full proposal (obligations, governance, data inventory, hosting choice,
+checklist, questions for counsel) is the "MboaExpress — data protection
+proposal" document. This file maps it to the code.
+
+| Requirement | Where it is handled |
+| --- | --- |
+| Consent recorded | `consents` table; sign-up sends `accepted_terms_version` (web `Login.tsx`), stored by `handle_new_user`; switches in Profile (`PrivacyControls.tsx`) call `record_consent` |
+| Access (copy of my data) | `export_my_data()`; "Download my data" in Profile |
+| Erasure | `request_account_deletion()` / `cancel_account_deletion()`; `process_due_deletions()` anonymises after 7 days (`anonymize_user`), keeping ride and payment records without identity |
+| Retention limits | `purge_expired_personal_data()`; periods in `app_settings.retention`; scheduled daily with `pg_cron` |
+| Breach register | `security_incidents` (admins only) |
+| Access control | Row Level Security policies in `supabase/migrations/` |
+| Minimisation | Exact trip coordinates removed after 90 days; payer phone numbers after 90 days |
+
+All in `supabase/migrations/20261204110000_privacy_compliance.sql`, tested in
+`tests/supabase/security_test.sql` (groups 13 and 14).
+
+Still to do before launch: limit which profile fields other users can read
+(phone numbers are currently visible to any signed-in user), log admin access
+to driver documents, and complete the governance steps in the proposal.
+
+After `process_due_deletions` completes a request, its `follow_up` column
+lists the steps outside the database: ban the login and replace its email
+through the Supabase Auth admin API, and delete the person's files in the
+`driver-documents` storage bucket.

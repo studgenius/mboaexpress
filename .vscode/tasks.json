@@ -1,0 +1,66 @@
+{
+  // Terminal > Run Task... to use these.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "MboaExpress: Update",
+      "detail": "Pull the latest code, apply new database changes, install packages",
+      "type": "shell",
+      "command": "node scripts/update.mjs",
+      "problemMatcher": []
+    },
+    {
+      "label": "MboaExpress: Reset database with sample data",
+      "detail": "Wipes the local database and reloads the test accounts",
+      "type": "shell",
+      "command": "npx supabase db reset",
+      "problemMatcher": []
+    },
+    {
+      "label": "MboaExpress: Deploy functions to the online project",
+      "detail": "Deploys every Edge Function to the Supabase project you linked with 'npx supabase link' (see docs/TEST_DEPLOY.md)",
+      "type": "shell",
+      "command": "bash scripts/deploy-functions.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "MboaExpress: Turn on two-step sign-in",
+      "detail": "Switches on authenticator-app codes in your local Supabase (creates supabase/config.toml if needed) and restarts it",
+      "type": "shell",
+      "command": "node scripts/enable-mfa.mjs",
+      "problemMatcher": []
+    },
+    {
+      "label": "MboaExpress: Start backend",
+      "type": "shell",
+      "command": "npx supabase start",
+      "problemMatcher": []
+    },
+    {
+      "label": "MboaExpress: Start functions",
+      "type": "shell",
+      "command": "npx supabase functions serve --env-file supabase/functions/.env --no-verify-jwt",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "MboaExpress: Start web app",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "MboaExpress: Start everything",
+      "dependsOrder": "sequence",
+      "dependsOn": ["MboaExpress: Start backend", "MboaExpress: Start all apps"],
+      "problemMatcher": []
+    },
+    {
+      "label": "MboaExpress: Start all apps",
+      "dependsOn": ["MboaExpress: Start functions", "MboaExpress: Start web app"],
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,36 +1,39 @@
-import { neon } from "@neondatabase/serverless";
+import { authenticate } from "../../../lib/server/auth";
+import { getSql } from "../../../lib/server/db";
+import {
+  handle,
+  HttpError,
+  json,
+  readJson,
+  requireString,
+} from "../../../lib/server/http";
+import { insertUserIfMissing } from "../../../lib/server/rides";
 
-export async function POST(req: Request) {
-  const sql = neon(process.env.DATABASE_URL!);
+// Creates the app's user row for the signed-in Clerk user. Idempotent.
+// The Clerk user id always comes from the verified session token, never the
+// request body (the old `clerk_Id` field is accepted only if it matches).
+export async function POST(request: Request) {
+  return handle("create user", async () => {
+    const { userId } = await authenticate(request);
+    const body = await readJson(request);
 
-  try {
-    const { name, email, clerk_Id } = await req.json();
-
-    if (!name || !email || !clerk_Id) {
-      return Response.json(
-        { error: "Missing required fields" },
-        { status: 400 },
-      );
+    const claimedId = body.clerk_Id ?? body.clerkId;
+    if (claimedId !== undefined && claimedId !== userId) {
+      throw new HttpError(403, "You can only create your own user record.");
     }
 
-    const response = await sql`
-      INSERT INTO users (
-        name,
-        email,
-        clerk_Id
-      )
-      VALUES (
-        ${name},
-        ${email},
-        ${clerk_Id}
-      )
-      RETURNING *
-    `;
+    const name = requireString(body, "name", 120);
+    const email = requireString(body, "email", 254);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new HttpError(400, "Invalid email address.");
+    }
 
-    return Response.json({ data: response[0] }, { status: 201 });
-  } catch (error) {
-    console.error("Create user error:", error);
+    const { created, user } = await insertUserIfMissing(getSql(), {
+      clerkId: userId,
+      name,
+      email,
+    });
 
-    return Response.json({ error: "Failed to create user" }, { status: 500 });
-  }
+    return json({ data: user }, created ? 201 : 200);
+  });
 }

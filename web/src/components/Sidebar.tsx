@@ -1,0 +1,190 @@
+import { Logo } from '@/components/Logo';
+import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark } from 'lucide-react';
+import { useState } from 'react';
+import { useAuth } from '@/lib/auth';
+import { SteeringWheel } from '@/components/icons';
+import type { UserRole } from '@/lib/types';
+
+export interface NavItem {
+  id: string;
+  label: string;
+  icon: typeof Map;
+  badge?: string;
+}
+
+// Each role sees only its own pages. Profile and Settings are shown for
+// everyone in the Account section at the bottom of the sidebar.
+export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: NavItem[] } {
+  if (role === 'customer') {
+    return {
+      primary: [
+        { id: 'home', label: 'Home', icon: LayoutDashboard },
+        { id: 'book', label: 'Book a ride', icon: Map },
+        { id: 'coride', label: 'Find a co-ride', icon: Users },
+        { id: 'deluxe', label: 'Deluxe', icon: Crown },
+        { id: 'channels', label: 'WhatsApp / SMS', icon: MessageSquare },
+        { id: 'journey', label: 'Current ride', icon: Route },
+        { id: 'history', label: 'Trip history', icon: Clock3 },
+        { id: 'wallet', label: 'Wallet', icon: Wallet },
+      ],
+      secondary: [
+        { id: 'promotions', label: 'Promotions', icon: Tag },
+        { id: 'safety', label: 'Safety', icon: ShieldCheck },
+        { id: 'support', label: 'Help & support', icon: LifeBuoy },
+        { id: 'complaints', label: 'Complaints', icon: AlertCircle },
+        { id: 'onboarding', label: 'Become a driver', icon: Briefcase },
+      ],
+    };
+  }
+  if (role === 'driver') {
+    return {
+      primary: [
+        { id: 'home', label: 'Requests', icon: LayoutDashboard },
+        { id: 'navigation', label: 'Current trip', icon: Navigation },
+        { id: 'messages', label: 'Messages', icon: MessageSquare },
+        { id: 'earnings', label: 'Earnings', icon: TrendingUp },
+        { id: 'plan', label: 'Driver plan', icon: BadgePercent },
+        { id: 'tips', label: 'Tips & savings', icon: Coins },
+        { id: 'wallet', label: 'Wallet', icon: Wallet },
+        { id: 'dhistory', label: 'Trip history', icon: Clock3 },
+        { id: 'dfinances', label: 'Finances & tax', icon: Landmark },
+      ],
+      secondary: [
+        { id: 'application', label: 'My vehicle', icon: CarFront },
+        { id: 'onboarding', label: 'Verification', icon: FileCheck },
+        { id: 'ratings', label: 'Ratings', icon: Star },
+        { id: 'pquality', label: 'Quality score', icon: Award },
+        { id: 'rates', label: 'Hourly rates', icon: Tag },
+        { id: 'extensions', label: 'Extension requests', icon: Clock },
+        { id: 'psafety', label: 'Safety', icon: ShieldCheck },
+        { id: 'accident', label: 'Accident report', icon: Siren },
+        { id: 'support', label: 'Help & support', icon: LifeBuoy },
+        { id: 'complaints', label: 'Complaints', icon: AlertCircle },
+      ],
+    };
+  }
+  if (role === 'admin') {
+    return {
+      primary: [
+        { id: 'home', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'atrips', label: 'Trips', icon: Route },
+        { id: 'adrivers', label: 'Drivers', icon: CarFront },
+        { id: 'averification', label: 'Driver verification', icon: ShieldCheck },
+        { id: 'apassengers', label: 'Passengers', icon: Users },
+        { id: 'acomplaints', label: 'Complaints', icon: AlertCircle },
+        { id: 'siem', label: 'Security Center', icon: Shield },
+      ],
+      secondary: [
+        { id: 'apricing', label: 'Pricing', icon: Tag },
+        { id: 'acountries', label: 'Countries & rollout', icon: Globe2 },
+        { id: 'adriverservices', label: 'Payouts & training', icon: Banknote },
+        { id: 'apromotions', label: 'Promotions', icon: Megaphone },
+        { id: 'aanalytics', label: 'Analytics', icon: BarChart3 },
+        { id: 'aiscanner', label: 'Scans & isolation', icon: Cpu },
+        { id: 'complaintai', label: 'Complaint routing', icon: Building2 },
+        { id: 'asurveys', label: 'Surveys & feedback', icon: ClipboardList },
+      ],
+    };
+  }
+  return {
+    primary: [
+      { id: 'home', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'corides', label: 'My co-rides', icon: CarFront },
+      { id: 'create', label: 'Create co-ride', icon: Plus },
+      { id: 'bookings', label: 'Bookings', icon: Users },
+    ],
+    secondary: [
+      { id: 'safety', label: 'Safety', icon: ShieldCheck },
+      { id: 'support', label: 'Help & support', icon: LifeBuoy },
+    ],
+  };
+}
+
+// Pages a role may open: its menu, the account menu, and pages linked from
+// inside its own screens. Anything else falls back to the home page.
+const LINKED_PAGES: Record<UserRole, string[]> = {
+  customer: ['circle', 'topdrivers', 'application'],
+  driver: ['circle'],
+  owner: ['circle'],
+  admin: [],
+};
+const ACCOUNT_PAGES: Record<string, string> = { profile: 'Profile', settings: 'Settings', circle: 'Ubuntu Circle', topdrivers: 'Top drivers' };
+
+export function canOpen(role: UserRole, view: string): boolean {
+  const { primary, secondary } = getNavItems(role);
+  return view === 'profile' || view === 'settings' || LINKED_PAGES[role].includes(view)
+    || primary.some((i) => i.id === view) || secondary.some((i) => i.id === view);
+}
+
+export function pageTitle(role: UserRole, view: string): string {
+  const { primary, secondary } = getNavItems(role);
+  return [...primary, ...secondary].find((i) => i.id === view)?.label ?? ACCOUNT_PAGES[view] ?? 'Home';
+}
+
+export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignOut }: { activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
+  const { profile } = useAuth();
+  const role = profile?.role ?? 'customer';
+  const { primary, secondary } = getNavItems(role);
+  const roleLabel = role === 'customer' ? 'Customer' : role === 'driver' ? 'Driver' : role === 'admin' ? 'Administrator' : 'Private owner';
+  const [moreOpen, setMoreOpen] = useState(false);
+  const activeInSecondary = secondary.some((i) => i.id === activeView);
+  const showSecondary = moreOpen || activeInSecondary;
+
+  return (
+    <aside className={`fixed inset-y-0 left-0 z-[1060] flex w-[248px] flex-col overflow-y-auto bg-[#0F172A] px-5 py-6 text-white transition-transform no-scrollbar lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <div className="mb-8 flex items-center justify-between px-2">
+        <Logo size={36} mode="once" tone="dark" textClassName="text-[20px]" />
+        <button onClick={() => setMenuOpen(false)} className="lg:hidden"><X size={20} /></button>
+      </div>
+
+      <div className="mb-5 flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3">
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FACC15] text-xs font-bold text-[#0F172A]">
+          {profile?.full_name?.charAt(0).toUpperCase() ?? 'U'}
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{profile?.full_name ?? 'User'}</p>
+          <p className="text-[10px] text-[#CBD5E1]">{roleLabel}</p>
+        </div>
+      </div>
+
+      <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#94A3B8]">Menu</p>
+      <nav className="mt-3 space-y-1">
+        {primary.map((item) => <NavButton key={item.id} item={item} active={activeView === item.id} onClick={() => onNavigate(item.id)} />)}
+      </nav>
+      <button onClick={() => setMoreOpen(!moreOpen)} className="mt-7 flex w-full items-center justify-between rounded-lg px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#94A3B8] transition hover:text-[#CBD5E1]">
+        <span>{role === 'admin' ? 'Settings & tools' : role === 'driver' ? 'Account & tools' : 'More'}</span>
+        <ChevronDown size={14} className={`transition-transform ${showSecondary ? 'rotate-180' : ''}`} />
+      </button>
+      <nav className={`grid transition-all duration-300 ${showSecondary ? 'mt-3 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+        <div className="space-y-1 overflow-hidden">
+          {secondary.map((item) => <NavButton key={item.id} item={item} active={activeView === item.id} onClick={() => onNavigate(item.id)} />)}
+        </div>
+      </nav>
+
+      <div className="mt-auto space-y-1 pb-20 lg:pb-0">
+        <p className="px-3 pt-6 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#94A3B8]">Account</p>
+        <nav className="space-y-1">
+          <NavButton item={{ id: 'profile', label: 'Profile', icon: UserRound }} active={activeView === 'profile'} onClick={() => onNavigate('profile')} />
+          <NavButton item={{ id: 'settings', label: 'Settings', icon: Settings }} active={activeView === 'settings'} onClick={() => onNavigate('settings')} />
+        </nav>
+        <button onClick={onSignOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#CBD5E1] transition hover:bg-white/[0.08] hover:text-white">
+          <LogOut size={18} /> Sign out
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function NavButton({ item, active, onClick }: { item: NavItem; active: boolean; onClick: () => void }) {
+  const Icon = item.icon;
+  return (
+    <button onClick={onClick} className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm transition ${active ? 'bg-[#FACC15] font-semibold text-[#0F172A] shadow-[0_4px_14px_rgba(233,245,91,0.25)]' : 'text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white'}`}>
+      <span className="flex min-w-0 items-center gap-3 text-left"><Icon size={18} className={`shrink-0 ${active ? '' : 'text-[#94A3B8] transition group-hover:text-white'}`} /><span className="truncate">{item.label}</span></span>
+      {item.badge && <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-[#0F172A] text-white' : 'bg-white/10 text-[#E2E8F0]'}`}>{item.badge}</span>}
+    </button>
+  );
+}
+
+export function getRoleIcon(role: UserRole) {
+  return role === 'driver' ? SteeringWheel : role === 'owner' ? CarFront : role === 'admin' ? ShieldCheck : Users;
+}
