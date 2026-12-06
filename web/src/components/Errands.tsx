@@ -3,7 +3,7 @@
 // from a video. Also the recipient's public page (/?errand=<token>).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ShoppingBasket, Flame, Truck, Camera, Mic, Square, Wand2, Plus, Trash2, Loader2, CheckCircle2, Gift, MapPin, Clock,
+  ShoppingBasket, Flame, Truck, Store, Camera, Mic, Square, Wand2, Plus, Trash2, Loader2, CheckCircle2, Gift, MapPin, Clock,
   AlertTriangle, KeyRound, Video, Bell, BellOff, Copy, Share2, XCircle, ChevronRight, Package, ShieldCheck,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -16,7 +16,7 @@ import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { Logo } from '@/components/Logo';
 import { TipPicker } from '@/components/TipPicker';
 import {
-  ACTIVE, KIND_LABEL, STATUS_LABEL, estimateMoving, parseListPhoto, parseListText, rpc, startRecording, transcribeVoice, useErrand,
+  ACTIVE, KIND_LABEL, STATUS_LABEL, VENDOR_STATUS_LABEL, estimateMoving, parseListPhoto, parseListText, rpc, startRecording, transcribeVoice, useErrand,
   useErrandDriver, useErrandPhoto, videoFrames, xaf,
   type CatalogItem, type DraftItem, type Errand, type ErrandItem, type ErrandKind, type ErrandStatus, type HouseholdCycle, type MovingEstimate, type Quote,
 } from '@/lib/errands';
@@ -26,8 +26,8 @@ const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide te
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
 
-const KIND_ICON: Record<ErrandKind, typeof ShoppingBasket> = { market: ShoppingBasket, essentials: Flame, moving: Truck };
-const KIND_HELP: Record<ErrandKind, string> = {
+const KIND_ICON: Record<ErrandKind, typeof ShoppingBasket> = { market: ShoppingBasket, essentials: Flame, moving: Truck, vendor: Store };
+const KIND_HELP: Record<Exclude<ErrandKind, 'vendor'>, string> = {
   market: 'Type, photograph or say your list. A shopper sends photos and prices for your OK before buying.',
   essentials: 'Gas refills and drinking water at a fixed price, with a reminder before you run out.',
   moving: 'Film each room for a few seconds: we estimate the volume, truck and helpers for a fixed price.',
@@ -231,7 +231,7 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
     <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
       <div className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-3">
-          {(Object.keys(KIND_LABEL) as ErrandKind[]).map((k) => {
+          {(['market', 'essentials', 'moving'] as const).map((k) => {
             const Icon = KIND_ICON[k];
             const on = kind === k;
             return (
@@ -399,6 +399,7 @@ const STEPS: Record<ErrandKind, ErrandStatus[]> = {
   market: ['searching', 'accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering', 'delivered'],
   essentials: ['searching', 'accepted', 'delivering', 'delivered'],
   moving: ['searching', 'accepted', 'delivering', 'delivered'],
+  vendor: ['searching', 'accepted', 'delivering', 'delivered'],
 };
 
 export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void }) {
@@ -428,7 +429,8 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
   const basketTotal = useMemo(() => items.filter((i) => i.status === 'found' || i.status === 'substituted').reduce((s, i) => s + (i.actual_price ?? 0), 0), [items]);
 
   if (!e) return <Drawer open onClose={onClose} title="Errand"><Loader2 className="mx-auto animate-spin text-[#94A3B8]" /></Drawer>;
-  const canCancel = ['searching', 'accepted', 'shopping', 'awaiting_approval'].includes(e.status) && !(e.kind !== 'market' && e.picked_up_at);
+  const canCancel = ['searching', 'accepted', 'shopping', 'awaiting_approval'].includes(e.status) && !(e.kind !== 'market' && e.picked_up_at)
+    && (e.kind !== 'vendor' || e.vendor_status === 'pending');
   const dest = e.lat != null && e.lng != null ? { lat: e.lat, lng: e.lng } : null;
   const origin = e.market_lat != null && e.market_lng != null ? { lat: e.market_lat, lng: e.market_lng } : null;
 
@@ -448,6 +450,9 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
       )}
       {(driver || dest) && ['accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(e.status) && (
         <div className="relative isolate mb-4 h-48 overflow-hidden rounded-2xl"><LiveMap pickup={origin} destination={dest} vehicles={driver ? [driver] : []} /></div>
+      )}
+      {e.kind === 'vendor' && e.vendor_status && ACTIVE.includes(e.status) && (
+        <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#F0F9FF] px-3 py-2 text-xs font-semibold text-[#075985]"><Store size={14} /> {VENDOR_STATUS_LABEL[e.vendor_status]}{e.market_name ? ` · ${e.market_name.split(',')[0]}` : ''}</p>
       )}
       {code && ['searching', 'accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(e.status) && (
         <div className="mb-4 flex items-center gap-3 rounded-2xl bg-[#0F172A] px-4 py-3 text-white">
@@ -472,7 +477,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
       )}
       <div className="divide-y divide-[#F1F5F9]">
         {e.kind === 'market' && <DetailRow label={e.goods_total != null ? 'Goods (real prices)' : 'Goods (estimate)'} value={xaf(e.goods_total ?? e.estimate)} />}
-        {e.kind === 'essentials' && <DetailRow label="Goods" value={xaf(e.estimate)} />}
+        {(e.kind === 'essentials' || e.kind === 'vendor') && <DetailRow label="Goods" value={xaf(e.estimate)} />}
         <DetailRow label={e.kind === 'moving' ? 'Move' : 'Delivery'} value={xaf(e.delivery_fee)} />
         {e.service_fee > 0 && <DetailRow label="Service" value={xaf(e.service_fee)} />}
         {e.payment_method === 'wallet' && e.payment_status === 'held' && <DetailRow label="Held in your wallet" value={xaf(e.hold_amount)} />}
@@ -554,7 +559,7 @@ export function PublicErrand({ token }: { token: string }) {
             <div className="bg-[#0F172A] px-5 py-5 text-white">
               <p className="text-xs text-white/60">{d.code}</p>
               <h1 className="mt-1 font-display text-2xl font-bold">Bonjour {d.recipient} !</h1>
-              <p className="mt-1 text-sm text-white/80">{d.from} vous envoie {d.kind === 'moving' ? 'un déménagement' : d.kind === 'essentials' ? 'du gaz / de l’eau' : 'des courses'}.</p>
+              <p className="mt-1 text-sm text-white/80">{d.from} vous envoie {d.kind === 'moving' ? 'un déménagement' : d.kind === 'essentials' ? 'du gaz / de l’eau' : d.kind === 'vendor' ? 'une commande' : 'des courses'}.</p>
             </div>
             <div className="p-5">
               <p className="flex items-center gap-2 text-base font-semibold text-[#0F172A]">{d.status === 'delivered' ? <CheckCircle2 size={18} className="text-[#047857]" /> : <Loader2 size={16} className="animate-spin text-[#047857]" />}{fr[d.status]}</p>

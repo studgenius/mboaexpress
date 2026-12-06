@@ -124,6 +124,22 @@ then run the VS Code task **Deploy functions to the online project** (adds
 Drivers switch on **Errands** in their menu. Moves are offered only to
 drivers whose vehicle type says van or truck.
 
+### Partner shops and gifts on the test project
+
+After pulling: `npx supabase db push --remote`, then **Deploy functions to the
+online project** (adds `vendor-contract` and updates `payment-collect`).
+
+- Sample shops: paste `supabase/partners-sample.sql` in the SQL Editor and
+  Run (test project only). It opens a bakery run by `paul@mboa.test` and a
+  restaurant run by `owner.serge@mboa.test` (their passwords are the ones
+  `testers.sql` printed), each with six products.
+- Admin › **Partners** › Contract details: fill in the company's RCCM, NIU
+  and signatory before sending real contracts.
+- Testers can apply as a business from **Become a partner**; you draft and
+  approve the contract in admin › Partners, they accept it in the app.
+- Gifts: Wallet › **Top up a loved one**. In demo mode card and mobile money
+  gifts are credited at once without a real payment.
+
 ## 4. Install it on a phone (like an app)
 
 The link works in the phone's browser, and it installs like an app (full
@@ -157,7 +173,10 @@ complete app. For the App Store and Google Play later there are two routes:
 | Native shell (Expo + WebView) | A small Expo app that opens the web app full screen, adds push notifications and background location, built with EAS for the stores | Days |
 | Full native rewrite | Rebuild each screen in React Native | Months |
 
-The shell route keeps one codebase and is what most teams do first.
+The shell route keeps one codebase and is what most teams do first. Shops, gifts
+and card payments from abroad already work inside it; see "App Store and
+Google Play readiness" in `docs/ARCHITECTURE.md` for the store payment
+rules and what the shell must add.
 
 ## 6. Look after the test project
 

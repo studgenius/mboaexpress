@@ -26,6 +26,8 @@ import { ConsentGate, PhoneGate } from '@/components/Legal';
 import { CustomerErrands, PublicErrand } from '@/components/Errands';
 import { DriverErrands } from '@/components/ErrandsDriver';
 import { AdminErrands } from '@/components/AdminErrands';
+import { PartnerHub, Shops } from '@/components/Partners';
+import { AdminPartners } from '@/components/AdminPartners';
 import { TrackTrip } from '@/components/TrackTrip';
 import { DriverPlans } from '@/components/DriverPlans';
 import { DriverTips } from '@/components/DriverTips';
@@ -90,6 +92,9 @@ function Dashboard() {
       case 'errands': return <CustomerErrands />;
       case 'derrands': return <DriverErrands />;
       case 'aerrands': return <AdminErrands />;
+      case 'shops': return <Shops />;
+      case 'partner': return <PartnerHub />;
+      case 'apartners': return <AdminPartners />;
       case 'channels': return <ChannelBooking onNavigate={setActiveView} />;
       case 'wallet': return role === 'driver' ? <DriverWallet /> : <WalletCenter />;
       case 'circle': return <UbuntuCircle />;

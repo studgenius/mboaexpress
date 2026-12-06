@@ -1,5 +1,5 @@
 import { Logo } from '@/components/Logo';
-import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket } from 'lucide-react';
+import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { SteeringWheel } from '@/components/icons';
@@ -23,6 +23,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'coride', label: 'Find a co-ride', icon: Users },
         { id: 'deluxe', label: 'Deluxe', icon: Crown },
         { id: 'errands', label: 'Errands', icon: ShoppingBasket },
+        { id: 'shops', label: 'Shops', icon: Store },
         { id: 'channels', label: 'WhatsApp / SMS', icon: MessageSquare },
         { id: 'journey', label: 'Current ride', icon: Route },
         { id: 'history', label: 'Trip history', icon: Clock3 },
@@ -30,6 +31,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
       ],
       secondary: [
         { id: 'promotions', label: 'Promotions', icon: Tag },
+        { id: 'partner', label: 'Become a partner', icon: Building2 },
         { id: 'safety', label: 'Safety', icon: ShieldCheck },
         { id: 'support', label: 'Help & support', icon: LifeBuoy },
         { id: 'complaints', label: 'Complaints', icon: AlertCircle },
@@ -81,6 +83,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'acountries', label: 'Countries & rollout', icon: Globe2 },
         { id: 'adriverservices', label: 'Payouts & training', icon: Banknote },
         { id: 'aerrands', label: 'Errands', icon: ShoppingBasket },
+        { id: 'apartners', label: 'Partners', icon: Store },
         { id: 'apromotions', label: 'Promotions', icon: Megaphone },
         { id: 'aanalytics', label: 'Analytics', icon: BarChart3 },
         { id: 'aiscanner', label: 'Scans & isolation', icon: Cpu },

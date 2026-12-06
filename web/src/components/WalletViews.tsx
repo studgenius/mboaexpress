@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country-config';
 import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import type { WalletTransaction } from '@/lib/types';
+import { GiftCard } from '@/components/Gifts';
 
 function methodStyle(method: string): { dot: string; icon: React.ReactNode } {
   const m = method.toLowerCase();
@@ -184,6 +185,8 @@ export function WalletCenter() {
               <button onClick={() => setTopUpOpen(topUpMethods[0] ?? '')} className="relative mt-5 flex items-center gap-2 rounded-xl bg-[#FACC15] px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#EAB308]"><Plus size={16} /> Add money</button>
             </div>
           </Card>
+
+          <GiftCard onDone={() => { refreshProfile(); loadTransactions(); }} />
 
           {/* Payment methods */}
           <div>

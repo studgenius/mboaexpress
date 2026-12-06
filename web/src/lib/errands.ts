@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import type { MapVehicle, VehicleKind } from '@/lib/live-map';
 import { listHint, parseListRules } from '@/lib/list-rules';
 
-export type ErrandKind = 'market' | 'essentials' | 'moving';
+export type ErrandKind = 'market' | 'essentials' | 'moving' | 'vendor';
 export type ErrandStatus = 'searching' | 'accepted' | 'shopping' | 'awaiting_approval' | 'approved' | 'delivering' | 'delivered' | 'cancelled';
 export type ItemStatus = 'pending' | 'found' | 'substituted' | 'unavailable' | 'declined';
 
@@ -20,6 +20,7 @@ export interface Errand {
   payment_method: 'wallet' | 'cash'; payment_status: string; receipt_path: string | null; proof_path: string | null; track_token: string;
   accepted_at: string | null; approved_at: string | null; picked_up_at: string | null; delivered_at: string | null; cancelled_at: string | null; cancel_reason: string | null;
   created_at: string; updated_at: string;
+  vendor_id?: string | null; vendor_status?: 'pending' | 'accepted' | 'ready' | 'rejected' | null; vendor_amount?: number | null;
 }
 export interface ErrandItem {
   id: string; errand_id: string; position: number; name: string; qty: number; unit: string; catalog_id: string | null;
@@ -34,7 +35,8 @@ export interface Quote {
 export interface MovingEstimate { items: { name: string; qty: number; volume_m3: number }[]; volume_m3: number; helpers: number; summary: string; source: 'ai' | 'rooms' }
 export interface HouseholdCycle { user_id: string; kind: 'gas' | 'water' | 'other'; catalog_id: string | null; address: string | null; lat: number | null; lng: number | null; last_delivered_at: string | null; avg_days: number | null; next_due: string | null; remind: boolean }
 
-export const KIND_LABEL: Record<ErrandKind, string> = { market: 'Market basket', essentials: 'Gas & water', moving: 'Moving' };
+export const KIND_LABEL: Record<ErrandKind, string> = { market: 'Market basket', essentials: 'Gas & water', moving: 'Moving', vendor: 'Shop order' };
+export const VENDOR_STATUS_LABEL: Record<string, string> = { pending: 'Waiting for the shop to accept', accepted: 'The shop is preparing your order', ready: 'Ready for pick-up', rejected: 'The shop could not take the order' };
 export const STATUS_LABEL: Record<ErrandStatus, string> = {
   searching: 'Looking for a shopper', accepted: 'Shopper on the way', shopping: 'Shopping now', awaiting_approval: 'Waiting for your OK',
   approved: 'Approved: buying', delivering: 'On the way to you', delivered: 'Delivered', cancelled: 'Cancelled',

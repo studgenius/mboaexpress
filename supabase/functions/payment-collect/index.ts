@@ -1,23 +1,21 @@
 // POST /functions/v1/payment-collect  (called by the app with the user's JWT)
-// Body: { purpose: 'wallet_topup' | 'ride', operator: 'mtn' | 'orange', phone,
-//         amount?: number (top-ups), ride_id?: string (rides) }
+// Body: { purpose: 'wallet_topup' | 'ride' | 'gift_topup', operator: 'mtn' | 'orange' | 'card', phone,
+//         amount?: number (top-ups), ride_id?: string (rides), gift_id?: string (gifts) }
 // Starts a mobile-money collection with the first available provider.
 
 import { database, DbError } from '../_shared/payments/db.ts';
 import { allProviders } from '../_shared/payments/providers.ts';
 import { collectWithFailover, providersFor } from '../_shared/payments/router.ts';
 import type { Operator } from '../_shared/payments/types.ts';
+import { appUrl, corsHeaders } from '../_shared/http/cors.ts';
 
 const env = (name: string) => Deno.env.get(name);
-const cors = {
-  'Access-Control-Allow-Origin': env('APP_ORIGIN') ?? '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+let cors: Record<string, string> = {};
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 Deno.serve(async (request: Request) => {
+  cors = corsHeaders(request, env('APP_ORIGIN'));
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
@@ -43,6 +41,7 @@ Deno.serve(async (request: Request) => {
       p_phone: body.phone,
       p_amount: body.amount ?? null,
       p_ride_id: body.ride_id ?? null,
+      p_gift_id: body.gift_id ?? null,
     }, userJwt);
   } catch (error) {
     const message = error instanceof DbError ? error.message : 'Could not start the payment.';
@@ -60,9 +59,9 @@ Deno.serve(async (request: Request) => {
       amount: started.amount,
       phone: started.phone,
       operator,
-      description: body.purpose === 'ride' ? 'MboaExpress ride' : 'MboaExpress wallet top-up',
+      description: body.purpose === 'ride' ? 'MboaExpress ride' : body.purpose === 'gift_topup' ? 'MboaExpress gift top-up' : 'MboaExpress wallet top-up',
       callbackUrl: '', // set per provider below
-      returnUrl: `${env('APP_ORIGIN') ?? ''}/?payment=${started.reference}`,
+      returnUrl: `${appUrl(env('APP_ORIGIN'))}/?payment=${started.reference}`,
     }, providersFor(operator, adapters, env).map((adapter) => ({
       ...adapter,
       collect: (req) => adapter.collect({ ...req, callbackUrl: `${functionsUrl}/payment-webhook?provider=${adapter.id}` }),

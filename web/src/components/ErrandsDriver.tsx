@@ -1,7 +1,7 @@
 // Errands for drivers: switch the service on, take an open errand, shop with
 // photos and prices for the customer's OK, then deliver against the code.
 import { useEffect, useRef, useState } from 'react';
-import { Camera, CheckCircle2, Clock, KeyRound, Loader2, MapPin, PackageCheck, Power, ShoppingBasket, Truck, Flame, Wallet, Banknote, XCircle, Navigation } from 'lucide-react';
+import { Store, Camera, CheckCircle2, Clock, KeyRound, Loader2, MapPin, PackageCheck, Power, ShoppingBasket, Truck, Flame, Wallet, Banknote, XCircle, Navigation } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { Card, EmptyState, PageHeader, SectionHeader } from '@/components/ui';
@@ -10,7 +10,7 @@ import { DRIVER_STATUS_LABEL, KIND_LABEL, rpc, uploadErrandPhoto, useErrand, use
 
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
-const KIND_ICON: Record<ErrandKind, typeof ShoppingBasket> = { market: ShoppingBasket, essentials: Flame, moving: Truck };
+const KIND_ICON: Record<ErrandKind, typeof ShoppingBasket> = { market: ShoppingBasket, essentials: Flame, moving: Truck, vendor: Store };
 
 export function DriverErrands() {
   const { profile, refreshProfile } = useAuth();
@@ -104,7 +104,7 @@ function OpenErrand({ e, busy, onAccept }: { e: Errand; busy: boolean; onAccept:
         <p className="truncate text-xs text-[#64748B]">
           {e.market_name ? `${e.market_name.split(',')[0]} → ` : ''}{e.address.split(',')[0]} · {e.distance_km} km{e.scheduled_for ? ` · ${new Date(e.scheduled_for).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
         </p>
-        <p className="mt-0.5 text-xs text-[#475569]">{e.kind === 'market' ? `Goods ~${xaf(e.estimate)} (you advance, reimbursed) · ` : ''}Fee {xaf(e.delivery_fee)}{e.payment_method === 'cash' ? ` · collect ${xaf(e.estimate + e.delivery_fee + e.service_fee)} cash` : ''}</p>
+        <p className="mt-0.5 text-xs text-[#475569]">{e.kind === 'vendor' ? `Paid order · pick up at the shop${e.vendor_status === 'ready' ? ' (ready now)' : ''} · ` : ''}{e.kind === 'market' ? `Goods ~${xaf(e.estimate)} (you advance, reimbursed) · ` : ''}Fee {xaf(e.delivery_fee)}{e.payment_method === 'cash' ? ` · collect ${xaf(e.estimate + e.delivery_fee + e.service_fee)} cash` : ''}</p>
       </div>
       <button onClick={onAccept} disabled={busy} className={primary}>{busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />} Accept</button>
     </div>
@@ -157,9 +157,10 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
         {((e.kind === 'market' && e.status === 'approved') || (e.kind !== 'market' && e.status === 'accepted')) && (
           <>
             {e.kind === 'market' && <p className="mb-3 rounded-xl bg-[#ECFDF5] px-3 py-2.5 text-sm text-[#065F46]">Approved: pay the sellers {xaf(e.goods_total)}, take a photo of the receipt if you have one, and go.</p>}
+            {e.kind === 'vendor' && e.vendor_status !== 'ready' && <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#F0F9FF] px-3 py-2.5 text-sm text-[#075985]"><Clock size={15} /> The shop is preparing the order. Go to {e.market_name?.split(',')[0]}; you can pick up once it is marked ready.</p>}
             <div className="grid gap-2 sm:grid-cols-2">
               {e.kind === 'market' && <button disabled={Boolean(busy)} onClick={() => receiptRef.current?.click()} className={ghost}><Camera size={14} /> Receipt photo and go</button>}
-              <button disabled={Boolean(busy)} onClick={() => act('go', () => rpc('start_errand_delivery', { p_errand: e.id, p_receipt: null }))} className={primary}><Truck size={16} /> {e.kind === 'moving' ? 'Loaded: on the way' : e.kind === 'essentials' ? 'Picked up: on the way' : 'Bought: on the way'}</button>
+              <button disabled={Boolean(busy) || (e.kind === 'vendor' && e.vendor_status !== 'ready')} onClick={() => act('go', () => rpc('start_errand_delivery', { p_errand: e.id, p_receipt: null }))} className={primary}><Truck size={16} /> {e.kind === 'moving' ? 'Loaded: on the way' : e.kind === 'essentials' || e.kind === 'vendor' ? 'Picked up: on the way' : 'Bought: on the way'}</button>
             </div>
             <input ref={receiptRef} type="file" accept="image/*" capture="environment" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) act('go', async () => rpc('start_errand_delivery', { p_errand: e.id, p_receipt: await uploadErrandPhoto(e.id, f, 'receipt') })); }} />
           </>
@@ -195,6 +196,7 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
           {e.note && <DetailRow label="Note" value={e.note} />}
           {e.kind === 'moving' && <DetailRow label="Volume" value={`${e.details.volume_m3} m³ · ${e.details.helpers} helpers · floors ${e.details.floors_from ?? 0} → ${e.details.floors_to ?? 0}`} />}
           <DetailRow label="Payment" value={<span className="flex items-center gap-1">{e.payment_method === 'cash' ? <><Banknote size={13} /> Cash at the door</> : <><Wallet size={13} /> Wallet (paid)</>}</span>} />
+          {e.kind === 'vendor' && <DetailRow label="Shop" value={e.vendor_status === 'ready' ? 'Ready for pick-up' : 'Preparing'} />}
           <DetailRow label="Your share of the fee" value={xaf(e.delivery_fee)} />
         </div>
         {e.kind === 'moving' && e.details.inventory && e.details.inventory.length > 0 && (

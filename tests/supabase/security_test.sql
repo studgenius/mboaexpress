@@ -1615,4 +1615,174 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE user_id = '00000000-0000-0000-0000-0000000ee002' AND description LIKE 'Tip from Esther%' AND amount = 500) THEN PERFORM t_fail('driver did not receive the tip'); END IF;
 END $$;
 
+\echo '35. Partner vendors (application, contract, live shop, orders) and wallet gifts'
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000ff001', 'ff1@test', '{"full_name":"Fatou Baker","role":"customer","phone":"+237690000401"}'),
+  ('00000000-0000-0000-0000-0000000ff002', 'ff2@test', '{"full_name":"Felix Client","role":"customer","phone":"+237690000402"}'),
+  ('00000000-0000-0000-0000-0000000ff003', 'ff3@test', '{"full_name":"Fabrice Rider","role":"driver","phone":"+237690000403"}');
+UPDATE profiles SET wallet_balance = 100000 WHERE id = '00000000-0000-0000-0000-0000000ff002';
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Moto', errands_enabled = true, wallet_balance = 0 WHERE id = '00000000-0000-0000-0000-0000000ff003';
+CREATE TEMP TABLE t_v (k text PRIMARY KEY, v text);
+GRANT ALL ON t_v TO authenticated, anon;
+
+SELECT t_as('00000000-0000-0000-0000-0000000ff001');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  r := apply_vendor('{"name":"Boulangerie Akwa","category":"bakery","address":"Rue Joss, Akwa, Douala","lat":4.0511,"lng":9.7043,"phone":"690000401","contact_name":"Fatou Baker","contact_title":"Gérante"}');
+  INSERT INTO t_v VALUES ('vendor', r ->> 'id');
+  BEGIN PERFORM apply_vendor('{"name":"Second","address":"Akwa","phone":"690000401","contact_name":"Fatou"}'); PERFORM t_fail('second application accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  UPDATE vendors SET status = 'active', commission_pct = 0 WHERE id = (r ->> 'id')::uuid;
+  IF (SELECT status FROM vendors WHERE id = (r ->> 'id')::uuid) <> 'applied' THEN PERFORM t_fail('vendor activated itself'); END IF;
+  INSERT INTO vendor_products (vendor_id, section, name, price, unit) VALUES ((r ->> 'id')::uuid, 'Pains', 'Baguette', 150, 'pièce'), ((r ->> 'id')::uuid, 'Viennoiseries', 'Croissant', 300, 'pièce');
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ff002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM vendors) OR EXISTS (SELECT 1 FROM vendor_products) THEN PERFORM t_fail('customer sees a shop that is not live'); END IF;
+  BEGIN INSERT INTO vendor_products (vendor_id, name, price) VALUES ((SELECT v::uuid FROM t_v WHERE k = 'vendor'), 'Fake', 100); PERFORM t_fail('stranger added a product'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM save_vendor_contract((SELECT v::uuid FROM t_v WHERE k = 'vendor'), repeat('x', 300), '{}', 'ai'); PERFORM t_fail('non-admin drafted a contract'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_vendor_settings('{"default_commission_pct": 1}'); PERFORM t_fail('non-admin changed partner settings'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE vid uuid := (SELECT v::uuid FROM t_v WHERE k = 'vendor'); r jsonb; ctx jsonb; BEGIN
+  ctx := vendor_contract_context(vid);
+  r := admin_vendor_settings('{"company": {"rccm": "RC/DLA/2026/B/1234", "signatory": "A. Test", "evil": "x"}}');
+  IF r -> 'company' ->> 'rccm' <> 'RC/DLA/2026/B/1234' OR r -> 'company' ->> 'name' <> 'MboaExpress' OR r -> 'company' ? 'evil' THEN PERFORM t_fail('company settings not merged safely'); END IF;
+  BEGIN PERFORM admin_vendor_settings('{"default_commission_pct": 80}'); PERFORM t_fail('commission above 50 accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM admin_vendor_settings('{"balance": 1}'); PERFORM t_fail('unknown partner setting accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  IF (ctx -> 'terms' ->> 'commission_pct')::numeric <> 15 THEN PERFORM t_fail('default commission not 15'); END IF;
+  r := save_vendor_contract(vid, 'CONTRAT DE PARTENARIAT ' || repeat('Article. ', 40), jsonb_build_object('commission_pct', 12, 'payout_frequency', 'weekly'), 'ai');
+  INSERT INTO t_v VALUES ('contract', r ->> 'id');
+  PERFORM update_vendor_contract((r ->> 'id')::uuid, 'CONTRAT DE PARTENARIAT (révisé) ' || repeat('Article. ', 40));
+  BEGIN PERFORM admin_set_vendor(vid, '{"status":"active"}'); PERFORM t_fail('activated without a contract'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ff001');
+SET ROLE authenticated;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM vendor_contracts) THEN PERFORM t_fail('vendor sees an unapproved draft'); END IF; END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+SELECT approve_vendor_contract((SELECT v::uuid FROM t_v WHERE k = 'contract'));
+DO $$ BEGIN
+  BEGIN PERFORM update_vendor_contract((SELECT v::uuid FROM t_v WHERE k = 'contract'), repeat('y', 300)); PERFORM t_fail('approved contract edited'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ff001');
+SET ROLE authenticated;
+DO $$ DECLARE c vendor_contracts%ROWTYPE; BEGIN
+  SELECT * INTO c FROM vendor_contracts WHERE id = (SELECT v::uuid FROM t_v WHERE k = 'contract');
+  IF c.id IS NULL THEN PERFORM t_fail('vendor cannot read the approved contract'); END IF;
+  BEGIN PERFORM accept_vendor_contract(c.id, 'deadbeef', 'Fatou Baker', 'Gérante', 'F. Baker'); PERFORM t_fail('stale text accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM accept_vendor_contract(c.id, c.body_hash, 'Fatou Baker', 'Gérante', 'F. Baker', '10.0.0.1', 'test');
+  IF (SELECT status FROM vendors WHERE id = c.vendor_id) <> 'active' THEN PERFORM t_fail('shop not live after acceptance'); END IF;
+  IF (SELECT commission_pct FROM vendors WHERE id = c.vendor_id) <> 12 THEN PERFORM t_fail('contract commission not applied'); END IF;
+  PERFORM update_vendor_profile(c.vendor_id, '{"is_open":true,"prep_minutes":15}');
+END $$;
+RESET ROLE;
+
+-- Ordering.
+SELECT t_as('00000000-0000-0000-0000-0000000ff002');
+SET ROLE authenticated;
+DO $$ DECLARE vid uuid := (SELECT v::uuid FROM t_v WHERE k = 'vendor'); q jsonb; r jsonb; items jsonb; BEGIN
+  IF NOT EXISTS (SELECT 1 FROM vendors WHERE id = vid) THEN PERFORM t_fail('live shop not visible'); END IF;
+  SELECT jsonb_agg(jsonb_build_object('product_id', id, 'qty', CASE WHEN name = 'Baguette' THEN 10 ELSE 4 END)) INTO items FROM vendor_products WHERE vendor_id = vid;
+  q := vendor_order_quote(jsonb_build_object('vendor_id', vid, 'items', items, 'address', 'Bonapriso', 'lat', 4.03, 'lng', 9.695));
+  IF (q ->> 'estimate')::int <> 10 * 150 + 4 * 300 THEN PERFORM t_fail('vendor order total wrong'); END IF;
+  r := place_vendor_order(jsonb_build_object('vendor_id', vid, 'items', items, 'address', 'Bonapriso, Douala', 'lat', 4.03, 'lng', 9.695));
+  INSERT INTO t_v VALUES ('order', r ->> 'id'), ('ordercode', (SELECT code FROM errand_codes WHERE errand_id = (r ->> 'id')::uuid));
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 100000 - (r ->> 'hold')::int THEN PERFORM t_fail('order not held'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ff003');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM errands WHERE id = (SELECT v::uuid FROM t_v WHERE k = 'order')) THEN PERFORM t_fail('driver sees an order the shop has not accepted'); END IF;
+  BEGIN PERFORM accept_errand((SELECT v::uuid FROM t_v WHERE k = 'order')); PERFORM t_fail('driver took an unaccepted order'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ff001');
+SET ROLE authenticated;
+SELECT vendor_order_action((SELECT v::uuid FROM t_v WHERE k = 'order'), 'accept');
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM errand_codes) THEN PERFORM t_fail('shop reads the delivery code'); END IF; END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ff002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM cancel_errand((SELECT v::uuid FROM t_v WHERE k = 'order')); PERFORM t_fail('cancelled while the shop prepares'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ff003');
+SET ROLE authenticated;
+DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_v WHERE k = 'order'); BEGIN
+  PERFORM accept_errand(eid);
+  BEGIN PERFORM start_errand_delivery(eid); PERFORM t_fail('picked up before ready'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ff001');
+SET ROLE authenticated;
+SELECT vendor_order_action((SELECT v::uuid FROM t_v WHERE k = 'order'), 'ready');
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ff003');
+SET ROLE authenticated;
+DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_v WHERE k = 'order'); e errands%ROWTYPE; BEGIN
+  PERFORM start_errand_delivery(eid);
+  PERFORM complete_errand(eid, (SELECT v FROM t_v WHERE k = 'ordercode'));
+  SELECT * INTO e FROM errands WHERE id = eid;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> e.driver_earning THEN PERFORM t_fail('driver paid for goods on a vendor order'); END IF;
+END $$;
+RESET ROLE;
+DO $$ DECLARE e errands%ROWTYPE; BEGIN
+  SELECT * INTO e FROM errands WHERE id = (SELECT v::uuid FROM t_v WHERE k = 'order');
+  IF e.vendor_amount <> 2700 - round(2700 * 0.12) THEN PERFORM t_fail('vendor share wrong: ' || e.vendor_amount); END IF;
+  IF (SELECT balance FROM vendors WHERE id = e.vendor_id) <> e.vendor_amount THEN PERFORM t_fail('vendor balance not credited'); END IF;
+  IF e.charged_amount <> 2700 + e.delivery_fee THEN PERFORM t_fail('customer charged wrong'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000ff001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM request_vendor_payout((SELECT v::uuid FROM t_v WHERE k = 'vendor'), 1000, 'mtn', '670000401'); PERFORM t_fail('payout below minimum'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+
+-- Gifts.
+SELECT t_as('00000000-0000-0000-0000-0000000ff002');
+SET ROLE authenticated;
+DO $$ DECLARE before1 int; r jsonb; BEGIN
+  BEGIN PERFORM send_wallet_gift('690000402', 1000); PERFORM t_fail('gift to own number'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM send_wallet_gift('690000401', 100); PERFORM t_fail('gift below minimum'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  r := send_wallet_gift('690000401', 2000, 'Fatou', 'Bon courage');
+  IF r ->> 'status' <> 'delivered' THEN PERFORM t_fail('gift to an account not delivered'); END IF;
+  r := send_wallet_gift('6 90 00 09 99', 3000, 'Tantine', 'Pour le marché');
+  IF r ->> 'status' <> 'waiting_signup' THEN PERFORM t_fail('gift to a new number not waiting'); END IF;
+  r := prepare_gift('690000401', 5000, 'Fatou', NULL);
+  INSERT INTO t_v VALUES ('gift', r ->> 'id');
+  IF EXISTS (SELECT 1 FROM wallet_gifts WHERE recipient_id IS DISTINCT FROM NULL AND recipient_id <> '00000000-0000-0000-0000-0000000ff001') THEN PERFORM t_fail('gift recipient wrong'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE user_id = '00000000-0000-0000-0000-0000000ff001' AND description LIKE 'Gift from Felix%' AND amount = 2000) THEN PERFORM t_fail('recipient not credited'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE phone = '237690000999' AND body LIKE '%3000 FCFA%') THEN PERFORM t_fail('invitation SMS missing'); END IF;
+END $$;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-0000000ff004', 'ff4@test', '{"full_name":"Tantine Rose","role":"customer","phone":"+237690000999"}');
+DO $$ BEGIN
+  IF (SELECT wallet_balance FROM profiles WHERE id = '00000000-0000-0000-0000-0000000ff004') <> 3000 THEN PERFORM t_fail('waiting gift not claimed at sign-up'); END IF;
+END $$;
+UPDATE app_settings SET value = 'true'::jsonb WHERE key = 'demo_wallet_topups';
+SELECT t_as('00000000-0000-0000-0000-0000000ff002');
+SET ROLE authenticated;
+DO $$ DECLARE before1 int := (SELECT 0); r jsonb; BEGIN
+  r := start_payment('gift_topup', 'card', '+33612345678', NULL, NULL, (SELECT v::uuid FROM t_v WHERE k = 'gift'));
+  IF NOT (r ->> 'demo')::boolean THEN PERFORM t_fail('demo gift payment'); END IF;
+  BEGIN PERFORM start_payment('gift_topup', 'card', '+33612345678', NULL, NULL, (SELECT v::uuid FROM t_v WHERE k = 'gift')); PERFORM t_fail('gift paid twice'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+UPDATE app_settings SET value = 'false'::jsonb WHERE key = 'demo_wallet_topups';
+DO $$ BEGIN
+  IF (SELECT status FROM wallet_gifts WHERE id = (SELECT v::uuid FROM t_v WHERE k = 'gift')) <> 'delivered' THEN PERFORM t_fail('card gift not delivered'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

@@ -42,11 +42,12 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
 }
 
 export function startMobilePayment(body: {
-  purpose: 'wallet_topup' | 'ride';
+  purpose: 'wallet_topup' | 'ride' | 'gift_topup';
   operator: MobileOperator;
   phone: string;
   amount?: number;
   ride_id?: string;
+  gift_id?: string;
 }) {
   return invoke<StartedPayment>('payment-collect', body);
 }

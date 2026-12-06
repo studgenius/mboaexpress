@@ -428,3 +428,84 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
   limits as trip tips (`app_settings.tips`); `errand_tips` table.
 - Reminders: `queue_household_reminders()` (pg_cron, 08:00 UTC) messages
   households two days before gas or water usually runs out, once per cycle.
+
+## Partner shops (supermarkets, bakeries, restaurants, bars…)
+
+- Tables: `vendors` (status applied → contract_draft → contract_sent →
+  active ⇄ paused, or rejected; commission, payout frequency, open/closed,
+  featured, balance owed), `vendor_members` (owner | staff), `vendor_contracts`
+  (versioned text, SHA-256 fingerprint, terms, draft → approved → accepted |
+  declined | superseded, with the acceptance name, title, typed signature,
+  time and browser), `vendor_products`, `vendor_ledger`, `vendor_payouts`.
+  Settings in `app_settings.vendors` (default commission 15%, weekly payouts,
+  minimum payout, contract clauses, company details); admins change them
+  with `admin_vendor_settings`. Logos and product photos: public bucket
+  `vendor-media`, under the vendor's id.
+- Flow: `apply_vendor` (any signed-in user) → admin › Partners › **Draft with
+  the assistant**: the `vendor-contract` function reads
+  `vendor_contract_context`, asks Claude for a contract in the business's
+  language (French or English) built on the template's articles (parties,
+  services, commission and payouts, quality and hygiene, personal data under
+  Law No. 2024/017, exclusivity and promotions, duration and termination,
+  disputes in Douala), checks the commission figure is in the text, or falls
+  back to the template; `save_vendor_contract` stores it as a draft → the
+  admin edits (`update_vendor_contract`) and approves
+  (`approve_vendor_contract`, SMS to the business) → the business reads and
+  accepts in the app (`accept_vendor_contract` checks the fingerprint, so it
+  accepts exactly the text it read) → the vendor becomes active with the
+  contract's terms. `admin_set_vendor` pauses, reactivates, features or turns
+  down; a vendor cannot be made active without an accepted contract.
+- Orders are errands of kind `vendor` with `vendor_status` pending → accepted
+  → ready (or rejected: full refund). `place_vendor_order` prices from the
+  shop's products (never from the browser), holds goods + delivery from the
+  wallet and gives the customer a delivery code. Drivers see the order only
+  after the shop accepts; they can leave with it only once it is ready. At
+  delivery the driver gets the delivery share; the shop's balance gets the
+  goods minus its commission (`vendor_ledger`). Shops withdraw with
+  `request_vendor_payout`; admins pay by mobile money and confirm with the
+  transaction id (`admin_process_vendor_payout`; a refused payout returns to
+  the balance).
+
+## Gifts: top up a loved one (also from abroad)
+
+- `wallet_gifts`: sender, recipient phone (Cameroon), amount, message,
+  funding wallet | payment, status awaiting_payment → delivered, or
+  waiting_signup → delivered | refunded. Limits in `app_settings.gifts`
+  (500–200 000 FCFA per gift, 500 000 a day, 90 days to claim).
+- From the wallet: `send_wallet_gift` (instant, `GFS-…` debit, `GFT-…`
+  credit). By card or mobile money: `prepare_gift`, then `payment-collect`
+  with purpose `gift_topup` and the gift id; the webhook (`settle_payment`)
+  delivers it. A card payer may use a non-Cameroonian phone, so family abroad
+  can pay by card on the provider's hosted page.
+- A number without an account gets an SMS; `claim_waiting_gifts` (trigger on
+  sign-up or phone change) delivers waiting gifts; `expire_gifts` (pg_cron,
+  03:20 UTC) refunds unclaimed ones to the sender (`GFR-…`).
+- Wallet credit is closed-loop: it pays rides, errands, shop orders and tips
+  inside MboaExpress and cannot be withdrawn as cash by customers.
+
+## App Store and Google Play readiness
+
+Everything above runs in the web app, which already installs as an app (PWA).
+The planned store route is a small Expo shell that opens the web app full
+screen and adds what a browser cannot do well. Notes for that step:
+
+- **Payments in the stores.** Apple and Google require their own in-app
+  purchase only for digital content used in the app. Rides, deliveries, shop
+  orders and wallet credit spent on them are physical goods and services, so
+  mobile money and cards stay allowed (Apple App Review Guidelines 3.1.3(e)
+  "Goods and Services Outside of the App"; Google Play Payments policy
+  exemption for physical goods and services). Keep wallet credit spendable
+  only on those.
+- **Not "just a website".** Apple can refuse an app that only wraps a web
+  page (guideline 4.2). The shell should add native push notifications (new
+  orders for shops, offers for drivers), background location for drivers,
+  the camera for basket photos, and deep links (`/?errand=…`).
+- **Shops on phones.** The partner dashboard is the same screen; push
+  notifications replace "keep this page open".
+- **Money from abroad.** Card payments go through the payment provider's
+  hosted page (no card data touches MboaExpress). Before launch, confirm with
+  the provider that foreign cards are enabled and check with a lawyer whether
+  the wallet and incoming gifts need an e-money or payment licence (COBAC /
+  BEAC rules in CEMAC) or must run under a licensed partner's licence, and
+  how foreign-exchange rules apply to transfers from abroad.
+

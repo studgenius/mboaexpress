@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # errand-assist checks the session itself (through the database), which also
 # works with the new publishable keys and JWT signing keys.
-NO_JWT="payment-webhook call-bridge channel-whatsapp channel-sms channel-ussd channel-voice channel-notify errand-assist"
+NO_JWT="payment-webhook call-bridge channel-whatsapp channel-sms channel-ussd channel-voice channel-notify errand-assist vendor-contract"
 for dir in supabase/functions/*/; do
   name="$(basename "$dir")"
   [ "$name" = "_shared" ] && continue

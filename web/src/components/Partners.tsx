@@ -1,0 +1,552 @@
+// Partner vendors in the app:
+//  - PartnerHub: a business applies, reads and accepts its contract, then
+//    runs its shop (orders, products, settings, money).
+//  - Shops: customers browse live shops, fill a basket and order; delivery
+//    by MboaExpress drivers (the order then follows like an errand).
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Store, Loader2, CheckCircle2, FileSignature, Clock, Plus, Trash2, Save, Camera, Power, Banknote, ShoppingBag, Minus, MapPin, ChevronLeft,
+  Croissant, UtensilsCrossed, Wine, Pill, ShoppingBasket, Apple, Search, XCircle, Star,
+} from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/lib/auth';
+import { geocodeAddress } from '@/lib/geo';
+import { Card, EmptyState, PageHeader, SectionHeader, StatCard } from '@/components/ui';
+import { DetailRow } from '@/components/Drawer';
+import { LocationAutocomplete } from '@/components/LocationAutocomplete';
+import { ErrandDetail } from '@/components/Errands';
+import { ACTIVE, STATUS_LABEL, VENDOR_STATUS_LABEL, rpc, xaf, type Errand, type ErrandItem } from '@/lib/errands';
+import {
+  CATEGORY_LABEL, VENDOR_STATUS_TEXT, contractBlocks, mediaUrl, uploadVendorMedia,
+  type Vendor, type VendorCategory, type VendorContract, type VendorLedger, type VendorPayout, type VendorProduct,
+} from '@/lib/partners';
+
+const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
+const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
+const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
+const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
+export const CATEGORY_ICON: Record<VendorCategory, typeof Store> = { supermarket: ShoppingBasket, bakery: Croissant, restaurant: UtensilsCrossed, bar: Wine, pharmacy: Pill, grocery: Apple, other: Store };
+
+export function ContractText({ body }: { body: string }) {
+  return (
+    <div className="space-y-3 text-sm leading-relaxed text-[#334155]">
+      {contractBlocks(body).map((b, i) => {
+        const parts = b.parts.map((p, k) => (p.bold ? <strong key={k} className="text-[#0F172A]">{p.text}</strong> : <span key={k}>{p.text}</span>));
+        if (b.kind === 'h1') return <h3 key={i} className="font-display text-lg font-bold text-[#0F172A]">{parts}</h3>;
+        if (b.kind === 'h2') return <h4 key={i} className="pt-2 text-sm font-bold text-[#0F172A]">{parts}</h4>;
+        return <p key={i}>{parts}</p>;
+      })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Partner hub
+// ---------------------------------------------------------------------------
+export function PartnerHub() {
+  const { profile } = useAuth();
+  const [vendor, setVendor] = useState<Vendor | null | undefined>(undefined);
+  const load = async () => {
+    if (!profile) return;
+    const { data: m } = await supabase.from('vendor_members').select('vendor_id').eq('user_id', profile.id).limit(5);
+    const ids = ((m as { vendor_id: string }[]) ?? []).map((x) => x.vendor_id);
+    if (!ids.length) { setVendor(null); return; }
+    const { data } = await supabase.from('vendors').select('*').in('id', ids).neq('status', 'rejected').order('created_at', { ascending: false }).limit(1);
+    setVendor(((data as Vendor[]) ?? [])[0] ?? null);
+  };
+  useEffect(() => { load(); }, [profile?.id]);
+
+  if (vendor === undefined) return <div className="p-10"><Loader2 className="mx-auto animate-spin text-[#94A3B8]" /></div>;
+  if (!vendor) return <ApplyForm onDone={load} />;
+  if (vendor.status === 'active' || vendor.status === 'paused') return <VendorDashboard vendor={vendor} onChange={load} />;
+  return <ApplicationStatus vendor={vendor} onChange={load} />;
+}
+
+function ApplyForm({ onDone }: { onDone: () => void }) {
+  const { profile } = useAuth();
+  const [f, setF] = useState({ name: '', category: 'restaurant' as VendorCategory, description: '', address: '', phone: profile?.phone ?? '', email: '', contact_name: profile?.full_name ?? '', contact_title: '', rccm: '', niu: '', opening_hours: '', contract_language: 'fr' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const submit = async () => {
+    setBusy(true); setError('');
+    try {
+      const where = await geocodeAddress(f.address);
+      await rpc('apply_vendor', { p: { ...f, lat: where?.lat ?? null, lng: where?.lng ?? null } });
+      onDone();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <PageHeader title="Become a partner" subtitle="Supermarkets, bakeries, restaurants, bars, pharmacies: sell through MboaExpress. Our drivers deliver; you are paid to mobile money." tone="violet" />
+      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <Card className="p-5">
+          <SectionHeader title="Your business" subtitle="We prepare a partnership contract from these details. Nothing is charged before you accept it." />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="sm:col-span-2"><span className={label}>Business name</span><input value={f.name} onChange={set('name')} className={field} /></label>
+            <label><span className={label}>Type</span><select value={f.category} onChange={set('category')} className={field}>{(Object.keys(CATEGORY_LABEL) as VendorCategory[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select></label>
+            <label><span className={label}>Opening hours</span><input value={f.opening_hours} onChange={set('opening_hours')} placeholder="Mon–Sat 8:00–21:00" className={field} /></label>
+            <div className="sm:col-span-2"><LocationAutocomplete label="Address" value={f.address} onChange={(v) => setF({ ...f, address: v })} placeholder="Street, neighbourhood" /></div>
+            <label><span className={label}>Business phone</span><input value={f.phone} onChange={set('phone')} type="tel" className={field} /></label>
+            <label><span className={label}>Email (optional)</span><input value={f.email} onChange={set('email')} type="email" className={field} /></label>
+            <label><span className={label}>Contact person</span><input value={f.contact_name} onChange={set('contact_name')} className={field} /></label>
+            <label><span className={label}>Their title</span><input value={f.contact_title} onChange={set('contact_title')} placeholder="Manager, owner…" className={field} /></label>
+            <label><span className={label}>RCCM (trade register)</span><input value={f.rccm} onChange={set('rccm')} className={field} /></label>
+            <label><span className={label}>NIU (tax number)</span><input value={f.niu} onChange={set('niu')} className={field} /></label>
+            <label className="sm:col-span-2"><span className={label}>What you sell</span><textarea value={f.description} onChange={set('description')} rows={2} className={field} /></label>
+            <label><span className={label}>Contract language</span><select value={f.contract_language} onChange={set('contract_language')} className={field}><option value="fr">Français</option><option value="en">English</option></select></label>
+          </div>
+          {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
+          <button onClick={submit} disabled={busy || !f.name || !f.address || !f.contact_name} className={`${primary} mt-4 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Store size={16} />} Send my application</button>
+        </Card>
+        <Card className="p-5 text-sm text-[#475569]">
+          <SectionHeader title="How it works" />
+          <ol className="list-decimal space-y-2 pl-5">
+            <li>We review your application and prepare a contract (commission on goods sold, weekly payouts, quality and data protection).</li>
+            <li>You read it here and accept it with your signature.</li>
+            <li>Your shop goes live: add your products and open when you are ready.</li>
+            <li>Accept orders, prepare them, and a driver collects them. Your share is credited at each delivery.</li>
+          </ol>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+function ApplicationStatus({ vendor, onChange }: { vendor: Vendor; onChange: () => void }) {
+  const [contract, setContract] = useState<VendorContract | null>(null);
+  const [name, setName] = useState(vendor.contact_name);
+  const [title, setTitle] = useState(vendor.contact_title ?? '');
+  const [signature, setSignature] = useState('');
+  const [agree, setAgree] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    supabase.from('vendor_contracts').select('*').eq('vendor_id', vendor.id).eq('status', 'approved').order('version', { ascending: false }).limit(1)
+      .then(({ data }) => setContract(((data as VendorContract[]) ?? [])[0] ?? null));
+  }, [vendor.id, vendor.status]);
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true); setError('');
+    try { await fn(); onChange(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <PageHeader title={vendor.name} subtitle={`Partner application · ${VENDOR_STATUS_TEXT[vendor.status]}`} tone="violet" />
+      {!contract ? (
+        <Card className="flex items-center gap-3 p-6 text-sm text-[#475569]"><Clock size={18} className="text-[#7C3AED]" /> Thank you. We are reviewing your application and preparing your contract. You will get an SMS when it is ready to read here.</Card>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+          <Card className="max-h-[70vh] overflow-y-auto p-6"><ContractText body={contract.body} /></Card>
+          <Card className="p-5 lg:sticky lg:top-4 lg:self-start">
+            <SectionHeader title="Accept the contract" subtitle={`Version ${contract.version} · commission ${contract.terms.commission_pct ?? vendor.commission_pct}% on goods · payouts ${contract.terms.payout_frequency ?? vendor.payout_frequency}`} />
+            <div className="space-y-3">
+              <label className="block"><span className={label}>Full name</span><input value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>
+              <label className="block"><span className={label}>Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} className={field} /></label>
+              <label className="block"><span className={label}>Signature (type your name)</span><input value={signature} onChange={(e) => setSignature(e.target.value)} className={`${field} font-serif italic`} /></label>
+              <label className="flex items-start gap-2 text-xs text-[#475569]"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#047857]" /> I have read the contract and accept it on behalf of {vendor.name}. My electronic acceptance has the value of a signature.</label>
+            </div>
+            {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
+            <button disabled={busy || !agree || signature.trim().length < 3 || name.trim().length < 3} onClick={() => act(() => rpc('accept_vendor_contract', { p_contract: contract.id, p_hash: contract.body_hash, p_name: name, p_title: title, p_signature: signature, p_ip: null, p_user_agent: navigator.userAgent }))} className={`${primary} mt-4 w-full`}>
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <FileSignature size={16} />} Accept and open my shop
+            </button>
+            <button disabled={busy} onClick={() => { const r = window.prompt('What would you like changed?'); if (r !== null) act(() => rpc('decline_vendor_contract', { p_contract: contract.id, p_reason: r })); }} className={`${ghost} mt-2 w-full py-2.5`}>Ask for changes</button>
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Vendor dashboard
+// ---------------------------------------------------------------------------
+function VendorDashboard({ vendor, onChange }: { vendor: Vendor; onChange: () => void }) {
+  const [tab, setTab] = useState<'orders' | 'products' | 'shop' | 'money'>('orders');
+  const toggleOpen = async () => { await rpc('update_vendor_profile', { p_vendor: vendor.id, p: { is_open: !vendor.is_open } }).catch(() => null); onChange(); };
+  return (
+    <>
+      <PageHeader title={vendor.name} subtitle={`${CATEGORY_LABEL[vendor.category]} · ${vendor.status === 'paused' ? 'Paused by MboaExpress' : vendor.is_open ? 'Open: customers can order' : 'Closed'} · commission ${vendor.commission_pct}%`} tone="violet"
+        action={vendor.status === 'active' ? <button onClick={toggleOpen} className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${vendor.is_open ? 'bg-[#047857] text-white' : 'border border-[#CBD5E1] bg-white'}`}><Power size={15} /> {vendor.is_open ? 'Open' : 'Open the shop'}</button> : undefined} />
+      <div role="tablist" className="mb-5 inline-flex flex-wrap gap-1 rounded-2xl bg-[#E2E8F0]/70 p-1">
+        {([['orders', 'Orders'], ['products', 'Products'], ['shop', 'Shop'], ['money', 'Money']] as const).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
+        ))}
+      </div>
+      {tab === 'orders' && <VendorOrders vendor={vendor} />}
+      {tab === 'products' && <ProductsEditor vendor={vendor} />}
+      {tab === 'shop' && <ShopSettings vendor={vendor} onChange={onChange} />}
+      {tab === 'money' && <VendorMoney vendor={vendor} onChange={onChange} />}
+    </>
+  );
+}
+
+function VendorOrders({ vendor }: { vendor: Vendor }) {
+  const [orders, setOrders] = useState<Errand[]>([]);
+  const [items, setItems] = useState<Record<string, ErrandItem[]>>({});
+  const [error, setError] = useState('');
+  const load = async () => {
+    const { data } = await supabase.from('errands').select('*').eq('vendor_id', vendor.id).order('created_at', { ascending: false }).limit(40);
+    const list = (data as Errand[]) ?? [];
+    setOrders(list);
+    const ids = list.filter((o) => ACTIVE.includes(o.status)).map((o) => o.id);
+    if (ids.length) {
+      const { data: it } = await supabase.from('errand_items').select('*').in('errand_id', ids).order('position');
+      const by: Record<string, ErrandItem[]> = {};
+      for (const i of (it as ErrandItem[]) ?? []) (by[i.errand_id] ??= []).push(i);
+      setItems(by);
+    }
+  };
+  useEffect(() => {
+    load();
+    const ch = supabase.channel(`vendor-orders-${vendor.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'errands', filter: `vendor_id=eq.${vendor.id}` }, () => load()).subscribe();
+    const t = window.setInterval(load, 20_000);
+    return () => { supabase.removeChannel(ch); window.clearInterval(t); };
+  }, [vendor.id]);
+  const act = async (id: string, action: 'accept' | 'ready' | 'reject') => {
+    setError('');
+    const reason = action === 'reject' ? window.prompt('Why can you not prepare it? (the customer is refunded)') : null;
+    if (action === 'reject' && reason === null) return;
+    try { await rpc('vendor_order_action', { p_errand: id, p_action: action, p_reason: reason }); load(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  };
+  const active = orders.filter((o) => ACTIVE.includes(o.status));
+  const past = orders.filter((o) => !ACTIVE.includes(o.status)).slice(0, 15);
+  return (
+    <div className="space-y-5">
+      {error && <p role="alert" className="rounded-xl bg-[#FEF2F2] px-3 py-2 text-sm font-medium text-[#B91C1C]">{error}</p>}
+      {active.length === 0 && <Card className="p-8"><EmptyState icon={<ShoppingBag size={22} />} title="No orders right now" subtitle={vendor.is_open ? 'New orders appear here on their own; keep this page open.' : 'Open the shop so customers can order.'} /></Card>}
+      {active.map((o) => (
+        <Card key={o.id} className="p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-semibold">{o.code} · {xaf(o.estimate)}</p>
+              <p className="text-xs text-[#64748B]">{new Date(o.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · {o.vendor_status ? VENDOR_STATUS_LABEL[o.vendor_status] : ''} · {STATUS_LABEL[o.status]}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {o.vendor_status === 'pending' && <button onClick={() => act(o.id, 'accept')} className={primary}><CheckCircle2 size={15} /> Accept</button>}
+              {(o.vendor_status === 'pending' || o.vendor_status === 'accepted') && <button onClick={() => act(o.id, 'ready')} className={o.vendor_status === 'accepted' ? primary : ghost}>Ready for pick-up</button>}
+              {(o.vendor_status === 'pending' || o.vendor_status === 'accepted') && !o.picked_up_at && <button onClick={() => act(o.id, 'reject')} className={`${ghost} text-[#B91C1C]`}><XCircle size={14} /> Can't do it</button>}
+            </div>
+          </div>
+          <ul className="mt-3 space-y-1 text-sm">{(items[o.id] ?? []).map((i) => <li key={i.id}>• {i.qty} × {i.name}{i.note ? <span className="text-xs text-[#64748B]"> ({i.note})</span> : null}</li>)}</ul>
+          {o.note && <p className="mt-2 text-xs text-[#475569]">Note: {o.note}</p>}
+        </Card>
+      ))}
+      {past.length > 0 && (
+        <Card className="p-4">
+          <SectionHeader title="Recent orders" />
+          <div className="divide-y divide-[#F1F5F9] text-sm">
+            {past.map((o) => <div key={o.id} className="flex justify-between py-2"><span>{o.code} · {STATUS_LABEL[o.status]}</span><span className="font-semibold">{o.vendor_amount != null ? `+${xaf(o.vendor_amount)}` : xaf(o.estimate)}</span></div>)}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function ProductsEditor({ vendor }: { vendor: Vendor }) {
+  const [rows, setRows] = useState<VendorProduct[]>([]);
+  const [msg, setMsg] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [photoFor, setPhotoFor] = useState<string | null>(null);
+  const load = () => supabase.from('vendor_products').select('*').eq('vendor_id', vendor.id).order('section').order('sort').then(({ data }) => setRows((data as VendorProduct[]) ?? []));
+  useEffect(() => { load(); }, [vendor.id]);
+  const set = (id: string, patch: Partial<VendorProduct>) => setRows(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const save = async (r: VendorProduct) => {
+    const { id, ...rest } = r;
+    const body = { ...rest, vendor_id: vendor.id, updated_at: new Date().toISOString() };
+    const { error } = id.startsWith('new-') ? await supabase.from('vendor_products').insert(body) : await supabase.from('vendor_products').update(body).eq('id', id);
+    setMsg(error ? `Could not save: ${error.message}` : 'Saved.'); load();
+  };
+  const remove = async (r: VendorProduct) => {
+    if (r.id.startsWith('new-')) { setRows(rows.filter((x) => x.id !== r.id)); return; }
+    if (!window.confirm(`Remove ${r.name}?`)) return;
+    await supabase.from('vendor_products').delete().eq('id', r.id); load();
+  };
+  return (
+    <Card className="p-5">
+      <SectionHeader title="Products" subtitle="Prices as charged, all taxes included. Untick 'Available' when something runs out." action={<button onClick={() => setRows([{ id: `new-${Date.now()}`, vendor_id: vendor.id, section: rows[0]?.section ?? '', name: '', description: null, price: 0, unit: '', photo_path: null, is_available: true, is_daily_special: false, sort: rows.length + 1 }, ...rows])} className={ghost}><Plus size={13} /> Add</button>} />
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={async (e) => {
+        const f = e.target.files?.[0]; e.target.value = '';
+        const target = rows.find((r) => r.id === photoFor);
+        if (!f || !target) return;
+        try { const path = await uploadVendorMedia(vendor.id, f, 'product'); const next = { ...target, photo_path: path }; set(target.id, { photo_path: path }); if (!target.id.startsWith('new-')) await save(next); } catch (x) { setMsg(x instanceof Error ? x.message : String(x)); }
+      }} />
+      <div className="space-y-2">
+        {rows.map((r) => (
+          <div key={r.id} className="grid grid-cols-[48px_1fr] items-center gap-2 rounded-xl border border-[#F1F5F9] p-2 sm:grid-cols-[48px_120px_1fr_100px_80px_auto]">
+            <button onClick={() => { setPhotoFor(r.id); fileRef.current?.click(); }} className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg bg-[#F1F5F9] text-[#94A3B8]" aria-label="Photo">{r.photo_path ? <img src={mediaUrl(r.photo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Camera size={16} />}</button>
+            <input value={r.section} onChange={(e) => set(r.id, { section: e.target.value })} placeholder="Section" className={field} />
+            <input value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} placeholder="Product" className={field} />
+            <input type="number" value={r.price || ''} onChange={(e) => set(r.id, { price: Number(e.target.value) })} placeholder="Price" className={field} aria-label="Price (FCFA)" />
+            <input value={r.unit} onChange={(e) => set(r.id, { unit: e.target.value })} placeholder="Unit" className={field} />
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={r.is_available} onChange={(e) => set(r.id, { is_available: e.target.checked })} className="accent-[#047857]" /> Available</label>
+              <label className="flex items-center gap-1 text-[11px]" title="Menu of the day"><input type="checkbox" checked={r.is_daily_special} onChange={(e) => set(r.id, { is_daily_special: e.target.checked })} className="accent-[#B45309]" /> Today</label>
+              <button onClick={() => save(r)} disabled={r.name.trim().length < 2 || r.price <= 0} className={ghost} aria-label="Save"><Save size={13} /></button>
+              <button onClick={() => remove(r)} className={ghost} aria-label="Remove"><Trash2 size={13} /></button>
+            </div>
+          </div>
+        ))}
+        {rows.length === 0 && <p className="text-sm text-[#64748B]">Add your first products: name, price and a photo.</p>}
+      </div>
+      {msg && <p className="mt-3 text-sm text-[#475569]">{msg}</p>}
+    </Card>
+  );
+}
+
+function ShopSettings({ vendor, onChange }: { vendor: Vendor; onChange: () => void }) {
+  const [f, setF] = useState({ description: vendor.description ?? '', opening_hours: vendor.opening_hours ?? '', phone: vendor.phone, prep_minutes: vendor.prep_minutes, min_order: vendor.min_order });
+  const [msg, setMsg] = useState('');
+  const logoRef = useRef<HTMLInputElement>(null);
+  const save = async (extra: Record<string, unknown> = {}) => {
+    try { await rpc('update_vendor_profile', { p_vendor: vendor.id, p: { ...f, ...extra } }); setMsg('Saved.'); onChange(); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
+  };
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <Card className="p-5">
+        <SectionHeader title="Shop details" />
+        <div className="mb-4 flex items-center gap-3">
+          <button onClick={() => logoRef.current?.click()} className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-[#F1F5F9] text-[#94A3B8]" aria-label="Logo">{vendor.logo_path ? <img src={mediaUrl(vendor.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Camera size={18} />}</button>
+          <span className="text-xs text-[#64748B]">Tap to change your logo</span>
+          <input ref={logoRef} type="file" accept="image/*" hidden onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { try { await save({ logo_path: await uploadVendorMedia(vendor.id, file, 'logo') }); } catch (x) { setMsg(x instanceof Error ? x.message : String(x)); } } }} />
+        </div>
+        <div className="space-y-3">
+          <label className="block"><span className={label}>Description</span><textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} rows={2} className={field} /></label>
+          <label className="block"><span className={label}>Opening hours</span><input value={f.opening_hours} onChange={(e) => setF({ ...f, opening_hours: e.target.value })} className={field} /></label>
+          <label className="block"><span className={label}>Phone for orders</span><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className={field} /></label>
+          <div className="grid grid-cols-2 gap-3">
+            <label><span className={label}>Preparation (min)</span><input type="number" min={5} max={180} value={f.prep_minutes} onChange={(e) => setF({ ...f, prep_minutes: Number(e.target.value) })} className={field} /></label>
+            <label><span className={label}>Minimum order (FCFA)</span><input type="number" min={0} value={f.min_order} onChange={(e) => setF({ ...f, min_order: Number(e.target.value) })} className={field} /></label>
+          </div>
+        </div>
+        <button onClick={() => save()} className={`${primary} mt-4`}><Save size={15} /> Save</button>
+        {msg && <p className="mt-2 text-sm text-[#475569]">{msg}</p>}
+      </Card>
+      <Card className="p-5">
+        <SectionHeader title="Agreement" />
+        <DetailRow label="Commission on goods" value={`${vendor.commission_pct}%`} />
+        <DetailRow label="Payouts" value={vendor.payout_frequency} />
+        <DetailRow label="Live since" value={vendor.activated_at ? new Date(vendor.activated_at).toLocaleDateString('fr-FR') : '—'} />
+        <AcceptedContract vendorId={vendor.id} />
+      </Card>
+    </div>
+  );
+}
+
+function AcceptedContract({ vendorId }: { vendorId: string }) {
+  const [c, setC] = useState<VendorContract | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { supabase.from('vendor_contracts').select('*').eq('vendor_id', vendorId).eq('status', 'accepted').maybeSingle().then(({ data }) => setC((data as VendorContract) ?? null)); }, [vendorId]);
+  if (!c) return null;
+  return (
+    <div className="mt-3">
+      <p className="text-xs text-[#64748B]">Version {c.version} accepted by {c.accept_name} on {c.accepted_at ? new Date(c.accepted_at).toLocaleString('fr-FR') : ''}.</p>
+      <button onClick={() => setOpen(!open)} className={`${ghost} mt-2`}><FileSignature size={13} /> {open ? 'Hide' : 'Read'} the contract</button>
+      {open && <div className="mt-3 max-h-96 overflow-y-auto rounded-xl bg-[#F8FAFC] p-4"><ContractText body={c.body} /></div>}
+    </div>
+  );
+}
+
+function VendorMoney({ vendor, onChange }: { vendor: Vendor; onChange: () => void }) {
+  const [ledger, setLedger] = useState<VendorLedger[]>([]);
+  const [payouts, setPayouts] = useState<VendorPayout[]>([]);
+  const [amount, setAmount] = useState('');
+  const [operator, setOperator] = useState<'mtn' | 'orange'>('mtn');
+  const [phone, setPhone] = useState(vendor.phone);
+  const [msg, setMsg] = useState('');
+  const load = () => {
+    supabase.from('vendor_ledger').select('*').eq('vendor_id', vendor.id).order('created_at', { ascending: false }).limit(50).then(({ data }) => setLedger((data as VendorLedger[]) ?? []));
+    supabase.from('vendor_payouts').select('*').eq('vendor_id', vendor.id).order('created_at', { ascending: false }).limit(10).then(({ data }) => setPayouts((data as VendorPayout[]) ?? []));
+  };
+  useEffect(() => { load(); }, [vendor.id]);
+  const request = async () => {
+    setMsg('');
+    try { await rpc('request_vendor_payout', { p_vendor: vendor.id, p_amount: Number(amount), p_operator: operator, p_phone: phone }); setAmount(''); setMsg('Payout requested.'); load(); onChange(); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
+  };
+  const month = ledger.filter((l) => l.kind === 'order' && new Date(l.created_at).getMonth() === new Date().getMonth()).reduce((s, l) => s + l.amount, 0);
+  return (
+    <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <StatCard label="Balance" value={xaf(vendor.balance)} tone="emerald" icon={<Banknote size={18} />} />
+          <StatCard label="Earned this month" value={xaf(month)} tone="violet" icon={<Star size={18} />} />
+        </div>
+        <Card className="p-5">
+          <SectionHeader title="Withdraw to mobile money" subtitle="Processed by MboaExpress, usually within a working day." />
+          <div className="space-y-3">
+            <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="Amount (FCFA)" className={field} />
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">{(['mtn', 'orange'] as const).map((o) => <button key={o} onClick={() => setOperator(o)} className={`rounded-lg py-2 ${operator === o ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{o === 'mtn' ? 'MTN MoMo' : 'Orange Money'}</button>)}</div>
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" className={field} />
+          </div>
+          <button onClick={request} disabled={!(Number(amount) > 0)} className={`${primary} mt-3 w-full`}>Request payout</button>
+          {msg && <p className="mt-2 text-sm text-[#475569]">{msg}</p>}
+          {payouts.map((p) => <p key={p.id} className="mt-2 flex justify-between text-xs"><span>{new Date(p.created_at).toLocaleDateString('fr-FR')} · {p.operator.toUpperCase()} ••{p.phone.slice(-4)}</span><span className="font-semibold">{xaf(p.amount)} · {p.status}</span></p>)}
+        </Card>
+      </div>
+      <Card className="p-5">
+        <SectionHeader title="Statement" />
+        <div className="divide-y divide-[#F1F5F9] text-sm">
+          {ledger.map((l) => (
+            <div key={l.id} className="flex justify-between gap-3 py-2"><span className="min-w-0"><span className="block truncate">{l.description}</span><span className="text-[11px] text-[#94A3B8]">{new Date(l.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span></span><span className={`shrink-0 font-semibold ${l.direction === 'credit' ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{l.direction === 'credit' ? '+' : '−'}{xaf(l.amount)}</span></div>
+          ))}
+          {ledger.length === 0 && <p className="py-4 text-[#64748B]">Your earnings appear here after each delivered order.</p>}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Shops (customers)
+// ---------------------------------------------------------------------------
+export function Shops() {
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [cat, setCat] = useState<VendorCategory | 'all'>('all');
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState<Vendor | null>(null);
+  const [orderId, setOrderId] = useState<string | null>(null);
+  const [specials, setSpecials] = useState<(VendorProduct & { vendor: string })[]>([]);
+  useEffect(() => {
+    supabase.from('vendors').select('*').eq('status', 'active').order('featured', { ascending: false }).order('name').then(({ data }) => setVendors((data as Vendor[]) ?? []));
+    supabase.from('vendor_products').select('*, vendors!inner(name, status, is_open)').eq('is_daily_special', true).eq('is_available', true).eq('vendors.status', 'active').limit(12)
+      .then(({ data }) => setSpecials(((data as (VendorProduct & { vendors: { name: string } })[]) ?? []).map((p) => ({ ...p, vendor: p.vendors.name }))));
+  }, []);
+  const shown = vendors.filter((v) => (cat === 'all' || v.category === cat) && (!q || `${v.name} ${v.description ?? ''}`.toLowerCase().includes(q.toLowerCase())));
+  const cats = (Object.keys(CATEGORY_LABEL) as VendorCategory[]).filter((c) => vendors.some((v) => v.category === c));
+  if (open) return <VendorStore vendor={open} onBack={() => setOpen(null)} onOrdered={(id) => { setOpen(null); setOrderId(id); }} />;
+  return (
+    <>
+      <PageHeader title="Shops" subtitle="Supermarkets, bakeries, restaurants and bars near you, delivered by MboaExpress drivers." tone="violet" />
+      {specials.length > 0 && (
+        <Card className="mb-5 p-4">
+          <SectionHeader title="Today's specials" />
+          <div className="flex gap-3 overflow-x-auto pb-1">
+            {specials.map((p) => (
+              <button key={p.id} onClick={() => setOpen(vendors.find((v) => v.id === p.vendor_id) ?? null)} className="w-40 shrink-0 rounded-xl border border-[#F1F5F9] p-2 text-left hover:bg-[#F8FAFC]">
+                {p.photo_path ? <img src={mediaUrl(p.photo_path) ?? ''} alt="" className="mb-2 h-24 w-full rounded-lg object-cover" /> : <div className="mb-2 flex h-24 items-center justify-center rounded-lg bg-[#FFFBEB] text-[#B45309]"><Star size={20} /></div>}
+                <p className="truncate text-sm font-semibold">{p.name}</p><p className="truncate text-xs text-[#64748B]">{p.vendor} · {xaf(p.price)}</p>
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="relative"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a shop" className="rounded-xl border border-[#E2E8F0] bg-white py-2 pl-8 pr-3 text-sm" /></span>
+        {(['all', ...cats] as const).map((c) => (
+          <button key={c} onClick={() => setCat(c)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${cat === c ? 'bg-[#0F172A] text-white' : 'bg-white text-[#475569] ring-1 ring-[#E2E8F0]'}`}>{c === 'all' ? 'All' : CATEGORY_LABEL[c]}</button>
+        ))}
+      </div>
+      {shown.length === 0 ? <Card className="p-8"><EmptyState icon={<Store size={22} />} title="No shops yet" subtitle="Partner shops appear here as soon as they join." /></Card> : (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {shown.map((v) => {
+            const Icon = CATEGORY_ICON[v.category];
+            return (
+              <button key={v.id} onClick={() => setOpen(v)} className={`flex items-center gap-3 rounded-2xl border bg-white p-4 text-left transition hover:border-[#CBD5E1] ${v.featured ? 'border-[#FDE68A]' : 'border-[#E2E8F0]'}`}>
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#F5F3FF] text-[#7C3AED]">{v.logo_path ? <img src={mediaUrl(v.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Icon size={22} />}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{v.name}{v.featured && <Star size={12} className="ml-1 inline text-[#F59E0B]" />}</span>
+                  <span className="block truncate text-xs text-[#64748B]">{CATEGORY_LABEL[v.category]} · {v.address.split(',')[0]}</span>
+                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${v.is_open ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{v.is_open ? `Open · ~${v.prep_minutes} min` : 'Closed'}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {orderId && <ErrandDetail id={orderId} onClose={() => setOrderId(null)} />}
+    </>
+  );
+}
+
+function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: () => void; onOrdered: (id: string) => void }) {
+  const { profile, refreshProfile } = useAuth();
+  const [products, setProducts] = useState<VendorProduct[]>([]);
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [address, setAddress] = useState('');
+  const [note, setNote] = useState('');
+  const [quote, setQuote] = useState<{ estimate: number; delivery_fee: number; total_estimate: number; hold: number; distance_km: number; wallet_balance: number; payload: Record<string, unknown> } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { supabase.from('vendor_products').select('*').eq('vendor_id', vendor.id).order('section').order('sort').then(({ data }) => setProducts((data as VendorProduct[]) ?? [])); }, [vendor.id]);
+  useEffect(() => { setQuote(null); }, [cart, address]);
+  const sections = useMemo(() => {
+    const by = new Map<string, VendorProduct[]>();
+    for (const p of products) { const k = p.section || 'Products'; by.set(k, [...(by.get(k) ?? []), p]); }
+    return [...by.entries()];
+  }, [products]);
+  const lines = products.filter((p) => (cart[p.id] ?? 0) > 0);
+  const subtotal = lines.reduce((s, p) => s + p.price * cart[p.id], 0);
+  const add = (id: string, d: number) => setCart({ ...cart, [id]: Math.max(0, Math.min(99, (cart[id] ?? 0) + d)) });
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setError(''); try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } };
+  const getQuote = () => run(async () => {
+    if (!address.trim()) throw new Error('Add the delivery address.');
+    const to = await geocodeAddress(address);
+    const payload = { vendor_id: vendor.id, items: lines.map((p) => ({ product_id: p.id, qty: cart[p.id] })), address, lat: to?.lat ?? null, lng: to?.lng ?? null, note: note || null };
+    setQuote({ ...(await rpc<{ estimate: number; delivery_fee: number; total_estimate: number; hold: number; distance_km: number; wallet_balance: number }>('vendor_order_quote', { p: payload })), payload });
+  });
+  const place = () => run(async () => {
+    if (!quote) return;
+    const r = await rpc<{ id: string }>('place_vendor_order', { p: quote.payload });
+    refreshProfile();
+    onOrdered(r.id);
+  });
+  const Icon = CATEGORY_ICON[vendor.category];
+  const low = Boolean(quote && quote.wallet_balance < quote.hold);
+  return (
+    <>
+      <button onClick={onBack} className={`${ghost} mb-4`}><ChevronLeft size={14} /> All shops</button>
+      <Card className="mb-5 flex items-center gap-4 p-5">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#F5F3FF] text-[#7C3AED]">{vendor.logo_path ? <img src={mediaUrl(vendor.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Icon size={26} />}</span>
+        <div className="min-w-0">
+          <h2 className="font-display text-xl font-bold">{vendor.name}</h2>
+          <p className="text-xs text-[#64748B]">{CATEGORY_LABEL[vendor.category]} · <MapPin size={11} className="inline" /> {vendor.address.split(',').slice(0, 2).join(',')}{vendor.opening_hours ? ` · ${vendor.opening_hours}` : ''}</p>
+          {vendor.description && <p className="mt-1 text-sm text-[#475569]">{vendor.description}</p>}
+          {!vendor.is_open && <p className="mt-1 text-xs font-semibold text-[#B45309]">Closed right now: you can look, but ordering opens when the shop does.</p>}
+        </div>
+      </Card>
+      <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+        <div className="space-y-5">
+          {sections.map(([section, list]) => (
+            <Card key={section} className="p-4">
+              <SectionHeader title={section} />
+              <div className="divide-y divide-[#F1F5F9]">
+                {list.map((p) => (
+                  <div key={p.id} className={`flex items-center gap-3 py-2.5 ${p.is_available ? '' : 'opacity-50'}`}>
+                    {p.photo_path ? <img src={mediaUrl(p.photo_path) ?? ''} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <span className="h-14 w-14 rounded-lg bg-[#F8FAFC]" />}
+                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.name}{p.is_daily_special && <span className="ml-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-bold text-[#92400E]">TODAY</span>}</p><p className="text-xs text-[#64748B]">{xaf(p.price)}{p.unit ? ` / ${p.unit}` : ''}{p.is_available ? '' : ' · unavailable'}</p></div>
+                    {p.is_available && vendor.is_open && (
+                      <span className="flex items-center gap-1.5">
+                        {(cart[p.id] ?? 0) > 0 && <><button onClick={() => add(p.id, -1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0]" aria-label={`Less ${p.name}`}><Minus size={13} /></button><span className="w-5 text-center text-sm font-semibold">{cart[p.id]}</span></>}
+                        <button onClick={() => add(p.id, 1)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#047857] text-white" aria-label={`Add ${p.name}`}><Plus size={13} /></button>
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          ))}
+          {products.length === 0 && <Card className="p-6 text-sm text-[#64748B]">This shop has not added products yet.</Card>}
+        </div>
+        <Card className="p-5 lg:sticky lg:top-4 lg:self-start">
+          <SectionHeader title="Your basket" subtitle="Paid from your wallet; delivered by an MboaExpress driver with a 4-digit code." />
+          {lines.length === 0 ? <p className="text-sm text-[#64748B]">Add products to order.</p> : (
+            <>
+              <div className="mb-3 space-y-1 text-sm">{lines.map((p) => <div key={p.id} className="flex justify-between"><span>{cart[p.id]} × {p.name}</span><span>{xaf(p.price * cart[p.id])}</span></div>)}</div>
+              <LocationAutocomplete label="Deliver to" value={address} onChange={setAddress} placeholder="Neighbourhood or landmark" />
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the shop (no onions…)" className={`${field} mt-2`} />
+              {!quote ? <button onClick={getQuote} disabled={busy} className={`${primary} mt-3 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : null} See the total ({xaf(subtotal)} + delivery)</button> : (
+                <>
+                  <div className="mt-3"><DetailRow label="Products" value={xaf(quote.estimate)} /><DetailRow label={`Delivery (${quote.distance_km} km)`} value={xaf(quote.delivery_fee)} /><DetailRow label="Total" value={xaf(quote.total_estimate)} strong /></div>
+                  {low && <p className="mt-2 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">Your wallet has {xaf(quote.wallet_balance)}. Top up first in Wallet.</p>}
+                  <button onClick={place} disabled={busy || low} className={`${primary} mt-3 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Order now</button>
+                </>
+              )}
+            </>
+          )}
+          {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
+          <p className="mt-3 text-[11px] text-[#94A3B8]">Wallet balance: {xaf(profile?.wallet_balance ?? 0)}</p>
+        </Card>
+      </div>
+    </>
+  );
+}

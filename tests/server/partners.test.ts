@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cleanDraft, draftContract, templateContract, type ContractContext } from "../../supabase/functions/_shared/partners/contract";
+import { appUrl, corsHeaders } from "../../supabase/functions/_shared/http/cors";
+
+const ctx = (over: Partial<ContractContext> = {}): ContractContext => ({
+  vendor: { name: "Boulangerie Akwa", category: "bakery", address: "Rue Joss, Akwa", city: "Douala", phone: "690000401", contact_name: "Fatou Baker", contact_title: "Gérante", rccm: null, niu: null, opening_hours: "Lun–Sam 6h–21h" },
+  terms: { commission_pct: 15, payout_frequency: "weekly", min_payout: 5000, prep_minutes: 20, clauses: ["commission_payouts", "quality_hygiene", "data_protection", "promotions"] },
+  company: { name: "MboaExpress", city: "Douala", country: "Cameroun" },
+  language: "fr", next_version: 1, ...over,
+});
+
+test("template: French contract with the agreed terms, missing facts marked", () => {
+  const t = templateContract(ctx());
+  assert.match(t, /^# CONTRAT DE PARTENARIAT/);
+  assert.match(t, /15 %/);
+  assert.match(t, /hebdomadaire/);
+  assert.match(t, /20 minutes/);
+  assert.match(t, /loi n° 2024\/017/);
+  assert.match(t, /OHADA/);
+  assert.match(t, /RCCM \[à compléter\]/);
+  assert.match(t, /boulangerie-pâtisserie/);
+});
+
+test("template: only the chosen clauses; English version", () => {
+  const t = templateContract(ctx({ terms: { ...ctx().terms, clauses: ["commission_payouts"] } }));
+  assert.doesNotMatch(t, /Qualité et hygiène|Promotions et visibilité|Données personnelles/);
+  const en = templateContract(ctx({ language: "en" }));
+  assert.match(en, /^# PARTNERSHIP AGREEMENT/);
+  assert.match(en, /\*\*15%\*\*/);
+  assert.match(en, /\[to be completed\]/);
+});
+
+test("without the AI the template is used; AI text kept only if complete and with the commission", async () => {
+  const none = await draftContract(() => undefined, ctx(), undefined);
+  assert.equal(none.drafted_by, "template");
+  const good = "# CONTRAT\n\n## Article 1\n" + "Texte du contrat. ".repeat(60) + " commission de 15 % sur les articles.";
+  const ai = await draftContract((k) => (k === "ANTHROPIC_API_KEY" ? "x" : undefined), ctx(), "Mention the croissants", async (_u, init) => {
+    assert.match(String(JSON.parse(String(init?.body)).messages[0].content), /croissants/);
+    return new Response(JSON.stringify({ content: [{ type: "text", text: "```markdown\n" + good + "\n```" }] }));
+  });
+  assert.equal(ai.drafted_by, "ai");
+  assert.doesNotMatch(ai.body, /```/);
+  const wrongPct = await draftContract((k) => (k === "ANTHROPIC_API_KEY" ? "x" : undefined), ctx(), undefined, async () =>
+    new Response(JSON.stringify({ content: [{ type: "text", text: good.replace("15 %", "10 %") }] })));
+  assert.equal(wrongPct.drafted_by, "template");
+  assert.equal(cleanDraft("too short"), null);
+});
+
+test("CORS accepts several app addresses", () => {
+  const req = (o: string) => new Request("https://x", { headers: { origin: o } });
+  const list = "https://mboaexpress.vercel.app/, http://localhost:5173";
+  assert.equal(corsHeaders(req("http://localhost:5173"), list)["Access-Control-Allow-Origin"], "http://localhost:5173");
+  assert.equal(corsHeaders(req("https://evil.example"), list)["Access-Control-Allow-Origin"], "https://mboaexpress.vercel.app");
+  assert.equal(corsHeaders(req("https://a"), undefined)["Access-Control-Allow-Origin"], "*");
+  assert.equal(appUrl(list), "https://mboaexpress.vercel.app");
+});
