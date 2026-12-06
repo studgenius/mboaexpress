@@ -19,7 +19,7 @@ credits wallet top-ups instantly.
 ```bash
 git clone https://github.com/studgenius/mboaexpress.git
 cd mboaexpress
-git checkout feat/unified-app
+git checkout main
 ```
 
 ## 2. Start the backend with sample data
@@ -72,7 +72,7 @@ Do this once, instead of downloading a ZIP:
    `https://github.com/studgenius/mboaexpress` and choose a folder. If VS Code
    asks you to sign in to GitHub, accept. Open the cloned folder when asked.
 3. Click the branch name at the bottom-left of the window (it says `main`)
-   and pick **origin/feat/unified-app**.
+   and pick **origin/main**.
 4. Copy your two settings files from the old ZIP folder into the same places
    in the new one: `web/.env.local` and `supabase/functions/.env`. Git never
    uploads them.

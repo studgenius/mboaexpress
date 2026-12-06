@@ -61,8 +61,7 @@ minutes the first time. Testing costs nothing:
    - `VITE_SUPABASE_URL` = the Project URL from step 1
    - `VITE_SUPABASE_ANON_KEY` = the anon public key
    - `VITE_GOOGLE_MAPS_API_KEY` = optional (maps use OpenStreetMap without it)
-4. **Git branch**: Settings › Git › Production Branch = `feat/unified-app`
-   (or merge it into `main`).
+4. **Git branch**: `main` (the default). Every push to `main` updates the link.
 5. **Deploy**. You get an address like `https://mboaexpress.vercel.app`:
    that is the link to share. Every push to the branch updates it.
 6. Back in Supabase: **Authentication › URL Configuration** › Site URL = that

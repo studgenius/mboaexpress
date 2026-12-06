@@ -1,6 +1,6 @@
 # MboaExpress — unified architecture
 
-This branch (`feat/unified-app`) merges the two former apps into one product:
+This repository (branch `main`) merges the two former apps into one product:
 one backend, one account system, one booking and payment model.
 
 ```
