@@ -6,7 +6,15 @@ accounts, so it is for testing only, never for real users.
 
 You need: a free [Supabase](https://supabase.com) account, a free
 [Vercel](https://vercel.com) account (sign in with GitHub), and about 30
-minutes the first time.
+minutes the first time. Testing costs nothing:
+
+- **Supabase Free**: 2 active projects, 500 MB database per project,
+  50,000 monthly users, 500,000 function calls a month. A free project is
+  **paused after a week without activity**: open the dashboard and press
+  Restore if testers find the app not loading.
+- **Vercel Hobby**: free, for personal, non-commercial use. A closed test
+  with invited testers is fine to start; move to Pro ($20/month) before the
+  public or paid launch.
 
 ## 1. Create the online test database (Supabase)
 
@@ -24,8 +32,9 @@ minutes the first time.
    ```
 
    This creates every table and loads the sample accounts
-   (`admin@mboa.test`, `amina@mboa.test`, `driver.eric@mboa.test`, …,
-   password `MboaTest2026!`).
+   (`admin@mboa.test`, `amina@mboa.test`, `driver.eric@mboa.test`, …).
+   Their password `MboaTest2026!` is written in the repository, so section
+   3 replaces it before you share the link.
 4. In the Supabase dashboard:
    - **Authentication › Sign In / Providers › Email**: turn off **Confirm
      email** for the test project (testers can sign up without an email
@@ -63,7 +72,42 @@ Before sharing, run `npm run typecheck` in `web/` once on your Mac. The
 online build skips the type check so that a typing detail never blocks a
 test; send any errors it prints so they can be fixed.
 
-## 3. Install it on a phone (like an app)
+## 3. Tester accounts (do this before sharing the link)
+
+1. Supabase dashboard › **SQL Editor** › **New query**.
+2. Paste the whole of `supabase/testers.sql` › **Run**.
+3. The result lists 23 accounts with new passwords. Copy them into your
+   private tester list (never into the repository or a public chat):
+
+   | Accounts | For | Ready with |
+   | --- | --- | --- |
+   | `tester.rider01` … `tester.rider10@mboa.test` | Passenger testers | 20,000 FCFA in the wallet |
+   | `tester.driver01` … `04@mboa.test` | Driver testers (car) | Approved, can go online |
+   | `tester.driver05`, `06@mboa.test` | Driver testers (moto) | Approved, can go online |
+   | `admin@mboa.test`, `owner.serge@mboa.test` | You only | Admin console, fleet owner |
+   | `amina`, `paul`, `driver.eric`, `driver.joel`, `driver.nadia` | Demos | Sample history |
+
+The script only runs on a project seeded as a test project, and it gives
+the sample accounts new passwords so nobody can use `MboaTest2026!`.
+Run it again whenever you want to cut off past testers: every password
+changes and everyone is signed out. Run it again after a reset (section 6),
+which brings the old passwords back.
+
+Testers can also create their own account with any email (Confirm email is
+off on the test project). A driver who signs up goes through onboarding and
+waits for you to approve them in the admin console.
+
+Message to send each tester (fill in the link, email and password):
+
+> Bonjour ! Merci de tester MboaExpress (version test, aucun vrai paiement).
+> 1. Ouvrez <lien> sur votre téléphone (Safari sur iPhone, Chrome sur Android).
+> 2. Installez-la : iPhone › Partager › « Sur l'écran d'accueil » ;
+>    Android › menu ⋮ › « Installer l'application ».
+> 3. Connectez-vous : <email> / <mot de passe>, et autorisez la localisation.
+> 4. Signalez tout problème avec le robot d'aide dans l'application
+>    ou en répondant à ce message (capture d'écran bienvenue).
+
+## 4. Install it on a phone (like an app)
 
 The link works in the phone's browser, and it installs like an app (full
 screen, its own icon, works offline for the app shell):
@@ -76,19 +120,19 @@ The phone asks for location the first time: allow it (it is needed for
 pickup and the driver's position). Location only works on `https://`
 addresses, which the Vercel link is.
 
-To test a trip with two phones: sign in as Amina on one and as
-`driver.eric@mboa.test` on the other. Testers in Cameroon need no fake
+To test a trip with two phones: sign in as a rider tester on one and as a
+driver tester on the other (the driver goes online first). Testers in Cameroon need no fake
 location. From outside Cameroon, use a laptop and set Douala as location
-(Chrome DevTools › Sensors: 4.0511, 9.7679).
+(Chrome DevTools › Sensors: 4.0511, 9.7043, Akwa).
 
-## 4. What about Expo Go?
+## 5. What about Expo Go?
 
 Expo Go runs **React Native** apps. The Expo app at the root of the
 repository is the **old** native app (Clerk, Neon, Stripe): it does not have
 the unified app's features (verification, wallet, Deluxe, channels,
 finances…). Everything built since lives in the web app in `web/`.
 
-So for testing today, use the installed web app (section 3): it is the real,
+So for testing today, use the installed web app (section 4): it is the real,
 complete app. For the App Store and Google Play later there are two routes:
 
 | Route | What it is | Effort |
@@ -98,9 +142,10 @@ complete app. For the App Store and Google Play later there are two routes:
 
 The shell route keeps one codebase and is what most teams do first.
 
-## 5. Look after the test project
+## 6. Look after the test project
 
 - Reset the test data: `npx supabase db reset --linked` (erases the online
-  test database and reloads the sample accounts).
+  test database and reloads the sample accounts). Run `supabase/testers.sql`
+  again afterwards.
 - Never put real users on this project. Production starts from a new
   Supabase project without `--include-seed` (see ARCHITECTURE.md › Deploy).
