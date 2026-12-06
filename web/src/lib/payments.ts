@@ -29,15 +29,20 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
   if (error) {
     // The function's JSON { error } explains what went wrong.
     let message = 'Mobile money is unavailable right now. Please try again.';
-    const context = (error as { context?: Response }).context;
-    if (!context) message = 'Could not reach the payment service. Check your connection and try again.';
-    try {
-      const payload = context ? await context.json() : null;
-      if (payload?.error) message = String(payload.error);
-      // The Supabase gateway answers { code, message } (e.g. "Invalid JWT", function not deployed).
-      else if (payload?.message) message = `Payment service: ${String(payload.message)} (HTTP ${context?.status})`;
-    } catch {
-      if (context) message = `Payment service error (HTTP ${context.status}). Please try again.`;
+    const context = (error as { context?: unknown }).context;
+    if (!(context instanceof Response)) {
+      // No answer at all: blocked by the browser (the app's address is not in the
+      // functions' APP_ORIGIN) or the function is not deployed / not reachable.
+      message = 'Could not reach the payment service. If this keeps happening, the payment functions need to be deployed again or the app address added to APP_ORIGIN.';
+    } else {
+      try {
+        const payload = await context.json();
+        if (payload?.error) message = String(payload.error);
+        // The Supabase gateway answers { code, message } (e.g. "Invalid JWT", function not deployed).
+        else if (payload?.message) message = `Payment service: ${String(payload.message)} (HTTP ${context.status})`;
+      } catch {
+        message = `Payment service error (HTTP ${context.status}). Please try again.`;
+      }
     }
     throw new Error(message);
   }

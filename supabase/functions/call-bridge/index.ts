@@ -8,18 +8,16 @@
 
 import { database, DbError } from '../_shared/payments/db.ts';
 import { bridgeXml, placeBridgedCall, voiceMode } from '../_shared/voice/voice.ts';
+import { corsHeaders } from '../_shared/http/cors.ts';
 
 const env = (name: string) => Deno.env.get(name);
-const cors = {
-  'Access-Control-Allow-Origin': env('APP_ORIGIN') ?? '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+let cors: Record<string, string> = {};
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 const xml = (body: string) => new Response(body, { headers: { 'Content-Type': 'application/xml' } });
 
 Deno.serve(async (request: Request) => {
+  cors = corsHeaders(request, env('APP_ORIGIN'));
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const url = new URL(request.url);

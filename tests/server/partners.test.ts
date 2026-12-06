@@ -66,3 +66,14 @@ test("contract: kind-of-business paragraph uses the profile", () => {
   assert.match(templateContract(ctx()), /allergènes/);
   assert.doesNotMatch(templateContract(ctx({ vendor: { ...ctx().vendor, category: "other" } })), /2\.4/);
 });
+
+test("cors: lists, wildcard patterns and localhost", () => {
+  const h = (origin: string, allowed: string) => corsHeaders(new Request("https://x/f", { headers: { origin } }), allowed)["Access-Control-Allow-Origin"];
+  const list = "https://mboaexpress.vercel.app,https://mboaexpress-*.vercel.app";
+  assert.equal(h("https://mboaexpress.vercel.app", list), "https://mboaexpress.vercel.app");
+  assert.equal(h("https://mboaexpress-git-main-lib.vercel.app", list), "https://mboaexpress-git-main-lib.vercel.app");
+  assert.equal(h("https://evil.vercel.app", list), "https://mboaexpress.vercel.app");
+  assert.equal(h("https://mboaexpress-x.vercel.app.evil.com", list), "https://mboaexpress.vercel.app");
+  assert.equal(h("http://localhost:5173", list), "http://localhost:5173");
+  assert.equal(appUrl("https://*.vercel.app,https://app.mboa.cm/"), "https://app.mboa.cm");
+});
