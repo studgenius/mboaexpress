@@ -24,7 +24,7 @@ export interface StartedPayment {
   action?: { type: 'approve_on_phone'; ussdCode?: string } | { type: 'redirect'; url: string };
 }
 
-async function invoke<T>(name: string, body: unknown): Promise<T> {
+async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(name, { body });
   if (error) {
     // The function's JSON { error } explains what went wrong.

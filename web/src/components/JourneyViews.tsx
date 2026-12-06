@@ -269,7 +269,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             />
             {driverEtaText && (
               <div className="absolute left-3 top-3 z-[500] flex items-center gap-2 rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[11px] font-semibold text-white shadow-card backdrop-blur">
-                {driverVehicle.kind === 'moto' ? <Bike size={14} className="text-[#FACC15]" /> : <CarFront size={14} className="text-[#FACC15]" />}
+                {driverVehicle?.kind === 'moto' ? <Bike size={14} className="text-[#FACC15]" /> : <CarFront size={14} className="text-[#FACC15]" />}
                 {driverEtaText}
               </div>
             )}
@@ -380,7 +380,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               </div>
             )}
             <div className="mt-4 grid grid-cols-3 gap-2">
-              <CallButton rideId={ride.id} disabled={!driverAssigned || phase === 'cancelled'} />
+              <CallButton rideId={ride.id} disabled={!driverAssigned} />
               <button onClick={() => setShowMessages(true)} disabled={!driverAssigned} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-40"><MessageSquare size={14} /> Message</button>
               <ShareTripButton rideId={ride.id} disabled={!driverAssigned || phase === 'completed'} info={{ driverName: ride.driver_name, vehicle: driverProfile?.deluxe_vehicle ?? driverProfile?.vehicle_type, plate: driverProfile?.vehicle_plate, pickup: ride.pickup, destination: ride.destination }} />
             </div>

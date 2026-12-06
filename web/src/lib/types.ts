@@ -97,7 +97,6 @@ export interface RideRequest {
   started_at?: string | null;
   completed_at?: string | null;
   completed_by?: 'driver' | 'auto' | 'admin' | null;
-  intercity_mode?: string | null;
   scheduled_time?: string | null;
   passenger_count?: number;
   cancellation_reason?: string | null;
