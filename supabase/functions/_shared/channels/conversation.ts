@@ -6,6 +6,11 @@
 // Flow: register (new numbers: name, then accept the terms) -> menu ->
 // pickup -> destination -> Moto or Car with server prices -> booked (PIN).
 // One-liners work too: "moto from Akwa to Bonamoussadi".
+//
+// Errands (WhatsApp and SMS): "4" or COURSES -> the list (typed, or on
+// WhatsApp a photo or voice note turned into items before it gets here) ->
+// delivery place -> estimate and wallet hold -> YES. GAZ / EAU order from the
+// catalogue (cash allowed). OK approves the basket the shopper sent.
 
 export type Channel = 'whatsapp' | 'sms' | 'ussd' | 'voice';
 export type Lang = 'en' | 'fr';
@@ -15,6 +20,18 @@ export interface Status {
   status: string; pickup: string; destination: string; fare: number; driver?: string | null;
   vehicle?: string | null; pin?: string | null; active: boolean;
 }
+export interface ErrandItem { name: string; qty: number; unit: string; note?: string; catalog_id?: string }
+export interface CatalogItem { id: string; name: string; unit: string; price: number }
+export interface ErrandQuote { estimate: number; delivery_fee: number; service_fee: number; hold: number; total_estimate: number; wallet_balance: number; cash_allowed: boolean }
+export interface ErrandStatus { code: string; kind: string; status: string; goods_total: number | null; estimate: number; fees: number; driver: string | null; delivery_code: string | null; items: string | null }
+export interface ErrandBackend {
+  parseList(text: string): Promise<{ items: ErrandItem[]; hint: 'market' | 'gas' | 'water' }>;
+  catalog(kind: 'gas' | 'water'): Promise<CatalogItem[]>;
+  quote(p: Record<string, unknown>): Promise<ErrandQuote>;
+  create(p: Record<string, unknown>): Promise<{ code: string; hold: number; delivery_code: string | null }>;
+  status(): Promise<ErrandStatus | null>;
+  approve(): Promise<{ charged: number } | null>;
+}
 export interface Backend {
   findPlaces(text: string): Promise<Place[]>;
   quote(from: Place, to: Place): Promise<{ distance_km: number; prices: Record<string, number> }>;
@@ -22,9 +39,11 @@ export interface Backend {
   status(): Promise<Status | null>;
   cancel(): Promise<{ cancelled: boolean }>;
   register(name: string): Promise<void>;
+  errands?: ErrandBackend;
 }
 export interface State {
-  step?: 'reg_name' | 'reg_terms' | 'pickup' | 'pickup_pick' | 'dest' | 'dest_pick' | 'service';
+  step?: 'reg_name' | 'reg_terms' | 'pickup' | 'pickup_pick' | 'dest' | 'dest_pick' | 'service'
+    | 'e_list' | 'e_cat' | 'e_addr' | 'e_addr_pick' | 'e_pay' | 'e_confirm';
   lang?: Lang;
   name?: string;
   pickup?: Place;
@@ -32,8 +51,9 @@ export interface State {
   choices?: Place[];
   prices?: Record<string, number>;
   service?: 'moto' | 'standard';
+  errand?: { kind: 'market' | 'essentials'; items: ErrandItem[]; catalog?: CatalogItem[]; place?: Place; pay?: 'wallet' | 'cash'; quote?: ErrandQuote };
 }
-export interface Input { text?: string; location?: { lat: number; lng: number; name?: string } }
+export interface Input { text?: string; location?: { lat: number; lng: number; name?: string }; items?: ErrandItem[] }
 export interface Reply { text: string; end?: boolean; state: State }
 
 export const TERMS_URL = 'https://mboaexpress.cm/terms';
@@ -44,7 +64,7 @@ const T = {
     terms: (n: string) => `Thanks ${n}. Reply YES to accept our terms of use and privacy policy (${TERMS_URL}). Your data is protected under Law No. 2024/017.`,
     termsAgain: 'Please reply YES to accept the terms, or STOP to leave.',
     registered: (n: string) => `Your account is ready, ${n}.`,
-    menu: 'Reply:\n1 Book a ride\n2 My trip\n3 Cancel my trip\n0 Help',
+    menu: 'Reply:\n1 Book a ride\n2 My trip\n3 Cancel my trip\n4 Errands: market, gas, water\n5 My errand\n0 Help',
     menuShort: '1 Book a ride\n2 My trip\n3 Cancel trip\n0 Help',
     askPickup: (loc: boolean) => `Where are you? Type a landmark or neighbourhood${loc ? ', or send your location (📎 > Location)' : ''}.`,
     askDest: 'Where are you going?',
@@ -66,13 +86,29 @@ const T = {
     error: 'Sorry, something went wrong. Please try again in a moment.',
     bye: 'Goodbye! Message us any time to book.',
     svc: { moto: 'moto', standard: 'car' },
+    eAsk: (wa: boolean) => `Send your shopping list${wa ? ' (type it, or send a photo of the list or a voice note)' : ''}, e.g. "2 kg rice, 1 L oil, 3 heaps of tomatoes".\nFor gas reply GAS, for drinking water reply WATER.`,
+    eNone: 'I could not read any item. Please type one item per line, e.g. "2 kg rice".',
+    eList: (list: string) => `Your list:\n${list}`,
+    eAddr: (wa: boolean) => `Where should we deliver? Type a landmark or neighbourhood${wa ? ', or send your location (📎 > Location)' : ''}.`,
+    eCat: (kind: string, list: string) => `${kind === 'gas' ? 'Gas refill' : 'Drinking water'}:\n${list}\nReply with the number.`,
+    eCatNone: 'This is not available right now. Reply 4 for a market errand.',
+    eQuote: (q: ErrandQuote, market: boolean) => `Estimate: goods ${money(q.estimate)} + delivery ${money(q.delivery_fee)}${q.service_fee ? ` + service ${money(q.service_fee)}` : ''}.\n${market ? `We hold ${money(q.hold)} from your wallet; the shopper sends photos and prices for your OK before buying, and the rest comes back.` : `Total ${money(q.total_estimate)}.`}`,
+    ePay: 'Reply 1 to pay cash at delivery, 2 to pay from your wallet.',
+    eConfirm: 'Reply YES to order.',
+    eLow: (bal: number, need: number) => `Your wallet has ${money(bal)}; ${money(need)} is needed. Top up in the app (Wallet > Top up) or by Mobile Money, then reply YES.`,
+    ePlaced: (code: string, pin: string | null) => `Order ${code} placed!${pin ? ` Delivery code: ${pin} (give it to the shopper only at your door).` : ''} We will message you when a shopper accepts. Reply 5 to follow it.`,
+    eStatus: (e: ErrandStatus) => `Errand ${e.code}: ${E_STATUS_EN[e.status] ?? e.status}.${e.driver ? ` Shopper: ${e.driver}.` : ''}${e.status === 'awaiting_approval' ? `\n${e.items ?? ''}\nGoods ${money(e.goods_total ?? 0)} + ${money(e.fees)}. Reply OK to approve.` : ''}${e.delivery_code && ['accepted', 'shopping', 'approved', 'delivering'].includes(e.status) ? ` Delivery code: ${e.delivery_code}.` : ''}`,
+    eNoErrand: 'You have no errand in progress. Reply 4 to order.',
+    eApproved: (n: number) => `Approved: ${money(n)} charged. The shopper buys now and brings it to you.`,
+    eNothingToApprove: 'There is no basket waiting for your OK.',
+    eError: (m: string) => (m.includes('TOO_MANY_ACTIVE') ? 'You already have 3 errands in progress.' : m.includes('TOO_FAR') ? 'That place is too far for an errand.' : m.includes('PHONE') ? 'Please add your phone number in the app first.' : m.includes('BASKET_TOO_LARGE') ? 'This basket is too large for one errand; split it in two.' : 'Sorry, we could not place this errand. Please try in the app.'),
   },
   fr: {
     welcome: 'Bienvenue chez MboaExpress ! Pour réserver par message, répondez avec votre nom complet.',
     terms: (n: string) => `Merci ${n}. Répondez OUI pour accepter nos conditions d'utilisation et notre politique de confidentialité (${TERMS_URL}). Vos données sont protégées par la loi n° 2024/017.`,
     termsAgain: 'Répondez OUI pour accepter les conditions, ou STOP pour quitter.',
     registered: (n: string) => `Votre compte est prêt, ${n}.`,
-    menu: 'Répondez :\n1 Réserver une course\n2 Ma course\n3 Annuler ma course\n0 Aide',
+    menu: 'Répondez :\n1 Réserver une course\n2 Ma course\n3 Annuler ma course\n4 Courses : marché, gaz, eau\n5 Ma commande\n0 Aide',
     menuShort: '1 Réserver\n2 Ma course\n3 Annuler\n0 Aide',
     askPickup: (loc: boolean) => `Où êtes-vous ? Écrivez un lieu connu ou un quartier${loc ? ', ou envoyez votre position (📎 > Position)' : ''}.`,
     askDest: 'Où allez-vous ?',
@@ -94,12 +130,30 @@ const T = {
     error: 'Désolé, un problème est survenu. Réessayez dans un instant.',
     bye: 'Au revoir ! Écrivez-nous quand vous voulez pour réserver.',
     svc: { moto: 'moto', standard: 'voiture' },
+    eAsk: (wa: boolean) => `Envoyez votre liste de courses${wa ? ' (écrite, en photo ou en note vocale)' : ''}, ex. « 2 kg de riz, 1 L d'huile, 3 tas de tomates ».\nPour le gaz répondez GAZ, pour l'eau répondez EAU.`,
+    eNone: "Je n'ai reconnu aucun article. Écrivez un article par ligne, ex. « 2 kg de riz ».",
+    eList: (list: string) => `Votre liste :\n${list}`,
+    eAddr: (wa: boolean) => `Où livrer ? Écrivez un lieu connu ou un quartier${wa ? ', ou envoyez votre position (📎 > Position)' : ''}.`,
+    eCat: (kind: string, list: string) => `${kind === 'gas' ? 'Recharge de gaz' : 'Eau potable'} :\n${list}\nRépondez avec le numéro.`,
+    eCatNone: "Ce n'est pas disponible pour le moment. Répondez 4 pour des courses au marché.",
+    eQuote: (q: ErrandQuote, market: boolean) => `Estimation : articles ${money(q.estimate)} + livraison ${money(q.delivery_fee)}${q.service_fee ? ` + service ${money(q.service_fee)}` : ''}.\n${market ? `Nous bloquons ${money(q.hold)} sur votre portefeuille ; le livreur vous envoie photos et prix pour accord avant d'acheter, et le reste vous revient.` : `Total ${money(q.total_estimate)}.`}`,
+    ePay: 'Répondez 1 pour payer en espèces à la livraison, 2 pour payer avec le portefeuille.',
+    eConfirm: 'Répondez OUI pour commander.',
+    eLow: (bal: number, need: number) => `Votre portefeuille contient ${money(bal)} ; il faut ${money(need)}. Rechargez dans l'application (Portefeuille > Recharger) ou par Mobile Money, puis répondez OUI.`,
+    ePlaced: (code: string, pin: string | null) => `Commande ${code} enregistrée !${pin ? ` Code de livraison : ${pin} (à donner au livreur seulement à votre porte).` : ''} Nous vous écrivons dès qu'un livreur accepte. Répondez 5 pour suivre.`,
+    eStatus: (e: ErrandStatus) => `Commande ${e.code} : ${E_STATUS_FR[e.status] ?? e.status}.${e.driver ? ` Livreur : ${e.driver}.` : ''}${e.status === 'awaiting_approval' ? `\n${e.items ?? ''}\nArticles ${money(e.goods_total ?? 0)} + ${money(e.fees)}. Répondez OK pour valider.` : ''}${e.delivery_code && ['accepted', 'shopping', 'approved', 'delivering'].includes(e.status) ? ` Code de livraison : ${e.delivery_code}.` : ''}`,
+    eNoErrand: "Vous n'avez pas de commande en cours. Répondez 4 pour commander.",
+    eApproved: (n: number) => `Validé : ${money(n)} débités. Le livreur achète maintenant et vous apporte tout.`,
+    eNothingToApprove: "Aucun panier n'attend votre accord.",
+    eError: (m: string) => (m.includes('TOO_MANY_ACTIVE') ? 'Vous avez déjà 3 commandes en cours.' : m.includes('TOO_FAR') ? 'Ce lieu est trop loin pour une course.' : m.includes('PHONE') ? "Ajoutez d'abord votre numéro dans l'application." : m.includes('BASKET_TOO_LARGE') ? 'Ce panier est trop grand pour une seule commande ; divisez-le en deux.' : "Désolé, impossible d'enregistrer cette commande. Essayez dans l'application."),
   },
 };
+const E_STATUS_EN: Record<string, string> = { searching: 'looking for a shopper', accepted: 'shopper on the way to the shop', shopping: 'shopping now', awaiting_approval: 'waiting for your OK', approved: 'approved, buying', delivering: 'on the way to you', delivered: 'delivered', cancelled: 'cancelled' };
+const E_STATUS_FR: Record<string, string> = { searching: "recherche d'un livreur", accepted: 'livreur en route vers la boutique', shopping: 'achats en cours', awaiting_approval: 'en attente de votre accord', approved: 'validée, achat en cours', delivering: 'en route vers vous', delivered: 'livrée', cancelled: 'annulée' };
 const STATUS_EN: Record<string, string> = { searching: 'looking for a driver', accepted: 'driver on the way', arrived: 'driver has arrived', in_progress: 'trip in progress', completed: 'completed', cancelled: 'cancelled' };
 const STATUS_FR: Record<string, string> = { searching: 'recherche d’un chauffeur', accepted: 'chauffeur en route', arrived: 'chauffeur arrivé', in_progress: 'course en cours', completed: 'terminée', cancelled: 'annulée' };
 
-const FR_HINT = /\b(bonjour|bonsoir|salut|je|veux|vers|réserver|reserver|voiture|aller|oui|merci|svp|stp|course|annuler)\b/i;
+const FR_HINT = /\b(bonjour|bonsoir|salut|je|veux|vers|réserver|reserver|voiture|aller|oui|merci|svp|stp|course|courses|annuler|gaz|eau|riz|huile|tas|commande)\b/i;
 export const detectLang = (text: string): Lang => (FR_HINT.test(text) ? 'fr' : 'en');
 
 const money = (n: number) => `${n.toLocaleString('fr-FR').replace(/ | /g, ' ')} FCFA`;
@@ -128,6 +182,7 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
   state.lang ??= detectLang(text);
   const L = T[state.lang];
   const canLocate = channel === 'whatsapp';
+  const canErrand = channel === 'whatsapp' || channel === 'sms';
   const isUssd = channel === 'ussd';
   const menu = isUssd ? L.menuShort : L.menu;
   const reply = (t: string, s: State = state, end = false): Reply => ({ text: t, state: s, end });
@@ -153,7 +208,7 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
     }
 
     // --- Commands that work from anywhere -------------------------------------
-    if (/^(menu|hi|hello|hey|bonjour|bonsoir|salut)$/.test(n) || (n === '' && !opts.input.location && !state.step)) return home();
+    if (/^(menu|hi|hello|hey|bonjour|bonsoir|salut)$/.test(n) || (n === '' && !opts.input.location && !opts.input.items?.length && !state.step)) return home();
     if ((!state.step && n === '0') || /^(help|aide)$/.test(n)) return reply(L.help, { lang: state.lang });
     if (/^(agent|human|humain|conseiller)$/.test(n)) return reply(L.agent, { lang: state.lang }, isUssd);
     // In the menu, 2 and 3 mean "my trip" and "cancel"; the words work anywhere.
@@ -164,6 +219,27 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
     if ((!state.step && n === '3') || /^(cancel|annuler)$/.test(n)) {
       const r = await backend.cancel();
       return reply(r.cancelled ? L.cancelled : L.nothingToCancel, { lang: state.lang }, isUssd);
+    }
+
+    // --- Errands (WhatsApp / SMS) -------------------------------------------------
+    const eb = canErrand ? backend.errands : undefined;
+    if (eb) {
+      if ((!state.step && n === '5') || /^(my errand|ma commande|mes courses|commande)$/.test(n)) {
+        const st = await eb.status();
+        return reply(st ? L.eStatus(st) : L.eNoErrand, { lang: state.lang });
+      }
+      if (!state.step && /^(ok|valider|valide|approve|d'accord|daccord)$/.test(n)) {
+        const r = await eb.approve();
+        return reply(r ? L.eApproved(r.charged) : L.eNothingToApprove, { lang: state.lang });
+      }
+      if (/^(gaz|gas)$/.test(n)) return await catalogStep('gas');
+      if (/^(eau|water)$/.test(n)) return await catalogStep('water');
+      if ((!state.step && n === '4') || /^(courses|errand|errands|shopping|marche)$/.test(n)) {
+        return reply(L.eAsk(canLocate), { lang: state.lang, name: state.name, step: 'e_list' });
+      }
+      if (!state.step && opts.input.items?.length) state.step = 'e_list';
+      const errandReply = await errandStep();
+      if (errandReply) return errandReply;
     }
 
     // --- One-liner booking -------------------------------------------------------
@@ -219,6 +295,7 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
     if (msg.includes('ACTIVE_RIDE')) return reply(L.activeRide, { lang: state.lang }, isUssd);
     if (msg.includes('INTERCITY')) return reply(L.intercity, { lang: state.lang }, isUssd);
     if (msg.includes('RESTRICTED')) return reply(L.restricted, { lang: state.lang }, true);
+    if (state.step?.startsWith('e_')) return reply(L.eError(msg), { lang: state.lang });
     return reply(L.error, { lang: state.lang }, isUssd);
   }
 
@@ -236,6 +313,89 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
       return reply(L.booked(L.svc[wanted], money(b.fare), b.pin ?? '----'), { lang: s.lang }, isUssd);
     }
     return reply(L.choose(short(s.pickup!), short(s.dest!), q.distance_km, fmt(q.prices.moto), fmt(q.prices.standard)), { ...s, step: 'service', prices: q.prices });
+  }
+
+  async function catalogStep(kind: 'gas' | 'water'): Promise<Reply> {
+    const list = await backend.errands!.catalog(kind);
+    if (!list.length) return reply(L.eCatNone, { lang: state.lang });
+    if (list.length === 1) return reply(`${L.eList(`${list[0].name}: ${money(list[0].price)}`)}\n${L.eAddr(canLocate)}`,
+      { lang: state.lang, name: state.name, step: 'e_addr', errand: { kind: 'essentials', items: [{ name: list[0].name, qty: 1, unit: list[0].unit, catalog_id: list[0].id }] } });
+    return reply(L.eCat(kind, list.map((c, i) => `${i + 1} ${c.name}: ${money(c.price)}`).join('\n')),
+      { lang: state.lang, name: state.name, step: 'e_cat', errand: { kind: 'essentials', items: [], catalog: list } });
+  }
+
+  function itemsText(items: ErrandItem[]) {
+    return items.map((i) => `• ${i.qty !== 1 || i.unit ? `${i.qty}${i.unit ? ` ${i.unit}` : ''} ` : ''}${i.name}`).join('\n');
+  }
+
+  function payload(e: NonNullable<State['errand']>) {
+    return { kind: e.kind, items: e.items, address: e.place!.name, lat: e.place!.lat, lng: e.place!.lng, payment_method: e.pay ?? 'wallet' };
+  }
+
+  async function quoteStep(s: State): Promise<Reply> {
+    const e = s.errand!;
+    const q = await backend.errands!.quote(payload(e));
+    const market = e.kind === 'market';
+    if (!market && q.cash_allowed && !e.pay) return reply(`${L.eQuote(q, false)}\n${L.ePay}`, { ...s, step: 'e_pay', errand: { ...e, quote: q } });
+    const pay = e.pay ?? 'wallet';
+    const need = market ? q.hold : q.total_estimate;
+    const low = pay === 'wallet' && q.wallet_balance < need;
+    return reply(`${L.eQuote(q, market)}\n${low ? L.eLow(q.wallet_balance, need) : L.eConfirm}`, { ...s, step: 'e_confirm', errand: { ...e, pay, quote: q } });
+  }
+
+  async function errandStep(): Promise<Reply | null> {
+    const eb = backend.errands!;
+    const e = state.errand;
+    if (state.step === 'e_list') {
+      let items = opts.input.items ?? [];
+      let hint: 'market' | 'gas' | 'water' = 'market';
+      if (!items.length && text) ({ items, hint } = await eb.parseList(text));
+      if (hint !== 'market' && items.length <= 2) return await catalogStep(hint);
+      if (!items.length) return reply(L.eNone);
+      return reply(`${L.eList(itemsText(items))}\n${L.eAddr(canLocate)}`, { ...state, step: 'e_addr', errand: { kind: 'market', items } });
+    }
+    if (state.step === 'e_cat' && e?.catalog) {
+      const c = e.catalog[Number(n) - 1];
+      if (!c) return reply(L.eCat('gas', e.catalog.map((x, i) => `${i + 1} ${x.name}: ${money(x.price)}`).join('\n')));
+      return reply(L.eAddr(canLocate), { ...state, step: 'e_addr', errand: { kind: 'essentials', items: [{ name: c.name, qty: 1, unit: c.unit, catalog_id: c.id }] } });
+    }
+    if (state.step === 'e_addr' && e) {
+      let place: Place | null = null;
+      if (opts.input.location) place = { name: opts.input.location.name || (state.lang === 'fr' ? 'Position partagée' : 'Shared location'), lat: opts.input.location.lat, lng: opts.input.location.lng };
+      else if (text) {
+        const found = await backend.findPlaces(text);
+        if (found.length === 1 || (found.length > 1 && norm(found[0].name) === n)) place = found[0];
+        else if (found.length > 1) return reply(L.pick(choicesText(found)), { ...state, step: 'e_addr_pick', choices: found });
+        else return reply(L.unknown(canLocate));
+      } else return reply(L.eAddr(canLocate));
+      return await quoteStep({ ...state, choices: undefined, errand: { ...e, place } });
+    }
+    if (state.step === 'e_addr_pick' && e) {
+      const chosen = state.choices?.[Number(n) - 1];
+      if (chosen) return await quoteStep({ ...state, choices: undefined, errand: { ...e, place: chosen } });
+      state.step = 'e_addr'; state.choices = undefined;
+      return await errandStep();
+    }
+    if (state.step === 'e_pay' && e) {
+      const pay = n === '1' || /^(cash|especes|espece)$/.test(n) ? 'cash' : n === '2' || /^(wallet|portefeuille)$/.test(n) ? 'wallet' : null;
+      if (!pay) return reply(L.ePay);
+      return await quoteStep({ ...state, errand: { ...e, pay } });
+    }
+    if (state.step === 'e_confirm' && e?.place) {
+      if (!/^(yes|oui|ok|y|o|1)$/.test(n)) return reply(L.eConfirm);
+      try {
+        const r = await eb.create(payload(e));
+        return reply(L.ePlaced(r.code, r.delivery_code), { lang: state.lang });
+      } catch (err) {
+        const m = err instanceof Error ? err.message : String(err);
+        if (m.includes('INSUFFICIENT_WALLET_BALANCE')) {
+          const need = e.kind === 'market' ? e.quote?.hold ?? 0 : e.quote?.total_estimate ?? 0;
+          return reply(L.eLow(e.quote?.wallet_balance ?? 0, need));
+        }
+        return reply(L.eError(m), { lang: state.lang });
+      }
+    }
+    return null;
   }
 }
 

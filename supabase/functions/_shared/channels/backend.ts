@@ -5,7 +5,8 @@ import type { Env, FetchLike } from '../payments/types.ts';
 import { database } from '../payments/db.ts';
 import { sendSms } from '../sms/sms.ts';
 import { sendWhatsApp } from './whatsapp.ts';
-import { converse, type Backend, type Channel, type Place, type State, type Status, type VoiceBackend } from './conversation.ts';
+import { converse, type Backend, type Channel, type ErrandBackend, type ErrandItem, type Place, type State, type Status, type VoiceBackend } from './conversation.ts';
+import { parseList } from '../errands/ai.ts';
 
 const PRIVACY_NOTICE_VERSION = '2026-12'; // keep in step with web/src/lib/auth.tsx
 
@@ -46,8 +47,23 @@ export function channelData(env: Env, channel: Channel, phone: string, doFetch: 
     cancel: async () => (await rpc('channel_cancel', { p_phone: phone })) as { cancelled: boolean },
     rebook: async () => (await rpc('channel_rebook', { p_phone: phone, p_channel: channel })) as { fare: number; pin: string | null; pickup: string; destination: string } | null,
     register: async (name) => { await registerUser(env, phone, name, doFetch); },
+    errands: errandBackend(),
   };
   return backend;
+
+  function errandBackend(): ErrandBackend {
+    return {
+      parseList: async (text) => {
+        const r = await parseList(env, { text }, doFetch);
+        return { items: r.items, hint: r.hint };
+      },
+      catalog: async (kind) => (await rpc('channel_catalog', { p_kind: kind })) as { id: string; name: string; unit: string; price: number }[],
+      quote: async (p) => (await rpc('channel_errand_quote', { p_phone: phone, p })) as Awaited<ReturnType<ErrandBackend['quote']>>,
+      create: async (p) => (await rpc('channel_errand_create', { p_phone: phone, p_channel: channel, p })) as Awaited<ReturnType<ErrandBackend['create']>>,
+      status: async () => (await rpc('channel_errand_status', { p_phone: phone })) as Awaited<ReturnType<ErrandBackend['status']>>,
+      approve: async () => (await rpc('channel_errand_approve', { p_phone: phone })) as Awaited<ReturnType<ErrandBackend['approve']>>,
+    };
+  }
 }
 
 /** Creates a passenger account for a number that accepted the terms in the chat. */
@@ -82,7 +98,7 @@ export async function flushOutbox(env: Env, doFetch: FetchLike = fetch, limit = 
 }
 
 /** One message in, one reply out, with the conversation state kept between messages. */
-export async function handleMessage(env: Env, channel: Channel, phone: string, input: { text?: string; location?: { lat: number; lng: number; name?: string } }, opts: { messageId?: string; reset?: boolean; doFetch?: FetchLike } = {}) {
+export async function handleMessage(env: Env, channel: Channel, phone: string, input: { text?: string; location?: { lat: number; lng: number; name?: string }; items?: ErrandItem[] }, opts: { messageId?: string; reset?: boolean; doFetch?: FetchLike } = {}) {
   const data = channelData(env, channel, phone, opts.doFetch);
   const session = await data.session();
   const state = (opts.reset ? {} : session.state ?? {}) as State & { lastId?: string };

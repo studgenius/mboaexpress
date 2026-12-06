@@ -113,11 +113,92 @@ test("WhatsApp: handshake, signature, message parsing", async () => {
     { from: "237690000002", id: "m1", type: "text", text: { body: "1" } },
     { from: "237690000002", id: "m2", type: "location", location: { latitude: 4.05, longitude: 9.7, name: "Akwa" } },
     { from: "237690000002", id: "m3", type: "audio" },
+    { from: "237690000002", id: "m4", type: "audio", audio: { id: "A1", mime_type: "audio/ogg; codecs=opus" } },
+    { from: "237690000002", id: "m5", type: "image", image: { id: "I1", mime_type: "image/jpeg", caption: "liste" } },
   ] } }] }] });
   assert.ok(await verifySignature(raw, `sha256=${await hmacHex(raw, "sec")}`, env));
   assert.equal(await verifySignature(raw, "sha256=00", env), false);
   const msgs = parseMessages(JSON.parse(raw));
-  assert.equal(msgs.length, 3);
+  assert.equal(msgs.length, 5);
   assert.deepEqual(msgs[1].location, { lat: 4.05, lng: 9.7, name: "Akwa" });
   assert.equal(msgs[2].text, "");
+  assert.deepEqual(msgs[3].audio, { id: "A1", mime: "audio/ogg; codecs=opus" });
+  assert.deepEqual(msgs[4].image, { id: "I1", mime: "image/jpeg", caption: "liste" });
+});
+
+// --- Errands by message ---------------------------------------------------------
+import type { ErrandBackend } from "../../supabase/functions/_shared/channels/conversation";
+import { parseListRules } from "../../supabase/functions/_shared/errands/ai";
+
+function errandFake(balance = 50000) {
+  const calls: Record<string, unknown[]> = { create: [], quote: [], approve: [] };
+  const eb: ErrandBackend = {
+    parseList: async (text) => ({ items: parseListRules(text), hint: /gaz/i.test(text) ? "gas" : "market" }),
+    catalog: async (kind) => (kind === "gas" ? [{ id: "g1", name: "Gaz 12,5 kg", unit: "bouteille", price: 6500 }, { id: "g2", name: "Gaz 6 kg", unit: "bouteille", price: 3200 }] : []),
+    quote: async (p) => { calls.quote.push(p); const market = p.kind === "market"; return { estimate: market ? 3800 : 6500, delivery_fee: 1000, service_fee: market ? 300 : 0, hold: market ? 5700 : 7500, total_estimate: market ? 5100 : 7500, wallet_balance: balance, cash_allowed: !market }; },
+    create: async (p) => { calls.create.push(p); return { code: "E-ABC123", hold: 5700, delivery_code: "4821" }; },
+    status: async () => ({ code: "E-ABC123", kind: "market", status: "awaiting_approval", goods_total: 3600, estimate: 3800, fees: 1300, driver: "Eric", delivery_code: "4821", items: "Riz 1400, Tomates 900" }),
+    approve: async () => { calls.approve.push(1); return { charged: 4900 }; },
+  };
+  return { eb, calls };
+}
+
+async function errandChat(lines: (string | { lat: number; lng: number } | { items: { name: string; qty: number; unit: string }[] })[], eb: ErrandBackend, channel: "whatsapp" | "sms" | "ussd" = "whatsapp") {
+  const { b } = fake();
+  b.errands = eb;
+  let state: State = {};
+  const out: string[] = [];
+  for (const l of lines) {
+    const input = typeof l === "string" ? { text: l } : "items" in l ? { items: l.items } : { location: l };
+    const r = await converse({ channel, registered: true, state, input, backend: b });
+    state = r.state;
+    out.push(r.text);
+  }
+  return { out, state };
+}
+
+test("market errand by WhatsApp: list, place, hold, YES", async () => {
+  const { eb, calls } = errandFake();
+  const { out } = await errandChat(["4", "2 kg de riz, 3 tas de tomates", "akwa", "oui"], eb);
+  assert.match(out[0], /liste|list/i);
+  assert.match(out[1], /2 kg Riz/);
+  assert.match(out[2], /5 700 FCFA/);
+  assert.match(out[3], /E-ABC123/);
+  assert.match(out[3], /4821/);
+  assert.equal((calls.create[0] as { kind: string }).kind, "market");
+  assert.equal((calls.create[0] as { payment_method: string }).payment_method, "wallet");
+});
+
+test("a photo list arrives as items and starts an errand", async () => {
+  const { eb } = errandFake();
+  const { out } = await errandChat([{ items: [{ name: "Riz", qty: 2, unit: "kg" }] }], eb);
+  assert.match(out[0], /Riz/);
+  assert.match(out[0], /livrer|deliver/i);
+});
+
+test("low wallet asks to top up instead of ordering", async () => {
+  const { eb, calls } = errandFake(1000);
+  const { out } = await errandChat(["courses", "riz, huile", "akwa"], eb);
+  assert.match(out[2], /1 000 FCFA/);
+  assert.match(out[2], /Recharg|Top up/);
+  assert.equal(calls.create.length, 0);
+});
+
+test("gas from the catalogue with cash at delivery", async () => {
+  const { eb, calls } = errandFake();
+  const { out } = await errandChat(["GAZ", "1", "akwa", "1", "oui"], eb);
+  assert.match(out[0], /Gaz 12,5 kg: 6 500 FCFA/);
+  assert.match(out[3], /OUI|YES/);
+  assert.equal((calls.create[0] as { payment_method: string }).payment_method, "cash");
+  assert.deepEqual((calls.create[0] as { items: { catalog_id: string }[] }).items.map((i) => i.catalog_id), ["g1"]);
+});
+
+test("status and OK approval by message; no errands on USSD", async () => {
+  const { eb, calls } = errandFake();
+  const { out } = await errandChat(["5", "ok"], eb);
+  assert.match(out[0], /OK/);
+  assert.match(out[1], /4 900 FCFA/);
+  assert.equal(calls.approve.length, 1);
+  const ussd = await errandChat(["4"], eb, "ussd");
+  assert.doesNotMatch(ussd.out[0], /liste|list/i);
 });

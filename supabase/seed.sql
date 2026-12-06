@@ -241,3 +241,34 @@ FROM public.ride_requests r
 WHERE r.status = 'completed' AND r.driver_id IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM public.driver_earnings e WHERE e.ride_id = r.id)
 ON CONFLICT DO NOTHING;
+
+-- Errands (test figures: check and set real prices in admin › Errands).
+-- Eric (car) and Joël (moto) take errands; markets have approximate positions.
+UPDATE public.profiles SET errands_enabled = true
+WHERE id IN ('a0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000005');
+INSERT INTO public.cameroonian_locations (name, city, region, category, is_popular, latitude, longitude) VALUES
+  ('Marché Mboppi', 'Douala', 'Littoral', 'market', true, 4.0580, 9.7120),
+  ('Marché Sandaga', 'Douala', 'Littoral', 'market', true, 4.0455, 9.7015),
+  ('Marché de Ndokoti', 'Douala', 'Littoral', 'market', true, 4.0440, 9.7340)
+ON CONFLICT (name, city) DO NOTHING;
+INSERT INTO public.errand_catalog (kind, name, unit, price, cycle_days, sort) VALUES
+  ('gas', 'Gaz 12,5 kg (recharge)', 'bouteille', 6500, 30, 1),
+  ('gas', 'Gaz 6 kg (recharge)', 'bouteille', 3200, 15, 2),
+  ('water', 'Eau minérale 1,5 L × 6', 'pack', 2000, 7, 1),
+  ('water', 'Eau minérale 10 L', 'bidon', 1500, 5, 2)
+ON CONFLICT DO NOTHING;
+INSERT INTO public.market_prices (name, unit, price, aliases) VALUES
+  ('Riz', 'kg', 650, '{rice}'),
+  ('Huile', 'litre', 1500, '{oil,huile vegetale}'),
+  ('Tomates', 'tas', 500, '{tomate,tomato,tomatoes}'),
+  ('Oignons', 'kg', 800, '{oignon,onion,onions}'),
+  ('Plantain', 'régime', 3000, '{plantains,plantain mur}'),
+  ('Maquereau', 'kg', 2000, '{poisson,mackerel,fish}'),
+  ('Poulet', 'pièce', 3500, '{chicken}'),
+  ('Cube Maggi', 'paquet', 600, '{maggi,cubes}'),
+  ('Pain', 'baguette', 150, '{bread,baguette}'),
+  ('Sucre', 'kg', 900, '{sugar}'),
+  ('Savon', 'morceau', 300, '{soap}'),
+  ('Haricots', 'kg', 900, '{beans,haricot}')
+ON CONFLICT DO NOTHING;
+UPDATE public.app_settings SET value = value || '{"app_url": "http://localhost:5173"}'::jsonb WHERE key = 'errands';

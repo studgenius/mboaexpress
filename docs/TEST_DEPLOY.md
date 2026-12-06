@@ -108,6 +108,22 @@ Message to send each tester (fill in the link, email and password):
 > 4. Signalez tout problème avec le robot d'aide dans l'application
 >    ou en répondant à ce message (capture d'écran bienvenue).
 
+### Errands on the test project
+
+After pulling a new version: `npx supabase db push --remote` (new tables),
+then run the VS Code task **Deploy functions to the online project** (adds
+`errand-assist`). Then, as admin › Errands:
+
+- **Fees & settings**: set "Address of the app" to your Vercel link (it is
+  used in the SMS sent to people receiving a gift).
+- **Gas & water** and **Market prices**: add your products and usual prices.
+  For sample figures, paste `supabase/errands-sample.sql` in the SQL Editor
+  and Run (test project only; it also switches Errands on for the sample and
+  tester drivers; change the app address in its last UPDATE if needed).
+
+Drivers switch on **Errands** in their menu. Moves are offered only to
+drivers whose vehicle type says van or truck.
+
 ## 4. Install it on a phone (like an app)
 
 The link works in the phone's browser, and it installs like an app (full

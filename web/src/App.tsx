@@ -23,6 +23,9 @@ import { DriverAccident, AccidentPublic } from '@/components/AccidentReport';
 import { DriverFinances, StatementVerify } from '@/components/DriverFinances';
 import { MfaChallenge, useMfaGate } from '@/components/Mfa';
 import { ConsentGate, PhoneGate } from '@/components/Legal';
+import { CustomerErrands, PublicErrand } from '@/components/Errands';
+import { DriverErrands } from '@/components/ErrandsDriver';
+import { AdminErrands } from '@/components/AdminErrands';
 import { TrackTrip } from '@/components/TrackTrip';
 import { DriverPlans } from '@/components/DriverPlans';
 import { DriverTips } from '@/components/DriverTips';
@@ -84,6 +87,9 @@ function Dashboard() {
       case 'topdrivers': return <TopDrivers />;
       case 'coride': return <FindCoRides />;
       case 'deluxe': return <DeluxePage onNavigate={setActiveView} />;
+      case 'errands': return <CustomerErrands />;
+      case 'derrands': return <DriverErrands />;
+      case 'aerrands': return <AdminErrands />;
       case 'channels': return <ChannelBooking onNavigate={setActiveView} />;
       case 'wallet': return role === 'driver' ? <DriverWallet /> : <WalletCenter />;
       case 'circle': return <UbuntuCircle />;
@@ -237,6 +243,9 @@ function App() {
   // Income statements a driver gives to the tax office.
   const statementToken = params.get('statement');
   if (statementToken) return <StatementVerify token={statementToken} />;
+  // Errands sent to someone (e.g. paid by family abroad): the recipient follows them.
+  const errandToken = params.get('errand');
+  if (errandToken) return <PublicErrand token={errandToken} />;
   return (
     <AuthProvider>
       <CountryProvider>

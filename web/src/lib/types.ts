@@ -38,6 +38,8 @@ export interface Profile {
   provider_quality_tier?: ProviderQualityTier;
   deluxe_approved?: boolean;
   deluxe_vehicle?: string | null;
+  /** Driver takes errands (shopping, gas, water, moves). */
+  errands_enabled?: boolean;
   created_at?: string;
 }
 

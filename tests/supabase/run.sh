@@ -16,7 +16,7 @@ for f in supabase/migrations/*.sql; do
   $PSQL -d "$DB" -f "$f" >/dev/null
 done
 # The new migrations must be safe to run twice.
-for f in supabase/migrations/2026120*.sql; do
+for f in supabase/migrations/202612*.sql; do
   $PSQL -d "$DB" -f "$f" >/dev/null
 done
 echo "migrations applied (and re-applied) cleanly"

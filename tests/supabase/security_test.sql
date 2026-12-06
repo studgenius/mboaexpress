@@ -1383,4 +1383,213 @@ DO $$ DECLARE tok text := (SELECT substr(name, 6) FROM t_ids WHERE name LIKE 'st
 END $$;
 RESET ROLE;
 
+\echo '34. Errands: wallet hold and capture, shopper flow, delivery code, gas/water, paid for someone else, moving, server-only parts'
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000ee001', 'ee1@test', '{"full_name":"Esther Buyer","role":"customer","phone":"+237690000301"}'),
+  ('00000000-0000-0000-0000-0000000ee002', 'ee2@test', '{"full_name":"Eric Shopper","role":"driver","phone":"+237690000302"}'),
+  ('00000000-0000-0000-0000-0000000ee003', 'ee3@test', '{"full_name":"Elie Pending","role":"driver","phone":"+237690000303"}'),
+  ('00000000-0000-0000-0000-0000000ee004', 'ee4@test', '{"full_name":"Emma Mover","role":"driver","phone":"+237690000304"}'),
+  ('00000000-0000-0000-0000-0000000ee005', 'ee5@test', '{"full_name":"Enzo Other","role":"customer","phone":"+237690000305"}');
+UPDATE profiles SET wallet_balance = 200000 WHERE id = '00000000-0000-0000-0000-0000000ee001';
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Moto', wallet_balance = 0 WHERE id = '00000000-0000-0000-0000-0000000ee002';
+UPDATE profiles SET provider_status = 'under_review', vehicle_type = 'Car' WHERE id = '00000000-0000-0000-0000-0000000ee003';
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Truck (camion 3.5 t)' WHERE id = '00000000-0000-0000-0000-0000000ee004';
+INSERT INTO market_prices (name, unit, price, aliases) VALUES ('Riz', 'kg', 650, '{rice}'), ('Tomates', 'tas', 500, '{tomato,tomatoes}');
+INSERT INTO errand_catalog (id, kind, name, unit, price, cycle_days) VALUES ('c0000000-0000-4000-8000-0000000000a1', 'gas', 'Gaz 12,5 kg (recharge)', 'bouteille', 6500, 30);
+CREATE TEMP TABLE t_err (k text PRIMARY KEY, v text);
+GRANT ALL ON t_err TO authenticated, anon;
+
+SELECT t_as('00000000-0000-0000-0000-0000000ee003');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN UPDATE profiles SET errands_enabled = true WHERE id = auth.uid(); PERFORM t_fail('unapproved driver switched errands on'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ee002');
+SET ROLE authenticated;
+UPDATE profiles SET errands_enabled = true WHERE id = auth.uid();
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ee004');
+SET ROLE authenticated;
+UPDATE profiles SET errands_enabled = true WHERE id = auth.uid();
+RESET ROLE;
+
+-- Market basket: quote, hold, no direct writes.
+SELECT t_as('00000000-0000-0000-0000-0000000ee001');
+SET ROLE authenticated;
+DO $$ DECLARE q jsonb; r jsonb; bal int; items jsonb := '[{"name":"Riz","qty":2,"unit":"kg"},{"name":"tomatoes","qty":1},{"name":"Truffes noires","est_price":2000}]';
+  p jsonb;
+BEGIN
+  p := jsonb_build_object('kind', 'market', 'items', items, 'address', 'Bonapriso, Douala', 'lat', 4.0300, 'lng', 9.6950,
+                          'market_name', 'Marché Central', 'market_lat', 4.0480, 'market_lng', 9.7070);
+  q := errand_quote(p);
+  IF (q ->> 'estimate')::int <> 1300 + 500 + 2000 THEN PERFORM t_fail('estimate wrong: ' || (q ->> 'estimate')); END IF;
+  IF (q ->> 'hold')::int <> round50(3800 * 1.15) + (q ->> 'delivery_fee')::int + (q ->> 'service_fee')::int THEN PERFORM t_fail('hold wrong'); END IF;
+  IF (q ->> 'service_fee')::int <> 300 THEN PERFORM t_fail('service minimum not applied'); END IF;
+  BEGIN PERFORM create_errand(p || '{"payment_method":"cash"}'); PERFORM t_fail('cash accepted for a market basket'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  r := create_errand(p);
+  SELECT wallet_balance INTO bal FROM profiles WHERE id = auth.uid();
+  IF bal <> 200000 - (r ->> 'hold')::int THEN PERFORM t_fail('hold not taken from the wallet'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE errand_id = (r ->> 'id')::uuid AND reference LIKE 'ERH-%') THEN PERFORM t_fail('no hold transaction'); END IF;
+  INSERT INTO t_err VALUES ('market', r ->> 'id'), ('hold', r ->> 'hold');
+  UPDATE errands SET status = 'delivered', hold_amount = 1 WHERE id = (r ->> 'id')::uuid;
+  IF (SELECT status FROM errands WHERE id = (r ->> 'id')::uuid) <> 'searching' THEN PERFORM t_fail('customer changed an errand directly'); END IF;
+  BEGIN PERFORM errand_wallet(auth.uid(), NULL, 'credit', 1000, 'X', 'x', 'x'); PERFORM t_fail('errand_wallet callable'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM channel_errand_create('237690000301', 'sms', p); PERFORM t_fail('channel errand callable by a user'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+-- Who sees the open errand.
+SELECT t_as('00000000-0000-0000-0000-0000000ee005');
+SET ROLE authenticated;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM errands) OR EXISTS (SELECT 1 FROM errand_items) THEN PERFORM t_fail('another customer sees an errand'); END IF; END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ee003');
+SET ROLE authenticated;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM errands) THEN PERFORM t_fail('unapproved driver sees open errands'); END IF; END $$;
+RESET ROLE;
+
+-- Shopper flow.
+SELECT t_as('00000000-0000-0000-0000-0000000ee002');
+SET ROLE authenticated;
+DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_err WHERE k = 'market'); i record; BEGIN
+  IF NOT EXISTS (SELECT 1 FROM errands WHERE id = eid) THEN PERFORM t_fail('errands driver cannot see the open errand'); END IF;
+  IF EXISTS (SELECT 1 FROM errand_codes) THEN PERFORM t_fail('driver reads the delivery code'); END IF;
+  PERFORM accept_errand(eid);
+  BEGIN PERFORM submit_errand_basket(eid); PERFORM t_fail('basket sent before shopping'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM start_errand_shopping(eid);
+  FOR i IN SELECT * FROM errand_items WHERE errand_id = eid ORDER BY position LOOP
+    IF i.name = 'Riz' THEN PERFORM update_errand_item(i.id, 'found', 1400, eid || '/riz.jpg');
+    ELSIF i.name = 'tomatoes' THEN PERFORM update_errand_item(i.id, 'found', 900, NULL);
+    ELSE
+      BEGIN PERFORM submit_errand_basket(eid); PERFORM t_fail('basket sent with a pending item'); EXCEPTION WHEN raise_exception THEN NULL; END;
+      PERFORM update_errand_item(i.id, 'unavailable');
+    END IF;
+  END LOOP;
+  BEGIN PERFORM update_errand_item((SELECT id FROM errand_items WHERE errand_id = eid AND name = 'Riz'), 'found', 1400, 'other-errand/x.jpg'); PERFORM t_fail('photo outside the errand folder'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  IF (SELECT price_flag FROM errand_items WHERE errand_id = eid AND name = 'tomatoes') IS NOT TRUE THEN PERFORM t_fail('high price not flagged'); END IF;
+  IF (SELECT price_flag FROM errand_items WHERE errand_id = eid AND name = 'Riz') THEN PERFORM t_fail('normal price flagged'); END IF;
+  IF (submit_errand_basket(eid) ->> 'goods_total')::int <> 2300 THEN PERFORM t_fail('basket total wrong'); END IF;
+  BEGIN PERFORM start_errand_delivery(eid); PERFORM t_fail('left before approval'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ee001');
+SET ROLE authenticated;
+DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_err WHERE k = 'market'); r jsonb; e errands%ROWTYPE; BEGIN
+  r := approve_errand(eid);
+  SELECT * INTO e FROM errands WHERE id = eid;
+  IF e.charged_amount <> 2300 + e.delivery_fee + e.service_fee OR e.payment_status <> 'charged' THEN PERFORM t_fail('capture wrong'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 200000 - e.charged_amount THEN PERFORM t_fail('unused hold not released'); END IF;
+  BEGIN PERFORM cancel_errand(eid); PERFORM t_fail('cancelled after approval'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  INSERT INTO t_err VALUES ('code', (SELECT code FROM errand_codes WHERE errand_id = eid));
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ee002');
+SET ROLE authenticated;
+DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_err WHERE k = 'market'); c text := (SELECT v FROM t_err WHERE k = 'code'); e errands%ROWTYPE; BEGIN
+  PERFORM start_errand_delivery(eid, eid || '/receipt.jpg');
+  BEGIN PERFORM complete_errand(eid, CASE WHEN c = '0000' THEN '1111' ELSE '0000' END); PERFORM t_fail('wrong code accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM complete_errand(eid, c, eid || '/door.jpg');
+  SELECT * INTO e FROM errands WHERE id = eid;
+  IF e.status <> 'delivered' OR e.driver_earning IS NULL THEN PERFORM t_fail('not delivered'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 2300 + e.driver_earning THEN PERFORM t_fail('driver not reimbursed for goods + share'); END IF;
+  IF e.commission <> e.delivery_fee - e.driver_earning + e.service_fee THEN PERFORM t_fail('commission wrong'); END IF;
+END $$;
+RESET ROLE;
+
+-- Gas in cash, reminders.
+SELECT t_as('00000000-0000-0000-0000-0000000ee001');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; bal int := (SELECT wallet_balance FROM profiles WHERE id = auth.uid()); BEGIN
+  BEGIN PERFORM create_errand('{"kind":"essentials","items":[{"name":"Gaz maison"}],"address":"Akwa"}'); PERFORM t_fail('free text accepted for gas'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  r := create_errand('{"kind":"essentials","items":[{"catalog_id":"c0000000-0000-4000-8000-0000000000a1"}],"address":"Akwa, Douala","payment_method":"cash"}');
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> bal THEN PERFORM t_fail('cash errand touched the wallet'); END IF;
+  INSERT INTO t_err VALUES ('gas', r ->> 'id');
+  INSERT INTO t_err VALUES ('gascode', (SELECT code FROM errand_codes WHERE errand_id = (r ->> 'id')::uuid));
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ee002');
+SET ROLE authenticated;
+DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_err WHERE k = 'gas'); before int := (SELECT wallet_balance FROM profiles WHERE id = auth.uid()); BEGIN
+  PERFORM accept_errand(eid);
+  BEGIN PERFORM start_errand_shopping(eid); PERFORM t_fail('shopping step on gas'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM start_errand_delivery(eid);
+  PERFORM complete_errand(eid, (SELECT v FROM t_err WHERE k = 'gascode'));
+  IF (SELECT payment_status FROM errands WHERE id = eid) <> 'cash_paid' THEN PERFORM t_fail('cash not recorded'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> before THEN PERFORM t_fail('cash errand credited the driver wallet'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT next_due FROM household_cycles WHERE user_id = '00000000-0000-0000-0000-0000000ee001' AND kind = 'gas') <> current_date + 30 THEN PERFORM t_fail('gas cycle not learnt'); END IF;
+  UPDATE household_cycles SET next_due = current_date + 1 WHERE user_id = '00000000-0000-0000-0000-0000000ee001';
+  IF queue_household_reminders() <> 1 THEN PERFORM t_fail('reminder not queued'); END IF;
+  IF queue_household_reminders() <> 0 THEN PERFORM t_fail('reminder queued twice'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE phone = '237690000301' AND body LIKE '%GAZ%') THEN PERFORM t_fail('reminder text missing'); END IF;
+END $$;
+
+-- Paid for someone else; recipient page; cancel refunds.
+SELECT t_as('00000000-0000-0000-0000-0000000ee001');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; r2 jsonb; bal int; BEGIN
+  BEGIN PERFORM create_errand('{"kind":"market","items":[{"name":"Riz"}],"address":"Deido","for_someone_else":true}'); PERFORM t_fail('no recipient accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  r := create_errand('{"kind":"market","items":[{"name":"Riz","qty":5}],"address":"Deido, Douala","for_someone_else":true,"recipient_name":"Maman Ngo","recipient_phone":"6 90 00 03 99"}');
+  INSERT INTO t_err VALUES ('gift', r ->> 'id'), ('token', r ->> 'track_token');
+  bal := (SELECT wallet_balance FROM profiles WHERE id = auth.uid());
+  r2 := create_errand('{"kind":"market","items":[{"name":"Tomates"}],"address":"Akwa"}');
+  PERFORM cancel_errand((r2 ->> 'id')::uuid);
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> bal THEN PERFORM t_fail('cancel did not refund the hold'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ee002');
+SET ROLE authenticated;
+SELECT accept_errand((SELECT v::uuid FROM t_err WHERE k = 'gift'));
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE phone = '237690000399' AND body LIKE '%Code de livraison%' AND body LIKE '%?errand=%') THEN PERFORM t_fail('recipient SMS missing'); END IF;
+END $$;
+SET ROLE anon;
+SELECT set_config('request.jwt.claims', '{"role":"anon"}', false);
+DO $$ DECLARE tok text := (SELECT v FROM t_err WHERE k = 'token'); r jsonb; BEGIN
+  r := errand_public(tok);
+  IF r IS NULL OR r ->> 'status' <> 'accepted' OR r ->> 'recipient' <> 'Maman' THEN PERFORM t_fail('recipient page wrong'); END IF;
+  IF r::text LIKE '%690000%' THEN PERFORM t_fail('recipient page shows a phone number'); END IF;
+  IF errand_public(substr(tok, 1, 63) || 'x') IS NOT NULL THEN PERFORM t_fail('bad token accepted'); END IF;
+  IF EXISTS (SELECT 1 FROM errands) THEN PERFORM t_fail('anon reads errands'); END IF;
+END $$;
+RESET ROLE;
+
+-- Moving: only van/truck drivers see it.
+SELECT t_as('00000000-0000-0000-0000-0000000ee001');
+SET ROLE authenticated;
+DO $$ DECLARE q jsonb; r jsonb; BEGIN
+  q := errand_quote('{"kind":"moving","address":"Bonamoussadi, Douala","lat":4.09,"lng":9.74,"details":{"from_address":"Akwa","from_lat":4.0511,"from_lng":9.7043,"volume_m3":12,"helpers":2,"floors_from":2,"floors_to":0}}');
+  IF (q ->> 'delivery_fee')::int <> 45000 + 2 * 5000 + 2 * 1500 THEN PERFORM t_fail('moving price wrong: ' || (q ->> 'delivery_fee')); END IF;
+  r := create_errand('{"kind":"moving","address":"Bonamoussadi, Douala","lat":4.09,"lng":9.74,"details":{"from_address":"Akwa","from_lat":4.0511,"from_lng":9.7043,"volume_m3":12,"helpers":2,"floors_from":2,"inventory":[{"name":"Lit","qty":1}]}}');
+  INSERT INTO t_err VALUES ('move', r ->> 'id');
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ee002');
+SET ROLE authenticated;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM errands WHERE id = (SELECT v::uuid FROM t_err WHERE k = 'move')) THEN PERFORM t_fail('moto driver sees a moving job'); END IF; END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ee004');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM errands WHERE id = (SELECT v::uuid FROM t_err WHERE k = 'move')) THEN PERFORM t_fail('truck driver cannot see the moving job'); END IF;
+  PERFORM accept_errand((SELECT v::uuid FROM t_err WHERE k = 'move'));
+END $$;
+RESET ROLE;
+
+-- Photos: only the errand's driver uploads into its folder.
+SELECT t_as('00000000-0000-0000-0000-0000000ee005');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN INSERT INTO storage.objects (bucket_id, name) VALUES ('errand-photos', (SELECT v FROM t_err WHERE k = 'gift') || '/x.jpg'); PERFORM t_fail('stranger uploaded an errand photo'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ee002');
+SET ROLE authenticated;
+INSERT INTO storage.objects (bucket_id, name) VALUES ('errand-photos', (SELECT v FROM t_err WHERE k = 'gift') || '/item1.jpg');
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

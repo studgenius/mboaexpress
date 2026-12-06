@@ -274,6 +274,24 @@ the same time.
    calculated" (base, distance, time, minimum, adjustments, commission,
    tip). Finances & tax: income by period, receipts, statement PDF, CSV,
    and "Create a verifiable statement" (the code/link opens a public page).
+37. **Errands (Amina, then Joël or Eric).** Amina › Errands › Market basket:
+   type "2 kg de riz, 1 L huile, 3 tas de tomates" › Read my list, pick
+   Marché Central, deliver to Bonapriso › See the price › Place. Her wallet
+   holds the estimate + 15%. Joël › Errands › Switch errands on › Accept ›
+   I am at the shop › photo and price per line (try 900 for tomatoes: it is
+   flagged as above the usual 500) › Send the basket. Amina approves (only
+   the real total is charged; the rest comes back). Joël › Bought: on the
+   way › types Amina's 4-digit delivery code › Delivered: the goods and his
+   share are credited to his wallet.
+   Also try: **Gas & water** (cash allowed; a reminder is learnt from each
+   delivery), **For someone else** (the recipient gets an SMS with the code
+   and a tracking link `/?errand=…`; with SMS_PROVIDER=log it appears in the
+   functions terminal), **Moving** (film the rooms; moves go to drivers with
+   a van or truck as vehicle type), and by WhatsApp/SMS in the
+   "WhatsApp / SMS" page: send "4" then a list, or "GAZ". Admin › Errands
+   sets the fees, the gas/water catalogue and the usual market prices.
+   Photo lists and moving videos need ANTHROPIC_API_KEY; voice notes need
+   STT_API_KEY (see `supabase/functions/.env.example`).
 
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at

@@ -390,3 +390,38 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
   verification code; `verify_tax_statement(token or code)` is the public
   page for the tax office (`/?statement=...`). No tax is withheld by the
   platform yet (`tax_withheld` = 0).
+
+## Errands (market baskets, gas and water, gifts, moving)
+
+- Tables: `errands` (one per errand; `kind` market | essentials | moving,
+  status searching → accepted → shopping → awaiting_approval → approved →
+  delivering → delivered, or cancelled; gas/water and moves skip the
+  shopping steps), `errand_items` (estimate, usual price, real price, photo,
+  replacement, flag), `errand_events` (timeline), `errand_codes` (4-digit
+  delivery code, customer only), `errand_catalog` (gas/water), `market_prices`
+  (usual prices per unit with aliases), `household_cycles` (reminders).
+  Settings in `app_settings.errands` (admin › Errands).
+- Money: `create_errand` holds the estimate (+ margin for baskets) from the
+  wallet (`ERH-…`); `approve_errand` (baskets) or `complete_errand` (others)
+  captures the real total, releasing (`ERR-…`) or charging the difference
+  (`ERX-…`); cancelling refunds (`ERC-…`). At delivery the driver is credited
+  the goods they advanced plus their share of the fee (`ERP-…`). Gas/water
+  may be cash (`payment_status` cash_due → cash_paid; no wallet movement).
+- Shoppers are approved drivers with `profiles.errands_enabled`; moves need a
+  van/truck vehicle type. Photos live in the private `errand-photos` bucket
+  under the errand's id (only its driver uploads; customer, driver and
+  admins read). The driver needs the recipient's code to finish.
+- Paid for someone else: the recipient's name and phone are stored; status
+  changes queue French SMS in `channel_outbox` with the code and
+  `/?errand=<token>` (`errand_public`, first names only, 30 days).
+  `app_settings.errands.app_url` sets the link's address.
+- `errand-assist` (signed-in users): `parse` (typed list → items with rules,
+  photo → Claude), `transcribe` (voice note → STT_* service), `moving`
+  (video frames taken in the browser → Claude furniture list and volume, or
+  a volume from the bedroom count). The AI never sets prices: the database
+  prices from the catalogue, usual market prices or a capped guess.
+- WhatsApp/SMS: menu 4 (list), GAZ / EAU (catalogue), 5 (status), OK
+  (approve the basket). WhatsApp voice notes and photos are downloaded from
+  Meta, transcribed or read, then enter the same conversation.
+- Reminders: `queue_household_reminders()` (pg_cron, 08:00 UTC) messages
+  households two days before gas or water usually runs out, once per cycle.
