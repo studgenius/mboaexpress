@@ -13,9 +13,18 @@ interface AuthContextValue {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, fullName: string, phone: string, role: UserRole) => Promise<{ error: string | null }>;
+  signInWithProvider: (provider: SocialProvider) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
+
+export type SocialProvider = 'google' | 'azure' | 'apple' | 'facebook';
+
+/** Providers switched on in Supabase (Authentication › Sign In / Providers),
+ *  listed in VITE_SOCIAL_LOGINS, e.g. "google,azure". Empty = no buttons. */
+export const SOCIAL_PROVIDERS: SocialProvider[] = String(import.meta.env.VITE_SOCIAL_LOGINS ?? '')
+  .split(',').map((p) => p.trim().toLowerCase())
+  .filter((p): p is SocialProvider => ['google', 'azure', 'apple', 'facebook'].includes(p));
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -79,6 +88,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null };
   };
 
+  const signInWithProvider = async (provider: SocialProvider) => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        // Back to this page; it must be listed in Supabase › URL Configuration.
+        redirectTo: window.location.origin,
+        // Microsoft only sends the address when asked.
+        scopes: provider === 'azure' ? 'email openid profile' : undefined,
+      },
+    });
+    if (error && /not enabled|unsupported provider/i.test(error.message)) {
+      return { error: 'This sign-in option is not switched on yet. Please use email and password.' };
+    }
+    return { error: error?.message ?? null };
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
     setProfile(null);
@@ -91,7 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, profile, session, loading, signIn, signUp, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ user, profile, session, loading, signIn, signUp, signInWithProvider, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

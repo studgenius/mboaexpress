@@ -150,3 +150,57 @@ The shell route keeps one codebase and is what most teams do first.
   again afterwards.
 - Never put real users on this project. Production starts from a new
   Supabase project without `--include-seed` (see ARCHITECTURE.md › Deploy).
+
+## 7. Sign in with Google or Microsoft (optional)
+
+The sign-in page shows a button for each provider listed in the Vercel
+variable `VITE_SOCIAL_LOGINS` (for example `google,azure`). With it empty,
+no buttons show. "azure" is Microsoft: Outlook, Hotmail, Live and Office 365
+accounts. Accounts created this way are passengers; the app then asks for a
+phone number and for acceptance of the terms. To drive, they use **Become a
+driver** in their account.
+
+Both providers send people back to the same Supabase address (your
+**callback URL**):
+`https://<reference-id>.supabase.co/auth/v1/callback`
+
+### Google (Gmail)
+
+1. [console.cloud.google.com](https://console.cloud.google.com) › create a
+   project named `MboaExpress`.
+2. **Google Auth Platform** (or APIs & Services › OAuth consent screen):
+   - Branding: app name `MboaExpress`, your support email.
+   - Audience: **External**. While it is in **Testing**, only the Gmail
+     addresses added under **Test users** can sign in (up to 100): add your
+     testers, or press **Publish app** to open it to everyone (name, email
+     and photo need no Google review).
+3. **Clients › Create client** › type **Web application**:
+   - Authorized JavaScript origins: your Vercel link.
+   - Authorized redirect URIs: the callback URL above.
+   - Create, then copy the **Client ID** and **Client secret**.
+4. Supabase › **Authentication › Sign In / Providers › Google**: enable,
+   paste both, Save.
+
+### Microsoft (Outlook, Hotmail, Office 365)
+
+1. [portal.azure.com](https://portal.azure.com) (sign in with any Microsoft
+   account) › **Microsoft Entra ID › App registrations › New registration**:
+   - Name: `MboaExpress`.
+   - Supported account types: **Accounts in any organizational directory
+     and personal Microsoft accounts**.
+   - Redirect URI: platform **Web**, the callback URL above. Register.
+2. On the app's **Overview**, copy the **Application (client) ID**.
+3. **Certificates & secrets › New client secret** (24 months) › copy the
+   **Value** column straight away (it is shown once; not the "Secret ID").
+4. Supabase › **Authentication › Sign In / Providers › Azure**: enable, paste
+   the client ID and the secret value, leave **Azure Tenant URL** empty (or
+   `https://login.microsoftonline.com/common`), Save.
+
+### Show the buttons
+
+Vercel › Settings › Environment Variables › add `VITE_SOCIAL_LOGINS` =
+`google,azure` (only the ones you switched on) › Deployments › Redeploy.
+Supabase › URL Configuration must already list the Vercel link (section 2).
+
+Apple needs the Apple Developer Program ($99/year) and Facebook a Meta
+business app: add them later the same way (`apple`, `facebook`).

@@ -124,3 +124,41 @@ export function ConsentGate() {
     </>
   );
 }
+
+/** Accounts made with Google, Microsoft… arrive without a phone number,
+ *  which Mobile Money, drivers and SOS contacts need. Asked once per visit. */
+export function PhoneGate() {
+  const { profile, refreshProfile } = useAuth();
+  const [phone, setPhone] = useState('');
+  const [later, setLater] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!profile || later || profile.role === 'admin' || (profile.phone ?? '').trim()) return null;
+
+  const save = async () => {
+    const value = phone.replace(/[^\d+]/g, '');
+    if (value.replace(/\D/g, '').length < 8) { setError('Enter a valid phone number.'); return; }
+    setBusy(true); setError('');
+    const { error: e } = await supabase.from('profiles').update({ phone: value }).eq('id', profile.id);
+    setBusy(false);
+    if (e) { setError('Could not save your number. Please try again.'); return; }
+    refreshProfile();
+  };
+
+  return (
+    <div className="fixed inset-0 z-[1140] flex items-center justify-center bg-[#0F172A]/60 p-4">
+      <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+        <h2 className="font-display text-xl font-bold text-[#0F172A]">Add your phone number</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">Drivers call this number at pickup, and it is the one used for Mobile Money payments.</p>
+        <input
+          type="tel" autoComplete="tel" inputMode="tel" placeholder="6XX XX XX XX" value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          className="mt-4 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-sm outline-none transition focus:border-[#047857] focus:bg-white"
+        />
+        {error && <p role="alert" className="mt-2 text-xs font-semibold text-[#B91C1C]">{error}</p>}
+        <button onClick={save} disabled={busy} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={15} className="animate-spin" />} Save</button>
+        <button onClick={() => setLater(true)} className="mt-2 w-full py-2 text-xs font-semibold text-[#64748B] hover:text-[#0F172A]">Later</button>
+      </div>
+    </div>
+  );
+}

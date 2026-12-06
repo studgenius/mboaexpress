@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { CarFront, Bike, Users, ArrowRight, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe, Eye, EyeOff, Check, BadgeCheck, Wallet, ChevronDown, KeyRound } from 'lucide-react';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { SteeringWheel } from '@/components/icons';
-import { useAuth } from '@/lib/auth';
+import { useAuth, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/auth';
 import { Logo, LogoMark } from '@/components/Logo';
 import { useCountry } from '@/lib/country-config';
 import type { UserRole } from '@/lib/types';
@@ -23,7 +23,7 @@ const features = [
 ];
 
 export default function Login() {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signInWithProvider } = useAuth();
   const { country, setCountryCode } = useCountry();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [role, setRole] = useState<UserRole>('customer');
@@ -60,6 +60,14 @@ export default function Login() {
       if (error) setError(error);
     }
     setBusy(false);
+  };
+
+  const social = async (provider: SocialProvider) => {
+    setError('');
+    setBusy(true);
+    const { error } = await signInWithProvider(provider);
+    // On success the browser leaves for the provider's page.
+    if (error) { setError(error); setBusy(false); }
   };
 
   const chip = (m: string) =>
@@ -203,6 +211,27 @@ export default function Login() {
               </button>
             </form>
 
+            {SOCIAL_PROVIDERS.length > 0 && (
+              <div className="mt-5">
+                <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-wide text-[#94A3B8]">
+                  <span className="h-px flex-1 bg-[#E2E8F0]" /> or continue with <span className="h-px flex-1 bg-[#E2E8F0]" />
+                </div>
+                <div className={`mt-4 grid gap-2 ${SOCIAL_PROVIDERS.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  {SOCIAL_PROVIDERS.map((p) => (
+                    <button key={p} type="button" disabled={busy} onClick={() => social(p)} className="flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white py-3 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-60">
+                      <ProviderIcon provider={p} /> {providerLabel[p]}
+                    </button>
+                  ))}
+                </div>
+                {mode === 'signup' && role !== 'customer' && (
+                  <p className="mt-3 text-[11px] leading-relaxed text-[#64748B]">These options create a passenger account. To drive or share seats, choose <span className="font-semibold">Become a driver</span> in your account afterwards, or sign up with email above.</p>
+                )}
+                {mode === 'signup' && (
+                  <p className="mt-2 text-[11px] leading-relaxed text-[#64748B]">By continuing you accept the terms of use and privacy policy; we ask you to confirm them once inside.</p>
+                )}
+              </div>
+            )}
+
             <p className="mt-5 text-center text-xs text-[#64748B]">
               {mode === 'signin' ? "New to MboaExpress? " : 'Already have an account? '}
               <button onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')} className="font-semibold text-[#047857] hover:underline">
@@ -225,6 +254,41 @@ export default function Login() {
         </div>
       </section>
     </div>
+  );
+}
+
+const providerLabel: Record<SocialProvider, string> = {
+  google: 'Google',
+  azure: 'Microsoft',
+  apple: 'Apple',
+  facebook: 'Facebook',
+};
+
+/** Brand marks drawn inline (no external images). */
+function ProviderIcon({ provider }: { provider: SocialProvider }) {
+  if (provider === 'google') return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
+  );
+  if (provider === 'azure') return (
+    <svg width="16" height="16" viewBox="0 0 21 21" aria-hidden="true">
+      <rect x="1" y="1" width="9" height="9" fill="#F25022" /><rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00A4EF" /><rect x="11" y="11" width="9" height="9" fill="#FFB900" />
+    </svg>
+  );
+  if (provider === 'apple') return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="#0F172A">
+      <path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-3.9zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.5 2.8-1.3z" />
+    </svg>
+  );
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#1877F2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z" />
+    </svg>
   );
 }
 

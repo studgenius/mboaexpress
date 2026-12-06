@@ -22,7 +22,7 @@ import { AdminDriverServices } from '@/components/AdminDriverServices';
 import { DriverAccident, AccidentPublic } from '@/components/AccidentReport';
 import { DriverFinances, StatementVerify } from '@/components/DriverFinances';
 import { MfaChallenge, useMfaGate } from '@/components/Mfa';
-import { ConsentGate } from '@/components/Legal';
+import { ConsentGate, PhoneGate } from '@/components/Legal';
 import { TrackTrip } from '@/components/TrackTrip';
 import { DriverPlans } from '@/components/DriverPlans';
 import { DriverTips } from '@/components/DriverTips';
@@ -223,7 +223,7 @@ function AppInner() {
   if (!user) return <Login />;
   // The password was right; accounts with two-step verification enter the code.
   if (mfa === 'challenge' && !mfaPassed) return <MfaChallenge onDone={() => setMfaPassed(true)} />;
-  return <><Dashboard /><ConsentGate /></>;
+  return <><Dashboard /><PhoneGate /><ConsentGate /></>;
 }
 
 function App() {
