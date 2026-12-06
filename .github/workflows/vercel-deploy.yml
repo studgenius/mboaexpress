@@ -1,0 +1,29 @@
+# Asks Vercel to build the web app after every push to main, whoever wrote the
+# commit. (On Vercel's free Hobby plan, pushes whose commit author is not the
+# Vercel account owner are blocked, e.g. commits made by Claude.)
+# Setup, once: Vercel > project > Settings > Git > Deploy Hooks > create a hook
+# for branch "main", then GitHub > repository > Settings > Secrets and
+# variables > Actions > New repository secret: VERCEL_DEPLOY_HOOK = the URL.
+name: Deploy web app on Vercel
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the Vercel deploy hook
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "VERCEL_DEPLOY_HOOK is not set: nothing to do (see the comment at the top of this file)."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK"
+          echo "Vercel is building the latest main."
