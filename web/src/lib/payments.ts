@@ -30,11 +30,14 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
     // The function's JSON { error } explains what went wrong.
     let message = 'Mobile money is unavailable right now. Please try again.';
     const context = (error as { context?: Response }).context;
+    if (!context) message = 'Could not reach the payment service. Check your connection and try again.';
     try {
       const payload = context ? await context.json() : null;
       if (payload?.error) message = String(payload.error);
+      // The Supabase gateway answers { code, message } (e.g. "Invalid JWT", function not deployed).
+      else if (payload?.message) message = `Payment service: ${String(payload.message)} (HTTP ${context?.status})`;
     } catch {
-      /* keep the generic message */
+      if (context) message = `Payment service error (HTTP ${context.status}). Please try again.`;
     }
     throw new Error(message);
   }

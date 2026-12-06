@@ -1,6 +1,7 @@
 import { Logo } from '@/components/Logo';
 import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { SteeringWheel } from '@/components/icons';
 import type { UserRole } from '@/lib/types';
@@ -31,7 +32,6 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
       ],
       secondary: [
         { id: 'promotions', label: 'Promotions', icon: Tag },
-        { id: 'partner', label: 'Become a partner', icon: Building2 },
         { id: 'safety', label: 'Safety', icon: ShieldCheck },
         { id: 'support', label: 'Help & support', icon: LifeBuoy },
         { id: 'complaints', label: 'Complaints', icon: AlertCircle },
@@ -114,11 +114,11 @@ const LINKED_PAGES: Record<UserRole, string[]> = {
   owner: ['circle'],
   admin: [],
 };
-const ACCOUNT_PAGES: Record<string, string> = { profile: 'Profile', settings: 'Settings', circle: 'Ubuntu Circle', topdrivers: 'Top drivers' };
+const ACCOUNT_PAGES: Record<string, string> = { profile: 'Profile', settings: 'Settings', partner: 'Partner shop', circle: 'Ubuntu Circle', topdrivers: 'Top drivers' };
 
 export function canOpen(role: UserRole, view: string): boolean {
   const { primary, secondary } = getNavItems(role);
-  return view === 'profile' || view === 'settings' || LINKED_PAGES[role].includes(view)
+  return view === 'profile' || view === 'settings' || view === 'partner' || LINKED_PAGES[role].includes(view)
     || primary.some((i) => i.id === view) || secondary.some((i) => i.id === view);
 }
 
@@ -133,6 +133,13 @@ export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignO
   const { primary, secondary } = getNavItems(role);
   const roleLabel = role === 'customer' ? 'Customer' : role === 'driver' ? 'Driver' : role === 'admin' ? 'Administrator' : 'Private owner';
   const [moreOpen, setMoreOpen] = useState(false);
+  // Anyone who runs a partner shop (whatever their account type) gets "My shop".
+  const [hasShop, setHasShop] = useState(false);
+  useEffect(() => {
+    if (!profile?.id) return;
+    supabase.from('vendor_members').select('vendor_id', { count: 'exact', head: true }).eq('user_id', profile.id)
+      .then(({ count }) => setHasShop((count ?? 0) > 0));
+  }, [profile?.id]);
   const activeInSecondary = secondary.some((i) => i.id === activeView);
   const showSecondary = moreOpen || activeInSecondary;
 
@@ -172,6 +179,7 @@ export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignO
         <nav className="space-y-1">
           <NavButton item={{ id: 'profile', label: 'Profile', icon: UserRound }} active={activeView === 'profile'} onClick={() => onNavigate('profile')} />
           <NavButton item={{ id: 'settings', label: 'Settings', icon: Settings }} active={activeView === 'settings'} onClick={() => onNavigate('settings')} />
+          {(hasShop || role !== 'admin') && <NavButton item={{ id: 'partner', label: hasShop ? 'My shop' : 'Become a partner', icon: Store }} active={activeView === 'partner'} onClick={() => onNavigate('partner')} />}
         </nav>
         <button onClick={onSignOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#CBD5E1] transition hover:bg-white/[0.08] hover:text-white">
           <LogOut size={18} /> Sign out

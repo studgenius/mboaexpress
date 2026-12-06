@@ -295,8 +295,8 @@ the same time.
 
 38. **Partner shops and gifts.** Amina › **Shops** › Boulangerie Akwa ›
    add 4 croissants › deliver to Bonapriso › See the total › Order now (the
-   wallet holds goods + delivery). Paul (who runs the bakery) › **Become a
-   partner** opens his shop: Orders › Accept › Ready for pick-up. Eric ›
+   wallet holds goods + delivery). Paul (who runs the bakery) › **My shop** (in
+   the Account menu) opens his shop: Orders › Accept › Ready for pick-up. Eric ›
    Errands › Accept › Picked up: on the way › types Amina's code ›
    Delivered: Eric gets the delivery share, Paul's shop balance gets the
    goods minus 15% (Money tab, then Request payout; admin › Partners marks
@@ -305,7 +305,7 @@ the same time.
    send. Admin › Partners › the business › Draft with the assistant (needs
    ANTHROPIC_API_KEY; without it the standard template is used) › edit if
    needed › Approve and send. The business › Become a partner › reads the
-   contract › types its signature › Accept: the shop is live and appears in
+   contract (Become a partner, in the Account menu) › types its signature › Accept: the shop is live and appears in
    Shops once it adds products and opens. Fill in admin › Partners ›
    Contract details (RCCM, NIU, signatory) before real contracts.
    Gifts: Wallet › **Top up a loved one** › a phone number › My wallet
