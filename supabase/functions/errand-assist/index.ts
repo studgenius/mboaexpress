@@ -8,10 +8,18 @@ import { database, DbError } from '../_shared/payments/db.ts';
 import { movingEstimate, parseList, roomsVolume, sttConfigured, transcribe } from '../_shared/errands/ai.ts';
 
 const env = (name: string) => Deno.env.get(name);
-const cors = {
-  'Access-Control-Allow-Origin': env('APP_ORIGIN') ?? '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+// APP_ORIGIN may list several addresses, comma-separated
+// (e.g. "https://mboaexpress.vercel.app,http://localhost:5173").
+const ORIGINS = (env('APP_ORIGIN') ?? '*').split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean);
+let cors: Record<string, string> = {};
+const corsFor = (request: Request) => {
+  const origin = request.headers.get('origin') ?? '';
+  return {
+    'Access-Control-Allow-Origin': ORIGINS.includes('*') ? '*' : ORIGINS.includes(origin) ? origin : ORIGINS[0],
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
@@ -21,6 +29,7 @@ const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCode
 const b64Bytes = (b64: string) => Math.floor((b64.length * 3) / 4);
 
 Deno.serve(async (request: Request) => {
+  cors = corsFor(request);
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const jwt = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');

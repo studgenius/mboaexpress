@@ -69,8 +69,13 @@ export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise
 async function assist<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('errand-assist', { body });
   if (error) {
-    let message = 'The assistant is unavailable right now.';
-    try { const p = await (error as { context?: Response }).context?.json(); if (p?.error) message = String(p.error); } catch { /* keep default */ }
+    const context = (error as { context?: unknown }).context;
+    // No answer at all: the function is not deployed, or blocked by the
+    // browser because APP_ORIGIN does not list this site's address.
+    let message = context instanceof Response
+      ? `The assistant is unavailable right now (error ${context.status}).`
+      : 'The assistant could not be reached. Check that errand-assist is deployed and that APP_ORIGIN includes this site\'s address.';
+    try { if (context instanceof Response) { const p = await context.json(); if (p?.error) message = String(p.error); } } catch { /* keep default */ }
     throw new Error(message);
   }
   return data as T;
