@@ -12,16 +12,39 @@ export function originAllowed(origin: string, allowed: string[]): boolean {
   });
 }
 
+// Headers the Supabase SDK may send (newer versions add retry and tracing ones).
+const SDK_HEADERS = 'authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage, x-supabase-api-version, x-region';
+
+/**
+ * Vercel serves one project on several addresses (production, branch alias,
+ * each deployment): https://<name>.vercel.app and https://<name>-<anything>.vercel.app.
+ * When APP_ORIGIN lists a .vercel.app address, the project's other addresses are allowed too.
+ */
+export function vercelSibling(origin: string, allowed: string[]): boolean {
+  const m = /^https:\/\/([a-z0-9-]+)\.vercel\.app$/i.exec(origin);
+  if (!m) return false;
+  return allowed.some((a) => {
+    const base = /^https:\/\/([a-z0-9]+)(?:-[a-z0-9-]+)?\.vercel\.app$/i.exec(a)?.[1];
+    return Boolean(base) && (m[1] === base || m[1].startsWith(`${base}-`));
+  });
+}
+
 export function corsHeaders(request: Request, appOrigin: string | undefined): Record<string, string> {
   const origins = (appOrigin ?? '*').split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean);
   const origin = request.headers.get('origin') ?? '';
   // Local development always works, whatever APP_ORIGIN says.
   const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  const ok = local || originAllowed(origin, origins) || vercelSibling(origin, origins);
+  // Answer the browser's preflight with the headers it says it will send (calls
+  // are authorised by the bearer token, not by these headers).
+  const asked = (request.headers.get('access-control-request-headers') ?? '').toLowerCase().split(',').map((h) => h.trim()).filter((h) => /^[a-z0-9-]{1,64}$/.test(h));
+  const headers = [...new Set([...SDK_HEADERS.split(', '), ...asked])].join(', ');
   return {
-    'Access-Control-Allow-Origin': origins.includes('*') ? '*' : (local || originAllowed(origin, origins)) ? origin : origins[0] ?? '*',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    Vary: 'Origin',
+    'Access-Control-Allow-Origin': origins.includes('*') ? '*' : ok ? origin : origins[0] ?? '*',
+    'Access-Control-Allow-Headers': headers,
+    'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+    'Access-Control-Max-Age': '600',
+    Vary: 'Origin, Access-Control-Request-Headers',
   };
 }
 

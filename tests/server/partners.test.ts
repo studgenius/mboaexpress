@@ -77,3 +77,15 @@ test("cors: lists, wildcard patterns and localhost", () => {
   assert.equal(h("http://localhost:5173", list), "http://localhost:5173");
   assert.equal(appUrl("https://*.vercel.app,https://app.mboa.cm/"), "https://app.mboa.cm");
 });
+
+test("cors: other addresses of the same Vercel project, and announced headers", () => {
+  const req = (origin: string, asked = "") => new Request("https://x/f", { method: "OPTIONS", headers: { origin, ...(asked ? { "access-control-request-headers": asked } : {}) } });
+  const allowed = "https://mboaexpress.vercel.app";
+  assert.equal(corsHeaders(req("https://mboaexpress-git-main-liberte-louisons-projects.vercel.app"), allowed)["Access-Control-Allow-Origin"], "https://mboaexpress-git-main-liberte-louisons-projects.vercel.app");
+  assert.equal(corsHeaders(req("https://mboaexpressevil.vercel.app"), allowed)["Access-Control-Allow-Origin"], allowed);
+  assert.equal(corsHeaders(req("https://other-mboaexpress.vercel.app"), allowed)["Access-Control-Allow-Origin"], allowed);
+  const h = corsHeaders(req("https://mboaexpress.vercel.app", "authorization, X-Supabase-Client-Platform, content-type, bad header!"), allowed)["Access-Control-Allow-Headers"];
+  assert.match(h, /x-supabase-client-platform/);
+  assert.match(h, /traceparent/);
+  assert.doesNotMatch(h, /bad header/);
+});

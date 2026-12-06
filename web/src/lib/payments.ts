@@ -33,7 +33,7 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
     if (!(context instanceof Response)) {
       // No answer at all: blocked by the browser (the app's address is not in the
       // functions' APP_ORIGIN) or the function is not deployed / not reachable.
-      message = 'Could not reach the payment service. If this keeps happening, the payment functions need to be deployed again or the app address added to APP_ORIGIN.';
+      message = `Could not reach the payment service. If this keeps happening, the payment functions need to be deployed again, or ${window.location.origin} added to APP_ORIGIN.`;
     } else {
       try {
         const payload = await context.json();
