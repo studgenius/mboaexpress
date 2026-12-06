@@ -1950,4 +1950,121 @@ DO $$ DECLARE f jsonb := driver_finances(current_date - 30, current_date); BEGIN
 END $$;
 RESET ROLE;
 
+
+-- 40. Full journey of a shop order, every party -------------------------------------
+-- A business signs up, applies, gets a contract from the admin, accepts it,
+-- opens its shop; a customer orders; the business prepares; a courier
+-- delivers with the code; money lands with each party; payout; summary email.
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000fd001', 'resto@mboa-mail.cm', '{"full_name":"Resto Ndolé","role":"partner","phone":"+237690000951"}'),
+  ('00000000-0000-0000-0000-0000000fd002', 'cliente@mboa-mail.cm', '{"full_name":"Cliente Fidèle","phone":"+237690000952"}'),
+  ('00000000-0000-0000-0000-0000000fd003', 'coursier@test', '{"full_name":"Coursier Rapide","role":"driver","phone":"+237690000953"}');
+UPDATE profiles SET wallet_balance = 30000 WHERE id = '00000000-0000-0000-0000-0000000fd002';
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Moto', errands_enabled = true, wallet_balance = 0 WHERE id = '00000000-0000-0000-0000-0000000fd003';
+CREATE TEMP TABLE t_j (k text PRIMARY KEY, v text);
+GRANT ALL ON t_j TO authenticated;
+-- Business: apply with a profile.
+SELECT t_as('00000000-0000-0000-0000-0000000fd001');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  r := apply_vendor('{"name":"Resto Ndolé","category":"restaurant","address":"Rue Joss, Bonanjo","phone":"690000951","contact_name":"Resto Ndolé","lat":4.04,"lng":9.69}');
+  INSERT INTO t_j VALUES ('vendor', r ->> 'id');
+  PERFORM update_vendor_profile((r ->> 'id')::uuid, '{"profile":{"cuisines":["Cameroonian"],"halal":true}}');
+  IF (SELECT status FROM vendors WHERE id = (r ->> 'id')::uuid) <> 'applied' THEN PERFORM t_fail('journey: application status'); END IF;
+END $$;
+RESET ROLE;
+-- Admin: context (with the profile), draft, approve.
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE vid uuid := (SELECT v::uuid FROM t_j WHERE k = 'vendor'); ctx jsonb; r jsonb; BEGIN
+  ctx := vendor_contract_context(vid);
+  IF NOT (ctx -> 'profile' ->> 'halal')::boolean THEN PERFORM t_fail('journey: contract context misses the profile'); END IF;
+  r := save_vendor_contract(vid, '# CONTRAT DE PARTENARIAT' || repeat(' Article.', 60) || ' Commission 12 %.', '{"commission_pct": 12, "payout_frequency": "weekly"}', 'ai');
+  INSERT INTO t_j VALUES ('contract', r ->> 'id');
+  PERFORM approve_vendor_contract((r ->> 'id')::uuid);
+  IF (SELECT status FROM vendors WHERE id = vid) <> 'contract_sent' THEN PERFORM t_fail('journey: vendor not marked contract sent'); END IF;
+END $$;
+RESET ROLE;
+-- Business: accept the exact text, add products, open.
+SELECT t_as('00000000-0000-0000-0000-0000000fd001');
+SET ROLE authenticated;
+DO $$ DECLARE vid uuid := (SELECT v::uuid FROM t_j WHERE k = 'vendor'); c vendor_contracts%ROWTYPE; BEGIN
+  SELECT * INTO c FROM vendor_contracts WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'contract');
+  BEGIN PERFORM accept_vendor_contract(c.id, 'not-the-hash', 'Resto Ndolé', 'Gérant', 'Resto Ndolé'); PERFORM t_fail('journey: accepted a changed text'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM accept_vendor_contract(c.id, c.body_hash, 'Resto Ndolé', 'Gérant', 'Resto Ndolé', NULL, 'test-browser');
+  IF (SELECT status FROM vendors WHERE id = vid) <> 'active' OR (SELECT commission_pct FROM vendors WHERE id = vid) <> 12 THEN PERFORM t_fail('journey: vendor not live with the contract terms'); END IF;
+  INSERT INTO vendor_products (id, vendor_id, section, name, price) VALUES ('00000000-0000-0000-0000-0000000fd101', vid, 'Plats', 'Ndolé complet', 3000);
+  PERFORM update_vendor_profile(vid, '{"is_open": true}');
+END $$;
+RESET ROLE;
+-- Customer: quote, order.
+SELECT t_as('00000000-0000-0000-0000-0000000fd002');
+SET ROLE authenticated;
+DO $$ DECLARE p jsonb := jsonb_build_object('vendor_id', (SELECT v FROM t_j WHERE k = 'vendor'), 'items', '[{"product_id":"00000000-0000-0000-0000-0000000fd101","qty":2}]'::jsonb, 'address', 'Bonapriso', 'lat', 4.03, 'lng', 9.69); q jsonb; r jsonb; BEGIN
+  IF NOT EXISTS (SELECT 1 FROM vendors WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'vendor')) THEN PERFORM t_fail('journey: customer cannot see the live shop'); END IF;
+  q := vendor_order_quote(p);
+  IF (q ->> 'estimate')::int <> 6000 THEN PERFORM t_fail('journey: quote goods'); END IF;
+  r := place_vendor_order_checked(p);
+  INSERT INTO t_j VALUES ('order', r ->> 'id'), ('total', q ->> 'total_estimate');
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 30000 - (q ->> 'hold')::int THEN PERFORM t_fail('journey: hold not taken'); END IF;
+END $$;
+RESET ROLE;
+-- Courier cannot take it before the shop accepts.
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM errands WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'order')) THEN PERFORM t_fail('journey: courier sees an order the shop has not accepted'); END IF;
+  BEGIN PERFORM accept_errand((SELECT v::uuid FROM t_j WHERE k = 'order')); PERFORM t_fail('journey: courier took it before the shop'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+-- Business: accept, ready.
+SELECT t_as('00000000-0000-0000-0000-0000000fd001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM vendor_order_action((SELECT v::uuid FROM t_j WHERE k = 'order'), 'accept');
+  PERFORM vendor_order_action((SELECT v::uuid FROM t_j WHERE k = 'order'), 'ready');
+END $$;
+RESET ROLE;
+-- Courier: accept, pick up, deliver with the code.
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_j WHERE k = 'order'); BEGIN
+  PERFORM accept_errand(eid);
+  PERFORM start_errand_delivery(eid);
+END $$;
+RESET ROLE;
+INSERT INTO t_j SELECT 'code', code FROM errand_codes WHERE errand_id = (SELECT v::uuid FROM t_j WHERE k = 'order');
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_j WHERE k = 'order'); BEGIN
+  PERFORM complete_errand(eid, (SELECT v FROM t_j WHERE k = 'code'));
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <= 0 THEN PERFORM t_fail('journey: courier not paid'); END IF;
+  IF (driver_finances(current_date - 1, current_date) ->> 'errands')::int <> 1 THEN PERFORM t_fail('journey: courier finances miss the errand'); END IF;
+END $$;
+RESET ROLE;
+DO $$ DECLARE vid uuid := (SELECT v::uuid FROM t_j WHERE k = 'vendor'); e errands%ROWTYPE; BEGIN
+  SELECT * INTO e FROM errands WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'order');
+  IF e.status <> 'delivered' THEN PERFORM t_fail('journey: not delivered'); END IF;
+  IF (SELECT balance FROM vendors WHERE id = vid) <> 6000 - 720 THEN PERFORM t_fail('journey: shop share wrong (goods minus 12%)'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM vendor_ledger WHERE vendor_id = vid AND kind = 'order' AND amount = 5280) THEN PERFORM t_fail('journey: shop ledger line missing'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = '00000000-0000-0000-0000-0000000fd002') <> 30000 - (SELECT v::int FROM t_j WHERE k = 'total') THEN PERFORM t_fail('journey: customer not charged exactly the total'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM email_outbox WHERE errand_id = e.id AND to_email = 'cliente@mboa-mail.cm') THEN PERFORM t_fail('journey: summary email not queued'); END IF;
+END $$;
+-- Business: payout; admin pays it.
+SELECT t_as('00000000-0000-0000-0000-0000000fd001');
+SET ROLE authenticated;
+DO $$ DECLARE vid uuid := (SELECT v::uuid FROM t_j WHERE k = 'vendor'); BEGIN
+  INSERT INTO t_j VALUES ('payout', request_vendor_payout(vid, 5280, 'mtn', '670000951')::text);
+  IF (SELECT balance FROM vendors WHERE id = vid) <> 0 THEN PERFORM t_fail('journey: payout not taken from the balance'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM admin_process_vendor_payout((SELECT v::uuid FROM t_j WHERE k = 'payout'), true, 'MP2612.0001', NULL);
+  IF (SELECT status FROM vendor_payouts WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'payout')) <> 'paid' THEN PERFORM t_fail('journey: payout not paid'); END IF;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

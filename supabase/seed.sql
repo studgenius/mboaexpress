@@ -12,6 +12,8 @@
 --   driver.joel@mboa.test driver     (approved, online, moto)
 --   driver.nadia@mboa.test driver    (onboarding: under review)
 --   owner.serge@mboa.test owner      (fleet owner)
+--   boulangerie.akwa@mboa.test  business (runs the sample bakery)
+--   chez.ngono@mboa.test        business (runs the sample restaurant)
 
 -- Demo mode: wallet top-ups are credited instantly, no payment provider needed.
 UPDATE public.app_settings SET value = 'true'::jsonb WHERE key = 'demo_wallet_topups';
@@ -54,7 +56,9 @@ BEGIN
     ('a0000000-0000-4000-8000-000000000004'::uuid, 'driver.eric@mboa.test',  'Eric Mbarga',       '+237690000004', 'driver'),
     ('a0000000-0000-4000-8000-000000000005'::uuid, 'driver.joel@mboa.test',  'Joël Kamga',        '+237690000005', 'driver'),
     ('a0000000-0000-4000-8000-000000000006'::uuid, 'driver.nadia@mboa.test', 'Nadia Essomba',     '+237690000006', 'driver'),
-    ('a0000000-0000-4000-8000-000000000007'::uuid, 'owner.serge@mboa.test',  'Serge Tchinda',     '+237690000007', 'owner')
+    ('a0000000-0000-4000-8000-000000000007'::uuid, 'owner.serge@mboa.test',  'Serge Tchinda',     '+237690000007', 'owner'),
+    ('a0000000-0000-4000-8000-000000000008'::uuid, 'boulangerie.akwa@mboa.test', 'Boulangerie Akwa', '+237690000008', 'partner'),
+    ('a0000000-0000-4000-8000-000000000009'::uuid, 'chez.ngono@mboa.test',   'Chez Mama Ngono',   '+237690000009', 'partner')
   ) AS t(id, email, full_name, phone, role)
   LOOP
     IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = u.id) THEN
@@ -67,7 +71,7 @@ BEGIN
         extensions.crypt('MboaTest2026!', extensions.gen_salt('bf')), now(),
         '{"provider":"email","providers":["email"]}',
         jsonb_build_object('full_name', u.full_name, 'phone', u.phone, 'role', u.role,
-                           'accepted_terms_version', '2026-12'),
+                           'accepted_terms_version', '2026-12-2'),
         now(), now(), '', '', '', ''
       );
       INSERT INTO auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
@@ -277,15 +281,17 @@ UPDATE public.app_settings SET value = value || '{"app_url": "http://localhost:5
 -- Partner shops (local development)
 -- ---------------------------------------------------------------------------
 -- Two live sample shops (test figures; delete or edit in admin > Partners):
---   Boulangerie Akwa  (bakery, run by paul@mboa.test)
---   Chez Mama Ngono   (restaurant, run by owner.serge@mboa.test)
+--   Boulangerie Akwa  (bakery, run by boulangerie.akwa@mboa.test, or paul@ on older setups)
+--   Chez Mama Ngono   (restaurant, run by chez.ngono@mboa.test, or owner.serge@)
 -- Their contracts are marked accepted so they are live straight away. Real
 -- partners go through the normal flow: apply > assistant drafts > admin
 -- approves > the business accepts in the app.
 DO $$
 DECLARE
-  paul uuid := (SELECT id FROM auth.users WHERE email = 'paul@mboa.test');
-  serge uuid := (SELECT id FROM auth.users WHERE email = 'owner.serge@mboa.test');
+  -- Business accounts run the shops (business-testers.sql creates them online);
+  -- older setups fall back to Paul and Serge.
+  paul uuid := coalesce((SELECT id FROM auth.users WHERE email = 'boulangerie.akwa@mboa.test'), (SELECT id FROM auth.users WHERE email = 'paul@mboa.test'));
+  serge uuid := coalesce((SELECT id FROM auth.users WHERE email = 'chez.ngono@mboa.test'), (SELECT id FROM auth.users WHERE email = 'owner.serge@mboa.test'));
   shop record; vid uuid; body text;
 BEGIN
   FOR shop IN SELECT * FROM (VALUES
@@ -297,6 +303,10 @@ BEGIN
     INSERT INTO public.vendors (owner_id, name, category, description, address, lat, lng, phone, contact_name, contact_title, opening_hours, prep_minutes, status, is_open, activated_at)
     VALUES (shop.owner, shop.name, shop.category, shop.description, shop.address, shop.lat, shop.lng, shop.phone, shop.contact, shop.title, shop.hours, shop.prep, 'active', true, now())
     RETURNING id INTO vid;
+    UPDATE public.vendors SET profile = CASE shop.category
+      WHEN 'bakery' THEN '{"specialties":["Bread","Viennoiseries","Cakes"],"custom_cakes":true,"order_notice_hours":24,"allergens":"Gluten, eggs, milk"}'::jsonb
+      ELSE '{"cuisines":["Cameroonian","Grill & braised"],"services":["Dine-in","Takeaway"],"price_range":"2,000–5,000 FCFA","menu_of_the_day":true,"allergens":"Peanuts in ndolé"}'::jsonb END
+    WHERE id = vid AND to_regclass('public.vendors') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'profile');
     INSERT INTO public.vendor_members (vendor_id, user_id, role) VALUES (vid, shop.owner, 'owner') ON CONFLICT DO NOTHING;
     body := '# CONTRAT DE PARTENARIAT (EXEMPLE DE TEST)' || E'\n\n' || 'Contrat fictif pour les tests : ' || shop.name || ', commission de **15 %** sur les produits vendus, paiements hebdomadaires. Sans valeur juridique.';
     INSERT INTO public.vendor_contracts (vendor_id, version, body, body_hash, terms, status, drafted_by, approved_at, accepted_by, accepted_at, accept_name, accept_title, accept_signature)

@@ -135,6 +135,13 @@ online project** (adds `vendor-contract` and updates `payment-collect`).
   `testers.sql` printed), each with six products.
 - Admin › **Partners** › Contract details: fill in the company's RCCM, NIU
   and signatory before sending real contracts.
+- Business test accounts: paste `supabase/business-testers.sql` in the SQL
+  Editor and Run (after `partners-sample.sql`). It creates
+  `boulangerie.akwa@mboa.test` and `chez.ngono@mboa.test`, which take over
+  the two sample shops (Paul and Serge go back to being a passenger and an
+  owner), and `tester.business01-03@mboa.test` to try a new business from
+  set-up to contract to shop. The passwords are shown once in the results:
+  copy them. Running it again gives new passwords.
 - Testers who want to try the business side create a **Business** account
   at sign-up (a separate account from their personal one). You draft and
   approve the contract in admin › Partners, they accept it in the app.

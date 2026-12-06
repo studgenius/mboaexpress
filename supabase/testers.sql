@@ -91,7 +91,7 @@ BEGIN
         extensions.crypt(t.password, extensions.gen_salt('bf')), now(),
         '{"provider":"email","providers":["email"]}',
         jsonb_build_object('full_name', t.full_name, 'phone', t.phone, 'role', t.signup_role,
-                           'accepted_terms_version', '2026-12'),
+                           'accepted_terms_version', '2026-12-2'),
         now(), now(), '', '', '', ''
       );
       INSERT INTO auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)

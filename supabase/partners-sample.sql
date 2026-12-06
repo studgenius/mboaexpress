@@ -11,15 +11,17 @@ BEGIN
 END $$;
 
 -- Two live sample shops (test figures; delete or edit in admin > Partners):
---   Boulangerie Akwa  (bakery, run by paul@mboa.test)
---   Chez Mama Ngono   (restaurant, run by owner.serge@mboa.test)
+--   Boulangerie Akwa  (bakery, run by boulangerie.akwa@mboa.test, or paul@ on older setups)
+--   Chez Mama Ngono   (restaurant, run by chez.ngono@mboa.test, or owner.serge@)
 -- Their contracts are marked accepted so they are live straight away. Real
 -- partners go through the normal flow: apply > assistant drafts > admin
 -- approves > the business accepts in the app.
 DO $$
 DECLARE
-  paul uuid := (SELECT id FROM auth.users WHERE email = 'paul@mboa.test');
-  serge uuid := (SELECT id FROM auth.users WHERE email = 'owner.serge@mboa.test');
+  -- Business accounts run the shops (business-testers.sql creates them online);
+  -- older setups fall back to Paul and Serge.
+  paul uuid := coalesce((SELECT id FROM auth.users WHERE email = 'boulangerie.akwa@mboa.test'), (SELECT id FROM auth.users WHERE email = 'paul@mboa.test'));
+  serge uuid := coalesce((SELECT id FROM auth.users WHERE email = 'chez.ngono@mboa.test'), (SELECT id FROM auth.users WHERE email = 'owner.serge@mboa.test'));
   shop record; vid uuid; body text;
 BEGIN
   FOR shop IN SELECT * FROM (VALUES
@@ -31,6 +33,10 @@ BEGIN
     INSERT INTO public.vendors (owner_id, name, category, description, address, lat, lng, phone, contact_name, contact_title, opening_hours, prep_minutes, status, is_open, activated_at)
     VALUES (shop.owner, shop.name, shop.category, shop.description, shop.address, shop.lat, shop.lng, shop.phone, shop.contact, shop.title, shop.hours, shop.prep, 'active', true, now())
     RETURNING id INTO vid;
+    UPDATE public.vendors SET profile = CASE shop.category
+      WHEN 'bakery' THEN '{"specialties":["Bread","Viennoiseries","Cakes"],"custom_cakes":true,"order_notice_hours":24,"allergens":"Gluten, eggs, milk"}'::jsonb
+      ELSE '{"cuisines":["Cameroonian","Grill & braised"],"services":["Dine-in","Takeaway"],"price_range":"2,000–5,000 FCFA","menu_of_the_day":true,"allergens":"Peanuts in ndolé"}'::jsonb END
+    WHERE id = vid AND to_regclass('public.vendors') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'profile');
     INSERT INTO public.vendor_members (vendor_id, user_id, role) VALUES (vid, shop.owner, 'owner') ON CONFLICT DO NOTHING;
     body := '# CONTRAT DE PARTENARIAT (EXEMPLE DE TEST)' || E'\n\n' || 'Contrat fictif pour les tests : ' || shop.name || ', commission de **15 %** sur les produits vendus, paiements hebdomadaires. Sans valeur juridique.';
     INSERT INTO public.vendor_contracts (vendor_id, version, body, body_hash, terms, status, drafted_by, approved_at, accepted_by, accepted_at, accept_name, accept_title, accept_signature)
