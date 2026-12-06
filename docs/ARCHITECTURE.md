@@ -423,5 +423,8 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
 - WhatsApp/SMS: menu 4 (list), GAZ / EAU (catalogue), 5 (status), OK
   (approve the basket). WhatsApp voice notes and photos are downloaded from
   Meta, transcribed or read, then enter the same conversation.
+- Tips: `add_errand_tip` (wallet: instant credit to the driver; cash:
+  promised), once per errand, while delivering or up to 24 h after, same
+  limits as trip tips (`app_settings.tips`); `errand_tips` table.
 - Reminders: `queue_household_reminders()` (pg_cron, 08:00 UTC) messages
   households two days before gas or water usually runs out, once per cycle.

@@ -1592,4 +1592,27 @@ SET ROLE authenticated;
 INSERT INTO storage.objects (bucket_id, name) VALUES ('errand-photos', (SELECT v FROM t_err WHERE k = 'gift') || '/item1.jpg');
 RESET ROLE;
 
+-- Tips on errands: wallet tip goes to the driver, once, within limits.
+SELECT t_as('00000000-0000-0000-0000-0000000ee005');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM add_errand_tip((SELECT v::uuid FROM t_err WHERE k = 'market'), 500, 'wallet'); PERFORM t_fail('stranger tipped an errand'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ee001');
+SET ROLE authenticated;
+DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_err WHERE k = 'market'); drv_before int; me_before int := (SELECT wallet_balance FROM profiles WHERE id = auth.uid()); BEGIN
+  SELECT wallet_balance INTO drv_before FROM profiles WHERE id = '00000000-0000-0000-0000-0000000ee002';
+  BEGIN PERFORM add_errand_tip(eid, 50000, 'wallet'); PERFORM t_fail('tip above the cap accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM add_errand_tip(eid, 500, 'wallet', 'Merci !');
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> me_before - 500 THEN PERFORM t_fail('tip not debited'); END IF;
+  BEGIN PERFORM add_errand_tip(eid, 300, 'cash'); PERFORM t_fail('second tip accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM add_errand_tip((SELECT v::uuid FROM t_err WHERE k = 'gift'), 300, 'cash'); PERFORM t_fail('tip before delivery accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  IF errand_driver_name(eid) <> 'Eric' THEN PERFORM t_fail('driver name not shown to the customer'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE user_id = '00000000-0000-0000-0000-0000000ee002' AND description LIKE 'Tip from Esther%' AND amount = 500) THEN PERFORM t_fail('driver did not receive the tip'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

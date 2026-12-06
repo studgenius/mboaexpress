@@ -14,6 +14,7 @@ import { Drawer, DetailRow } from '@/components/Drawer';
 import { LiveMap } from '@/components/LiveMap';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { Logo } from '@/components/Logo';
+import { TipPicker } from '@/components/TipPicker';
 import {
   ACTIVE, KIND_LABEL, STATUS_LABEL, estimateMoving, parseListPhoto, parseListText, rpc, startRecording, transcribeVoice, useErrand,
   useErrandDriver, useErrandPhoto, videoFrames, xaf,
@@ -409,6 +410,11 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
   const [copied, setCopied] = useState(false);
   const driver = useErrandDriver(id, Boolean(e && ['accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(e.status)));
   useEffect(() => { supabase.from('errand_codes').select('code').eq('errand_id', id).maybeSingle().then(({ data }) => setCode((data as { code: string } | null)?.code ?? null)); }, [id]);
+  const [driverName, setDriverName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!e?.driver_id) return;
+    supabase.rpc('errand_driver_name', { p_errand: id }).then(({ data }) => setDriverName((data as string | null) ?? null));
+  }, [id, e?.driver_id]);
   const receiptUrl = useErrandPhoto(e?.receipt_path);
   const proofUrl = useErrandPhoto(e?.proof_path);
 
@@ -486,6 +492,9 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
           {receiptUrl && <a href={receiptUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[#047857]"><img src={receiptUrl} alt="Receipt" className="mb-1 h-28 w-full rounded-xl object-cover" />Receipt</a>}
           {proofUrl && <a href={proofUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[#047857]"><img src={proofUrl} alt="Delivery" className="mb-1 h-28 w-full rounded-xl object-cover" />Delivery photo</a>}
         </div>
+      )}
+      {e.driver_id && (e.status === 'delivering' || (e.status === 'delivered' && e.delivered_at && Date.now() - new Date(e.delivered_at).getTime() < 24 * 3600_000)) && (
+        <div className="mt-4"><TipPicker errandId={e.id} fare={e.charged_amount ?? (e.goods_total ?? e.estimate) + e.delivery_fee + e.service_fee} driverName={driverName ?? 'your driver'} /></div>
       )}
       {e.cancel_reason && <p className="mt-4 text-xs text-[#64748B]">Cancelled: {e.cancel_reason}</p>}
       {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}

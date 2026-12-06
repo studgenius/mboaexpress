@@ -14,9 +14,12 @@ export function tipSuggestions(fare: number): number[] {
   return [...set].filter((v) => v <= cap).sort((a, b) => a - b).slice(0, 4);
 }
 
-export function TipPicker({ rideId, fare, driverName, rating, variant = 'card', onDone }: {
-  rideId: string; fare: number; driverName: string; rating?: number; variant?: 'card' | 'inline'; onDone?: (amount: number) => void;
+/** For a trip pass rideId; for an errand pass errandId (same limits and wording). */
+export function TipPicker({ rideId, errandId, fare, driverName, rating, variant = 'card', onDone }: {
+  rideId?: string; errandId?: string; fare: number; driverName: string; rating?: number; variant?: 'card' | 'inline'; onDone?: (amount: number) => void;
 }) {
+  const isErrand = Boolean(errandId);
+  const targetId = (errandId ?? rideId)!;
   const { profile, refreshProfile } = useAuth();
   const [existing, setExisting] = useState<{ amount: number; method: string } | null | undefined>(undefined);
   const options = useMemo(() => tipSuggestions(fare), [fare]);
@@ -29,8 +32,9 @@ export function TipPicker({ rideId, fare, driverName, rating, variant = 'card', 
   const cap = Math.min(10000, Math.max(500, Math.round(fare * 0.5)));
 
   useEffect(() => {
-    supabase.from('ride_tips').select('amount, method').eq('ride_id', rideId).maybeSingle().then(({ data }) => setExisting((data as { amount: number; method: string } | null) ?? null));
-  }, [rideId]);
+    const q = isErrand ? supabase.from('errand_tips').select('amount, method').eq('errand_id', targetId) : supabase.from('ride_tips').select('amount, method').eq('ride_id', targetId);
+    q.maybeSingle().then(({ data }) => setExisting((data as { amount: number; method: string } | null) ?? null));
+  }, [targetId, isErrand]);
   // A great rating pre-selects the middle suggestion; a so-so one selects nothing.
   useEffect(() => { if (rating && rating >= 5 && amount === null) setAmount(options[Math.min(1, options.length - 1)] ?? null); }, [rating, options, amount]);
   useEffect(() => { if ((profile?.wallet_balance ?? 0) < (amount ?? 0)) setMethod('cash'); }, [profile?.wallet_balance, amount]);
@@ -39,11 +43,13 @@ export function TipPicker({ rideId, fare, driverName, rating, variant = 'card', 
   const send = async () => {
     if (value < 100 || value > cap) { setMsg(`Choose between 100 and ${formatXaf(cap)}.`); return; }
     setBusy(true); setMsg('');
-    const { error } = await supabase.rpc('add_tip', { p_ride: rideId, p_amount: value, p_method: method });
+    const { error } = isErrand
+      ? await supabase.rpc('add_errand_tip', { p_errand: targetId, p_amount: value, p_method: method })
+      : await supabase.rpc('add_tip', { p_ride: targetId, p_amount: value, p_method: method });
     setBusy(false);
     if (error) {
       const m = error.message;
-      setMsg(m.includes('INSUFFICIENT') ? 'Not enough in your wallet: choose cash or top up.' : m.includes('ALREADY') ? 'You already tipped this trip.' : m.includes('WINDOW') ? 'Tips are possible up to 24 hours after the trip.' : 'Could not send the tip.');
+      setMsg(m.includes('INSUFFICIENT') ? 'Not enough in your wallet: choose cash or top up.' : m.includes('ALREADY') ? `You already tipped this ${isErrand ? 'errand' : 'trip'}.` : m.includes('WINDOW') ? `Tips are possible up to 24 hours after the ${isErrand ? 'delivery' : 'trip'}.` : 'Could not send the tip.');
       return;
     }
     setExisting({ amount: value, method });
@@ -83,7 +89,7 @@ export function TipPicker({ rideId, fare, driverName, rating, variant = 'card', 
         </button>
       )}
       {msg && <p role="status" className="mt-2 text-[11px] font-semibold text-[#B91C1C]">{msg}</p>}
-      <p className="mt-2 text-[10px] text-[#94A3B8]">Wallet balance {formatXaf(profile?.wallet_balance ?? 0)} · up to {formatXaf(cap)} for this trip</p>
+      <p className="mt-2 text-[10px] text-[#94A3B8]">Wallet balance {formatXaf(profile?.wallet_balance ?? 0)} · up to {formatXaf(cap)} for this {isErrand ? 'errand' : 'trip'}</p>
     </div>
   );
 }
