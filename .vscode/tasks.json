@@ -17,6 +17,13 @@
       "problemMatcher": []
     },
     {
+      "label": "MboaExpress: Deploy functions to the online project",
+      "detail": "Deploys every Edge Function to the Supabase project you linked with 'npx supabase link' (see docs/TEST_DEPLOY.md)",
+      "type": "shell",
+      "command": "bash scripts/deploy-functions.sh",
+      "problemMatcher": []
+    },
+    {
       "label": "MboaExpress: Turn on two-step sign-in",
       "detail": "Switches on authenticator-app codes in your local Supabase (creates supabase/config.toml if needed) and restarts it",
       "type": "shell",
