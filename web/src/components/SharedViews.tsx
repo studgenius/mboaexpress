@@ -2,6 +2,7 @@ import { SupportBot, SurveyCard } from '@/components/Feedback';
 import { MfaSettings } from '@/components/Mfa';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { roleLabel } from '@/lib/roles';
+import { DonutChart } from '@/components/Charts';
 import { LegalSettingsCard, LegalTeamCard, OfficesCard } from '@/components/PublicOffices';
 import { useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users, UserRound, Wallet, ShieldAlert, Car, MessageSquare, Plus } from 'lucide-react';
@@ -836,13 +837,16 @@ const TEAMS: Record<string, { label: string; tint: string }> = {
   payments_team: { label: 'Payments team', tint: 'bg-[#FFFBEB] text-[#B45309]' },
   driver_quality: { label: 'Driver quality', tint: 'bg-[#ECFDF5] text-[#047857]' },
   compliance: { label: 'Compliance', tint: 'bg-[#F5F3FF] text-[#6D28D9]' },
+  partners_team: { label: 'Partner shops', tint: 'bg-[#FDF2F8] text-[#BE185D]' },
   police_report_advised: { label: 'Police report advised', tint: 'bg-[#0F172A] text-white' },
 };
 const AUTHORITIES: { id: string; name: string }[] = [
   { id: 'police', name: 'Police (DGSN), emergency 117' },
   { id: 'gendarmerie', name: 'Gendarmerie nationale, emergency 113' },
   { id: 'ministry_of_transport', name: 'Ministry of Transport (MINT)' },
-  { id: 'consumer_protection', name: 'Consumer protection' },
+  { id: 'consumer_protection', name: 'Consumer protection (MINCOMMERCE)' },
+  { id: 'health', name: 'Public health and food hygiene (MINSANTE)' },
+  { id: 'data_protection', name: 'Personal data protection authority (APDP)' },
 ];
 const PRIO: Record<string, { label: string; rail: string; chip: string; rank: number }> = {
   urgent: { label: 'Urgent', rail: 'bg-[#DC2626]', chip: 'bg-[#DC2626] text-white', rank: 0 },
@@ -856,13 +860,14 @@ export function AiComplaintRouter() {
   const [routes, setRoutes] = useState<ComplaintRoute[]>([]);
   const [loading, setLoading] = useState(true);
   const [prio, setPrio] = useState<'all' | 'urgent' | 'high' | 'normal' | 'low'>('all');
-  const [status, setStatus] = useState<'open' | 'all'>('open');
+  const [status, setStatus] = useState<'open' | 'routed' | 'all'>('open');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [authority, setAuthority] = useState('police');
   const [msg, setMsg] = useState('');
+  const [reply, setReply] = useState('');
 
   const load = useCallback(async () => {
     const [c, r] = await Promise.all([
@@ -898,97 +903,172 @@ export function AiComplaintRouter() {
     load();
   };
 
+  const resolve = async (c: Complaint) => {
+    if (reply.trim().length < 5) { setMsg('Write a short reply to the complainant first.'); return; }
+    setBusy(c.id); setMsg('');
+    const { error } = await supabase.from('complaints').update({ status: 'resolved', admin_response: reply.trim(), resolved_at: new Date().toISOString() }).eq('id', c.id);
+    setBusy(null); setReply('');
+    setMsg(error ? 'Could not mark it resolved.' : 'Marked resolved; the reply is shown to the complainant.');
+    load();
+  };
+
   if (loading) return <Spinner />;
   const routed = new Map<string, ComplaintRoute[]>();
   routes.forEach((r) => routed.set(r.complaint_id, [...(routed.get(r.complaint_id) ?? []), r]));
   const isOpen = (c: Complaint) => c.status === 'open' || c.status === 'investigating';
   const list = complaints
-    .filter((c) => status === 'all' || isOpen(c))
+    .filter((c) => (status === 'all' ? true : status === 'open' ? isOpen(c) && !routed.has(c.id) : routed.has(c.id) && isOpen(c)))
     .filter((c) => prio === 'all' || (c.ai_priority ?? 'normal') === prio)
-    .filter((c) => !query || `${c.subject} ${c.description} ${c.ai_nature ?? ''}`.toLowerCase().includes(query.toLowerCase()))
+    .filter((c) => !query || `${c.subject} ${c.description} ${c.ai_nature ?? ''} ${c.user_name}`.toLowerCase().includes(query.toLowerCase()))
     .sort((x, y) => (PRIO[x.ai_priority ?? 'normal'].rank - PRIO[y.ai_priority ?? 'normal'].rank) || (new Date(y.created_at).getTime() - new Date(x.created_at).getTime()));
   const openList = complaints.filter(isOpen);
-  const kpis = [
-    { label: 'Urgent', value: openList.filter((c) => c.ai_priority === 'urgent').length, tone: 'from-[#DC2626] to-[#991B1B]' },
-    { label: 'High priority', value: openList.filter((c) => c.ai_priority === 'high').length, tone: 'from-[#EA580C] to-[#C2410C]' },
-    { label: 'Awaiting sorting', value: complaints.filter((c) => !c.triaged_at).length, tone: 'from-[#7C3AED] to-[#5B21B6]' },
-    { label: 'Referred to authorities', value: routes.filter((r) => r.routed_to !== 'internal_review').length, tone: 'from-[#0F172A] to-[#334155]' },
+  const sel = list.find((c) => c.id === open) ?? list[0] ?? null;
+  const natures = Object.entries(openList.reduce<Record<string, number>>((acc, c) => { const k = c.ai_nature || c.category || 'other'; acc[k] = (acc[k] ?? 0) + 1; return acc; }, {}))
+    .sort(([a], [b]) => a.localeCompare(b));
+  const kpis: [string, number, string][] = [
+    ['Urgent', openList.filter((c) => c.ai_priority === 'urgent').length, 'text-[#B91C1C] bg-[#FEF2F2]'],
+    ['High', openList.filter((c) => c.ai_priority === 'high').length, 'text-[#C2410C] bg-[#FFF7ED]'],
+    ['Not sorted', complaints.filter((c) => !c.triaged_at).length, 'text-[#6D28D9] bg-[#F5F3FF]'],
+    ['Open', openList.length, 'text-[#0F172A] bg-[#F1F5F9]'],
+    ['Referred to authorities', routes.filter((r) => r.routed_to !== 'internal_review').length, 'text-[#0F172A] bg-[#F1F5F9]'],
   ];
+  const counts = { open: openList.filter((c) => !routed.has(c.id)).length, routed: openList.filter((c) => routed.has(c.id)).length, all: complaints.length };
+  const p = sel ? PRIO[sel.ai_priority ?? 'normal'] : null;
+  const team = sel?.ai_route ? TEAMS[sel.ai_route] : null;
+  const history = sel ? routed.get(sel.id) ?? [] : [];
 
   return (
     <>
-      <PageHeader title="Complaint routing" subtitle="Every complaint is sorted by nature and urgency. You decide who handles it." action={
+      <PageHeader title="Complaint routing" subtitle="Sorted by nature and urgency by the assistant. You decide who handles each complaint." action={
         <button onClick={triageAll} disabled={busy !== null} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60">{busy === 'all' ? <Loader2 size={16} className="animate-spin" /> : <Cpu size={16} />} Sort new complaints</button>
       } />
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {kpis.map((k) => <div key={k.label} className={`rounded-2xl bg-gradient-to-br ${k.tone} p-4 text-white shadow-card`}><p className="text-[11px] text-white/80">{k.label}</p><p className="mt-1 font-display text-3xl font-bold">{k.value}</p></div>)}
+
+      <div className="mb-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {kpis.map(([label, value, tone]) => (
+            <div key={label} className={`rounded-2xl p-4 ${tone}`}><p className="text-[11px] font-semibold opacity-80">{label}</p><p className="mt-1 font-display text-3xl font-bold">{value}</p></div>
+          ))}
+        </div>
+        <Card className="p-4">
+          <p className="text-sm font-semibold">Open complaints by nature</p>
+          <div className="mt-2"><DonutChart label="Open complaints by nature" centerLabel="open" format={(v) => String(Math.round(v))} empty="No open complaint"
+            slices={natures.map(([k, v]) => ({ key: k, label: k.replace(/_/g, ' '), value: v }))} /></div>
+        </Card>
       </div>
       {msg && <p role="status" className="mb-4 rounded-xl bg-[#ECFDF5] px-4 py-3 text-sm font-semibold text-[#047857]">{msg}</p>}
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap gap-2">
-          <div className="flex rounded-xl bg-[#F1F5F9] p-0.5">{([['open', 'Open'], ['all', 'All']] as const).map(([k, t]) => <button key={k} onClick={() => setStatus(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${status === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>{t}</button>)}</div>
-          {(['all', 'urgent', 'high', 'normal', 'low'] as const).map((p) => <button key={p} onClick={() => setPrio(p)} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${prio === p ? 'bg-[#0F172A] text-white' : 'bg-white text-[#475569] ring-1 ring-[#E2E8F0]'}`}>{p !== 'all' && <span className={`h-2 w-2 rounded-full ${PRIO[p].rail}`} />}{p}</button>)}
-        </div>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search complaints" className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm outline-none focus:border-[#047857] lg:w-64" />
-      </div>
-      {list.length === 0 ? (
-        <Card><EmptyState icon={<CheckCircle2 size={24} />} title="Nothing to route" subtitle="New complaints appear here, sorted by urgency." /></Card>
-      ) : (
-        <div className="space-y-3">
-          {list.map((c) => {
-            const p = PRIO[c.ai_priority ?? 'normal'];
-            const team = c.ai_route ? TEAMS[c.ai_route] : null;
-            const done = routed.get(c.id) ?? [];
-            const expanded = open === c.id;
-            return (
-              <div key={c.id} className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-card">
-                <span className={`absolute inset-y-0 left-0 w-1.5 ${p.rail}`} aria-hidden="true" />
-                <button onClick={() => setOpen(expanded ? null : c.id)} className="flex w-full items-start justify-between gap-3 py-4 pl-6 pr-5 text-left">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.chip}`}>{p.label}</span>
-                      <p className="text-sm font-semibold">{c.subject}</p>
-                    </div>
-                    <p className="mt-1 text-[11px] text-[#64748B]">{c.user_name} · {c.category} · {formatRelative(c.created_at)} · {c.status}</p>
-                    {c.ai_summary && <p className="mt-1.5 line-clamp-2 text-xs text-[#334155]">{c.ai_summary}</p>}
-                    <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
-                      {c.ai_nature && <span className="flex items-center gap-1 rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[#6D28D9]"><Cpu size={10} />{c.ai_nature}</span>}
-                      {c.ai_sentiment && c.ai_sentiment !== 'calm' && <span className="rounded-full bg-[#FFF1F2] px-2 py-0.5 capitalize text-[#BE123C]">{c.ai_sentiment}</span>}
-                      {team && <span className={`rounded-full px-2 py-0.5 ${team.tint}`}>Suggested: {team.label}{c.ai_confidence ? ` · ${c.ai_confidence}%` : ''}</span>}
-                      {done.map((r) => <span key={r.id} className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[#047857]">✓ {r.board_name}</span>)}
-                      {!c.triaged_at && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">Not sorted yet</span>}
-                    </div>
-                  </div>
-                  <ChevronRight size={16} className={`mt-1 shrink-0 text-[#94A3B8] transition ${expanded ? 'rotate-90' : ''}`} />
-                </button>
-                {expanded && (
-                  <div className="grid gap-4 border-t border-[#F1F5F9] py-4 pl-6 pr-5 lg:grid-cols-2">
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Complaint</p>
-                      <p className="mt-1 whitespace-pre-line text-sm text-[#334155]">{c.description}</p>
-                      <p className="mt-2 text-[10px] text-[#94A3B8]">{c.ai_model ? `Sorted by ${c.ai_model === 'rules' ? 'rules (add an AI key for deeper analysis)' : `AI (${c.ai_model})`} · ${c.triaged_at ? formatRelative(c.triaged_at) : ''}` : ''}</p>
-                      <button onClick={() => retriage(c)} disabled={busy === c.id} className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#6D28D9] hover:underline"><Cpu size={12} /> {c.triaged_at ? 'Sort again' : 'Sort now'}</button>
-                    </div>
-                    <div className="space-y-3">
-                      <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Assign to a team</p>
-                        <div className="mt-2 flex flex-wrap gap-1.5">{Object.entries(TEAMS).filter(([k]) => k !== 'police_report_advised').map(([k, t]) => <button key={k} onClick={() => record(c, 'internal_review', `MboaExpress ${t.label}`, `Assigned by an admin${c.ai_route === k ? ' (as suggested)' : ''}.`)} disabled={busy === c.id} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ring-1 ring-black/5 ${t.tint} ${c.ai_route === k ? 'ring-2 ring-[#0F172A]' : ''}`}>{t.label}</button>)}</div>
-                      </div>
-                      <div className="rounded-xl bg-[#F8FAFC] p-3">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Refer to an authority</p>
-                        <p className="mt-1 text-[10px] text-[#64748B]">Records the referral. Contact the authority through its official channel, with the complainant's agreement unless the law requires it.</p>
-                        <select value={authority} onChange={(e) => setAuthority(e.target.value)} className="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs">{AUTHORITIES.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-                        <input value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} placeholder="Reason / reference (required)" className="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs outline-none" />
-                        <button onClick={() => record(c, authority, AUTHORITIES.find((a) => a.id === authority)?.name ?? authority, note)} disabled={busy === c.id || note.trim().length < 5} className="mt-2 w-full rounded-lg bg-[#0F172A] py-2 text-xs font-semibold text-white disabled:opacity-50">Record referral</button>
-                      </div>
-                    </div>
-                  </div>
-                )}
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+        {/* Queue */}
+        <Card className="overflow-hidden">
+          <div className="space-y-3 border-b border-[#F1F5F9] p-3">
+            <div className="flex rounded-xl bg-[#F1F5F9] p-1">
+              {([['open', 'To route'], ['routed', 'In progress'], ['all', 'All']] as const).map(([k, t]) => (
+                <button key={k} onClick={() => setStatus(k)} className={`flex-1 rounded-lg py-1.5 text-xs font-semibold ${status === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{t} <span className="text-[#94A3B8]">{counts[k]}</span></button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm outline-none focus:border-[#047857]" />
+              <select value={prio} onChange={(e) => setPrio(e.target.value as typeof prio)} className="rounded-xl border border-[#E2E8F0] bg-white px-2 text-xs font-semibold">
+                {(['all', 'urgent', 'high', 'normal', 'low'] as const).map((x) => <option key={x} value={x}>{x === 'all' ? 'Any priority' : PRIO[x].label}</option>)}
+              </select>
+            </div>
+          </div>
+          {list.length === 0 ? <div className="p-6"><EmptyState icon={<CheckCircle2 size={24} />} title="Nothing here" subtitle="New complaints appear here, most urgent first." /></div> : (
+            <ul className="max-h-[70vh] divide-y divide-[#F1F5F9] overflow-y-auto">
+              {list.map((c) => {
+                const pr = PRIO[c.ai_priority ?? 'normal'];
+                const on = sel?.id === c.id;
+                return (
+                  <li key={c.id}>
+                    <button onClick={() => { setOpen(c.id); setNote(''); setReply(''); }} className={`relative flex w-full gap-3 px-4 py-3 text-left transition ${on ? 'bg-[#F8FAFC]' : 'hover:bg-[#F8FAFC]'}`}>
+                      <span className={`absolute inset-y-2 left-0 w-1 rounded-r ${pr.rail}`} aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2"><span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${pr.chip}`}>{pr.label}</span><span className="truncate text-sm font-semibold">{c.subject}</span></span>
+                        <span className="mt-0.5 block truncate text-[11px] text-[#64748B]">{c.user_name} · {(c.ai_nature || c.category).replace(/_/g, ' ')} · {formatRelative(c.created_at)}</span>
+                        {routed.has(c.id) && <span className="mt-1 inline-block rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[9px] font-semibold text-[#047857]">✓ {routed.get(c.id)![0].board_name}</span>}
+                      </span>
+                      {on && <ChevronRight size={15} className="mt-1 shrink-0 text-[#047857]" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+
+        {/* Detail */}
+        {sel && p ? (
+          <Card className="overflow-hidden lg:sticky lg:top-4 lg:self-start">
+            <div className={`h-1.5 ${p.rail}`} />
+            <div className="p-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2"><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.chip}`}>{p.label}</span><span className="text-[11px] capitalize text-[#64748B]">{sel.status} · {sel.category}</span></p>
+                  <h3 className="mt-1 font-display text-lg font-semibold">{sel.subject}</h3>
+                  <p className="text-xs text-[#64748B]">{sel.user_name} · {new Date(sel.created_at).toLocaleString()}</p>
+                </div>
+                <button onClick={() => retriage(sel)} disabled={busy === sel.id} className="flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#6D28D9] hover:bg-[#F5F3FF]">{busy === sel.id ? <Loader2 size={12} className="animate-spin" /> : <Cpu size={12} />} {sel.triaged_at ? 'Sort again' : 'Sort now'}</button>
               </div>
-            );
-          })}
-        </div>
-      )}
+              <p className="mt-4 whitespace-pre-line rounded-xl bg-[#F8FAFC] p-4 text-sm leading-relaxed text-[#334155]">{sel.description}</p>
+
+              {sel.triaged_at && (
+                <div className="mt-4 rounded-xl border border-[#EDE9FE] bg-[#FAF5FF] p-4">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6D28D9]"><Cpu size={12} /> Assistant’s reading</p>
+                  {sel.ai_summary && <p className="mt-1.5 text-sm text-[#334155]">{sel.ai_summary}</p>}
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                    {sel.ai_nature && <span className="rounded-full bg-white px-2 py-0.5 text-[#6D28D9]">{sel.ai_nature.replace(/_/g, ' ')}</span>}
+                    {sel.ai_sentiment && <span className="rounded-full bg-white px-2 py-0.5 capitalize text-[#BE123C]">{sel.ai_sentiment}</span>}
+                  </div>
+                  {team && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-2.5">
+                      <span className="text-xs"><span className="text-[#64748B]">Suggested:</span> <b>{team.label}</b>{sel.ai_confidence ? <span className="ml-2 inline-flex items-center gap-1 text-[10px] text-[#64748B]"><span className="h-1.5 w-16 overflow-hidden rounded-full bg-[#EDE9FE]"><span className="block h-full rounded-full bg-[#7C3AED]" style={{ width: `${Math.min(100, sel.ai_confidence)}%` }} /></span>{sel.ai_confidence}%</span> : null}</span>
+                      {sel.ai_route !== 'police_report_advised' && <button onClick={() => record(sel, 'internal_review', `MboaExpress ${team.label}`, sel.ai_summary ?? '')} disabled={busy === sel.id} className="rounded-lg bg-[#7C3AED] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Accept suggestion</button>}
+                    </div>
+                  )}
+                  <p className="mt-2 text-[10px] text-[#94A3B8]">{sel.ai_model === 'rules' ? 'Sorted by rules (add an AI key for deeper analysis).' : sel.ai_model ? `Sorted by AI (${sel.ai_model}). A person decides.` : ''}</p>
+                </div>
+              )}
+
+              <div className="mt-4 grid gap-4 xl:grid-cols-2">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Assign to a team</p>
+                  <div className="mt-2 grid grid-cols-2 gap-1.5">
+                    {Object.entries(TEAMS).filter(([k]) => k !== 'police_report_advised').map(([k, t]) => (
+                      <button key={k} onClick={() => record(sel, 'internal_review', `MboaExpress ${t.label}`, sel.ai_summary ?? '')} disabled={busy === sel.id}
+                        className={`rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition hover:brightness-95 disabled:opacity-50 ${t.tint} ${sel.ai_route === k ? 'ring-2 ring-[#7C3AED]' : ''}`}>{t.label}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#F8FAFC] p-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Refer to an authority</p>
+                  <p className="mt-1 text-[10px] text-[#64748B]">Records the referral. Contact the authority through its official channel, with the complainant’s agreement unless the law requires it.</p>
+                  <select value={authority} onChange={(e) => setAuthority(e.target.value)} className="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs">{AUTHORITIES.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+                  <input value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} placeholder="Reason / reference (required)" className="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs" />
+                  <button onClick={() => record(sel, authority, AUTHORITIES.find((a) => a.id === authority)?.name ?? authority, note)} disabled={busy === sel.id || note.trim().length < 5} className="mt-2 w-full rounded-lg bg-[#0F172A] py-2 text-xs font-semibold text-white disabled:opacity-50">Record the referral</button>
+                </div>
+              </div>
+
+              {isOpen(sel) && (
+                <div className="mt-4 rounded-xl border border-[#D1FAE5] bg-[#F0FDF4] p-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#065F46]">Close with a reply</p>
+                  <textarea value={reply} onChange={(e) => setReply(e.target.value.slice(0, 1000))} rows={2} placeholder="What was done, shown to the complainant" className="mt-2 w-full rounded-lg border border-[#D1FAE5] bg-white px-2.5 py-2 text-xs" />
+                  <button onClick={() => resolve(sel)} disabled={busy === sel.id || reply.trim().length < 5} className="mt-2 flex items-center gap-1.5 rounded-lg bg-[#047857] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><CheckCircle2 size={13} /> Mark resolved</button>
+                </div>
+              )}
+              {sel.admin_response && <p className="mt-4 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#334155]"><b>Reply sent:</b> {sel.admin_response}</p>}
+
+              {history.length > 0 && (
+                <div className="mt-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Routing history</p>
+                  <ol className="mt-2 space-y-1.5 border-l-2 border-[#E2E8F0] pl-3">
+                    {history.map((r) => <li key={r.id} className="text-xs"><b>{r.board_name}</b> <span className="text-[#94A3B8]">{formatRelative(r.routed_at)}</span>{r.ai_analysis && r.routed_to !== 'internal_review' ? <span className="block text-[11px] text-[#64748B]">{r.ai_analysis}</span> : null}</li>)}
+                  </ol>
+                </div>
+              )}
+            </div>
+          </Card>
+        ) : <Card className="p-8"><EmptyState icon={<CheckCircle2 size={24} />} title="Select a complaint" subtitle="Its details and actions appear here." /></Card>}
+      </div>
     </>
   );
 }

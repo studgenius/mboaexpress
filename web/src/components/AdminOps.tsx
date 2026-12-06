@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { formatXaf } from '@/lib/utils';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { Drawer } from '@/components/Drawer';
-import { BarChart, LineChart, RankBars } from '@/components/Charts';
+import { BarChart, DonutChart, LineChart } from '@/components/Charts';
 import type { Promotion, ServiceConfig } from '@/lib/types';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none focus:border-[#047857] focus:bg-white';
@@ -268,6 +268,102 @@ export function AdminPromotions() {
 // ===========================================================================
 // Analytics
 // ===========================================================================
+interface Finance {
+  days: number;
+  income: { trips: number; errands: number; shops: number; passes: number; deluxe: number; total: number };
+  flows: { drivers: number; couriers: number; shops: number; goods: number; mboaexpress: number };
+  lines: { rides: number; errands: number; shop_orders: number; rides_count: number; errands_count: number; shop_orders_count: number };
+  payments: Record<string, number>;
+  tips: { rides_wallet: number; rides_cash: number; errands_wallet: number; errands_cash: number; count: number };
+  costs: { driver_payouts: number; partner_payouts: number; refunds: number; discounts: number };
+  held: { customer_wallets: number; driver_wallets: number; partner_balances: number; gifts_waiting: number };
+  topups: Record<string, number>;
+}
+
+const money = (v: number) => (Math.abs(v) >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : Math.abs(v) >= 10_000 ? `${Math.round(v / 1000)}k` : Math.round(v).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' '));
+const PAY_ORDER = ['Wallet', 'MTN MoMo', 'Orange Money', 'Cash', 'Card', 'Other'];
+
+/** Financial assessment: rings for each part-to-whole question, exact figures beside them. */
+function FinancePanel({ days }: { days: number }) {
+  const [f, setF] = useState<Finance | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    setF(null); setErr('');
+    supabase.rpc('admin_finance', { p_days: days }).then(({ data, error }) => { if (error) setErr('Finance figures are unavailable: run the latest database update.'); else setF(data as Finance); });
+  }, [days]);
+  if (err) return <Card className="mb-5 p-5 text-sm text-[#B45309]">{err}</Card>;
+  if (!f) return <Card className="mb-5 p-8"><Spinner /></Card>;
+  const spend = f.lines.rides + f.lines.errands + f.lines.shop_orders;
+  const takeRate = spend ? Math.round((f.income.total / spend) * 1000) / 10 : 0;
+  const paidOut = f.costs.driver_payouts + f.costs.partner_payouts;
+  const held = f.held.customer_wallets + f.held.driver_wallets + f.held.partner_balances + f.held.gifts_waiting;
+  const tipsTotal = f.tips.rides_wallet + f.tips.rides_cash + f.tips.errands_wallet + f.tips.errands_cash;
+  const kpis: [string, string, string][] = [
+    ['MboaExpress income', `${money(f.income.total)} FCFA`, 'commissions, fees, passes, Deluxe'],
+    ['Take rate', `${takeRate}%`, `of ${money(spend)} FCFA customer spending`],
+    ['Paid out', `${money(paidOut)} FCFA`, 'to drivers and partners'],
+    ['Held for others', `${money(held)} FCFA`, 'wallets, partner balances, gifts: not revenue'],
+  ];
+  const ring = (title: string, sub: string, el: React.ReactNode) => (
+    <Card className="p-5"><p className="text-sm font-semibold">{title}</p><p className="mb-3 text-[11px] text-[#94A3B8]">{sub}</p>{el}</Card>
+  );
+  return (
+    <section className="mb-5">
+      <div className="mb-3 flex items-end justify-between">
+        <div><h2 className="font-display text-lg font-semibold">Financial assessment</h2><p className="text-xs text-[#64748B]">Rides, errands and partner shops · last {f.days} days · amounts in FCFA</p></div>
+      </div>
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {kpis.map(([k, v, sub]) => <Card key={k} className="p-4"><p className="text-[11px] text-[#64748B]">{k}</p><p className="mt-1 truncate font-display text-xl font-bold">{v}</p><p className="mt-0.5 truncate text-[10px] text-[#94A3B8]">{sub}</p></Card>)}
+      </div>
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {ring('Income by stream', 'What MboaExpress earned', <DonutChart label="Income by stream" centerLabel="income" format={money} slices={[
+          { key: 'trips', label: 'Trip commission', value: f.income.trips },
+          { key: 'errands', label: 'Errand fees', value: f.income.errands },
+          { key: 'shops', label: 'Shop commission', value: f.income.shops },
+          { key: 'passes', label: 'Driver passes', value: f.income.passes },
+          { key: 'deluxe', label: 'Deluxe memberships', value: f.income.deluxe },
+        ]} />)}
+        {ring('Where customers’ money goes', 'Split of what was paid for delivered trips and orders', <DonutChart label="Where customers' money goes" centerLabel="split" format={money} slices={[
+          { key: 'drivers', label: 'Drivers (trips)', value: f.flows.drivers },
+          { key: 'couriers', label: 'Couriers (errands)', value: f.flows.couriers },
+          { key: 'shops', label: 'Partner shops', value: f.flows.shops },
+          { key: 'goods', label: 'Goods bought at markets', value: f.flows.goods },
+          { key: 'mboa', label: 'MboaExpress', value: f.flows.mboaexpress },
+        ]} />)}
+        {ring('Spending by line of business', `${f.lines.rides_count} trips · ${f.lines.errands_count} errands · ${f.lines.shop_orders_count} shop orders`, <DonutChart label="Spending by line of business" centerLabel="spent" format={money} slices={[
+          { key: 'rides', label: 'Rides', value: f.lines.rides },
+          { key: 'errands', label: 'Errands', value: f.lines.errands },
+          { key: 'shop', label: 'Shop orders', value: f.lines.shop_orders },
+        ]} />)}
+        {ring('How customers pay', 'Rides and errands', <DonutChart label="How customers pay" centerLabel="paid" format={money}
+          slices={PAY_ORDER.map((m) => ({ key: m, label: m, value: f.payments[m] ?? 0 }))} />)}
+        {ring('Tips', `${f.tips.count} tips · ${money(tipsTotal)} FCFA, 100% to drivers and couriers`, <DonutChart label="Tips" centerLabel="tips" format={money} slices={[
+          { key: 'rw', label: 'Rides · wallet', value: f.tips.rides_wallet },
+          { key: 'rc', label: 'Rides · cash', value: f.tips.rides_cash },
+          { key: 'ew', label: 'Errands · wallet', value: f.tips.errands_wallet },
+          { key: 'ec', label: 'Errands · cash', value: f.tips.errands_cash },
+        ]} />)}
+        {ring('Money out', 'Payouts sent, refunds and discounts', <DonutChart label="Money out" centerLabel="out" format={money} slices={[
+          { key: 'dp', label: 'Driver payouts', value: f.costs.driver_payouts },
+          { key: 'pp', label: 'Partner payouts', value: f.costs.partner_payouts },
+          { key: 'rf', label: 'Refunds to customers', value: f.costs.refunds },
+          { key: 'dc', label: 'Promotions and discounts', value: f.costs.discounts },
+        ]} />)}
+      </div>
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
+        {ring('Balances held for others', 'Owed to customers, drivers and partners; keep this covered by cash', <DonutChart label="Balances held for others" centerLabel="held" format={money} slices={[
+          { key: 'cw', label: 'Customer wallets', value: f.held.customer_wallets },
+          { key: 'dw', label: 'Driver wallets', value: f.held.driver_wallets },
+          { key: 'pb', label: 'Partner balances', value: f.held.partner_balances },
+          { key: 'gw', label: 'Gifts waiting for sign-up', value: f.held.gifts_waiting },
+        ]} />)}
+        {ring('Money in: top-ups', 'Wallet and gift top-ups received, by channel', <DonutChart label="Top-ups by channel" centerLabel="topped up" format={money}
+          slices={['MTN MoMo', 'Orange Money', 'Card'].map((m) => ({ key: m, label: m, value: f.topups[m] ?? 0 }))} />)}
+      </div>
+    </section>
+  );
+}
+
 interface Analytics {
   days: number;
   kpis: Record<string, number>;
@@ -379,6 +475,8 @@ export function AdminAnalytics() {
         </Card>
       </div>
 
+      <FinancePanel days={days} />
+
       <div className="mb-5 grid gap-5 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-2">
           <p className="text-sm font-semibold">Demand by hour (Douala time)</p>
@@ -399,8 +497,9 @@ export function AdminAnalytics() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="p-5"><p className="mb-3 text-sm font-semibold">Revenue by service</p>{a.by_service.length ? <RankBars rows={a.by_service.map((s) => ({ label: s.label, value: s.gross, sub: `${s.trips} trips` }))} format={formatXaf} /> : <p className="text-xs text-[#94A3B8]">No completed trips in this period.</p>}</Card>
-        <Card className="p-5"><p className="mb-3 text-sm font-semibold">How passengers pay</p>{a.by_payment.length ? <RankBars rows={a.by_payment.map((m) => ({ label: m.method, value: m.gross, sub: `${m.trips} trips` }))} format={formatXaf} /> : <p className="text-xs text-[#94A3B8]">No completed trips in this period.</p>}</Card>
+        <Card className="p-5 lg:col-span-2"><p className="text-sm font-semibold">Trip fares by service</p><p className="mb-3 text-[11px] text-[#94A3B8]">Completed trips in the period</p>
+          <DonutChart label="Trip fares by service" centerLabel="fares" format={money} slices={[...a.by_service].sort((x, y) => x.label.localeCompare(y.label)).map((x) => ({ key: x.label, label: `${x.label} · ${x.trips} trips`, value: x.gross }))} />
+        </Card>
         <Card className="p-5">
           <p className="mb-3 text-sm font-semibold">Top drivers</p>
           {a.top_drivers.length === 0 ? <p className="text-xs text-[#94A3B8]">No completed trips in this period.</p> : (

@@ -552,6 +552,26 @@ Labels come from `web/src/lib/roles.ts`; the bell (`web/src/lib/notifications.ts
   after 90 days and expired links. `app_settings.summaries.email_enabled`
   switches the automatic emails off for everyone.
 
+## Admin analytics: financial assessment
+
+- `admin_finance(days)` (admins only) adds up, for the period, across rides,
+  errands and partner shops: MboaExpress income by stream (trip commission,
+  errand fees, shop commission, driver passes, Deluxe memberships), how
+  customers' spending is split (drivers, couriers, shops, goods bought at
+  markets, MboaExpress), spending by line of business, payment methods,
+  tips (rides and errands, wallet and cash), money out (driver and partner
+  payouts, refunds, discounts), balances held for others (customer and
+  driver wallets, partner balances, waiting gifts) and top-ups by channel.
+- Admin › Analytics shows these as rings (`DonutChart` in
+  `web/src/components/Charts.tsx`): at most six parts (the rest folds into
+  "Other"), colours fixed by position from a validated categorical palette,
+  a 2px gap between parts, a legend with exact amounts and shares, the total
+  in the centre and a table view; plus take rate, paid out and held KPIs.
+- Admin › Complaint routing is a two-pane inbox (queue on the left, the
+  selected complaint on the right) with a ring of open complaints by nature,
+  "Accept suggestion", team tiles, authority referrals (now including
+  MINSANTE and the data protection authority) and "Mark resolved" with a reply.
+
 ## Help & support: public offices and the legal team
 
 - `web/src/components/PublicOffices.tsx`: the public offices relevant to each

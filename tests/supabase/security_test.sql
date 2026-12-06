@@ -2153,4 +2153,23 @@ DO $$ DECLARE r jsonb; BEGIN
 END $$;
 RESET ROLE;
 
+
+-- 43. Admin finance ---------------------------------------------------------------------
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE f jsonb := admin_finance(30); BEGIN
+  IF (f -> 'income' ->> 'total')::int <> (f -> 'income' ->> 'trips')::int + (f -> 'income' ->> 'errands')::int + (f -> 'income' ->> 'shops')::int + (f -> 'income' ->> 'passes')::int + (f -> 'income' ->> 'deluxe')::int THEN PERFORM t_fail('finance income does not add up'); END IF;
+  IF (f -> 'income' ->> 'shops')::int < 720 THEN PERFORM t_fail('finance misses the shop commission of the journey order'); END IF;
+  IF (f -> 'flows' ->> 'shops')::int < 5280 OR (f -> 'lines' ->> 'shop_orders_count')::int < 1 THEN PERFORM t_fail('finance misses shop orders'); END IF;
+  IF (f -> 'costs' ->> 'partner_payouts')::int < 5280 THEN PERFORM t_fail('finance misses partner payouts'); END IF;
+  IF NOT f ? 'held' OR NOT f ? 'tips' OR NOT f ? 'payments' THEN PERFORM t_fail('finance sections missing'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fd002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM admin_finance(30); PERFORM t_fail('customer read the finances'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

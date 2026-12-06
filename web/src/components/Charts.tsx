@@ -185,3 +185,83 @@ export function StackedBars({ data, keys, height = 190, label }: {
     </div>
   );
 }
+
+// Categorical slots in fixed order (validated: adjacent CVD ΔE ≥ 11.8, normal
+// vision ≥ 20.5). Four sit below 3:1 on white, so every ring always shows its
+// legend with the exact figures, and offers a table view.
+export const CATEGORICAL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'];
+const OTHER = '#94A3B8';
+
+export interface Slice { key: string; label: string; value: number; hint?: string }
+
+/** A ring for one whole split into a few parts (≤ 6; the rest folds into "Other").
+ *  Colours follow each part's position in the list it is given (never its rank),
+ *  so a part keeps its colour from one period to the next. */
+export function DonutChart({ slices, format = compact, centerLabel, label, empty = 'Nothing in this period' }: {
+  slices: Slice[]; format?: (v: number) => string; centerLabel: string; label: string; empty?: string;
+}) {
+  const [hover, setHover] = useState<string | null>(null);
+  const [table, setTable] = useState(false);
+  const parts = useMemo(() => {
+    const list = slices.map((s, i) => ({ ...s, color: CATEGORICAL[i % CATEGORICAL.length] })).filter((s) => s.value > 0);
+    if (list.length <= 6) return list;
+    const keep = [...list].sort((a, b) => b.value - a.value).slice(0, 5).map((s) => s.key);
+    const kept = list.filter((s) => keep.includes(s.key));
+    const rest = list.filter((s) => !keep.includes(s.key));
+    return [...kept, { key: 'other', label: `Other (${rest.length})`, value: rest.reduce((t, s) => t + s.value, 0), color: OTHER, hint: rest.map((s) => s.label).join(', ') }];
+  }, [slices]);
+  const total = parts.reduce((t, s) => t + s.value, 0);
+  const pct = (v: number) => (total ? Math.round((v / total) * 1000) / 10 : 0);
+  const active = parts.find((p) => p.key === hover) ?? null;
+
+  if (!total) return <div className="flex h-40 items-center justify-center rounded-xl bg-[#F8FAFC] text-xs text-[#94A3B8]">{empty}</div>;
+
+  const R = 62, W = 18, C = 80;
+  const gap = parts.length > 1 ? 2 / R : 0; // 2px surface gap between segments
+  let a0 = -Math.PI / 2;
+  const arcs = parts.map((p) => {
+    const sweep = (p.value / total) * Math.PI * 2;
+    const s = a0 + gap / 2, e = a0 + sweep - gap / 2;
+    a0 += sweep;
+    if (parts.length === 1) return { p, d: '' };
+    const large = e - s > Math.PI ? 1 : 0;
+    const pt = (r: number, a: number) => `${(C + r * Math.cos(a)).toFixed(2)},${(C + r * Math.sin(a)).toFixed(2)}`;
+    const ro = R + W / 2, ri = R - W / 2;
+    return { p, d: `M${pt(ro, s)} A${ro},${ro} 0 ${large} 1 ${pt(ro, e)} L${pt(ri, e)} A${ri},${ri} 0 ${large} 0 ${pt(ri, s)} Z` };
+  });
+
+  return (
+    <div>
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+        <svg viewBox="0 0 160 160" className="h-40 w-40 shrink-0" role="img" aria-label={`${label}: ${parts.map((p) => `${p.label} ${format(p.value)} (${pct(p.value)}%)`).join(', ')}`}>
+          {parts.length === 1
+            ? <circle cx={C} cy={C} r={R} fill="none" stroke={parts[0].color} strokeWidth={W} />
+            : arcs.map(({ p, d }) => <path key={p.key} d={d} fill={p.color} opacity={hover === null || hover === p.key ? 1 : 0.35} onMouseEnter={() => setHover(p.key)} onMouseLeave={() => setHover(null)} className="cursor-pointer transition-opacity" />)}
+          <text x={C} y={C - 4} textAnchor="middle" fontSize="15" fontWeight="700" fill={INK}>{format(active ? active.value : total)}</text>
+          <text x={C} y={C + 13} textAnchor="middle" fontSize="9" fill={MUTED}>{active ? `${pct(active.value)}% · ${active.label.length > 18 ? `${active.label.slice(0, 17)}…` : active.label}` : centerLabel}</text>
+        </svg>
+        <ul className="w-full min-w-0 flex-1 space-y-1.5">
+          {parts.map((p) => (
+            <li key={p.key} onMouseEnter={() => setHover(p.key)} onMouseLeave={() => setHover(null)} title={p.hint}
+              className={`flex items-center gap-2 rounded-lg px-1.5 py-1 text-xs transition ${hover === p.key ? 'bg-[#F1F5F9]' : ''}`}>
+              <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: p.color }} />
+              <span className="min-w-0 flex-1 truncate text-[#334155]">{p.label}</span>
+              <span className="shrink-0 font-semibold text-[#0F172A]">{format(p.value)}</span>
+              <span className="w-11 shrink-0 text-right text-[#64748B]">{pct(p.value)}%</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <button onClick={() => setTable((v) => !v)} className="mt-2 text-[11px] font-semibold text-[#047857] hover:underline">{table ? 'Hide table' : 'Show as table'}</button>
+      {table && (
+        <table className="mt-1 w-full text-xs">
+          <thead className="text-left text-[10px] uppercase tracking-wider text-[#94A3B8]"><tr><th className="py-1">Part</th><th className="text-right">Amount</th><th className="text-right">Share</th></tr></thead>
+          <tbody className="divide-y divide-[#F1F5F9]">
+            {parts.map((p) => <tr key={p.key}><td className="py-1">{p.label}</td><td className="text-right">{format(p.value)}</td><td className="text-right">{pct(p.value)}%</td></tr>)}
+            <tr className="font-semibold"><td className="py-1">Total</td><td className="text-right">{format(total)}</td><td className="text-right">100%</td></tr>
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
