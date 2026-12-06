@@ -14,7 +14,7 @@ export interface Errand {
   for_someone_else: boolean; recipient_name: string; recipient_phone: string;
   address: string; lat: number | null; lng: number | null; address_note: string | null;
   market_name: string | null; market_lat: number | null; market_lng: number | null; note: string | null; scheduled_for: string | null;
-  details: { volume_m3?: number; helpers?: number; floors_from?: number; floors_to?: number; inventory?: { name: string; qty: number; volume_m3?: number }[]; ai_summary?: string };
+  details: { volume_m3?: number; helpers?: number; floors_from?: number; floors_to?: number; inventory?: { name: string; qty: number; volume_m3?: number }[]; ai_summary?: string; age_check?: boolean };
   driver_id: string | null; distance_km: number | null; estimate: number; goods_total: number | null; delivery_fee: number; service_fee: number;
   hold_amount: number; charged_amount: number | null; driver_earning: number | null; commission: number | null;
   payment_method: 'wallet' | 'cash'; payment_status: string; receipt_path: string | null; proof_path: string | null; track_token: string;

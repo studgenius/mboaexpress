@@ -55,3 +55,14 @@ test("CORS accepts several app addresses", () => {
   assert.equal(corsHeaders(req("https://a"), undefined)["Access-Control-Allow-Origin"], "*");
   assert.equal(appUrl(list), "https://mboaexpress.vercel.app");
 });
+
+test("contract: kind-of-business paragraph uses the profile", () => {
+  const bar = templateContract(ctx({ vendor: { ...ctx().vendor, category: "bar" }, profile: { alcohol_licence: "DLA-2026-77" } }));
+  assert.match(bar, /licence de débit de boissons n° DLA-2026-77/);
+  assert.match(bar, /pièce d'identité/);
+  const pharma = templateContract(ctx({ vendor: { ...ctx().vendor, category: "pharmacy" }, language: "en", profile: { pharmacist_name: "Dr Ngo" } }));
+  assert.match(pharma, /Dr Ngo, pharmacist registered/);
+  assert.match(pharma, /No\. \[to be completed\]/);
+  assert.match(templateContract(ctx()), /allergènes/);
+  assert.doesNotMatch(templateContract(ctx({ vendor: { ...ctx().vendor, category: "other" } })), /2\.4/);
+});

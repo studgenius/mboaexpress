@@ -326,6 +326,20 @@ the same time.
    to me, or after
    `curl -X POST "http://127.0.0.1:54321/functions/v1/summary-mailer?key=$CHANNEL_WEBHOOK_SECRET"`.
 
+40. **Business accounts.** Sign out › Create an account › **Business**
+   (or choose Business, then continue with Google). The app opens on **Set up
+   your business**: pick the kind (restaurant, bakery, bar, pharmacy,
+   supermarket, grocery, other) and answer the questions that fit it (a bar's
+   drinks licence, a pharmacy's pharmacist and Order number, a restaurant's
+   cuisine and halal…). The menu has only **My business** and Help: no rides,
+   errands, seat sharing or "Become a driver" (the database refuses them
+   too). After admin › Partners drafts and approves the contract, the business
+   accepts it and runs its shop. In Products, a bar ticks **18+** on drinks
+   (customers then confirm their age and the courier checks ID), a pharmacy
+   ticks **Rx** on prescription medicines (shown, never sold in the app).
+   Paul and Serge keep their personal accounts and see **My shop** in the
+   Account menu.
+
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at
 https://demo.campay.net, put its credentials in `supabase/functions/.env`

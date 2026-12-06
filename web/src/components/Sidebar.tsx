@@ -39,6 +39,17 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
       ],
     };
   }
+  if (role === 'partner') {
+    // Business accounts run their shop only: no rides, errands or driving.
+    return {
+      primary: [
+        { id: 'home', label: 'My business', icon: Store },
+      ],
+      secondary: [
+        { id: 'support', label: 'Help & support', icon: LifeBuoy },
+      ],
+    };
+  }
   if (role === 'driver') {
     return {
       primary: [
@@ -113,6 +124,7 @@ const LINKED_PAGES: Record<UserRole, string[]> = {
   driver: ['circle'],
   owner: ['circle'],
   admin: [],
+  partner: [],
 };
 const ACCOUNT_PAGES: Record<string, string> = { profile: 'Profile', settings: 'Settings', partner: 'Partner shop', circle: 'Ubuntu Circle', topdrivers: 'Top drivers' };
 
@@ -131,7 +143,7 @@ export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignO
   const { profile } = useAuth();
   const role = profile?.role ?? 'customer';
   const { primary, secondary } = getNavItems(role);
-  const roleLabel = role === 'customer' ? 'Customer' : role === 'driver' ? 'Driver' : role === 'admin' ? 'Administrator' : 'Private owner';
+  const roleLabel = role === 'customer' ? 'Customer' : role === 'driver' ? 'Driver' : role === 'admin' ? 'Administrator' : role === 'partner' ? 'Business' : 'Private owner';
   const [moreOpen, setMoreOpen] = useState(false);
   // Anyone who runs a partner shop (whatever their account type) gets "My shop".
   const [hasShop, setHasShop] = useState(false);
@@ -179,7 +191,7 @@ export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignO
         <nav className="space-y-1">
           <NavButton item={{ id: 'profile', label: 'Profile', icon: UserRound }} active={activeView === 'profile'} onClick={() => onNavigate('profile')} />
           <NavButton item={{ id: 'settings', label: 'Settings', icon: Settings }} active={activeView === 'settings'} onClick={() => onNavigate('settings')} />
-          {(hasShop || role !== 'admin') && <NavButton item={{ id: 'partner', label: hasShop ? 'My shop' : 'Become a partner', icon: Store }} active={activeView === 'partner'} onClick={() => onNavigate('partner')} />}
+          {hasShop && role !== 'partner' && <NavButton item={{ id: 'partner', label: 'My shop', icon: Store }} active={activeView === 'partner'} onClick={() => onNavigate('partner')} />}
         </nav>
         <button onClick={onSignOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#CBD5E1] transition hover:bg-white/[0.08] hover:text-white">
           <LogOut size={18} /> Sign out
@@ -200,5 +212,5 @@ function NavButton({ item, active, onClick }: { item: NavItem; active: boolean; 
 }
 
 export function getRoleIcon(role: UserRole) {
-  return role === 'driver' ? SteeringWheel : role === 'owner' ? CarFront : role === 'admin' ? ShieldCheck : Users;
+  return role === 'driver' ? SteeringWheel : role === 'owner' ? CarFront : role === 'admin' ? ShieldCheck : role === 'partner' ? Store : Users;
 }

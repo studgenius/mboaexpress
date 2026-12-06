@@ -135,7 +135,8 @@ online project** (adds `vendor-contract` and updates `payment-collect`).
   `testers.sql` printed), each with six products.
 - Admin › **Partners** › Contract details: fill in the company's RCCM, NIU
   and signatory before sending real contracts.
-- Testers can apply as a business from **Become a partner**; you draft and
+- Testers who want to try the business side create a **Business** account
+  at sign-up (a separate account from their personal one). You draft and
   approve the contract in admin › Partners, they accept it in the app.
 - Gifts: Wallet › **Top up a loved one**. In demo mode card and mobile money
   gifts are credited at once without a real payment.

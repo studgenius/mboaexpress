@@ -11,10 +11,12 @@ export interface Vendor {
   rccm: string | null; niu: string | null; opening_hours: string | null; contract_language: 'fr' | 'en'; logo_path: string | null;
   status: VendorStatus; commission_pct: number; payout_frequency: 'daily' | 'weekly' | 'monthly'; prep_minutes: number; min_order: number;
   is_open: boolean; featured: boolean; balance: number; admin_note: string | null; activated_at: string | null; created_at: string;
+  profile?: Record<string, string | number | boolean | string[]>;
 }
 export interface VendorProduct {
   id: string; vendor_id: string; section: string; name: string; description: string | null; price: number; unit: string;
   photo_path: string | null; is_available: boolean; is_daily_special: boolean; sort: number;
+  age_restricted?: boolean; prescription?: boolean;
 }
 export interface VendorContract {
   id: string; vendor_id: string; version: number; body: string; body_hash: string; terms: { commission_pct?: number; payout_frequency?: string };

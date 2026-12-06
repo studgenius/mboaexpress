@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { CarFront, Bike, Users, ArrowRight, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe, Eye, EyeOff, Check, BadgeCheck, Wallet, ChevronDown, KeyRound } from 'lucide-react';
+import { CarFront, Bike, Users, ArrowRight, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe, Eye, EyeOff, Check, BadgeCheck, Wallet, ChevronDown, KeyRound, Store } from 'lucide-react';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { SteeringWheel } from '@/components/icons';
 import { useAuth, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/auth';
@@ -14,6 +14,7 @@ const roles: { id: UserRole; label: string; desc: string; icon: typeof CarFront 
   { id: 'customer', label: 'Passenger', desc: 'Book rides', icon: Users },
   { id: 'driver', label: 'Driver', desc: 'Car or moto, earn', icon: SteeringWheel },
   { id: 'owner', label: 'Private owner', desc: 'Share seats', icon: CarFront },
+  { id: 'partner', label: 'Business', desc: 'Shop, restaurant, bar…', icon: Store },
 ];
 
 const features = [
@@ -65,6 +66,11 @@ export default function Login() {
   const social = async (provider: SocialProvider) => {
     setError('');
     setBusy(true);
+    // Remembered across the provider's page; the account is switched to Business on return.
+    try {
+      if (mode === 'signup' && role === 'partner') window.localStorage.setItem('mbx_account_type', 'partner');
+      else window.localStorage.removeItem('mbx_account_type');
+    } catch { /* storage blocked */ }
     const { error } = await signInWithProvider(provider);
     // On success the browser leaves for the provider's page.
     if (error) { setError(error); setBusy(false); }
@@ -157,7 +163,7 @@ export default function Login() {
               {mode === 'signup' && (
                 <fieldset>
                   <legend className="mb-2 text-xs font-semibold text-[#334155]">I want to</legend>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {roles.map((r) => {
                       const Icon = r.icon;
                       const on = role === r.id;
@@ -176,7 +182,7 @@ export default function Login() {
 
               {mode === 'signup' && (
                 <>
-                  <Field label="Full name" icon={<User size={16} />} placeholder="Amina Ngo" value={fullName} onChange={setFullName} autoComplete="name" required />
+                  <Field label={role === 'partner' ? 'Your name (contact person)' : 'Full name'} icon={<User size={16} />} placeholder="Amina Ngo" value={fullName} onChange={setFullName} autoComplete="name" required />
                   <Field label="Phone (Mobile Money)" icon={<Phone size={16} />} placeholder="6XX XX XX XX" value={phone} onChange={setPhone} type="tel" autoComplete="tel" required />
                 </>
               )}
@@ -223,7 +229,10 @@ export default function Login() {
                     </button>
                   ))}
                 </div>
-                {mode === 'signup' && role !== 'customer' && (
+                {mode === 'signup' && role === 'partner' && (
+                  <p className="mt-3 text-[11px] leading-relaxed text-[#64748B]">Continuing with Google or Microsoft creates a <span className="font-semibold">business account</span>: you set up your shop right after. A business account is for the shop only; use a personal account for rides.</p>
+                )}
+                {mode === 'signup' && role !== 'customer' && role !== 'partner' && (
                   <p className="mt-3 text-[11px] leading-relaxed text-[#64748B]">These options create a passenger account. To drive or share seats, choose <span className="font-semibold">Become a driver</span> in your account afterwards, or sign up with email above.</p>
                 )}
                 {mode === 'signup' && (

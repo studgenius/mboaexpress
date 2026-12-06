@@ -1,4 +1,4 @@
-export type UserRole = 'customer' | 'driver' | 'owner' | 'admin';
+export type UserRole = 'customer' | 'driver' | 'owner' | 'admin' | 'partner';
 export type VehicleType = 'Moto' | 'Taxi' | 'Car';
 export type ServiceType = 'standard' | 'coride' | 'moto' | 'moto_pro' | 'private_driver_city' | 'private_driver_intercity' | 'airport' | 'intercity' | 'intercity_shared' | 'delivery' | 'deluxe_sedan' | 'deluxe_suv' | 'deluxe_van';
 export type TripType = 'one_way' | 'round_trip' | 'hourly' | 'full_day' | 'return_later' | 'multi_day';

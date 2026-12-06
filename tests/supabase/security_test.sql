@@ -1856,4 +1856,71 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+
+-- 37. Business accounts ---------------------------------------------------------
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000bc001', 'bar@test', '{"full_name":"Bar Le Relais","role":"partner","phone":"+237690000901"}'),
+  ('00000000-0000-0000-0000-0000000bc002', 'newbie@test', '{"full_name":"New Google User","phone":"+237690000902"}'),
+  ('00000000-0000-0000-0000-0000000bc003', 'admin2@test', '{"full_name":"Sneaky","role":"admin","phone":"+237690000903"}');
+UPDATE profiles SET wallet_balance = 20000 WHERE id = '00000000-0000-0000-0000-0000000ab001';
+DO $$ BEGIN
+  IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-0000000bc001') <> 'partner' THEN PERFORM t_fail('partner sign-up not kept'); END IF;
+  IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-0000000bc003') <> 'customer' THEN PERFORM t_fail('admin chosen at sign-up'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000bc001');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  BEGIN INSERT INTO ride_requests (pickup, destination, vehicle_type, fare, user_id) VALUES ('Akwa', 'Bali', 'Car', 1500, auth.uid()); PERFORM t_fail('business account booked a ride'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM create_errand('{"kind":"essentials","items":[{"name":"Gaz"}],"address":"Akwa"}'); PERFORM t_fail('business account ordered an errand'); EXCEPTION WHEN insufficient_privilege OR raise_exception THEN NULL; END;
+  BEGIN INSERT INTO driver_applications (driver_id, license_number, license_expiry, insurance_provider) VALUES (auth.uid(), 'X1', current_date + 365, 'AXA'); PERFORM t_fail('business account applied to drive'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  r := apply_vendor('{"name":"Bar Le Relais","category":"bar","address":"Rue Njo-Njo, Bonapriso","phone":"690000901","contact_name":"Marc Etoundi"}');
+  INSERT INTO t_v VALUES ('bar', r ->> 'id');
+  PERFORM update_vendor_profile((r ->> 'id')::uuid, '{"profile":{"bar_types":["Lounge","Cave"],"alcohol_licence":"DLA-2026-77","sells_food":true,"x":{"y":1}},"name":"Le Relais Lounge"}');
+  IF (SELECT profile ->> 'alcohol_licence' FROM vendors WHERE id = (r ->> 'id')::uuid) <> 'DLA-2026-77' OR (SELECT profile ? 'x' FROM vendors WHERE id = (r ->> 'id')::uuid) THEN PERFORM t_fail('business profile not saved cleanly'); END IF;
+  IF (SELECT name FROM vendors WHERE id = (r ->> 'id')::uuid) <> 'Le Relais Lounge' THEN PERFORM t_fail('name not correctable before the contract'); END IF;
+  BEGIN PERFORM set_account_type('customer'); PERFORM t_fail('shop owner switched to personal'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000bc002');
+SET ROLE authenticated;
+DO $$ DECLARE t text; BEGIN
+  t := set_account_type('partner');
+  IF t <> 'partner' OR (SELECT role FROM profiles WHERE id = auth.uid()) <> 'partner' THEN PERFORM t_fail('unused account not switched to business'); END IF;
+  IF set_account_type('customer') <> 'customer' THEN PERFORM t_fail('unused business account not switched back'); END IF;
+  BEGIN PERFORM set_account_type('admin'); PERFORM t_fail('account switched to admin'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ab001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM set_account_type('partner'); PERFORM t_fail('used account switched to business'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+-- 18+ and prescription products (sample bar made live directly for the test).
+UPDATE vendors SET status = 'active', is_open = true, lat = 4.03, lng = 9.69 WHERE id = (SELECT v::uuid FROM t_v WHERE k = 'bar');
+INSERT INTO vendor_products (id, vendor_id, name, price, age_restricted) VALUES ('00000000-0000-0000-0000-0000000bc101', (SELECT v::uuid FROM t_v WHERE k = 'bar'), 'Bière 65 cl', 800, true);
+INSERT INTO vendor_products (id, vendor_id, name, price, prescription) VALUES ('00000000-0000-0000-0000-0000000bc102', (SELECT v::uuid FROM t_v WHERE k = 'bar'), 'Antibiotique', 3000, true);
+INSERT INTO vendor_products (id, vendor_id, name, price) VALUES ('00000000-0000-0000-0000-0000000bc103', (SELECT v::uuid FROM t_v WHERE k = 'bar'), 'Brochettes', 1500);
+SELECT t_as('00000000-0000-0000-0000-0000000ab001');
+SET ROLE authenticated;
+DO $$ DECLARE base jsonb := jsonb_build_object('vendor_id', (SELECT v FROM t_v WHERE k = 'bar'), 'address', 'Bonapriso', 'lat', 4.03, 'lng', 9.69); q jsonb; r jsonb; BEGIN
+  q := vendor_order_quote(base || '{"items":[{"product_id":"00000000-0000-0000-0000-0000000bc101","qty":2}]}');
+  IF NOT (q ->> 'age_restricted')::boolean THEN PERFORM t_fail('quote does not flag 18+'); END IF;
+  BEGIN PERFORM vendor_order_quote(base || '{"items":[{"product_id":"00000000-0000-0000-0000-0000000bc102"}]}'); PERFORM t_fail('prescription product sold'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM place_vendor_order(base || '{"items":[{"product_id":"00000000-0000-0000-0000-0000000bc101"}]}'); PERFORM t_fail('18+ order without confirmation'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM place_vendor_order_checked(base || '{"items":[{"product_id":"00000000-0000-0000-0000-0000000bc101"}],"confirm_age":false}'); PERFORM t_fail('18+ order with confirmation false'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  r := place_vendor_order_checked(base || '{"items":[{"product_id":"00000000-0000-0000-0000-0000000bc101"},{"product_id":"00000000-0000-0000-0000-0000000bc103"}],"confirm_age":true}');
+  IF NOT coalesce((SELECT (details ->> 'age_check')::boolean FROM errands WHERE id = (r ->> 'id')::uuid), false) THEN PERFORM t_fail('18+ order not marked for an ID check'); END IF;
+  r := place_vendor_order_checked(base || '{"items":[{"product_id":"00000000-0000-0000-0000-0000000bc103"}]}');
+  IF (SELECT details ? 'age_check' FROM errands WHERE id = (r ->> 'id')::uuid) THEN PERFORM t_fail('ordinary order marked 18+'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000bc001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM vendor_order_quote(jsonb_build_object('vendor_id', (SELECT v FROM t_v WHERE k = 'bar'), 'address', 'Akwa', 'items', '[{"product_id":"00000000-0000-0000-0000-0000000bc103"}]'::jsonb)); PERFORM t_fail('business account ordered from a shop'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

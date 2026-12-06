@@ -466,6 +466,31 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
   transaction id (`admin_process_vendor_payout`; a refused payout returns to
   the balance).
 
+### Business accounts and business profiles
+
+- Account type `partner` (`profiles.role`), chosen at sign-up ("Business").
+  After Google or Microsoft sign-up the choice is kept in the browser and
+  applied with `set_account_type('partner')`, which only works on an unused
+  personal account (no rides, errands, wallet activity or driver
+  application) and never for drivers, owners or admins.
+- `block_business_account` (BEFORE INSERT on ride_requests, errands, corides,
+  coride_bookings, driver_applications, provider_applications,
+  verification_cases) and `vendor_quote` refuse business accounts: they run
+  their shop only. Their menu is My business (the partner hub) and Help.
+- `vendors.profile`: questions that fit the kind of business
+  (`web/src/lib/business-profiles.ts`): cuisine, services, halal and
+  allergens for restaurants; specialties and custom cakes for bakeries; drinks
+  licence for bars (required); pharmacist in charge and Order registration
+  for pharmacies (required); departments for supermarkets… Cleaned by
+  `clean_vendor_profile` (flat, short values), shown to customers as badges,
+  passed to the contract assistant, and used by the template in a
+  kind-specific paragraph 2.4 (allergens and cold chain; 18+ and ID check;
+  prescription medicines excluded; expiry dates and substitutions).
+- Products: `age_restricted` (18+: the quote says so, the customer must
+  confirm through `place_vendor_order_checked`, the errand is marked
+  `details.age_check` and the courier sees "check ID") and `prescription`
+  (shown, refused by `vendor_quote`).
+
 ## Gifts: top up a loved one (also from abroad)
 
 - `wallet_gifts`: sender, recipient phone (Cameroon), amount, message,

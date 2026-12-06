@@ -26,7 +26,7 @@ import { ConsentGate, PhoneGate } from '@/components/Legal';
 import { CustomerErrands, PublicErrand } from '@/components/Errands';
 import { DriverErrands } from '@/components/ErrandsDriver';
 import { AdminErrands } from '@/components/AdminErrands';
-import { PartnerHub, Shops } from '@/components/Partners';
+import { PartnerHub, PendingAccountType, Shops } from '@/components/Partners';
 import { AdminPartners } from '@/components/AdminPartners';
 import { SummaryPage } from '@/components/Summary';
 import { TrackTrip } from '@/components/TrackTrip';
@@ -84,7 +84,7 @@ function Dashboard() {
   const view = canOpen(role, activeView) ? activeView : 'home';
   const renderView = () => {
     switch (view) {
-      case 'home': return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : <OwnerHome onNavigate={setActiveView} />;
+      case 'home': return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : role === 'partner' ? <PartnerHub /> : <OwnerHome onNavigate={setActiveView} />;
       case 'book': return <BookRide onNavigate={setActiveView} />;
       case 'journey': return <ActiveJourney onNavigate={setActiveView} />;
       case 'topdrivers': return <TopDrivers />;
@@ -139,7 +139,7 @@ function Dashboard() {
       case 'support': return <Support />;
       case 'complaints': return <ComplaintsView onNavigate={setActiveView} />;
       case 'settings': return <SettingsView />;
-      default: return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : <OwnerHome onNavigate={setActiveView} />;
+      default: return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : role === 'partner' ? <PartnerHub /> : <OwnerHome onNavigate={setActiveView} />;
     }
   };
 
@@ -153,7 +153,7 @@ function Dashboard() {
             <button className="rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
             <div>
               <p className="hidden text-xs font-medium text-[#64748B] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-              <h1 className="mt-0.5 font-display text-base font-semibold tracking-tight sm:text-xl">{view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : 'Dashboard') : pageTitle(role, view)}</h1>
+              <h1 className="mt-0.5 font-display text-base font-semibold tracking-tight sm:text-xl">{view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : pageTitle(role, view)}</h1>
             </div>
             <WeatherTrafficChip />
           </div>
@@ -235,7 +235,7 @@ function AppInner() {
   if (!user) return <Login />;
   // The password was right; accounts with two-step verification enter the code.
   if (mfa === 'challenge' && !mfaPassed) return <MfaChallenge onDone={() => setMfaPassed(true)} />;
-  return <><Dashboard /><PhoneGate /><ConsentGate /></>;
+  return <><Dashboard /><PhoneGate /><ConsentGate /><PendingAccountType /></>;
 }
 
 function App() {

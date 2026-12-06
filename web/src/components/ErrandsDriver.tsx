@@ -157,6 +157,7 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
         {((e.kind === 'market' && e.status === 'approved') || (e.kind !== 'market' && e.status === 'accepted')) && (
           <>
             {e.kind === 'market' && <p className="mb-3 rounded-xl bg-[#ECFDF5] px-3 py-2.5 text-sm text-[#065F46]">Approved: pay the sellers {xaf(e.goods_total)}, take a photo of the receipt if you have one, and go.</p>}
+            {e.details?.age_check && <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#FEF2F2] px-3 py-2.5 text-sm font-semibold text-[#991B1B]">18+ order: check the customer's ID before handing it over. If they are under 18 or have no ID, do not deliver: cancel with the reason.</p>}
             {e.kind === 'vendor' && e.vendor_status !== 'ready' && <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#F0F9FF] px-3 py-2.5 text-sm text-[#075985]"><Clock size={15} /> The shop is preparing the order. Go to {e.market_name?.split(',')[0]}; you can pick up once it is marked ready.</p>}
             <div className="grid gap-2 sm:grid-cols-2">
               {e.kind === 'market' && <button disabled={Boolean(busy)} onClick={() => receiptRef.current?.click()} className={ghost}><Camera size={14} /> Receipt photo and go</button>}

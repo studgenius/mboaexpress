@@ -20,6 +20,7 @@ import {
   CATEGORY_LABEL, VENDOR_STATUS_TEXT, contractBlocks, mediaUrl, uploadVendorMedia,
   type Vendor, type VendorCategory, type VendorContract, type VendorLedger, type VendorPayout, type VendorProduct,
 } from '@/lib/partners';
+import { PROFILE_FIELDS, missingRequired, productFlags, profileBadges, type BusinessProfile } from '@/lib/business-profiles';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
 const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
@@ -38,6 +39,61 @@ export function ContractText({ body }: { body: string }) {
       })}
     </div>
   );
+}
+
+/** The questions that fit the kind of business (restaurant, bar, pharmacy…). */
+export function BusinessProfileFields({ category, value, onChange }: { category: VendorCategory; value: BusinessProfile; onChange: (v: BusinessProfile) => void }) {
+  const set = (k: string, v: BusinessProfile[string]) => onChange({ ...value, [k]: v });
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {PROFILE_FIELDS[category].filter((f) => !f.when || value[f.when]).map((f) => {
+        if (f.kind === 'bool') return (
+          <label key={f.key} className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm">
+            <input type="checkbox" checked={Boolean(value[f.key])} onChange={(e) => set(f.key, e.target.checked)} className="h-4 w-4 accent-[#047857]" />
+            <span>{f.label}{f.hint && <span className="block text-[11px] text-[#94A3B8]">{f.hint}</span>}</span>
+          </label>
+        );
+        if (f.kind === 'multi') {
+          const chosen = Array.isArray(value[f.key]) ? (value[f.key] as string[]) : [];
+          return (
+            <div key={f.key} className="sm:col-span-2">
+              <span className={label}>{f.label}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {f.options!.map((o) => {
+                  const on = chosen.includes(o);
+                  return <button key={o} type="button" aria-pressed={on} onClick={() => set(f.key, on ? chosen.filter((x) => x !== o) : [...chosen, o])} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${on ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#334155]'}`}>{o}</button>;
+                })}
+              </div>
+            </div>
+          );
+        }
+        if (f.kind === 'select') return (
+          <label key={f.key}><span className={label}>{f.label}</span>
+            <select value={String(value[f.key] ?? '')} onChange={(e) => set(f.key, e.target.value)} className={field}><option value="">—</option>{f.options!.map((o) => <option key={o}>{o}</option>)}</select></label>
+        );
+        return (
+          <label key={f.key} className={f.kind === 'text' && !f.hint?.includes('e.g. Fri') ? 'sm:col-span-2' : ''}><span className={label}>{f.label}{f.required ? ' *' : ''}</span>
+            <input type={f.kind === 'number' ? 'number' : 'text'} value={String(value[f.key] ?? '')} placeholder={f.hint} onChange={(e) => set(f.key, f.kind === 'number' ? Number(e.target.value) : e.target.value)} className={field} /></label>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Someone who chose "Business" on the sign-up screen and then continued with
+ * Google or Microsoft arrives as a personal account: switch it once.
+ */
+export function PendingAccountType() {
+  const { profile, refreshProfile } = useAuth();
+  useEffect(() => {
+    let wanted: string | null = null;
+    try { wanted = window.localStorage.getItem('mbx_account_type'); } catch { /* storage blocked */ }
+    if (!profile || wanted !== 'partner') return;
+    try { window.localStorage.removeItem('mbx_account_type'); } catch { /* ignore */ }
+    if (profile.role === 'customer') supabase.rpc('set_account_type', { p_type: 'partner' }).then(({ error }) => { if (!error) refreshProfile(); });
+  }, [profile?.id]);
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -67,18 +123,22 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
   const [f, setF] = useState({ name: '', category: 'restaurant' as VendorCategory, description: '', address: '', phone: profile?.phone ?? '', email: '', contact_name: profile?.full_name ?? '', contact_title: '', rccm: '', niu: '', opening_hours: '', contract_language: 'fr' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [bp, setBp] = useState<BusinessProfile>({});
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const missing = missingRequired(f.category, bp);
   const submit = async () => {
     setBusy(true); setError('');
     try {
+      if (missing.length) throw new Error(`Please fill in: ${missing.join(', ')}.`);
       const where = await geocodeAddress(f.address);
-      await rpc('apply_vendor', { p: { ...f, lat: where?.lat ?? null, lng: where?.lng ?? null } });
+      const r = await rpc<{ id: string }>('apply_vendor', { p: { ...f, lat: where?.lat ?? null, lng: where?.lng ?? null } });
+      await rpc('update_vendor_profile', { p_vendor: r.id, p: { profile: bp } });
       onDone();
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
   return (
     <>
-      <PageHeader title="Become a partner" subtitle="Supermarkets, bakeries, restaurants, bars, pharmacies: sell through MboaExpress. Our drivers deliver; you are paid to mobile money." tone="violet" />
+      <PageHeader title={profile?.role === 'partner' ? 'Set up your business' : 'Become a partner'} subtitle="Supermarkets, bakeries, restaurants, bars, pharmacies: sell through MboaExpress. Our drivers deliver; you are paid to mobile money." tone="violet" />
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card className="p-5">
           <SectionHeader title="Your business" subtitle="We prepare a partnership contract from these details. Nothing is charged before you accept it." />
@@ -96,8 +156,12 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
             <label className="sm:col-span-2"><span className={label}>What you sell</span><textarea value={f.description} onChange={set('description')} rows={2} className={field} /></label>
             <label><span className={label}>Contract language</span><select value={f.contract_language} onChange={set('contract_language')} className={field}><option value="fr">Français</option><option value="en">English</option></select></label>
           </div>
+          <div className="mt-5 border-t border-[#F1F5F9] pt-4">
+            <SectionHeader title={`About your ${CATEGORY_LABEL[f.category].toLowerCase()}`} subtitle="Shown to customers and used in your contract. Fields with * are required." />
+            <BusinessProfileFields category={f.category} value={bp} onChange={setBp} />
+          </div>
           {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
-          <button onClick={submit} disabled={busy || !f.name || !f.address || !f.contact_name} className={`${primary} mt-4 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Store size={16} />} Send my application</button>
+          <button onClick={submit} disabled={busy || !f.name || !f.address || !f.contact_name || missing.length > 0} className={`${primary} mt-4 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Store size={16} />} Send my application</button>
         </Card>
         <Card className="p-5 text-sm text-[#475569]">
           <SectionHeader title="How it works" />
@@ -133,7 +197,10 @@ function ApplicationStatus({ vendor, onChange }: { vendor: Vendor; onChange: () 
     <>
       <PageHeader title={vendor.name} subtitle={`Partner application · ${VENDOR_STATUS_TEXT[vendor.status]}`} tone="violet" />
       {!contract ? (
-        <Card className="flex items-center gap-3 p-6 text-sm text-[#475569]"><Clock size={18} className="text-[#7C3AED]" /> Thank you. We are reviewing your application and preparing your contract. You will get an SMS when it is ready to read here.</Card>
+        <div className="space-y-5">
+          <Card className="flex items-center gap-3 p-6 text-sm text-[#475569]"><Clock size={18} className="text-[#7C3AED]" /> Thank you. We are reviewing your application and preparing your contract. You will get an SMS when it is ready to read here.</Card>
+          <ProfileEditor vendor={vendor} onChange={onChange} />
+        </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
           <Card className="max-h-[70vh] overflow-y-auto p-6"><ContractText body={contract.body} /></Card>
@@ -248,6 +315,7 @@ function ProductsEditor({ vendor }: { vendor: Vendor }) {
   const [msg, setMsg] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const [photoFor, setPhotoFor] = useState<string | null>(null);
+  const flags = productFlags(vendor.category);
   const load = () => supabase.from('vendor_products').select('*').eq('vendor_id', vendor.id).order('section').order('sort').then(({ data }) => setRows((data as VendorProduct[]) ?? []));
   useEffect(() => { load(); }, [vendor.id]);
   const set = (id: string, patch: Partial<VendorProduct>) => setRows(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -264,7 +332,7 @@ function ProductsEditor({ vendor }: { vendor: Vendor }) {
   };
   return (
     <Card className="p-5">
-      <SectionHeader title="Products" subtitle="Prices as charged, all taxes included. Untick 'Available' when something runs out." action={<button onClick={() => setRows([{ id: `new-${Date.now()}`, vendor_id: vendor.id, section: rows[0]?.section ?? '', name: '', description: null, price: 0, unit: '', photo_path: null, is_available: true, is_daily_special: false, sort: rows.length + 1 }, ...rows])} className={ghost}><Plus size={13} /> Add</button>} />
+      <SectionHeader title="Products" subtitle={`Prices as charged, all taxes included. Untick 'Available' when something runs out.${flags.ageRestricted ? ' Tick 18+ for alcohol and tobacco.' : ''}${flags.prescription ? ' Tick Rx for prescription medicines: they are shown but sold at the pharmacy only.' : ''}`} action={<button onClick={() => setRows([{ id: `new-${Date.now()}`, vendor_id: vendor.id, section: rows[0]?.section ?? '', name: '', description: null, price: 0, unit: '', photo_path: null, is_available: true, is_daily_special: false, sort: rows.length + 1, age_restricted: flags.ageDefault, prescription: false }, ...rows])} className={ghost}><Plus size={13} /> Add</button>} />
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={async (e) => {
         const f = e.target.files?.[0]; e.target.value = '';
         const target = rows.find((r) => r.id === photoFor);
@@ -282,6 +350,8 @@ function ProductsEditor({ vendor }: { vendor: Vendor }) {
             <div className="flex items-center gap-2">
               <label className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={r.is_available} onChange={(e) => set(r.id, { is_available: e.target.checked })} className="accent-[#047857]" /> Available</label>
               <label className="flex items-center gap-1 text-[11px]" title="Menu of the day"><input type="checkbox" checked={r.is_daily_special} onChange={(e) => set(r.id, { is_daily_special: e.target.checked })} className="accent-[#B45309]" /> Today</label>
+              {flags.ageRestricted && <label className="flex items-center gap-1 text-[11px]" title="Alcohol, tobacco: the customer confirms 18+ and the courier checks ID"><input type="checkbox" checked={Boolean(r.age_restricted)} onChange={(e) => set(r.id, { age_restricted: e.target.checked })} className="accent-[#B91C1C]" /> 18+</label>}
+              {flags.prescription && <label className="flex items-center gap-1 text-[11px]" title="Prescription medicine: shown, but sold at the pharmacy only"><input type="checkbox" checked={Boolean(r.prescription)} onChange={(e) => set(r.id, { prescription: e.target.checked })} className="accent-[#1D4ED8]" /> Rx</label>}
               <button onClick={() => save(r)} disabled={r.name.trim().length < 2 || r.price <= 0} className={ghost} aria-label="Save"><Save size={13} /></button>
               <button onClick={() => remove(r)} className={ghost} aria-label="Remove"><Trash2 size={13} /></button>
             </div>
@@ -322,6 +392,7 @@ function ShopSettings({ vendor, onChange }: { vendor: Vendor; onChange: () => vo
         <button onClick={() => save()} className={`${primary} mt-4`}><Save size={15} /> Save</button>
         {msg && <p className="mt-2 text-sm text-[#475569]">{msg}</p>}
       </Card>
+      <div className="lg:col-span-2"><ProfileEditor vendor={vendor} onChange={onChange} /></div>
       <Card className="p-5">
         <SectionHeader title="Agreement" />
         <DetailRow label="Commission on goods" value={`${vendor.commission_pct}%`} />
@@ -330,6 +401,28 @@ function ShopSettings({ vendor, onChange }: { vendor: Vendor; onChange: () => vo
         <AcceptedContract vendorId={vendor.id} />
       </Card>
     </div>
+  );
+}
+
+function ProfileEditor({ vendor, onChange }: { vendor: Vendor; onChange: () => void }) {
+  const [bp, setBp] = useState<BusinessProfile>((vendor.profile ?? {}) as BusinessProfile);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { setBp((vendor.profile ?? {}) as BusinessProfile); }, [vendor.id]);
+  const save = async () => {
+    setMsg('');
+    const missing = missingRequired(vendor.category, bp);
+    if (missing.length) { setMsg(`Please fill in: ${missing.join(', ')}.`); return; }
+    try { await rpc('update_vendor_profile', { p_vendor: vendor.id, p: { profile: bp } }); setMsg('Saved.'); onChange(); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
+  };
+  const badges = profileBadges(vendor.category, bp);
+  return (
+    <Card className="p-5">
+      <SectionHeader title={`Business profile · ${CATEGORY_LABEL[vendor.category]}`} subtitle="What customers see about your business, and what your contract relies on." />
+      <BusinessProfileFields category={vendor.category} value={bp} onChange={setBp} />
+      {badges.length > 0 && <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">Customers see: {badges.map((b) => <span key={b} className="rounded-full bg-[#F5F3FF] px-2 py-0.5 font-semibold text-[#6D28D9]">{b}</span>)}</p>}
+      <button onClick={save} className={`${primary} mt-4`}><Save size={15} /> Save the profile</button>
+      {msg && <p className="mt-2 text-sm text-[#475569]">{msg}</p>}
+    </Card>
   );
 }
 
@@ -446,7 +539,10 @@ export function Shops() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{v.name}{v.featured && <Star size={12} className="ml-1 inline text-[#F59E0B]" />}</span>
                   <span className="block truncate text-xs text-[#64748B]">{CATEGORY_LABEL[v.category]} · {v.address.split(',')[0]}</span>
-                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${v.is_open ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{v.is_open ? `Open · ~${v.prep_minutes} min` : 'Closed'}</span>
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${v.is_open ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{v.is_open ? `Open · ~${v.prep_minutes} min` : 'Closed'}</span>
+                    {profileBadges(v.category, v.profile as BusinessProfile).slice(0, 2).map((b) => <span key={b} className="rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9]">{b}</span>)}
+                  </span>
                 </span>
               </button>
             );
@@ -464,7 +560,8 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
   const [cart, setCart] = useState<Record<string, number>>({});
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
-  const [quote, setQuote] = useState<{ estimate: number; delivery_fee: number; total_estimate: number; hold: number; distance_km: number; wallet_balance: number; payload: Record<string, unknown> } | null>(null);
+  const [quote, setQuote] = useState<{ estimate: number; delivery_fee: number; total_estimate: number; hold: number; distance_km: number; wallet_balance: number; age_restricted?: boolean; payload: Record<string, unknown> } | null>(null);
+  const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { supabase.from('vendor_products').select('*').eq('vendor_id', vendor.id).order('section').order('sort').then(({ data }) => setProducts((data as VendorProduct[]) ?? [])); }, [vendor.id]);
@@ -482,11 +579,11 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
     if (!address.trim()) throw new Error('Add the delivery address.');
     const to = await geocodeAddress(address);
     const payload = { vendor_id: vendor.id, items: lines.map((p) => ({ product_id: p.id, qty: cart[p.id] })), address, lat: to?.lat ?? null, lng: to?.lng ?? null, note: note || null };
-    setQuote({ ...(await rpc<{ estimate: number; delivery_fee: number; total_estimate: number; hold: number; distance_km: number; wallet_balance: number }>('vendor_order_quote', { p: payload })), payload });
+    setQuote({ ...(await rpc<{ estimate: number; delivery_fee: number; total_estimate: number; hold: number; distance_km: number; wallet_balance: number; age_restricted?: boolean }>('vendor_order_quote', { p: payload })), payload });
   });
   const place = () => run(async () => {
     if (!quote) return;
-    const r = await rpc<{ id: string }>('place_vendor_order', { p: quote.payload });
+    const r = await rpc<{ id: string }>('place_vendor_order_checked', { p: { ...quote.payload, confirm_age: adult } });
     refreshProfile();
     onOrdered(r.id);
   });
@@ -501,6 +598,7 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
           <h2 className="font-display text-xl font-bold">{vendor.name}</h2>
           <p className="text-xs text-[#64748B]">{CATEGORY_LABEL[vendor.category]} · <MapPin size={11} className="inline" /> {vendor.address.split(',').slice(0, 2).join(',')}{vendor.opening_hours ? ` · ${vendor.opening_hours}` : ''}</p>
           {vendor.description && <p className="mt-1 text-sm text-[#475569]">{vendor.description}</p>}
+          {profileBadges(vendor.category, vendor.profile as BusinessProfile).length > 0 && <p className="mt-1.5 flex flex-wrap gap-1">{profileBadges(vendor.category, vendor.profile as BusinessProfile).map((b) => <span key={b} className="rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9]">{b}</span>)}</p>}
           {!vendor.is_open && <p className="mt-1 text-xs font-semibold text-[#B45309]">Closed right now: you can look, but ordering opens when the shop does.</p>}
         </div>
       </Card>
@@ -513,8 +611,8 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
                 {list.map((p) => (
                   <div key={p.id} className={`flex items-center gap-3 py-2.5 ${p.is_available ? '' : 'opacity-50'}`}>
                     {p.photo_path ? <img src={mediaUrl(p.photo_path) ?? ''} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <span className="h-14 w-14 rounded-lg bg-[#F8FAFC]" />}
-                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.name}{p.is_daily_special && <span className="ml-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-bold text-[#92400E]">TODAY</span>}</p><p className="text-xs text-[#64748B]">{xaf(p.price)}{p.unit ? ` / ${p.unit}` : ''}{p.is_available ? '' : ' · unavailable'}</p></div>
-                    {p.is_available && vendor.is_open && (
+                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.name}{p.is_daily_special && <span className="ml-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-bold text-[#92400E]">TODAY</span>}{p.age_restricted && <span className="ml-1 rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[9px] font-bold text-[#991B1B]">18+</span>}</p><p className="text-xs text-[#64748B]">{xaf(p.price)}{p.unit ? ` / ${p.unit}` : ''}{p.is_available ? '' : ' · unavailable'}{p.prescription ? ' · with a prescription, at the pharmacy only' : ''}</p></div>
+                    {p.is_available && vendor.is_open && !p.prescription && (
                       <span className="flex items-center gap-1.5">
                         {(cart[p.id] ?? 0) > 0 && <><button onClick={() => add(p.id, -1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0]" aria-label={`Less ${p.name}`}><Minus size={13} /></button><span className="w-5 text-center text-sm font-semibold">{cart[p.id]}</span></>}
                         <button onClick={() => add(p.id, 1)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#047857] text-white" aria-label={`Add ${p.name}`}><Plus size={13} /></button>
@@ -538,7 +636,13 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
                 <>
                   <div className="mt-3"><DetailRow label="Products" value={xaf(quote.estimate)} /><DetailRow label={`Delivery (${quote.distance_km} km)`} value={xaf(quote.delivery_fee)} /><DetailRow label="Total" value={xaf(quote.total_estimate)} strong /></div>
                   {low && <p className="mt-2 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">Your wallet has {xaf(quote.wallet_balance)}. Top up first in Wallet.</p>}
-                  <button onClick={place} disabled={busy || low} className={`${primary} mt-3 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Order now</button>
+                  {quote.age_restricted && (
+                    <label className="mt-3 flex items-start gap-2 rounded-xl bg-[#FEF2F2] px-3 py-2.5 text-xs text-[#7F1D1D]">
+                      <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#B91C1C]" />
+                      This order has 18+ products. I confirm I am 18 or older; the courier will check an ID at the door and will not hand them over otherwise.
+                    </label>
+                  )}
+                  <button onClick={place} disabled={busy || low || (Boolean(quote.age_restricted) && !adult)} className={`${primary} mt-3 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Order now</button>
                 </>
               )}
             </>
