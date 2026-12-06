@@ -2134,4 +2134,23 @@ DO $$ DECLARE c vendor_contracts%ROWTYPE; BEGIN
 END $$;
 RESET ROLE;
 
+
+-- 42. Legal team contacts -------------------------------------------------------------
+SELECT t_as('00000000-0000-0000-0000-0000000fd002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF NOT legal_contacts() ? 'dpo_email' THEN PERFORM t_fail('legal contacts missing'); END IF;
+  BEGIN PERFORM admin_legal_settings('{"email":"legal@mboa.cm"}'); PERFORM t_fail('customer changed legal contacts'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  r := admin_legal_settings('{"team_name":"Cabinet Exemple","email":"juridique@mboaexpress.cm","dpo_name":"A. DPO","dpo_email":"dpo@mboaexpress.cm"}');
+  IF r ->> 'email' <> 'juridique@mboaexpress.cm' THEN PERFORM t_fail('legal contacts not saved'); END IF;
+  BEGIN PERFORM admin_legal_settings('{"email":"not-an-email"}'); PERFORM t_fail('bad legal email accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM admin_legal_settings('{"x":"y"}'); PERFORM t_fail('unknown legal setting accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

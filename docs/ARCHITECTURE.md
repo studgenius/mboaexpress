@@ -552,6 +552,21 @@ Labels come from `web/src/lib/roles.ts`; the bell (`web/src/lib/notifications.ts
   after 90 days and expired links. `app_settings.summaries.email_enabled`
   switches the automatic emails off for everyone.
 
+## Help & support: public offices and the legal team
+
+- `web/src/components/PublicOffices.tsx`: the public offices relevant to each
+  account type, by name, role and official website (no unconfirmed phone
+  numbers): for businesses the DGI (impots.cm), the RCCM registry and CFCE,
+  the CCIMA (ccima.cm), MINCOMMERCE, the commune, MINSANTE and the Order of
+  pharmacists for food businesses and pharmacies, the CNPS and the personal
+  data protection authority (APDP, Law No. 2024/017); for passengers and
+  owners the consumer, transport and data offices. Businesses see emergency
+  numbers as one compact line.
+- The MboaExpress legal team and data protection officer: `app_settings.legal`,
+  read with `legal_contacts()`, filled in by admins in Settings
+  (`admin_legal_settings`); until then the card says the team is being set up
+  and to write in the chat.
+
 ## App Store and Google Play readiness
 
 Everything above runs in the web app, which already installs as an app (PWA).

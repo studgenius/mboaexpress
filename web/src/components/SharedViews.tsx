@@ -2,6 +2,7 @@ import { SupportBot, SurveyCard } from '@/components/Feedback';
 import { MfaSettings } from '@/components/Mfa';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { roleLabel } from '@/lib/roles';
+import { LegalSettingsCard, LegalTeamCard, OfficesCard } from '@/components/PublicOffices';
 import { useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users, UserRound, Wallet, ShieldAlert, Car, MessageSquare, Plus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -356,6 +357,13 @@ export function Support() {
   const faqs = isDriver ? DRIVER_FAQS : isBusiness ? PARTNER_FAQS : SAFETY_FAQS;
   const emergency = contactsFor(country.code, country.emergency, country.name);
   const [open, setOpen] = useState<number | null>(0);
+  // A business sees the offices for its kind of business (e.g. the Order of pharmacists for a pharmacy).
+  const [category, setCategory] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isBusiness || !profile) return;
+    supabase.from('vendor_members').select('vendors(category)').eq('user_id', profile.id).limit(1)
+      .then(({ data }) => setCategory(((data as unknown as { vendors: { category: string } | null }[]) ?? [])[0]?.vendors?.category ?? null));
+  }, [isBusiness, profile?.id]);
   return (
     <>
       <PageHeader title="Help & support" subtitle={isDriver ? 'Answers for drivers: verification, earnings, trips and safety, plus emergency numbers and our team.' : isBusiness ? 'Answers for partner businesses: orders, payouts, products and rules, plus a chat with our team.' : 'Answers to common safety questions, emergency numbers, and a chat with our team.'} />
@@ -376,7 +384,17 @@ export function Support() {
         </Card>
 
         <div className="space-y-5">
-          <Card>
+          {isBusiness ? (
+            <Card className="p-4">
+              <p className="text-xs font-semibold text-[#0F172A]">Emergency · {emergency.country}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {emergency.contacts.filter((c) => ['police', 'gendarmerie', 'fire'].includes(c.kind)).map((c) => (
+                  <a key={c.id} href={`tel:${c.dial}`} className="flex items-center gap-1.5 rounded-xl bg-[#FEF2F2] px-3 py-1.5 text-xs font-bold text-[#B91C1C]"><Phone size={12} /> {c.label} {c.number}</a>
+                ))}
+              </div>
+            </Card>
+          ) : (
+            <Card>
             <SectionHeader title={`Emergency numbers · ${emergency.country}`} subtitle="Free to call from any phone" />
             <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">
               {emergency.contacts.map((c) => (
@@ -391,6 +409,9 @@ export function Support() {
             </div>
             {emergency.medicalNote && <p className="border-t border-[#F1F5F9] px-5 py-3 text-[11px] leading-relaxed text-[#64748B] sm:px-6">{emergency.medicalNote}</p>}
           </Card>
+          )}
+          <OfficesCard role={profile?.role} category={category} />
+          <LegalTeamCard />
 
           {isDriver && (
             <Card className="p-5">
@@ -785,6 +806,7 @@ export function SettingsView() {
           {sectionTitle(<ShieldCheck size={20} />, 'Sign-in security', 'Two-step verification with an authenticator app')}
           <MfaSettings />
         </Card>
+        {isAdmin && <LegalSettingsCard />}
         <Card>
           {sectionTitle(<Lock size={20} />, 'Privacy & your data', "Your rights under Cameroon's Law No. 2024/017")}
           <PrivacyControls />
