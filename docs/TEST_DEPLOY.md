@@ -140,6 +140,32 @@ online project** (adds `vendor-contract` and updates `payment-collect`).
 - Gifts: Wallet › **Top up a loved one**. In demo mode card and mobile money
   gifts are credited at once without a real payment.
 
+### Summary pages and emails on the test project
+
+After pulling: `npx supabase db push --remote` and **Deploy functions to the
+online project** (adds `summary-mailer`). Summary pages work straight away
+(Trip history or an errand › Summary page). For the emails:
+
+1. Create a free account at https://resend.com (3,000 emails a month, at most
+   100 a day). To send to anyone, add and verify a domain you own
+   (Resend › Domains: add the DNS records it shows). Without a domain,
+   Resend only delivers to your own address, which is enough to try it.
+2. Resend › API Keys › Create. Then in a terminal, in the project folder:
+   `npx supabase secrets set RESEND_API_KEY=re_... MAIL_FROM="MboaExpress <recus@your-domain>"`
+   (before a domain is verified: `MAIL_FROM="MboaExpress <onboarding@resend.dev>"`).
+   Also set `CHANNEL_WEBHOOK_SECRET` to a long random text if it is not set yet:
+   `npx supabase secrets set CHANNEL_WEBHOOK_SECRET=$(openssl rand -hex 24)`.
+   `npx supabase secrets list` shows which secrets are set (not their values).
+3. Send the queue every minute: Supabase dashboard › **Integrations › Cron**
+   (enable it if asked) › **Create job**: name `summary-mailer`, schedule
+   `* * * * *`, type **HTTP request**, method POST, URL
+   `https://<project-ref>.supabase.co/functions/v1/summary-mailer?key=<CHANNEL_WEBHOOK_SECRET>`.
+   This job also sends waiting SMS and WhatsApp messages.
+
+"Email it to me" works as soon as steps 1–2 are done, even without the job.
+Testers who signed up with a phone number have no email; Google and
+Microsoft accounts do.
+
 ## 4. Install it on a phone (like an app)
 
 The link works in the phone's browser, and it installs like an app (full

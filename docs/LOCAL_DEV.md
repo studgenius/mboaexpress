@@ -313,6 +313,19 @@ the same time.
    is credited at once). A number with no account receives an SMS and gets
    the credit when it signs up; unclaimed gifts return after 90 days.
 
+39. **Summary pages and backup emails.** Open any trip in Trip history (or
+   an errand) › **Summary page**: a page anyone with the link can open
+   (`/?summary=…`). It follows the trip or errand live while it is under way
+   (map, status, timeline), then shows the full receipt, with Print / PDF.
+   **Share link** copies it; **Email it to me** sends the summary by email.
+   A completed trip or a delivered errand queues an email automatically
+   (Settings › Notifications › Summary emails turns them off). Seed accounts
+   use `@mboa.test` addresses, which never receive email: sign up with a real
+   address, or with Google, to see one. Locally, with `MAIL_PROVIDER=log`,
+   the email is printed in the functions terminal when you press Email it
+   to me, or after
+   `curl -X POST "http://127.0.0.1:54321/functions/v1/summary-mailer?key=$CHANNEL_WEBHOOK_SECRET"`.
+
 Mobile-money ride payments (MTN MoMo / Orange Money) need a provider. To try
 one for real in test mode, create a free Campay demo app at
 https://demo.campay.net, put its credentials in `supabase/functions/.env`

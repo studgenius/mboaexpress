@@ -483,6 +483,32 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
 - Wallet credit is closed-loop: it pays rides, errands, shop orders and tips
   inside MboaExpress and cannot be withdrawn as cash by customers.
 
+## Summary pages and backup emails (trips and errands)
+
+- `summary_links`: one token per trip or errand (64 characters), owned by
+  the customer, valid `app_settings.summaries.link_days` (365) and extended
+  each time it is used. `summary_link(kind, id)` gives it to the customer
+  (or an admin). `public_summary(token)` is the page `/?summary=<token>`
+  (no sign-in): status, route or address, times, first names, vehicle and
+  plate, the receipt lines the customer paid (never the commission or the
+  driver's earning), errand items with real prices, fees, tip, timeline,
+  and the driver's position only while under way. No phone numbers, no
+  delivery code.
+- `email_outbox`: one row per trip or errand. A trigger queues it when a
+  trip becomes completed or an errand delivered, if the account has a real
+  email (accounts created from a phone number have a placeholder address)
+  and `profiles.email_summaries` is on (Settings › Notifications).
+  `request_summary_email` ("Email it to me") requeues it, at most 10 an
+  hour. The `summary-mailer` function takes the queue
+  (`email_outbox_take`, service role only), builds a French or English email
+  (`profiles.language`) with a link to the summary page and sends it with
+  Resend; failures retry with growing delays, then stop after 5 tries
+  (`email_outbox_done`). Scheduled every minute, the same call also sends
+  waiting SMS / WhatsApp messages (`channel_outbox`).
+- Retention: `clean_summaries()` (pg_cron, 03:40 UTC) deletes email log rows
+  after 90 days and expired links. `app_settings.summaries.email_enabled`
+  switches the automatic emails off for everyone.
+
 ## App Store and Google Play readiness
 
 Everything above runs in the web app, which already installs as an app (PWA).

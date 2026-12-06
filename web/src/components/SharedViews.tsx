@@ -6,6 +6,7 @@ import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Siren,
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { PrivacyControls } from '@/components/PrivacyControls';
+import { EmailSummariesSetting } from '@/components/Summary';
 import { useCountry } from '@/lib/country-config';
 import { contactsFor } from '@/lib/emergency-contacts';
 import { shortRoute } from '@/components/RouteStops';
@@ -724,6 +725,7 @@ export function SettingsView() {
                 </button>
               </div>
             ))}
+            <EmailSummariesSetting />
           </div>
         </Card>
         <Card>

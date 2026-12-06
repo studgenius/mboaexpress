@@ -15,6 +15,7 @@ import { LiveMap } from '@/components/LiveMap';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { Logo } from '@/components/Logo';
 import { TipPicker } from '@/components/TipPicker';
+import { SummaryActions } from '@/components/Summary';
 import {
   ACTIVE, KIND_LABEL, STATUS_LABEL, VENDOR_STATUS_LABEL, estimateMoving, parseListPhoto, parseListText, rpc, startRecording, transcribeVoice, useErrand,
   useErrandDriver, useErrandPhoto, videoFrames, xaf,
@@ -403,7 +404,7 @@ const STEPS: Record<ErrandKind, ErrandStatus[]> = {
 };
 
 export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void }) {
-  const { refreshProfile } = useAuth();
+  const { refreshProfile, profile } = useAuth();
   const { errand: e, items, reload } = useErrand(id);
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -502,6 +503,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
         <div className="mt-4"><TipPicker errandId={e.id} fare={e.charged_amount ?? (e.goods_total ?? e.estimate) + e.delivery_fee + e.service_fee} driverName={driverName ?? 'your driver'} /></div>
       )}
       {e.cancel_reason && <p className="mt-4 text-xs text-[#64748B]">Cancelled: {e.cancel_reason}</p>}
+      {profile?.id === e.customer_id && <SummaryActions kind="errand" id={e.id} className="mt-4" />}
       {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
     </Drawer>
   );

@@ -28,6 +28,7 @@ import { DriverErrands } from '@/components/ErrandsDriver';
 import { AdminErrands } from '@/components/AdminErrands';
 import { PartnerHub, Shops } from '@/components/Partners';
 import { AdminPartners } from '@/components/AdminPartners';
+import { SummaryPage } from '@/components/Summary';
 import { TrackTrip } from '@/components/TrackTrip';
 import { DriverPlans } from '@/components/DriverPlans';
 import { DriverTips } from '@/components/DriverTips';
@@ -251,6 +252,9 @@ function App() {
   // Errands sent to someone (e.g. paid by family abroad): the recipient follows them.
   const errandToken = params.get('errand');
   if (errandToken) return <PublicErrand token={errandToken} />;
+  // Summary of a trip or errand (live while under way, then the receipt).
+  const summaryToken = params.get('summary');
+  if (summaryToken) return <SummaryPage token={summaryToken} />;
   return (
     <AuthProvider>
       <CountryProvider>

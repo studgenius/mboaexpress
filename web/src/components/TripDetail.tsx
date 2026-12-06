@@ -11,6 +11,7 @@ import { RouteStops } from '@/components/RouteStops';
 import { printDriverReceipt, printPassengerReceipt } from '@/lib/receipt';
 import { breakdownLines, printTripReceipt, type TripReceipt } from '@/lib/finance';
 import type { RideRequest } from '@/lib/types';
+import { SummaryActions } from '@/components/Summary';
 
 interface Extra {
   driver: { full_name: string | null; vehicle_type: string | null; vehicle_plate: string | null; phone: string | null } | null;
@@ -82,6 +83,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
       footer={mode === 'passenger' ? (
         <div className="grid grid-cols-2 gap-2">
           {ride.status === 'completed' && <button onClick={() => printPassengerReceipt({ id: ride.id, date: when(ride.completed_at ?? ride.created_at) ?? '', pickup: ride.pickup, destination: ride.destination, service: rideTypeLabel(ride.vehicle_type, ride.service_type), driver: driverName, plate: x?.driver?.vehicle_plate ?? null, fare: ride.fare, tip: x?.tip ?? 0, paymentMethod: ride.payment_method ?? '—', paymentStatus: ride.payment_status === 'paid' ? 'Paid' : (ride.payment_status ?? '—').replace(/_/g, ' '), passenger: 'You' })} className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white"><Download size={16} /> Download receipt (PDF)</button>}
+          {ride.status !== 'searching' && <SummaryActions kind="trip" id={ride.id} className="col-span-2" />}
           {onBookAgain && <button onClick={onBookAgain} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"><RotateCcw size={14} /> Book again</button>}
           {onArchive && <button onClick={() => onArchive(!archived)} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">{archived ? <><ArchiveRestore size={14} /> Restore</> : <><Archive size={14} /> Archive</>}</button>}
           {onReport && <button onClick={onReport} className="col-span-2 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold text-[#B91C1C] hover:underline"><Flag size={13} /> Report a problem with this trip</button>}

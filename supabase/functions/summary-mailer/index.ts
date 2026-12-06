@@ -1,0 +1,77 @@
+// POST /functions/v1/summary-mailer
+//  - Every minute (Supabase Cron) with ?key=CHANNEL_WEBHOOK_SECRET or the
+//    service role key: sends the queued summary emails (trips completed,
+//    errands delivered) and the waiting SMS / WhatsApp messages.
+//  - From the app with the user's JWT and { kind: 'trip' | 'errand', id }:
+//    "Email it to me" queues that summary and sends right away.
+// Emails go through Resend (RESEND_API_KEY, MAIL_FROM); MAIL_PROVIDER=log
+// prints them in the terminal for local development.
+
+import { database, DbError } from '../_shared/payments/db.ts';
+import { corsHeaders, appUrl } from '../_shared/http/cors.ts';
+import { keyOk } from '../_shared/channels/http.ts';
+import { flushOutbox } from '../_shared/channels/backend.ts';
+import { mailConfigured, sendMail, summaryEmail, type OutboxRow } from '../_shared/summaries/email.ts';
+
+const env = (name: string) => Deno.env.get(name);
+
+async function flushEmails(limit = 20) {
+  const db = database(env);
+  if (!mailConfigured(env)) return { sent: 0, failed: 0, configured: false };
+  const rows = (await db.rpcService('email_outbox_take', { p_limit: limit })) as OutboxRow[];
+  let sent = 0, failed = 0;
+  for (const row of rows ?? []) {
+    const base = (row.app_url || env('PUBLIC_APP_URL') || appUrl(env('APP_ORIGIN')) || '').replace(/\/$/, '');
+    try {
+      const r = await sendMail(env, row.to, summaryEmail(row, base));
+      await db.rpcService('email_outbox_done', { p_id: row.id, p_ok: r.ok, p_error: r.error ?? null, p_provider_id: r.id ?? null });
+      if (r.ok) sent++; else failed++;
+    } catch (e) {
+      failed++;
+      await db.rpcService('email_outbox_done', { p_id: row.id, p_ok: false, p_error: String(e).slice(0, 200), p_provider_id: null }).catch(() => null);
+    }
+  }
+  return { sent, failed, configured: true };
+}
+
+Deno.serve(async (request: Request) => {
+  const cors = corsHeaders(request, env('APP_ORIGIN'));
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  const bearer = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const service = env('SUPABASE_SERVICE_ROLE_KEY');
+
+  // Scheduled run.
+  if (keyOk(new URL(request.url)) || (service && bearer === service)) {
+    try {
+      const emails = await flushEmails(50);
+      const messages = await flushOutbox(env).catch((e) => { console.error('outbox', e); return { sent: 0, failed: 0 }; });
+      return json({ emails, messages });
+    } catch (e) {
+      console.error('summary-mailer failed', e);
+      return json({ error: 'failed' }, 500);
+    }
+  }
+
+  // "Email it to me" from the app.
+  if (!bearer) return json({ error: 'Sign in first.' }, 401);
+  const body = await request.json().catch(() => ({}));
+  if (!['trip', 'errand'].includes(body.kind) || typeof body.id !== 'string') return json({ error: 'kind and id required' }, 400);
+  if (!mailConfigured(env)) return json({ error: 'Email is not set up yet on this server (RESEND_API_KEY, MAIL_FROM).' }, 503);
+  try {
+    const r = await database(env).rpcAsUser('request_summary_email', { p_kind: body.kind, p_id: body.id }, bearer) as { queued: boolean; email: string };
+    const out = await flushEmails(10);
+    return json({ ...r, sent: out.sent > 0 });
+  } catch (e) {
+    if (e instanceof DbError) {
+      const m = e.message;
+      const msg = m.startsWith('NO_EMAIL') ? 'Add an email address to your account first (Profile).'
+        : m.startsWith('RATE_LIMITED') ? 'Too many emails asked for. Try again later.'
+        : m.includes('NOT_ALLOWED') ? 'This is not your trip or order.' : m;
+      return json({ error: msg }, e.status === 401 ? 401 : 400);
+    }
+    console.error('summary-mailer request failed', e);
+    return json({ error: 'Could not send the email right now.' }, 500);
+  }
+});

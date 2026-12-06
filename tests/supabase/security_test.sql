@@ -1785,4 +1785,75 @@ DO $$ BEGIN
   IF (SELECT status FROM wallet_gifts WHERE id = (SELECT v::uuid FROM t_v WHERE k = 'gift')) <> 'delivered' THEN PERFORM t_fail('card gift not delivered'); END IF;
 END $$;
 
+
+-- 36. Summary pages and backup emails --------------------------------------
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000ab001', 'kofi@mboa-mail.cm', '{"full_name":"Kofi Mensah","role":"customer","phone":"+237690000801"}'),
+  ('00000000-0000-0000-0000-0000000ab002', 'p237690000802@phone.mboaexpress.invalid', '{"full_name":"Awa Phone","role":"customer","phone":"+237690000802"}'),
+  ('00000000-0000-0000-0000-0000000ab003', 'lena@mboa-mail.cm', '{"full_name":"Lena Optout","role":"customer","phone":"+237690000803"}');
+INSERT INTO ride_requests (id, pickup, destination, vehicle_type, fare, user_id, driver_id, driver_name, status, payment_method) VALUES
+  ('00000000-0000-0000-0000-0000000ab101', 'Akwa', 'Bonapriso', 'Car', 2500, '00000000-0000-0000-0000-0000000ab001', '00000000-0000-0000-0000-00000000000d', 'Dan', 'in_progress', 'Cash'),
+  ('00000000-0000-0000-0000-0000000ab102', 'Akwa', 'Deido', 'Car', 2000, '00000000-0000-0000-0000-0000000ab002', '00000000-0000-0000-0000-00000000000d', 'Dan', 'in_progress', 'Cash'),
+  ('00000000-0000-0000-0000-0000000ab103', 'Akwa', 'Bali', 'Car', 1800, '00000000-0000-0000-0000-0000000ab003', '00000000-0000-0000-0000-00000000000d', 'Dan', 'in_progress', 'Cash');
+UPDATE profiles SET email_summaries = false WHERE id = '00000000-0000-0000-0000-0000000ab003';
+UPDATE ride_requests SET status = 'completed' WHERE id IN ('00000000-0000-0000-0000-0000000ab101', '00000000-0000-0000-0000-0000000ab102', '00000000-0000-0000-0000-0000000ab103');
+INSERT INTO errands (id, code, customer_id, kind, status, recipient_name, recipient_phone, address, estimate, delivery_fee, driver_id)
+VALUES ('00000000-0000-0000-0000-0000000ab201', 'E-SUM1', '00000000-0000-0000-0000-0000000ab001', 'essentials', 'delivering', 'Kofi Mensah', '237690000801', 'Bonapriso, Douala', 6500, 1000, '00000000-0000-0000-0000-00000000000d');
+UPDATE errands SET status = 'delivered', delivered_at = now() WHERE id = '00000000-0000-0000-0000-0000000ab201';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM email_outbox WHERE ride_id = '00000000-0000-0000-0000-0000000ab101' AND to_email = 'kofi@mboa-mail.cm' AND status = 'queued') THEN PERFORM t_fail('trip summary email not queued'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM email_outbox WHERE errand_id = '00000000-0000-0000-0000-0000000ab201') THEN PERFORM t_fail('errand summary email not queued'); END IF;
+  IF EXISTS (SELECT 1 FROM email_outbox WHERE ride_id = '00000000-0000-0000-0000-0000000ab102') THEN PERFORM t_fail('email queued to a phone placeholder address'); END IF;
+  IF EXISTS (SELECT 1 FROM email_outbox WHERE ride_id = '00000000-0000-0000-0000-0000000ab103') THEN PERFORM t_fail('email queued despite opt-out'); END IF;
+END $$;
+-- The mailer takes the queue, then reports back; failures retry, then stop.
+DO $$ DECLARE rows jsonb; r jsonb; BEGIN
+  rows := email_outbox_take(50);
+  IF jsonb_array_length(rows) < 2 THEN PERFORM t_fail('mailer took too few emails'); END IF;
+  FOR r IN SELECT * FROM jsonb_array_elements(rows) LOOP
+    IF length(r ->> 'token') <> 64 OR r -> 'summary' ->> 'kind' IS NULL THEN PERFORM t_fail('email row incomplete'); END IF;
+    IF r -> 'summary' ? 'commission' OR r -> 'summary' -> 'receipt' ? 'commission' OR r -> 'summary' -> 'receipt' ? 'driver_earning' THEN PERFORM t_fail('summary shows the commission'); END IF;
+    PERFORM email_outbox_done((r ->> 'id')::bigint, (r -> 'summary' ->> 'kind') = 'trip', 'provider down', 're_123');
+  END LOOP;
+  IF jsonb_array_length(email_outbox_take(50)) <> 0 THEN PERFORM t_fail('emails taken twice'); END IF;
+  IF (SELECT status FROM email_outbox WHERE ride_id = '00000000-0000-0000-0000-0000000ab101') <> 'sent' THEN PERFORM t_fail('sent email not marked'); END IF;
+  IF (SELECT status FROM email_outbox WHERE errand_id = '00000000-0000-0000-0000-0000000ab201') <> 'queued' OR
+     (SELECT next_attempt_at FROM email_outbox WHERE errand_id = '00000000-0000-0000-0000-0000000ab201') <= now() THEN PERFORM t_fail('failed email not retried later'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000ab001');
+SET ROLE authenticated;
+DO $$ DECLARE t text; r jsonb; BEGIN
+  t := summary_link('trip', '00000000-0000-0000-0000-0000000ab101');
+  IF length(t) <> 64 THEN PERFORM t_fail('no summary link'); END IF;
+  IF summary_link('trip', '00000000-0000-0000-0000-0000000ab101') <> t THEN PERFORM t_fail('summary link changes each time'); END IF;
+  INSERT INTO t_v VALUES ('sumtoken', t);
+  BEGIN PERFORM summary_link('trip', '00000000-0000-0000-0000-0000000ab102'); PERFORM t_fail('summary link of someone else''s trip'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  r := request_summary_email('errand', '00000000-0000-0000-0000-0000000ab201');
+  IF NOT (r ->> 'queued')::boolean OR r ->> 'email' NOT LIKE 'k•••@mboa-mail.cm' THEN PERFORM t_fail('summary email request'); END IF;
+  BEGIN PERFORM request_summary_email('trip', '00000000-0000-0000-0000-0000000ab102'); PERFORM t_fail('emailed someone else''s trip'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM email_outbox_take(5); PERFORM t_fail('client took the email queue'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF (SELECT count(*) FROM email_outbox) <> 2 THEN PERFORM t_fail('customer sees other people''s emails'); END IF;
+  PERFORM set_email_summaries(false);
+  IF (my_summary_email() ->> 'on')::boolean THEN PERFORM t_fail('opt-out not saved'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000ab002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM request_summary_email('trip', '00000000-0000-0000-0000-0000000ab102'); PERFORM t_fail('emailed a phone-only account'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+SET ROLE anon;
+DO $$ DECLARE r jsonb; BEGIN
+  r := public_summary((SELECT v FROM t_v WHERE k = 'sumtoken'));
+  IF r IS NULL OR r ->> 'kind' <> 'trip' OR (r ->> 'fare')::int <> 2500 OR r ->> 'customer' <> 'Kofi' OR r ->> 'driver' IS NULL THEN PERFORM t_fail('public summary wrong'); END IF;
+  IF r::text LIKE '%690000801%' THEN PERFORM t_fail('public summary shows a phone number'); END IF;
+  IF public_summary(repeat('a', 64)) IS NOT NULL OR public_summary('short') IS NOT NULL THEN PERFORM t_fail('summary for a made-up token'); END IF;
+END $$;
+DO $$ BEGIN
+  BEGIN PERFORM summary_data('trip', '00000000-0000-0000-0000-0000000ab101'); PERFORM t_fail('anon read raw summary data'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'
