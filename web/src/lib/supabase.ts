@@ -1,7 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+// Supabase's Connect window names the public key either "anon" or
+// "publishable" depending on the project; accept both.
+const key = (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) as string | undefined;
 
 if (!url || !key) {
   // Show a readable message instead of a blank page.
