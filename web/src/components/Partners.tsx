@@ -119,6 +119,11 @@ export function PartnerHub() {
   return <ApplicationStatus vendor={vendor} onChange={load} />;
 }
 
+const CATEGORY_HINT: Record<VendorCategory, string> = {
+  restaurant: 'Dishes, menu of the day', bakery: 'Bread, pastries, cakes', bar: 'Drinks, snacks · 18+', supermarket: 'Groceries, fresh, household',
+  grocery: 'Food basics, local produce', pharmacy: 'Parapharmacy, OTC medicines', other: 'Florist, butcher, hardware…',
+};
+
 function ApplyForm({ onDone }: { onDone: () => void }) {
   const { profile } = useAuth();
   const [f, setF] = useState({ name: '', category: 'restaurant' as VendorCategory, description: '', address: '', phone: profile?.phone ?? '', email: '', contact_name: profile?.full_name ?? '', contact_title: '', rccm: '', niu: '', opening_hours: '', contract_language: 'fr' });
@@ -127,52 +132,143 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
   const [bp, setBp] = useState<BusinessProfile>({});
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
   const missing = missingRequired(f.category, bp);
+  const checks: [string, boolean][] = [
+    ['Business name', f.name.trim().length >= 2],
+    ['Address', f.address.trim().length >= 3],
+    ['Business phone', f.phone.replace(/\D/g, '').length >= 8],
+    ['Contact person', f.contact_name.trim().length >= 2],
+    ...missing.map((m): [string, boolean] => [m, false]),
+  ];
+  const ready = checks.every(([, ok]) => ok);
   const submit = async () => {
     setBusy(true); setError('');
     try {
-      if (missing.length) throw new Error(`Please fill in: ${missing.join(', ')}.`);
+      if (!ready) throw new Error(`Please fill in: ${checks.filter(([, ok]) => !ok).map(([k]) => k).join(', ')}.`);
       const where = await geocodeAddress(f.address);
       const r = await rpc<{ id: string }>('apply_vendor', { p: { ...f, lat: where?.lat ?? null, lng: where?.lng ?? null } });
       await rpc('update_vendor_profile', { p_vendor: r.id, p: { profile: bp } });
       onDone();
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
+  const Icon = CATEGORY_ICON[f.category];
+  const badges = profileBadges(f.category, bp);
+  const steps: [typeof Store, string, string][] = [
+    [Store, 'Tell us about you', 'This page, about 3 minutes'],
+    [FileSignature, 'Receive your offer', 'Contract by SMS, usually within 2 working days'],
+    [CheckCircle2, 'Sign in the app', 'Approve, ask for changes or decline'],
+    [ShoppingBag, 'Open and sell', 'Add products; our couriers deliver'],
+  ];
+  const section = (n: number, title: string, sub: string, children: React.ReactNode) => (
+    <Card className="p-5 sm:p-6">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-xs font-bold text-[#FACC15]">{n}</span>
+        <div><h3 className="font-display text-base font-semibold text-[#0F172A]">{title}</h3><p className="text-xs text-[#64748B]">{sub}</p></div>
+      </div>
+      {children}
+    </Card>
+  );
   return (
     <>
-      <PageHeader title={profile?.role === 'partner' ? 'Set up your business' : 'Become a partner'} subtitle="Supermarkets, bakeries, restaurants, bars, pharmacies: sell through MboaExpress. Our drivers deliver; you are paid to mobile money." tone="violet" />
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <Card className="p-5">
-          <SectionHeader title="Your business" subtitle="We prepare a partnership contract from these details. Nothing is charged before you accept it." />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="sm:col-span-2"><span className={label}>Business name</span><input value={f.name} onChange={set('name')} className={field} /></label>
-            <label><span className={label}>Type</span><select value={f.category} onChange={set('category')} className={field}>{(Object.keys(CATEGORY_LABEL) as VendorCategory[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select></label>
-            <label><span className={label}>Opening hours</span><input value={f.opening_hours} onChange={set('opening_hours')} placeholder="Mon–Sat 8:00–21:00" className={field} /></label>
-            <div className="sm:col-span-2"><LocationAutocomplete label="Address" value={f.address} onChange={(v) => setF({ ...f, address: v })} placeholder="Street, neighbourhood" /></div>
-            <label><span className={label}>Business phone</span><input value={f.phone} onChange={set('phone')} type="tel" className={field} /></label>
-            <label><span className={label}>Email (optional)</span><input value={f.email} onChange={set('email')} type="email" className={field} /></label>
-            <label><span className={label}>Contact person</span><input value={f.contact_name} onChange={set('contact_name')} className={field} /></label>
-            <label><span className={label}>Their title</span><input value={f.contact_title} onChange={set('contact_title')} placeholder="Manager, owner…" className={field} /></label>
-            <label><span className={label}>RCCM (trade register)</span><input value={f.rccm} onChange={set('rccm')} className={field} /></label>
-            <label><span className={label}>NIU (tax number)</span><input value={f.niu} onChange={set('niu')} className={field} /></label>
-            <label className="sm:col-span-2"><span className={label}>What you sell</span><textarea value={f.description} onChange={set('description')} rows={2} className={field} /></label>
-            <label><span className={label}>Contract language</span><select value={f.contract_language} onChange={set('contract_language')} className={field}><option value="fr">Français</option><option value="en">English</option></select></label>
-          </div>
-          <div className="mt-5 border-t border-[#F1F5F9] pt-4">
-            <SectionHeader title={`About your ${CATEGORY_LABEL[f.category].toLowerCase()}`} subtitle="Shown to customers and used in your contract. Fields with * are required." />
+      <PageHeader title={profile?.role === 'partner' ? 'Set up your business' : 'Become a partner'} subtitle="Sell through MboaExpress: our couriers deliver, you are paid to mobile money. Nothing is charged before you accept your contract." tone="violet" />
+
+      {/* How it works: one slim row */}
+      <ol className="mb-6 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {steps.map(([StepIcon, t, d], i) => (
+          <li key={t} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${i === 0 ? 'border-[#C4B5FD] bg-[#F5F3FF]' : 'border-[#E2E8F0] bg-white'}`}>
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${i === 0 ? 'bg-[#7C3AED] text-white' : 'bg-[#F1F5F9] text-[#64748B]'}`}><StepIcon size={17} /></span>
+            <span className="min-w-0"><span className="block text-sm font-semibold text-[#0F172A]">{i + 1}. {t}</span><span className="block truncate text-[11px] text-[#64748B]">{d}</span></span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-5">
+          {section(1, 'Your business', 'What you sell and how customers will find you', (
+            <>
+              <span className={label}>Kind of business</span>
+              <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {(Object.keys(CATEGORY_LABEL) as VendorCategory[]).map((c) => {
+                  const CIcon = CATEGORY_ICON[c];
+                  const on = f.category === c;
+                  return (
+                    <button key={c} type="button" aria-pressed={on} onClick={() => { setF({ ...f, category: c }); setBp({}); }}
+                      className={`rounded-2xl border p-3 text-left transition ${on ? 'border-[#7C3AED] bg-[#F5F3FF] ring-2 ring-[#DDD6FE]' : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'}`}>
+                      <CIcon size={20} className={on ? 'text-[#7C3AED]' : 'text-[#64748B]'} />
+                      <span className="mt-1.5 block text-sm font-semibold text-[#0F172A]">{CATEGORY_LABEL[c]}</span>
+                      <span className="block text-[10px] leading-tight text-[#64748B]">{CATEGORY_HINT[c]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="sm:col-span-2"><span className={label}>Business name</span><input value={f.name} onChange={set('name')} placeholder="e.g. Boulangerie du Port" className={field} /></label>
+                <label className="sm:col-span-2"><span className={label}>What you sell (shown to customers)</span><textarea value={f.description} onChange={set('description')} rows={2} placeholder="A short sentence customers will read" className={field} /></label>
+              </div>
+            </>
+          ))}
+
+          {section(2, 'Where and when', 'Where couriers collect orders, and when you are open', (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2"><LocationAutocomplete label="Address" value={f.address} onChange={(v) => setF({ ...f, address: v })} placeholder="Street, neighbourhood" /></div>
+              <label><span className={label}>Opening hours</span><input value={f.opening_hours} onChange={set('opening_hours')} placeholder="Mon–Sat 8:00–21:00" className={field} /></label>
+              <label><span className={label}>Business phone (orders)</span><input value={f.phone} onChange={set('phone')} type="tel" className={field} /></label>
+              <label className="sm:col-span-2"><span className={label}>Email (optional)</span><input value={f.email} onChange={set('email')} type="email" className={field} /></label>
+            </div>
+          ))}
+
+          {section(3, 'Who signs the contract', 'The person authorised to commit the business, and its legal identifiers', (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label><span className={label}>Contact person</span><input value={f.contact_name} onChange={set('contact_name')} className={field} /></label>
+              <label><span className={label}>Their title</span><input value={f.contact_title} onChange={set('contact_title')} placeholder="Owner, manager…" className={field} /></label>
+              <label><span className={label}>RCCM (trade register)</span><input value={f.rccm} onChange={set('rccm')} placeholder="RC/DLA/…" className={field} /></label>
+              <label><span className={label}>NIU (tax number)</span><input value={f.niu} onChange={set('niu')} placeholder="M0…" className={field} /></label>
+              <div className="sm:col-span-2">
+                <span className={label}>Contract language</span>
+                <div className="inline-flex gap-1 rounded-xl bg-[#F1F5F9] p-1 text-sm font-semibold">
+                  {([['fr', 'Français'], ['en', 'English']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setF({ ...f, contract_language: k })} className={`rounded-lg px-4 py-1.5 ${f.contract_language === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>)}
+                </div>
+              </div>
+            </div>
+          ))}
+
+          {section(4, `About your ${CATEGORY_LABEL[f.category].toLowerCase()}`, 'Shown to customers as labels and used in your contract. Fields with * are required.', (
             <BusinessProfileFields category={f.category} value={bp} onChange={setBp} />
-          </div>
-          {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
-          <button onClick={submit} disabled={busy || !f.name || !f.address || !f.contact_name || missing.length > 0} className={`${primary} mt-4 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Store size={16} />} Send my application</button>
-        </Card>
-        <Card className="p-5 text-sm text-[#475569]">
-          <SectionHeader title="How it works" />
-          <ol className="list-decimal space-y-2 pl-5">
-            <li>We review your application and prepare a contract (commission on goods sold, weekly payouts, quality and data protection).</li>
-            <li>You read it here and accept it with your signature.</li>
-            <li>Your shop goes live: add your products and open when you are ready.</li>
-            <li>Accept orders, prepare them, and a driver collects them. Your share is credited at each delivery.</li>
-          </ol>
-        </Card>
+          ))}
+        </div>
+
+        {/* Live preview, checklist and send: stays in view */}
+        <div className="lg:sticky lg:top-4 lg:self-start">
+          <Card className="overflow-hidden">
+            <div className="bg-gradient-to-br from-[#F5F3FF] to-white p-5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#7C3AED]">How customers will see you</p>
+              <div className="mt-3 flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-sm">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED]"><Icon size={22} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{f.name.trim() || 'Your business name'}</span>
+                  <span className="block truncate text-xs text-[#64748B]">{CATEGORY_LABEL[f.category]} · {f.address.split(',')[0] || 'Neighbourhood'}</span>
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#166534]">Open · ~20 min</span>
+                    {badges.slice(0, 2).map((b) => <span key={b} className="rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9]">{b}</span>)}
+                  </span>
+                </span>
+              </div>
+              {f.description.trim() && <p className="mt-2 line-clamp-2 text-xs text-[#475569]">{f.description}</p>}
+            </div>
+            <div className="border-t border-[#F1F5F9] p-5">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Before you send</p>
+              <ul className="space-y-1.5">
+                {checks.map(([k, ok]) => (
+                  <li key={k} className={`flex items-center gap-2 text-sm ${ok ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>
+                    <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${ok ? 'bg-[#047857] text-white' : 'border border-[#CBD5E1]'}`}>{ok && <CheckCircle2 size={12} />}</span>{k}
+                  </li>
+                ))}
+              </ul>
+              {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
+              <button onClick={submit} disabled={busy || !ready} className={`${primary} mt-4 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Store size={16} />} Send my application</button>
+              <p className="mt-2 text-center text-[11px] text-[#94A3B8]">No fee to apply · commission only on delivered orders</p>
+            </div>
+          </Card>
+        </div>
       </div>
     </>
   );
