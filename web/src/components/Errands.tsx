@@ -17,7 +17,7 @@ import { Logo } from '@/components/Logo';
 import {
   ACTIVE, KIND_LABEL, STATUS_LABEL, estimateMoving, parseListPhoto, parseListText, rpc, startRecording, transcribeVoice, useErrand,
   useErrandDriver, useErrandPhoto, videoFrames, xaf,
-  type CatalogItem, type DraftItem, type Errand, type ErrandItem, type ErrandKind, type HouseholdCycle, type MovingEstimate, type Quote,
+  type CatalogItem, type DraftItem, type Errand, type ErrandItem, type ErrandKind, type ErrandStatus, type HouseholdCycle, type MovingEstimate, type Quote,
 } from '@/lib/errands';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
