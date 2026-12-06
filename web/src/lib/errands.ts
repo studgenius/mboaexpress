@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { MapVehicle, VehicleKind } from '@/lib/live-map';
+import { listHint, parseListRules } from '@/lib/list-rules';
 
 export type ErrandKind = 'market' | 'essentials' | 'moving';
 export type ErrandStatus = 'searching' | 'accepted' | 'shopping' | 'awaiting_approval' | 'approved' | 'delivering' | 'delivered' | 'cancelled';
@@ -81,7 +82,15 @@ async function assist<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export const parseListText = (text: string) => assist<{ items: DraftItem[]; hint: 'market' | 'gas' | 'water'; source: string }>({ action: 'parse', text });
+/** The assistant reads the list; if it cannot be reached, the same rules run here. */
+export async function parseListText(text: string): Promise<{ items: DraftItem[]; hint: 'market' | 'gas' | 'water'; source: string }> {
+  try {
+    return await assist<{ items: DraftItem[]; hint: 'market' | 'gas' | 'water'; source: string }>({ action: 'parse', text });
+  } catch (e) {
+    console.warn('errand-assist unavailable, reading the list here', e);
+    return { items: parseListRules(text), hint: listHint(text), source: 'browser' };
+  }
+}
 export const parseListPhoto = async (file: File) => assist<{ items: DraftItem[]; hint: 'market' | 'gas' | 'water'; source: string }>({ action: 'parse', image: await imageToBase64(file, 1600) });
 export const transcribeVoice = async (blob: Blob) => assist<{ text: string }>({ action: 'transcribe', audio: { base64: await blobToBase64(blob), mediaType: blob.type || 'audio/webm' } });
 export const estimateMoving = async (frames: { base64: string; mediaType: string }[], bedrooms: number, notes: string) => assist<MovingEstimate>({ action: 'moving', frames, bedrooms, notes });
