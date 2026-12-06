@@ -450,10 +450,16 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
   disputes in Douala), checks the commission figure is in the text, or falls
   back to the template; `save_vendor_contract` stores it as a draft → the
   admin edits (`update_vendor_contract`) and approves
-  (`approve_vendor_contract`, SMS to the business) → the business reads and
-  accepts in the app (`accept_vendor_contract` checks the fingerprint, so it
-  accepts exactly the text it read) → the vendor becomes active with the
-  contract's terms. `admin_set_vendor` pauses, reactivates, features or turns
+  (`approve_vendor_contract`: reference `MBX-PART-YYYY-NNNNN`, offer valid
+  `app_settings.vendors.offer_days` (30) days, SMS to the business) → the
+  business reads the offer as a document (`contract_document`: letterhead
+  with the company details, reference, key terms, the full agreement in 16
+  articles, signature blocks, SHA-256 fingerprint; printable as PDF) and
+  either approves and signs (`accept_vendor_contract` checks the fingerprint
+  and the validity date, so it accepts exactly the text it read), which
+  makes the vendor active with the contract's terms; or declines
+  (`decline_vendor_contract`: ask for changes, which reopens the draft, or
+  decline the partnership, which closes the application). `admin_set_vendor` pauses, reactivates, features or turns
   down; a vendor cannot be made active without an accepted contract.
 - Orders are errands of kind `vendor` with `vendor_status` pending → accepted
   → ready (or rejected: full refund). `place_vendor_order` prices from the
