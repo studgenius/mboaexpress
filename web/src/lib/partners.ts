@@ -1,6 +1,7 @@
 // Partner vendors and wallet gifts: types, labels and small helpers.
 import { supabase } from '@/lib/supabase';
 import { imageToBase64 } from '@/lib/errands';
+import { isDataSaver } from '@/lib/connectivity';
 
 export type VendorCategory = 'supermarket' | 'bakery' | 'restaurant' | 'bar' | 'pharmacy' | 'grocery' | 'other';
 export type VendorStatus = 'applied' | 'contract_draft' | 'contract_sent' | 'active' | 'paused' | 'rejected';
@@ -12,6 +13,7 @@ export interface Vendor {
   status: VendorStatus; commission_pct: number; payout_frequency: 'daily' | 'weekly' | 'monthly'; prep_minutes: number; min_order: number;
   is_open: boolean; featured: boolean; balance: number; admin_note: string | null; activated_at: string | null; created_at: string;
   profile?: Record<string, string | number | boolean | string[]>;
+  last_seen_at?: string | null; auto_closed_at?: string | null;
 }
 export interface VendorProduct {
   id: string; vendor_id: string; section: string; name: string; description: string | null; price: number; unit: string;
@@ -47,7 +49,7 @@ export function mediaUrl(path: string | null | undefined): string | null {
 }
 
 export async function uploadVendorMedia(vendorId: string, file: Blob, label: string): Promise<string> {
-  const { base64 } = await imageToBase64(file, 1200);
+  const { base64 } = await imageToBase64(file, isDataSaver() ? 800 : 1200);
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const path = `${vendorId}/${label}-${Date.now()}.jpg`;
   const { error } = await supabase.storage.from('vendor-media').upload(path, bytes, { contentType: 'image/jpeg', upsert: false });

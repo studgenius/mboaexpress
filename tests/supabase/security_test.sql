@@ -2172,4 +2172,111 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+
+-- 44. Power cuts and weak networks ------------------------------------------------------
+-- A shop whose device went silent stops taking orders, then is closed.
+RESET ROLE;
+UPDATE vendors SET last_seen_at = now() - interval '25 minutes', is_open = true WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'vendor');
+SELECT t_as('00000000-0000-0000-0000-0000000fd002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM vendor_order_quote(jsonb_build_object('vendor_id', (SELECT v FROM t_j WHERE k = 'vendor'), 'items', '[{"product_id":"00000000-0000-0000-0000-0000000fd101"}]'::jsonb, 'address', 'Bonapriso'));
+    PERFORM t_fail('order quoted from a silent shop'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fd001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM vendor_heartbeat((SELECT v::uuid FROM t_j WHERE k = 'vendor'));
+  IF NOT vendor_reachable((SELECT v::uuid FROM t_j WHERE k = 'vendor')) THEN PERFORM t_fail('heartbeat did not make the shop reachable'); END IF;
+END $$;
+RESET ROLE;
+-- Stale situations for the sweep.
+UPDATE vendors SET last_seen_at = now() - interval '40 minutes', is_open = true WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'vendor');
+UPDATE profiles SET wallet_balance = 30000 WHERE id = '00000000-0000-0000-0000-0000000fd002';
+INSERT INTO errands (id, code, customer_id, kind, status, recipient_name, recipient_phone, address, estimate, delivery_fee, hold_amount, vendor_id, vendor_status, created_at)
+VALUES ('00000000-0000-0000-0000-0000000ac001', 'E-STALE1', '00000000-0000-0000-0000-0000000fd002', 'vendor', 'searching', 'Cliente', '237690000952', 'Bonapriso', 3000, 1000, 4000,
+        (SELECT v::uuid FROM t_j WHERE k = 'vendor'), 'pending', now() - interval '20 minutes');
+INSERT INTO wallet_transactions (user_id, errand_id, direction, method, amount, status, reference, description)
+VALUES ('00000000-0000-0000-0000-0000000fd002', '00000000-0000-0000-0000-0000000ac001', 'debit', 'wallet', 4000, 'completed', 'ERH-STALE1', 'Hold');
+UPDATE profiles SET wallet_balance = wallet_balance - 4000 WHERE id = '00000000-0000-0000-0000-0000000fd002';
+INSERT INTO ride_requests (id, pickup, destination, vehicle_type, fare, user_id, status, created_at)
+VALUES ('00000000-0000-0000-0000-0000000ac101', 'Akwa', 'Deido', 'Car', 1500, '00000000-0000-0000-0000-0000000fd002', 'searching', now() - interval '30 minutes');
+UPDATE profiles SET is_online = true WHERE id = '00000000-0000-0000-0000-0000000fd003';
+DELETE FROM user_locations WHERE user_id = '00000000-0000-0000-0000-0000000fd003';
+DO $$ DECLARE r jsonb := resilience_sweep(); BEGIN
+  IF (SELECT is_open FROM vendors WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'vendor')) OR (SELECT auto_closed_at FROM vendors WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'vendor')) IS NULL THEN PERFORM t_fail('silent shop not closed'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE body LIKE '%fermée automatiquement%') THEN PERFORM t_fail('shop owner not told by SMS'); END IF;
+  IF (SELECT status FROM errands WHERE id = '00000000-0000-0000-0000-0000000ac001') <> 'cancelled' THEN PERFORM t_fail('unanswered shop order not cancelled'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = '00000000-0000-0000-0000-0000000fd002') <> 30000 THEN PERFORM t_fail('unanswered shop order not refunded'); END IF;
+  IF (SELECT status FROM ride_requests WHERE id = '00000000-0000-0000-0000-0000000ac101') <> 'cancelled' THEN PERFORM t_fail('unanswered ride not cancelled'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE ride_id = '00000000-0000-0000-0000-0000000ac101' AND body LIKE '%aucun chauffeur%') THEN PERFORM t_fail('app passenger not told by SMS'); END IF;
+  IF (SELECT is_online FROM profiles WHERE id = '00000000-0000-0000-0000-0000000fd003') THEN PERFORM t_fail('silent driver still online'); END IF;
+  IF (r ->> 'rides_cancelled')::int < 1 THEN PERFORM t_fail('sweep summary wrong'); END IF;
+END $$;
+-- Reopening clears the automatic closure.
+UPDATE vendors SET is_open = true WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'vendor');
+DO $$ BEGIN
+  IF (SELECT auto_closed_at FROM vendors WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'vendor')) IS NOT NULL THEN PERFORM t_fail('reopening kept the automatic closure'); END IF;
+END $$;
+-- Offline trip completion: the real time is kept if plausible, sending twice is safe.
+INSERT INTO ride_requests (id, pickup, destination, vehicle_type, fare, user_id, driver_id, status) VALUES
+  ('00000000-0000-0000-0000-0000000ac102', 'Akwa', 'Bali', 'Car', 1800, '00000000-0000-0000-0000-0000000fd002', '00000000-0000-0000-0000-00000000000d', 'searching');
+UPDATE ride_requests SET status = 'accepted' WHERE id = '00000000-0000-0000-0000-0000000ac102';
+UPDATE ride_requests SET status = 'in_progress' WHERE id = '00000000-0000-0000-0000-0000000ac102';
+UPDATE ride_requests SET started_at = now() - interval '2 hours' WHERE id = '00000000-0000-0000-0000-0000000ac102';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE ride_id = '00000000-0000-0000-0000-0000000ac102' AND body LIKE '%Code PIN%') THEN PERFORM t_fail('PIN not sent by SMS for an app booking'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  r := complete_trip_offline('00000000-0000-0000-0000-0000000ac102', now() - interval '90 minutes');
+  IF abs(extract(epoch FROM ((r ->> 'completed_at')::timestamptz - (now() - interval '90 minutes')))) > 5 THEN PERFORM t_fail('offline end time not kept'); END IF;
+  r := complete_trip_offline('00000000-0000-0000-0000-0000000ac102', now());
+  IF NOT (r ->> 'already')::boolean THEN PERFORM t_fail('second offline send not safe'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM trip_receipts WHERE ride_id = '00000000-0000-0000-0000-0000000ac102') THEN PERFORM t_fail('offline trip has no receipt'); END IF;
+END $$;
+-- A made-up time (before the start) falls back to now.
+INSERT INTO ride_requests (id, pickup, destination, vehicle_type, fare, user_id, driver_id, status) VALUES
+  ('00000000-0000-0000-0000-0000000ac103', 'Akwa', 'Bali', 'Car', 1800, '00000000-0000-0000-0000-0000000fd002', '00000000-0000-0000-0000-00000000000d', 'accepted');
+UPDATE ride_requests SET status = 'in_progress' WHERE id = '00000000-0000-0000-0000-0000000ac103';
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  r := complete_trip_offline('00000000-0000-0000-0000-0000000ac103', now() - interval '3 days');
+  IF (r ->> 'completed_at')::timestamptz < now() - interval '1 minute' THEN PERFORM t_fail('implausible offline time accepted'); END IF;
+  BEGIN PERFORM complete_trip_offline('00000000-0000-0000-0000-0000000ac101', now()); PERFORM t_fail('completed someone else''s trip offline'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+-- Offline delivery with a wrong code is kept on record and answered, not retried forever.
+INSERT INTO errands (id, code, customer_id, kind, status, recipient_name, recipient_phone, address, estimate, delivery_fee, driver_id, picked_up_at)
+VALUES ('00000000-0000-0000-0000-0000000ac002', 'E-OFF1', '00000000-0000-0000-0000-0000000fd002', 'essentials', 'delivering', 'Cliente', '237690000952', 'Bonapriso', 3000, 1000, '00000000-0000-0000-0000-0000000fd003', now() - interval '1 hour');
+INSERT INTO errand_codes (errand_id, code) VALUES ('00000000-0000-0000-0000-0000000ac002', '4321') ON CONFLICT (errand_id) DO UPDATE SET code = '4321';
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  r := complete_errand_offline('00000000-0000-0000-0000-0000000ac002', '0000', now() - interval '30 minutes');
+  IF r ->> 'status' <> 'failed' THEN PERFORM t_fail('wrong offline code not answered as failed'); END IF;
+  r := complete_errand_offline('00000000-0000-0000-0000-0000000ac002', '4321', now() - interval '30 minutes', 4.03, 9.69);
+  IF r ->> 'status' <> 'delivered' AND NOT coalesce((r ->> 'offline')::boolean, false) THEN PERFORM t_fail('offline delivery not recorded: ' || r::text); END IF;
+  r := complete_errand_offline('00000000-0000-0000-0000-0000000ac002', '4321', now());
+  IF NOT (r ->> 'already')::boolean THEN PERFORM t_fail('second offline delivery send not safe'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM errand_events WHERE errand_id = '00000000-0000-0000-0000-0000000ac002' AND kind = 'offline_handover_failed') THEN PERFORM t_fail('failed offline handover not recorded'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM errand_events WHERE errand_id = '00000000-0000-0000-0000-0000000ac002' AND kind = 'delivered_offline') THEN PERFORM t_fail('offline delivery event missing'); END IF;
+  IF abs(extract(epoch FROM ((SELECT delivered_at FROM errands WHERE id = '00000000-0000-0000-0000-0000000ac002') - (now() - interval '30 minutes')))) > 5 THEN PERFORM t_fail('offline delivery time not kept'); END IF;
+  BEGIN PERFORM resilience_sweep(); EXCEPTION WHEN OTHERS THEN PERFORM t_fail('sweep fails on a second run'); END;
+END $$;
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM resilience_sweep(); PERFORM t_fail('a user ran the sweep'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

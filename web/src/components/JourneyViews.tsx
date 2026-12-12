@@ -14,6 +14,7 @@ import { haversineKm } from '@/lib/geo';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { NoCurrentRide } from '@/components/NoCurrentRide';
 import { TipPicker } from '@/components/TipPicker';
+import { dropOffline, saveOffline, type OfflineTrip } from '@/lib/offline';
 
 type JourneyPhase = 'searching' | 'accepted' | 'arriving' | 'in_progress' | 'completed' | 'cancelled';
 
@@ -167,6 +168,17 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     supabase.from('ride_pins').select('pin').eq('ride_id', ride.id).maybeSingle()
       .then(({ data }) => setTripPin((data as { pin: string } | null)?.pin ?? null));
   }, [ride?.id, pinNeeded]);
+
+  // Kept on the phone for a power cut: PIN, driver's first name, plate, route.
+  useEffect(() => {
+    if (!user?.id || !ride) return;
+    if (['completed', 'cancelled'].includes(ride.status)) { dropOffline(user.id, 'trip'); return; }
+    if (!ride.driver_id) return;
+    saveOffline<OfflineTrip>(user.id, 'trip', {
+      rideId: ride.id, driver: (ride.driver_name ?? '').split(' ')[0] || null, plate: driverProfile?.vehicle_plate ?? null,
+      vehicle: driverProfile?.deluxe_vehicle ?? driverProfile?.vehicle_type ?? null, pin: tripPin, pickup: ride.pickup, destination: ride.destination, status: ride.status,
+    }, 12);
+  }, [user?.id, ride?.id, ride?.status, ride?.driver_id, tripPin, driverProfile?.vehicle_plate]);
 
   useEffect(() => {
     if (phase !== 'searching') { setSearchSecs(0); if (searchTickRef.current) window.clearInterval(searchTickRef.current); return; }

@@ -2,10 +2,13 @@ import { SupportBot, SurveyCard } from '@/components/Feedback';
 import { MfaSettings } from '@/components/Mfa';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { roleLabel } from '@/lib/roles';
+import { readOffline, saveOffline, type OfflineCircle } from '@/lib/offline';
+import { smsLink, sosSmsBody } from '@/lib/offline-core';
+import { dataSaverChoice, setDataSaverChoice } from '@/lib/connectivity';
 import { DonutChart } from '@/components/Charts';
 import { LegalSettingsCard, LegalTeamCard, OfficesCard } from '@/components/PublicOffices';
 import { useState, useEffect, useCallback } from 'react';
-import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users, UserRound, Wallet, ShieldAlert, Car, MessageSquare, Plus } from 'lucide-react';
+import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users, UserRound, Wallet, ShieldAlert, Car, MessageSquare, MessageSquareText, Plus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { PrivacyControls } from '@/components/PrivacyControls';
@@ -132,6 +135,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
   const [alerts, setAlerts] = useState<SosAlert[]>([]);
   const [loadingAlerts, setLoadingAlerts] = useState(true);
   const [circleCount, setCircleCount] = useState(0);
+  const [sosSms, setSosSms] = useState<string | null>(null);
 
   const loadAlerts = () =>
     supabase.from('sos_alerts').select('*').order('created_at', { ascending: false }).limit(5).then(({ data }) => {
@@ -140,7 +144,13 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
     });
 
   useEffect(() => {
-    supabase.from('emergency_contacts').select('id', { count: 'exact', head: true }).then(({ count }) => setCircleCount(count ?? 0));
+    // The Ubuntu Circle is also kept on the phone, to text an SOS without internet.
+    supabase.from('emergency_contacts').select('name, phone').then(({ data, error }) => {
+      if (error) { setCircleCount(readOffline<OfflineCircle[]>(user?.id, 'circle')?.length ?? 0); return; }
+      const list = ((data as { name: string; phone: string | null }[]) ?? []).filter((c) => c.phone).map((c) => ({ name: c.name, phone: c.phone as string }));
+      setCircleCount(data?.length ?? 0);
+      saveOffline<OfflineCircle[]>(user?.id, 'circle', list, 72 * 7);
+    });
     loadAlerts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -157,8 +167,18 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
       navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
     });
     setSosStatus('Sending your alert…');
+    setSosSms(null);
     const lat = position ? Number(position.coords.latitude.toFixed(5)) : null;
     const lng = position ? Number(position.coords.longitude.toFixed(5)) : null;
+    // Without internet (power cut): text the Ubuntu Circle from the phone's own SMS app, and call.
+    const circle = readOffline<OfflineCircle[]>(user?.id, 'circle') ?? [];
+    const smsFallback = (why: string) => {
+      setSosActive(false);
+      const body = sosSmsBody(profile?.full_name ?? '', position ? { lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy } : null);
+      setSosSms(circle.length ? smsLink(circle.map((c) => c.phone), body) : null);
+      setSosStatus(`${why} Call the police now${circle.length ? ', and text your Ubuntu Circle with the button below (it uses your phone’s SMS, no internet needed)' : ''}.`);
+    };
+    if (!navigator.onLine) { smsFallback('No internet connection: the alert cannot reach MboaExpress.'); return; }
     const { data: alert, error } = await supabase.from('sos_alerts').insert({
       user_id: user?.id, user_name: profile?.full_name ?? 'User',
       latitude: lat, longitude: lng,
@@ -167,7 +187,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
       ai_analysis: position ? 'SOS from the app with live position.' : 'SOS from the app without position: call the user back.',
       notified_stations: 'MboaExpress safety team',
     }).select('id').single();
-    if (error || !alert) { setSosActive(false); setSosStatus('Your alert could not be sent. Call the police now.'); return; }
+    if (error || !alert) { smsFallback('Your alert could not be sent to MboaExpress.'); return; }
 
     // Text the Ubuntu Circle (the server checks the alert is yours and limits repeats).
     let circleLine = '';
@@ -303,6 +323,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
             <p className="mt-2 text-sm text-[#475569]" role="status" aria-live="polite">{sosStatus}</p>
             {sosActive && <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[#C2410C]"><MapPin size={14} className="animate-pulse" /> Using your phone's location</div>}
             <div className="mt-5 grid gap-2">
+              {sosSms && <a href={sosSms} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-bold text-white"><MessageSquareText size={16} /> Text my Ubuntu Circle (SMS)</a>}
               {quickDial.slice(0, 2).map((c) => (
                 <a key={c.id} href={`tel:${c.dial}`} className="flex items-center justify-center gap-2 rounded-xl bg-[#DC2626] py-3 text-sm font-bold text-white hover:bg-[#B91C1C]"><Phone size={16} /> Call {c.label.split(' (')[0]} · {c.number}</a>
               ))}
@@ -804,6 +825,10 @@ export function SettingsView() {
           </div>
         </Card>
         <Card>
+          {sectionTitle(<Globe size={20} />, 'Data and battery', 'For weak networks and power cuts')}
+          <DataSaverSetting />
+        </Card>
+        <Card>
           {sectionTitle(<ShieldCheck size={20} />, 'Sign-in security', 'Two-step verification with an authenticator app')}
           <MfaSettings />
         </Card>
@@ -1070,5 +1095,20 @@ export function AiComplaintRouter() {
         ) : <Card className="p-8"><EmptyState icon={<CheckCircle2 size={24} />} title="Select a complaint" subtitle="Its details and actions appear here." /></Card>}
       </div>
     </>
+  );
+}
+
+function DataSaverSetting() {
+  const [choice, setChoice] = useState(dataSaverChoice);
+  const pick = (v: 'auto' | 'on' | 'off') => { setDataSaverChoice(v); setChoice(v); };
+  return (
+    <div className="px-5 py-4 sm:px-6">
+      <p className="text-sm font-semibold">Data saver</p>
+      <p className="mt-0.5 text-xs text-[#64748B]">Fewer refreshes, smaller photos, position shared less often. Automatic turns it on with a weak connection, when your phone asks to save data, or below 20% battery.</p>
+      <div className="mt-3 inline-flex gap-1 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
+        {([['auto', 'Automatic'], ['on', 'Always on'], ['off', 'Off']] as const).map(([k, l]) => <button key={k} onClick={() => pick(k)} aria-pressed={choice === k} className={`rounded-lg px-3 py-1.5 ${choice === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>)}
+      </div>
+      <p className="mt-3 text-[11px] text-[#94A3B8]">Without connection, the bar at the top shows what still works: emergency calls, SOS by SMS, your trip PIN and delivery codes, booking by SMS or USSD.</p>
+    </div>
   );
 }

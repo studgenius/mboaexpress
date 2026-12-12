@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { MapVehicle, VehicleKind } from '@/lib/live-map';
 import { listHint, parseListRules } from '@/lib/list-rules';
+import { isDataSaver } from '@/lib/connectivity';
 
 export type ErrandKind = 'market' | 'essentials' | 'moving' | 'vendor';
 export type ErrandStatus = 'searching' | 'accepted' | 'shopping' | 'awaiting_approval' | 'approved' | 'delivering' | 'delivered' | 'cancelled';
@@ -166,7 +167,7 @@ export async function startRecording(): Promise<{ stop: () => Promise<Blob>; can
 
 /** Uploads a shopper photo into errand-photos/<errand id>/… and returns its path. */
 export async function uploadErrandPhoto(errandId: string, file: Blob, label: string): Promise<string> {
-  const { base64 } = await imageToBase64(file, 1400);
+  const { base64 } = await imageToBase64(file, isDataSaver() ? 900 : 1400);
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const path = `${errandId}/${label}-${Date.now()}.jpg`;
   const { error } = await supabase.storage.from('errand-photos').upload(path, bytes, { contentType: 'image/jpeg', upsert: false });

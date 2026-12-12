@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
+import { pollMs } from '@/lib/connectivity';
 
 export interface BellItem { id: string; title: string; desc: string; view?: string; urgent?: boolean }
 
@@ -75,7 +76,7 @@ export function useBell(profile: Profile | null) {
     let alive = true;
     const load = () => itemsFor(profile).then((x) => { if (alive) setItems(x); }).catch(() => null);
     load();
-    const t = window.setInterval(load, 60_000);
+    const t = window.setInterval(load, pollMs(60_000));
     return () => { alive = false; window.clearInterval(t); };
   }, [profile?.id, profile?.role, profile?.is_online, profile?.provider_status, profile?.wallet_balance]);
   const unread = items.filter((i) => !seen.includes(i.id)).length;

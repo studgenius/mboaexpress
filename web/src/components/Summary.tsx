@@ -12,6 +12,7 @@ import { Logo } from '@/components/Logo';
 import { LiveMap } from '@/components/LiveMap';
 import { RouteStops } from '@/components/RouteStops';
 import { emailSummary, getSummaryLink, summaryTotal, type Summary, type SummaryKind } from '@/lib/summary';
+import { pollMs } from '@/lib/connectivity';
 
 const xaf = (n: number | null | undefined) => `${Math.round(n ?? 0).toLocaleString('fr-FR').replace(/[  ]/g, ' ')} FCFA`;
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null);
@@ -49,7 +50,7 @@ export function SummaryPage({ token }: { token: string }) {
       const next = data as Summary;
       setS(next); setState('ok');
       // Follow it live while it is under way; stop once it is finished.
-      if (next.live || ['searching', 'accepted', 'arrived', 'in_progress', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(next.status)) timer = window.setTimeout(load, 12_000);
+      if (next.live || ['searching', 'accepted', 'arrived', 'in_progress', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(next.status)) timer = window.setTimeout(load, pollMs(12_000));
     };
     load();
     return () => { alive = false; window.clearTimeout(timer); };

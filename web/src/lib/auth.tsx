@@ -2,10 +2,11 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type { Profile, UserRole } from './types';
+import { clearOfflineData } from '@/lib/offline';
 
 /** Bump when the terms or privacy notice change; users are asked again. */
 // Bumped when the terms or privacy notice change: everyone accepts the new version once.
-export const PRIVACY_NOTICE_VERSION = '2026-12-2';
+export const PRIVACY_NOTICE_VERSION = '2026-12-3';
 
 interface AuthContextValue {
   user: User | null;
@@ -109,6 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    // Erase what was kept on this phone for offline use (trip PIN, codes, contacts).
+    clearOfflineData();
     await supabase.auth.signOut();
     setProfile(null);
     setUser(null);

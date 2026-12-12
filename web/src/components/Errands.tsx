@@ -1,6 +1,7 @@
 // Errands for customers: market baskets (photos and prices approved before
 // buying), gas and water, errands paid for someone else, and moving priced
 // from a video. Also the recipient's public page (/?errand=<token>).
+import { readOffline, saveOffline, type OfflineCode } from '@/lib/offline';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ShoppingBasket, Flame, Truck, Store, Camera, Mic, Square, Wand2, Plus, Trash2, Loader2, CheckCircle2, Gift, MapPin, Clock,
@@ -412,6 +413,13 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
   const [copied, setCopied] = useState(false);
   const driver = useErrandDriver(id, Boolean(e && ['accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(e.status)));
   useEffect(() => { supabase.from('errand_codes').select('code').eq('errand_id', id).maybeSingle().then(({ data }) => setCode((data as { code: string } | null)?.code ?? null)); }, [id]);
+  // Delivery codes kept on the phone for a power cut, removed once delivered.
+  useEffect(() => {
+    if (!profile?.id || !e || e.customer_id !== profile.id) return;
+    const list = (readOffline<OfflineCode[]>(profile.id, 'codes') ?? []).filter((c) => c.errandId !== e.id);
+    if (code && !['delivered', 'cancelled'].includes(e.status)) list.push({ errandId: e.id, ref: e.code, code, address: e.address });
+    saveOffline<OfflineCode[]>(profile.id, 'codes', list.slice(-5), 72);
+  }, [profile?.id, e?.id, e?.status, code]);
   const [driverName, setDriverName] = useState<string | null>(null);
   useEffect(() => {
     if (!e?.driver_id) return;

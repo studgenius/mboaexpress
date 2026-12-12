@@ -20,6 +20,8 @@ import { haversineKm } from '@/lib/geo';
 import { TripDetail, tripStatus } from '@/components/TripDetail';
 import { LineChart } from '@/components/Charts';
 import { KIND_LABEL } from '@/lib/errands';
+import { queueAction } from '@/lib/offline';
+import { isNetworkError } from '@/lib/offline-core';
 
 
 interface HourlyExtension {
@@ -1008,8 +1010,18 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
 
   const completeTrip = async () => {
     if (!profile || !activeRide) return;
-    const { data: done } = await supabase.from('ride_requests').update({ status: 'completed' })
+    // No network (power cut, dead zone): record the end of the trip with the real
+    // time; it is sent when the network returns. Collect cash as usual.
+    const offlineEnd = () => {
+      queueAction(profile.id, 'complete_trip_offline', { p_ride: activeRide.id, p_at: new Date().toISOString() }, `Trip to ${activeRide.destination.split(',')[0]}`);
+      lastRideId.current = null;
+      setFinished({ ...activeRide, status: 'completed', completed_at: new Date().toISOString() } as RideRequest);
+      setActiveRide(null);
+    };
+    if (!navigator.onLine) { offlineEnd(); return; }
+    const { data: done, error: doneErr } = await supabase.from('ride_requests').update({ status: 'completed' })
       .eq('id', activeRide.id).eq('driver_id', profile.id).select('*').maybeSingle();
+    if (doneErr && isNetworkError(doneErr)) { offlineEnd(); return; }
     // The database records the driver's earning (net of commission).
     if (!done) { setPinMsg({ tone: 'error', text: 'This trip could not be completed. Please try again.' }); return; }
     lastRideId.current = null;

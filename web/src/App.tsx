@@ -31,6 +31,7 @@ import { AdminPartners } from '@/components/AdminPartners';
 import { SummaryPage } from '@/components/Summary';
 import { roleLabel } from '@/lib/roles';
 import { useBell } from '@/lib/notifications';
+import { ConnectivityBanner } from '@/components/ConnectivityBanner';
 import { TrackTrip } from '@/components/TrackTrip';
 import { DriverPlans } from '@/components/DriverPlans';
 import { DriverTips } from '@/components/DriverTips';
@@ -134,6 +135,7 @@ function Dashboard() {
       <Sidebar activeView={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); }} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onSignOut={signOut} />
       {menuOpen && <div className="fixed inset-0 z-[1055] bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} />}
       <main className="lg:ml-[248px]">
+        <ConnectivityBanner />
         <header className="relative z-[1050] flex h-[60px] items-center justify-between border-b border-[#E2E8F0] bg-white/80 px-4 backdrop-blur-md sm:h-[78px] sm:px-8 lg:px-10">
           <div className="flex items-center gap-4">
             <button className="rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>

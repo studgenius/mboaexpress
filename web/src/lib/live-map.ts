@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { LatLng } from '@/lib/geo';
+import { isDataSaver } from '@/lib/connectivity';
 
 export type VehicleKind = 'car' | 'moto';
 
@@ -83,7 +84,8 @@ export function useShareDriverLocation(userId: string | undefined, online: boole
             : 'Your position is outside Cameroon, so it is not shared. Ride requests still arrive as normal.');
           return;
         }
-        if (Date.now() - lastSent.current < 10_000) return;
+        // Every 10 s, or 20 s under data saver / low battery (still enough for dispatch).
+        if (Date.now() - lastSent.current < (isDataSaver() ? 20_000 : 10_000)) return;
         lastSent.current = Date.now();
         setProblem(null);
         await supabase.from('user_locations').upsert({

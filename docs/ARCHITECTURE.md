@@ -587,6 +587,23 @@ Labels come from `web/src/lib/roles.ts`; the bell (`web/src/lib/notifications.ts
   (`admin_legal_settings`); until then the card says the team is being set up
   and to write in the chat.
 
+## Power cuts and weak networks (resilience)
+
+Phones and shop tablets go offline when the power goes. The server keeps the service honest without them, and the app keeps the essentials working.
+
+**On the server** (migration `20261217090000_resilience.sql`, settings in `app_settings.resilience`):
+- Shops send `vendor_heartbeat` every 2 minutes from the dashboard. After 20 minutes of silence they stop taking orders (`SHOP_UNREACHABLE`); after 30 minutes `resilience_sweep` closes them and texts the owner. Reopening clears it.
+- `resilience_sweep` (cron `mboa-resilience-sweep`, every 5 minutes): drivers with no position for 10 minutes and no job go offline; shop orders not accepted within 15 minutes are refunded; errands with no courier after 45 minutes are refunded; rides with no driver after 20 minutes are cancelled and the customer is told by SMS.
+- When a driver accepts an app booking, the customer also gets the driver, plate and PIN by SMS (`sms_backup_app_rides`), so a phone that loses data still has them.
+- `complete_trip_offline` and `complete_errand_offline` accept an end of trip or a handover recorded without network, with the real time (`offline_time` clamps impossible times). Both are idempotent. A wrong delivery code recorded offline is not applied: it returns `failed` and logs `offline_handover_failed` for the team.
+
+**In the app** (`lib/offline-core.ts`, `lib/offline.ts`, `lib/connectivity.ts`, `ConnectivityBanner.tsx`):
+- A banner shows when the connection drops, with "What still works": emergency calls, SOS by SMS to the trusted contacts with the position, the saved trip PIN and driver, delivery codes, booking by USSD or SMS.
+- Saved on the phone, per account, with an expiry, erased at sign-out: trip snapshot (12 h), delivery codes (72 h), emergency contacts (7 days), channel numbers. Nothing else.
+- Outbox: only the two offline completions above can be queued. They are sent when the network returns; failures are shown to the user.
+- Data saver (Settings → Data and battery; automatic on slow networks, when the phone asks to save data or below 20% battery): slower refreshes, smaller photos, driver position every 20 s instead of 10 s.
+- The service worker (`mboaexpress-v2`) keeps the latest app shell so the app still opens offline, with a minimal emergency page as a last resort.
+
 ## App Store and Google Play readiness
 
 Everything above runs in the web app, which already installs as an app (PWA).

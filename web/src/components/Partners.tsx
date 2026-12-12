@@ -22,6 +22,7 @@ import {
 } from '@/lib/partners';
 import { ContractDocument, ContractDocumentById, DownloadContractButton, useContractDocument } from '@/components/ContractDocument';
 import { PROFILE_FIELDS, missingRequired, productFlags, profileBadges, type BusinessProfile } from '@/lib/business-profiles';
+import { pollMs } from '@/lib/connectivity';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
 const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
@@ -379,11 +380,29 @@ function ContractOffer({ contractId, vendor, onChange }: { contractId: string; v
 // ---------------------------------------------------------------------------
 function VendorDashboard({ vendor, onChange }: { vendor: Vendor; onChange: () => void }) {
   const [tab, setTab] = useState<'orders' | 'products' | 'shop' | 'money'>('orders');
+  // Tells MboaExpress the shop is reachable. If it stops (power cut, no network),
+  // customers can no longer order after 20 minutes and the shop closes after 30.
+  useEffect(() => {
+    if (vendor.status !== 'active') return;
+    const beat = () => { if (document.visibilityState === 'visible' && navigator.onLine) supabase.rpc('vendor_heartbeat', { p_vendor: vendor.id }).then(() => null); };
+    beat();
+    const t = window.setInterval(beat, 120_000);
+    document.addEventListener('visibilitychange', beat);
+    window.addEventListener('online', beat);
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', beat); window.removeEventListener('online', beat); };
+  }, [vendor.id, vendor.status]);
   const toggleOpen = async () => { await rpc('update_vendor_profile', { p_vendor: vendor.id, p: { is_open: !vendor.is_open } }).catch(() => null); onChange(); };
   return (
     <>
       <PageHeader title={vendor.name} subtitle={`${CATEGORY_LABEL[vendor.category]} · ${vendor.status === 'paused' ? 'Paused by MboaExpress' : vendor.is_open ? 'Open: customers can order' : 'Closed'} · commission ${vendor.commission_pct}%`} tone="violet"
         action={vendor.status === 'active' ? <button onClick={toggleOpen} className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${vendor.is_open ? 'bg-[#047857] text-white' : 'border border-[#CBD5E1] bg-white'}`}><Power size={15} /> {vendor.is_open ? 'Open' : 'Open the shop'}</button> : undefined} />
+      {vendor.auto_closed_at && !vendor.is_open && vendor.status === 'active' && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm text-[#92400E]">
+          <span>Your shop was closed automatically at {new Date(vendor.auto_closed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} because we lost contact with this device (power cut or no network). Orders that were waiting were refunded to the customers.</span>
+          <button onClick={toggleOpen} className="rounded-xl bg-[#047857] px-4 py-2 text-xs font-bold text-white">Reopen the shop</button>
+        </div>
+      )}
+      <p className="mb-3 text-[11px] text-[#94A3B8]">Keep this page open on a charged phone while the shop is open: if this device stays silent for 30 minutes (power cut, no network), the shop closes on its own so customers are not left waiting.</p>
       <div role="tablist" className="mb-5 inline-flex flex-wrap gap-1 rounded-2xl bg-[#E2E8F0]/70 p-1">
         {([['orders', 'Orders'], ['products', 'Products'], ['shop', 'Shop'], ['money', 'Money']] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
@@ -416,7 +435,7 @@ function VendorOrders({ vendor }: { vendor: Vendor }) {
   useEffect(() => {
     load();
     const ch = supabase.channel(`vendor-orders-${vendor.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'errands', filter: `vendor_id=eq.${vendor.id}` }, () => load()).subscribe();
-    const t = window.setInterval(load, 20_000);
+    const t = window.setInterval(load, pollMs(20_000));
     return () => { supabase.removeChannel(ch); window.clearInterval(t); };
   }, [vendor.id]);
   const act = async (id: string, action: 'accept' | 'ready' | 'reject') => {

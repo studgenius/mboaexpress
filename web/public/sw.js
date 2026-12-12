@@ -1,7 +1,7 @@
 // Service worker: makes the app installable and keeps the shell usable on
 // weak connections. Only same-origin static files are cached. API calls
 // (Supabase, Google) are never cached, so no personal data is stored here.
-const VERSION = 'mboaexpress-v1';
+const VERSION = 'mboaexpress-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -21,9 +21,20 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  // Pages: network first, fall back to the cached shell when offline.
+  // Pages: network first (keeping the latest copy of the app shell), and the
+  // saved shell when offline, so the app still opens during a power cut.
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('/')));
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok && url.pathname === '/' && !url.search) {
+            const copy = response.clone();
+            caches.open(VERSION).then((cache) => cache.put('/', copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match('/').then((hit) => hit || new Response('<!doctype html><meta charset="utf-8"><title>MboaExpress</title><body style="font-family:sans-serif;padding:24px"><h1>No connection</h1><p>Open MboaExpress again when the network returns. Emergency: police 117, gendarmerie 113, fire 118. Book without internet by USSD or SMS.</p></body>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))),
+    );
     return;
   }
 

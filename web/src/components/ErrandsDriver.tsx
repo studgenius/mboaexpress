@@ -7,6 +7,8 @@ import { useAuth } from '@/lib/auth';
 import { Card, EmptyState, PageHeader, SectionHeader } from '@/components/ui';
 import { DetailRow } from '@/components/Drawer';
 import { DRIVER_STATUS_LABEL, KIND_LABEL, rpc, uploadErrandPhoto, useErrand, useErrandPhoto, xaf, type Errand, type ErrandItem, type ErrandKind } from '@/lib/errands';
+import { queueAction } from '@/lib/offline';
+import { isNetworkError } from '@/lib/offline-core';
 
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
@@ -112,7 +114,18 @@ function OpenErrand({ e, busy, onAccept }: { e: Errand; busy: boolean; onAccept:
 }
 
 function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
-  const { refreshProfile } = useAuth();
+  const { refreshProfile, user } = useAuth();
+  const [savedOffline, setSavedOffline] = useState(false);
+  // No network at the door (power cut): record the handover with the customer's
+  // code and the real time; it is sent and checked when the network returns.
+  const deliverOffline = () => {
+    if (!e) return;
+    const record = (pos: GeolocationPosition | null) => {
+      queueAction(user?.id, 'complete_errand_offline', { p_errand: e.id, p_code: code, p_at: new Date().toISOString(), p_lat: pos?.coords.latitude ?? null, p_lng: pos?.coords.longitude ?? null }, `Delivery ${e.code}`);
+      setSavedOffline(true);
+    };
+    if ('geolocation' in navigator) navigator.geolocation.getCurrentPosition(record, () => record(null), { timeout: 6000, maximumAge: 120_000 }); else record(null);
+  };
   const { errand: e, items, reload } = useErrand(id);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -176,7 +189,8 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
               <button onClick={() => proofRef.current?.click()} className={ghost} aria-label="Delivery photo">{proofUrl ? <img src={proofUrl} alt="" className="h-8 w-8 rounded object-cover" /> : <Camera size={16} />}</button>
             </div>
             <input ref={proofRef} type="file" accept="image/*" capture="environment" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) act('proof', async () => setProof(await uploadErrandPhoto(e.id, f, 'delivery'))); }} />
-            <button disabled={Boolean(busy) || code.length !== 4} onClick={() => act('done', () => rpc('complete_errand', { p_errand: e.id, p_code: code, p_proof: proof }))} className={`${primary} w-full`}>
+            {savedOffline && <p role="status" className="rounded-xl bg-[#FFFBEB] px-3 py-2 text-xs font-medium text-[#92400E]">Saved without network, with the code {code} and the time. It is sent and checked as soon as the network returns. If the code is wrong, the team is told and contacts you.</p>}
+            <button disabled={Boolean(busy) || code.length !== 4 || savedOffline} onClick={() => { if (!navigator.onLine) { deliverOffline(); return; } act('done', () => rpc('complete_errand', { p_errand: e.id, p_code: code, p_proof: proof }).catch((x) => { if (isNetworkError(x)) { deliverOffline(); return null; } throw x; })); }} className={`${primary} w-full`}>
               {busy === 'done' ? <Loader2 size={16} className="animate-spin" /> : <PackageCheck size={16} />} Delivered
             </button>
           </div>
