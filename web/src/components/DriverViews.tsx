@@ -1031,8 +1031,12 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
 
   const imHere = async () => {
     if (!activeRide) return;
+    setPinMsg(null);
     const { error } = await supabase.rpc('driver_arrived', { p_ride: activeRide.id });
-    if (error) { setPinMsg({ tone: 'error', text: 'Could not tell the passenger. Try again.' }); return; }
+    if (error) {
+      setPinMsg({ tone: 'error', text: error.message.startsWith('TOO_FAR') ? error.message.replace(/^TOO_FAR: ?/, '') : 'Could not tell the passenger. Try again.' });
+      return;
+    }
     load();
   };
 
@@ -1114,16 +1118,17 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
 
               {!started && !arrived && (
                 <button onClick={imHere} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#047857]/40 py-2.5 text-sm font-semibold text-[#047857] hover:bg-[#F0FDF4]">
-                  <MapPin size={16} /> I'm here (tell the passenger)
+                  <MapPin size={16} /> I've arrived (ask the passenger for the PIN)
                 </button>
               )}
+              {!started && !arrived && <p className="mt-2 text-[11px] text-[#64748B]">This happens on its own when you reach the pickup. The PIN can only be entered once you have arrived.</p>}
               {arrived && (
                 <p className="mt-5 rounded-xl bg-[#F0FDF4] px-3 py-2.5 text-xs font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]">The passenger has been told you're here{activeRide.arrived_at ? ` (${new Date(activeRide.arrived_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}. Check their name, then ask for the PIN.</p>
               )}
-              {!started && (
+              {!started && arrived && (
                 <div className="mt-4 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                   <p className="text-sm font-semibold text-[#0F172A]">Start the trip</p>
-                  <p className="mt-0.5 text-xs text-[#64748B]">Ask the passenger for the 4-digit PIN shown in their app.</p>
+                  <p className="mt-0.5 text-xs text-[#64748B]">The passenger has the 4-digit PIN in their app and by SMS. Ask them for it; never read it from their phone yourself.</p>
                   <div className="mt-3 flex gap-2">
                     <input
                       value={pin}

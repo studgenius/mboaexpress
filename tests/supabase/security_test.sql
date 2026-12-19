@@ -25,6 +25,11 @@ CREATE OR REPLACE FUNCTION public.t_pin(rid uuid) RETURNS text LANGUAGE sql SECU
   SELECT pin FROM public.ride_pins WHERE ride_id = rid;
 $$;
 GRANT EXECUTE ON FUNCTION public.t_pin(uuid) TO authenticated;
+-- Test-only peek at an errand's delivery code (what the customer would read out).
+CREATE OR REPLACE FUNCTION public.t_code(eid uuid) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT code FROM public.errand_codes WHERE errand_id = eid;
+$$;
+GRANT EXECUTE ON FUNCTION public.t_code(uuid) TO authenticated;
 
 \echo '1. signup cannot grant admin'
 DO $$ BEGIN
@@ -151,6 +156,7 @@ DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
 END $$;
 SELECT t_as('00000000-0000-0000-0000-00000000000d');
 DO $$ DECLARE rid uuid := (SELECT id FROM t_ids WHERE name = 'ride2'); BEGIN
+  PERFORM driver_arrived(rid);
   IF NOT (start_trip_with_pin(rid, t_pin(rid)) ->> 'ok')::boolean THEN PERFORM t_fail('driver could not start with the right PIN'); END IF;
   UPDATE ride_requests SET status = 'completed' WHERE id = rid;
   IF NOT FOUND THEN PERFORM t_fail('assigned driver could not complete'); END IF;
@@ -437,6 +443,7 @@ DO $$ DECLARE rid uuid; BEGIN
   IF NOT FOUND THEN PERFORM t_fail('car driver could not claim car ride'); END IF;
   -- Dan now sees the rider's profile (trip partner); the moto driver does not.
   IF NOT EXISTS (SELECT 1 FROM profiles WHERE id = '00000000-0000-0000-0000-0000000000a4') THEN PERFORM t_fail('trip partner profile hidden'); END IF;
+  PERFORM driver_arrived(rid);
   PERFORM start_trip_with_pin(rid, t_pin(rid));
   UPDATE ride_requests SET status = 'completed' WHERE id = rid;
   IF (SELECT count(*) FROM driver_earnings WHERE ride_id = rid) <> 1 THEN PERFORM t_fail('earning not recorded once'); END IF;
@@ -633,7 +640,8 @@ INSERT INTO emergency_contacts (user_id, name, relationship, phone, is_primary) 
 SELECT t_as('00000000-0000-0000-0000-0000000000b1');
 SET ROLE authenticated;
 DO $$ BEGIN
-  IF (SELECT pin FROM ride_pins WHERE ride_id = '00000000-0000-0000-0000-0000000000bb') !~ '^\d{4}$' THEN PERFORM t_fail('passenger cannot read their PIN'); END IF;
+  -- No PIN exists before a driver accepts.
+  IF EXISTS (SELECT 1 FROM ride_pins WHERE ride_id = '00000000-0000-0000-0000-0000000000bb') THEN PERFORM t_fail('PIN issued before a driver accepted'); END IF;
 END $$;
 
 SELECT t_as('00000000-0000-0000-0000-0000000000b2');
@@ -641,6 +649,10 @@ DO $$ DECLARE rid uuid := '00000000-0000-0000-0000-0000000000bb'; r jsonb; i int
   IF EXISTS (SELECT 1 FROM ride_pins WHERE ride_id = rid) THEN PERFORM t_fail('driver can read the PIN'); END IF;
   UPDATE ride_requests SET driver_id = auth.uid(), status = 'accepted' WHERE id = rid AND status = 'searching';
   IF NOT FOUND THEN PERFORM t_fail('driver could not accept'); END IF;
+  IF t_pin(rid) !~ '^\d{4}$' THEN PERFORM t_fail('no PIN issued on acceptance'); END IF;
+  r := start_trip_with_pin(rid, t_pin(rid));
+  IF r ->> 'reason' IS DISTINCT FROM 'NOT_ARRIVED' THEN PERFORM t_fail('trip started before the driver said they arrived: ' || r); END IF;
+  PERFORM driver_arrived(rid);
   BEGIN
     UPDATE ride_requests SET status = 'in_progress' WHERE id = rid;
     PERFORM t_fail('driver started the trip without the PIN');
@@ -661,6 +673,12 @@ RESET ROLE;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM siem_events WHERE fingerprint = 'pin_failures:00000000-0000-0000-0000-0000000000bb') THEN PERFORM t_fail('PIN guessing not reported to the Security Center'); END IF;
 END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000b1');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF (SELECT pin FROM ride_pins WHERE ride_id = '00000000-0000-0000-0000-0000000000bb') !~ '^\d{4}$' THEN PERFORM t_fail('passenger cannot read their PIN once accepted'); END IF;
+END $$;
+RESET ROLE;
 UPDATE ride_pins SET locked_until = now() - interval '1 second' WHERE ride_id = '00000000-0000-0000-0000-0000000000bb';
 SELECT t_as('00000000-0000-0000-0000-0000000000b2');
 SET ROLE authenticated;
@@ -1222,13 +1240,14 @@ DO $$ DECLARE b jsonb; s jsonb; q jsonb; rid uuid; BEGIN
   IF (q -> 'prices' ->> 'moto')::int <= 0 OR (q -> 'prices' ->> 'standard')::int <= (q -> 'prices' ->> 'moto')::int THEN PERFORM t_fail('channel prices wrong'); END IF;
   b := channel_book('whatsapp', '+237690112233', 'moto', 'Akwa Test, Douala', 4.05, 9.70, 'Bonamoussadi Test, Douala', 4.09, 9.74);
   rid := (b ->> 'ride_id')::uuid;
-  IF (b ->> 'fare')::int <> (q -> 'prices' ->> 'moto')::int OR length(b ->> 'pin') < 4 THEN PERFORM t_fail('channel booking fare/pin wrong'); END IF;
+  IF (b ->> 'fare')::int <> (q -> 'prices' ->> 'moto')::int OR b ->> 'pin' IS NOT NULL THEN PERFORM t_fail('channel booking fare wrong, or PIN given before a driver accepted'); END IF;
   IF (SELECT booking_channel FROM ride_requests WHERE id = rid) <> 'whatsapp' THEN PERFORM t_fail('channel not recorded'); END IF;
   BEGIN PERFORM channel_book('sms', '237690112233', 'moto', 'A', 4.05, 9.70, 'B', 4.09, 9.74); PERFORM t_fail('second active booking accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'ACTIVE_RIDE%' THEN RAISE; END IF; END;
   BEGIN PERFORM channel_book('sms', '237699999999', 'moto', 'A', 4.05, 9.70, 'B', 4.09, 9.74); PERFORM t_fail('unknown number booked'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'UNKNOWN_NUMBER%' THEN RAISE; END IF; END;
   s := channel_ride_status('237690112233');
-  IF NOT (s ->> 'active')::boolean OR s ->> 'pin' IS NULL THEN PERFORM t_fail('channel status wrong'); END IF;
+  IF NOT (s ->> 'active')::boolean OR s ->> 'pin' IS NOT NULL THEN PERFORM t_fail('channel status wrong'); END IF;
   UPDATE ride_requests SET status = 'accepted', driver_id = '00000000-0000-0000-0000-00000000000d' WHERE id = rid;
+  IF channel_ride_status('237690112233') ->> 'pin' !~ '^\d{4}$' THEN PERFORM t_fail('channel status has no PIN once accepted'); END IF;
   IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE ride_id = rid AND channel = 'whatsapp' AND body LIKE '%PIN%') THEN PERFORM t_fail('no status message queued'); END IF;
   IF (SELECT count(*) FROM channel_outbox_take(10)) < 1 THEN PERFORM t_fail('outbox not taken'); END IF;
   IF NOT (channel_cancel('237690112233') ->> 'cancelled')::boolean THEN PERFORM t_fail('channel cancel failed'); END IF;
@@ -1488,7 +1507,10 @@ SELECT t_as('00000000-0000-0000-0000-0000000ee002');
 SET ROLE authenticated;
 DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_err WHERE k = 'market'); c text := (SELECT v FROM t_err WHERE k = 'code'); e errands%ROWTYPE; BEGIN
   PERFORM start_errand_delivery(eid, eid || '/receipt.jpg');
-  BEGIN PERFORM complete_errand(eid, CASE WHEN c = '0000' THEN '1111' ELSE '0000' END); PERFORM t_fail('wrong code accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM complete_errand(eid, c); PERFORM t_fail('handed over before saying "at the door"'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'AT_DOOR_FIRST%' THEN RAISE; END IF; END;
+  PERFORM errand_at_door(eid);
+  IF complete_errand(eid, CASE WHEN c = '0000' THEN '1111' ELSE '0000' END) ->> 'status' <> 'wrong_code' THEN PERFORM t_fail('wrong code accepted'); END IF;
+  IF (complete_errand(eid, CASE WHEN c = '0000' THEN '1111' ELSE '0000' END) ->> 'remaining')::int <> 3 THEN PERFORM t_fail('wrong codes not counted'); END IF;
   PERFORM complete_errand(eid, c, eid || '/door.jpg');
   SELECT * INTO e FROM errands WHERE id = eid;
   IF e.status <> 'delivered' OR e.driver_earning IS NULL THEN PERFORM t_fail('not delivered'); END IF;
@@ -1514,7 +1536,8 @@ DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_err WHERE k = 'gas'); before in
   PERFORM accept_errand(eid);
   BEGIN PERFORM start_errand_shopping(eid); PERFORM t_fail('shopping step on gas'); EXCEPTION WHEN raise_exception THEN NULL; END;
   PERFORM start_errand_delivery(eid);
-  PERFORM complete_errand(eid, (SELECT v FROM t_err WHERE k = 'gascode'));
+  PERFORM errand_at_door(eid);
+  PERFORM complete_errand(eid, t_code(eid));
   IF (SELECT payment_status FROM errands WHERE id = eid) <> 'cash_paid' THEN PERFORM t_fail('cash not recorded'); END IF;
   IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> before THEN PERFORM t_fail('cash errand credited the driver wallet'); END IF;
 END $$;
@@ -1730,7 +1753,8 @@ SELECT t_as('00000000-0000-0000-0000-0000000ff003');
 SET ROLE authenticated;
 DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_v WHERE k = 'order'); e errands%ROWTYPE; BEGIN
   PERFORM start_errand_delivery(eid);
-  PERFORM complete_errand(eid, (SELECT v FROM t_v WHERE k = 'ordercode'));
+  PERFORM errand_at_door(eid);
+  PERFORM complete_errand(eid, t_code(eid));
   SELECT * INTO e FROM errands WHERE id = eid;
   IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> e.driver_earning THEN PERFORM t_fail('driver paid for goods on a vendor order'); END IF;
 END $$;
@@ -2038,6 +2062,7 @@ INSERT INTO t_j SELECT 'code', code FROM errand_codes WHERE errand_id = (SELECT 
 SELECT t_as('00000000-0000-0000-0000-0000000fd003');
 SET ROLE authenticated;
 DO $$ DECLARE eid uuid := (SELECT v::uuid FROM t_j WHERE k = 'order'); BEGIN
+  PERFORM errand_at_door(eid);
   PERFORM complete_errand(eid, (SELECT v FROM t_j WHERE k = 'code'));
   IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <= 0 THEN PERFORM t_fail('journey: courier not paid'); END IF;
   IF (driver_finances(current_date - 1, current_date) ->> 'errands')::int <> 1 THEN PERFORM t_fail('journey: courier finances miss the errand'); END IF;
@@ -2276,6 +2301,90 @@ END $$;
 SET ROLE authenticated;
 DO $$ BEGIN
   BEGIN PERFORM resilience_sweep(); PERFORM t_fail('a user ran the sweep'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+\echo '45. Handover PINs: issued on acceptance, "I am here" first (near the place), wrong codes counted and locked'
+RESET ROLE;
+UPDATE profiles SET phone = '+237 690 00 09 51' WHERE id = '00000000-0000-0000-0000-0000000fd002';
+UPDATE ride_requests SET status = 'cancelled' WHERE driver_id = '00000000-0000-0000-0000-00000000000d' AND status IN ('accepted', 'arrived', 'in_progress');
+INSERT INTO ride_requests (id, pickup, destination, vehicle_type, fare, user_id, status, pickup_lat, pickup_lng) VALUES
+  ('00000000-0000-0000-0000-0000000ad101', 'Akwa, Douala', 'Bali, Douala', 'Car', 1800, '00000000-0000-0000-0000-0000000fd002', 'searching', 4.0500, 9.7000);
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_pins WHERE ride_id = '00000000-0000-0000-0000-0000000ad101') THEN PERFORM t_fail('PIN exists while searching'); END IF;
+END $$;
+UPDATE ride_requests SET status = 'accepted', driver_id = '00000000-0000-0000-0000-00000000000d' WHERE id = '00000000-0000-0000-0000-0000000ad101';
+-- Another driver takes over: a new PIN, counters reset.
+UPDATE ride_pins SET attempts = 3 WHERE ride_id = '00000000-0000-0000-0000-0000000ad101';
+UPDATE ride_requests SET driver_id = '00000000-0000-0000-0000-0000000000d2' WHERE id = '00000000-0000-0000-0000-0000000ad101';
+DO $$ BEGIN
+  IF (SELECT attempts FROM ride_pins WHERE ride_id = '00000000-0000-0000-0000-0000000ad101') <> 0 THEN PERFORM t_fail('PIN not renewed for the new driver'); END IF;
+END $$;
+UPDATE ride_requests SET driver_id = '00000000-0000-0000-0000-00000000000d' WHERE id = '00000000-0000-0000-0000-0000000ad101';
+-- The driver's phone says they are 3 km away.
+INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES ('00000000-0000-0000-0000-00000000000d', 4.0770, 9.7000, now())
+ON CONFLICT (user_id) DO UPDATE SET latitude = 4.0770, longitude = 9.7000, updated_at = now();
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM driver_arrived('00000000-0000-0000-0000-0000000ad101'); PERFORM t_fail('"arrived" accepted 3 km from the pickup');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_FAR%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+-- 280 m away: outside the automatic geofence (120 m), inside the manual radius (400 m).
+UPDATE user_locations SET latitude = 4.0525, longitude = 9.7000, updated_at = now() WHERE user_id = '00000000-0000-0000-0000-00000000000d';
+SELECT t_as('00000000-0000-0000-0000-00000000000d');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM driver_arrived('00000000-0000-0000-0000-0000000ad101');
+  IF (SELECT status FROM ride_requests WHERE id = '00000000-0000-0000-0000-0000000ad101') <> 'arrived' THEN PERFORM t_fail('driver near the pickup could not say arrived'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE ride_id = '00000000-0000-0000-0000-0000000ad101' AND body LIKE '%est arrivé%' AND body LIKE '%' || (SELECT pin FROM ride_pins WHERE ride_id = '00000000-0000-0000-0000-0000000ad101') || '%') THEN
+    PERFORM t_fail('passenger not told by SMS that the driver arrived, with the PIN'); END IF;
+END $$;
+
+-- Errands: no code while searching, a code on acceptance, counted and locked wrong attempts.
+DELETE FROM user_locations WHERE user_id = '00000000-0000-0000-0000-0000000fd003';
+SELECT t_as('00000000-0000-0000-0000-0000000fd002');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  r := create_errand('{"kind":"essentials","items":[{"catalog_id":"c0000000-0000-4000-8000-0000000000a1"}],"address":"Akwa, Douala","lat":4.05,"lng":9.70,"payment_method":"cash"}');
+  INSERT INTO t_ids VALUES ('handover_errand', (r ->> 'id')::uuid);
+  IF EXISTS (SELECT 1 FROM errand_codes WHERE errand_id = (r ->> 'id')::uuid) THEN PERFORM t_fail('customer reads a delivery code before a courier accepted'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ DECLARE eid uuid := (SELECT id FROM t_ids WHERE name = 'handover_errand'); r jsonb; i int; wrong text; BEGIN
+  PERFORM accept_errand(eid);
+  BEGIN PERFORM errand_at_door(eid); PERFORM t_fail('"at the door" before pick-up'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_STEP%' THEN RAISE; END IF; END;
+  PERFORM start_errand_delivery(eid);
+  PERFORM errand_at_door(eid);
+  wrong := CASE WHEN t_code(eid) = '0000' THEN '1111' ELSE '0000' END;
+  FOR i IN 1..5 LOOP r := complete_errand(eid, wrong); END LOOP;
+  IF r ->> 'status' <> 'locked' THEN PERFORM t_fail('5 wrong delivery codes did not lock: ' || r); END IF;
+  IF complete_errand(eid, t_code(eid)) ->> 'status' <> 'locked' THEN PERFORM t_fail('right code accepted while locked'); END IF;
+END $$;
+RESET ROLE;
+DO $$ DECLARE eid uuid := (SELECT id FROM t_ids WHERE name = 'handover_errand'); BEGIN
+  IF (SELECT issued_at FROM errand_codes WHERE errand_id = eid) IS NULL THEN PERFORM t_fail('code not issued on acceptance'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE fingerprint = 'code_failures:' || eid) THEN PERFORM t_fail('code guessing not reported to the Security Center'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE errand_id = eid AND body LIKE '%à la porte%' AND body LIKE '%' || t_code(eid) || '%') THEN PERFORM t_fail('customer not told by SMS that the courier is at the door'); END IF;
+  IF NOT (errand_public((SELECT track_token FROM errands WHERE id = eid)) ->> 'at_door')::boolean THEN PERFORM t_fail('tracking page does not show "at the door"'); END IF;
+  UPDATE errand_codes SET locked_until = now() - interval '1 second' WHERE errand_id = eid;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000fd002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF (SELECT code FROM errand_codes WHERE errand_id = (SELECT id FROM t_ids WHERE name = 'handover_errand')) !~ '^\d{4}$' THEN PERFORM t_fail('customer cannot read the code once accepted'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ DECLARE eid uuid := (SELECT id FROM t_ids WHERE name = 'handover_errand'); BEGIN
+  IF complete_errand(eid, t_code(eid)) ->> 'status' <> 'delivered' THEN PERFORM t_fail('right code refused after the lock'); END IF;
 END $$;
 RESET ROLE;
 

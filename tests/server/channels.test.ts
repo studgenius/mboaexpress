@@ -14,7 +14,7 @@ function fake(over: Partial<Backend> = {}) {
   const b: Backend = {
     findPlaces: async (t) => PLACES[t.toLowerCase().trim()] ?? [],
     quote: async () => ({ distance_km: 6.2, prices: { moto: 1800, standard: 3500 } }),
-    book: async (svc) => { calls.push(`book:${svc}`); return { fare: svc === "moto" ? 1800 : 3500, pin: "4821" }; },
+    book: async (svc) => { calls.push(`book:${svc}`); return { fare: svc === "moto" ? 1800 : 3500, pin: null }; },
     status: async () => null,
     cancel: async () => ({ cancelled: false }),
     register: async (n) => { calls.push(`register:${n}`); },
@@ -43,11 +43,11 @@ test("one-liners in English and French", () => {
   assert.equal(parseOneLiner("hello"), null);
 });
 
-test("step-by-step booking with prices and a PIN", async () => {
+test("step-by-step booking with prices; the PIN follows when a driver accepts", async () => {
   const { out, calls } = await chat(["hi", "1", "Akwa", "Bonamoussadi", "1"]);
   assert.match(out[0], /1 Book a ride/);
   assert.match(out[3], /1 Moto: 1 800 FCFA/);
-  assert.match(out[4], /Trip PIN: 4821/);
+  assert.match(out[4], /trip PIN comes by SMS as soon as a driver accepts/);
   assert.deepEqual(calls, ["book:moto"]);
 });
 

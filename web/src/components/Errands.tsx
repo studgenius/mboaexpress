@@ -412,7 +412,11 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const driver = useErrandDriver(id, Boolean(e && ['accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(e.status)));
-  useEffect(() => { supabase.from('errand_codes').select('code').eq('errand_id', id).maybeSingle().then(({ data }) => setCode((data as { code: string } | null)?.code ?? null)); }, [id]);
+  // The code is issued when a courier accepts (a new one if another courier takes over).
+  useEffect(() => { supabase.from('errand_codes').select('code').eq('errand_id', id).maybeSingle().then(({ data }) => setCode((data as { code: string } | null)?.code ?? null)); }, [id, e?.status, e?.driver_id]);
+  const atDoor = Boolean(e && e.status === 'delivering' && e.arrived_at);
+  const [doorPromptSeen, setDoorPromptSeen] = useState(false);
+  useEffect(() => { if (atDoor && !doorPromptSeen) navigator.vibrate?.([200, 100, 200]); }, [atDoor, doorPromptSeen]);
   // Delivery codes kept on the phone for a power cut, removed once delivered.
   useEffect(() => {
     if (!profile?.id || !e || e.customer_id !== profile.id) return;
@@ -463,7 +467,18 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
       {e.kind === 'vendor' && e.vendor_status && ACTIVE.includes(e.status) && (
         <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#F0F9FF] px-3 py-2 text-xs font-semibold text-[#075985]"><Store size={14} /> {VENDOR_STATUS_LABEL[e.vendor_status]}{e.market_name ? ` · ${e.market_name.split(',')[0]}` : ''}</p>
       )}
-      {code && ['searching', 'accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(e.status) && (
+      {atDoor && !doorPromptSeen && code && (
+        <div role="alertdialog" aria-labelledby="door-title" className="mb-4 rounded-2xl border-2 border-[#047857] bg-[#ECFDF5] p-4 text-center">
+          <p id="door-title" className="text-sm font-semibold text-[#065F46]">{driverName ?? 'Your courier'} is at the door</p>
+          <p className="mt-1 text-xs text-[#047857]">Check the goods{e.for_someone_else ? ` with ${e.recipient_name.split(' ')[0]}` : ''}, then give this code. The courier types it to finish the delivery.</p>
+          <p className="mt-3 font-display text-4xl font-bold tracking-[0.4em] text-[#0F172A]" aria-label={`Delivery code ${code.split('').join(' ')}`}>{code}</p>
+          <button onClick={() => setDoorPromptSeen(true)} className="mt-3 rounded-xl bg-[#047857] px-4 py-2 text-xs font-semibold text-white">OK</button>
+        </div>
+      )}
+      {e.status === 'searching' && (
+        <p className="mb-4 flex items-center gap-2 rounded-xl bg-[#F8FAFC] px-3 py-2 text-xs text-[#475569]"><KeyRound size={14} className="text-[#94A3B8]" /> Your 4-digit delivery code appears here as soon as a courier accepts{e.for_someone_else ? `, and ${e.recipient_name.split(' ')[0]} receives it by SMS` : ''}.</p>
+      )}
+      {code && ['accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(e.status) && (
         <div className="mb-4 flex items-center gap-3 rounded-2xl bg-[#0F172A] px-4 py-3 text-white">
           <KeyRound size={18} className="text-[#FACC15]" />
           <span className="flex-1 text-xs text-white/70">Delivery code: give it at the door only{e.for_someone_else ? ` (we text it to ${e.recipient_name.split(' ')[0]})` : ''}</span>
@@ -538,7 +553,7 @@ function BasketLine({ item: i, canDecline, onDecline }: { item: ErrandItem; canD
 // ---------------------------------------------------------------------------
 // Recipient's page: /?errand=<token> (no sign-in)
 // ---------------------------------------------------------------------------
-interface PublicErrandData { code: string; kind: ErrandKind; status: ErrandStatus; recipient: string; from: string; address: string; scheduled_for: string | null; driver: string | null; items: { name: string; qty: number; unit: string; status: string }[] | null; delivered_at: string | null }
+interface PublicErrandData { at_door?: boolean; code: string; kind: ErrandKind; status: ErrandStatus; recipient: string; from: string; address: string; scheduled_for: string | null; driver: string | null; items: { name: string; qty: number; unit: string; status: string }[] | null; delivered_at: string | null }
 
 export function PublicErrand({ token }: { token: string }) {
   const [d, setD] = useState<PublicErrandData | null>(null);
@@ -574,6 +589,9 @@ export function PublicErrand({ token }: { token: string }) {
             <div className="p-5">
               <p className="flex items-center gap-2 text-base font-semibold text-[#0F172A]">{d.status === 'delivered' ? <CheckCircle2 size={18} className="text-[#047857]" /> : <Loader2 size={16} className="animate-spin text-[#047857]" />}{fr[d.status]}</p>
               {d.driver && d.status !== 'delivered' && <p className="mt-1 text-sm text-[#64748B]">Livreur : {d.driver} · Livraison à {d.address}</p>}
+              {d.at_door && d.status === 'delivering' && (
+                <p role="status" className="mt-3 rounded-xl border-2 border-[#047857] bg-[#ECFDF5] p-3 text-sm font-semibold text-[#065F46]">Votre livreur est à la porte. Vérifiez les articles, puis donnez-lui le code de livraison reçu par SMS.</p>
+              )}
               {d.items && <ul className="mt-4 space-y-1 text-sm">{d.items.map((i, k) => <li key={k} className={i.status === 'unavailable' ? 'text-[#94A3B8] line-through' : ''}>• {i.qty !== 1 || i.unit ? `${i.qty} ${i.unit} ` : ''}{i.name}</li>)}</ul>}
               <p className="mt-5 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#475569]">Donnez le code de livraison reçu par SMS au livreur seulement quand vous avez les articles. Ne communiquez jamais un code Mobile Money.</p>
             </div>

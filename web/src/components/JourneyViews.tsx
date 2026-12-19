@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, SearchX } from 'lucide-react';
+import { Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, SearchX, MapPin } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
@@ -167,7 +167,11 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     if (!ride?.id || !pinNeeded) { setTripPin(null); return; }
     supabase.from('ride_pins').select('pin').eq('ride_id', ride.id).maybeSingle()
       .then(({ data }) => setTripPin((data as { pin: string } | null)?.pin ?? null));
-  }, [ride?.id, pinNeeded]);
+  }, [ride?.id, pinNeeded, ride?.driver_id, ride?.status]);
+  // When the driver arrives, the passenger is prompted once with the PIN (and a vibration).
+  const [pinPromptSeen, setPinPromptSeen] = useState<string | null>(null);
+  const showPinPrompt = Boolean(ride && tripPin && ride.status === 'arrived' && pinPromptSeen !== ride.id);
+  useEffect(() => { if (showPinPrompt) navigator.vibrate?.([200, 100, 200]); }, [showPinPrompt]);
 
   // Kept on the phone for a power cut: PIN, driver's first name, plate, route.
   useEffect(() => {
@@ -353,6 +357,20 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
         </Card>
 
         <div className="space-y-4">
+          {showPinPrompt && ride && tripPin && (
+            <div role="dialog" aria-modal="true" aria-labelledby="pin-prompt-title" className="fixed inset-0 z-[2000] flex items-end justify-center bg-[#0F172A]/60 p-4 sm:items-center">
+              <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]"><MapPin size={22} /></span>
+                <h2 id="pin-prompt-title" className="mt-3 font-display text-xl font-semibold">{ride.driver_name?.split(' ')[0] ?? 'Your driver'} has arrived</h2>
+                <p className="mt-1 text-sm text-[#475569]">Check the plate{driverProfile?.vehicle_plate ? ` ${driverProfile.vehicle_plate}` : ''} and the driver's face, then say this PIN out loud. The driver types it to start the trip.</p>
+                <div className="mt-4 flex gap-2" aria-label={`Trip PIN ${tripPin.split('').join(' ')}`}>
+                  {tripPin.split('').map((d, i) => <span key={i} className="flex h-16 flex-1 items-center justify-center rounded-xl bg-[#0F172A] font-display text-4xl font-bold text-[#FACC15]">{d}</span>)}
+                </div>
+                <p className="mt-3 text-[11px] text-[#64748B]">Wrong car or driver? Do not give the PIN. Cancel and contact support.</p>
+                <button onClick={() => setPinPromptSeen(ride.id)} className="mt-4 w-full rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white">I've checked, the PIN is given</button>
+              </div>
+            </div>
+          )}
           {pinNeeded && tripPin && (
             <div className="rounded-2xl bg-[#0F172A] p-5 text-white shadow-card">
               <div className="flex items-center justify-between gap-3">

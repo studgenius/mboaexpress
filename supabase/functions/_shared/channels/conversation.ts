@@ -71,7 +71,7 @@ const T = {
     pick: (list: string) => `Which one?\n${list}\nOr type another place.`,
     unknown: (loc: boolean) => `I don't know that place. Try a well-known landmark nearby${loc ? ' or send your location' : ''}.`,
     choose: (from: string, to: string, km: number, moto?: string, car?: string) => `${from} → ${to} (${km} km)\n${moto ? `1 Moto: ${moto}\n` : ''}${car ? `2 Car: ${car}\n` : ''}Pay cash to the driver. Reply 1 or 2.`,
-    booked: (svc: string, fare: string, pin: string) => `Booked! Your ${svc} is on its way soon. Fare ${fare} (cash).\nTrip PIN: ${pin}. Give it to the driver only at pickup.\nReply 2 to follow your trip, 3 to cancel.`,
+    booked: (svc: string, fare: string, pin: string | null) => `Booked! We are finding your ${svc}. Fare ${fare} (cash).\n${pin ? `Trip PIN: ${pin}. Give it to the driver only at pickup.` : 'Your trip PIN comes by SMS as soon as a driver accepts. Give it to the driver only at pickup.'}\nReply 2 to follow your trip, 3 to cancel.`,
     noTrip: 'You have no trip right now. Reply 1 to book.',
     status: (s: Status) => s.active
       ? `${s.pickup.split(',')[0]} → ${s.destination.split(',')[0]}: ${STATUS_EN[s.status] ?? s.status}.${s.driver ? ` Driver ${s.driver}${s.vehicle ? `, ${s.vehicle}` : ''}.` : ''}${s.pin ? ` PIN ${s.pin}.` : ''}`
@@ -96,7 +96,7 @@ const T = {
     ePay: 'Reply 1 to pay cash at delivery, 2 to pay from your wallet.',
     eConfirm: 'Reply YES to order.',
     eLow: (bal: number, need: number) => `Your wallet has ${money(bal)}; ${money(need)} is needed. Top up in the app (Wallet > Top up) or by Mobile Money, then reply YES.`,
-    ePlaced: (code: string, pin: string | null) => `Order ${code} placed!${pin ? ` Delivery code: ${pin} (give it to the shopper only at your door).` : ''} We will message you when a shopper accepts. Reply 5 to follow it.`,
+    ePlaced: (code: string, pin: string | null) => `Order ${code} placed!${pin ? ` Delivery code: ${pin} (give it to the shopper only at your door).` : ''} We will message you when a shopper accepts${pin ? '' : ', with your delivery code'}. Reply 5 to follow it.`,
     eStatus: (e: ErrandStatus) => `Errand ${e.code}: ${E_STATUS_EN[e.status] ?? e.status}.${e.driver ? ` Shopper: ${e.driver}.` : ''}${e.status === 'awaiting_approval' ? `\n${e.items ?? ''}\nGoods ${money(e.goods_total ?? 0)} + ${money(e.fees)}. Reply OK to approve.` : ''}${e.delivery_code && ['accepted', 'shopping', 'approved', 'delivering'].includes(e.status) ? ` Delivery code: ${e.delivery_code}.` : ''}`,
     eNoErrand: 'You have no errand in progress. Reply 4 to order.',
     eApproved: (n: number) => `Approved: ${money(n)} charged. The shopper buys now and brings it to you.`,
@@ -115,7 +115,7 @@ const T = {
     pick: (list: string) => `Lequel ?\n${list}\nOu écrivez un autre lieu.`,
     unknown: (loc: boolean) => `Je ne connais pas ce lieu. Essayez un lieu connu à proximité${loc ? ' ou envoyez votre position' : ''}.`,
     choose: (from: string, to: string, km: number, moto?: string, car?: string) => `${from} → ${to} (${km} km)\n${moto ? `1 Moto : ${moto}\n` : ''}${car ? `2 Voiture : ${car}\n` : ''}Paiement en espèces au chauffeur. Répondez 1 ou 2.`,
-    booked: (svc: string, fare: string, pin: string) => `Réservé ! Votre ${svc} arrive bientôt. Prix ${fare} (espèces).\nCode de course : ${pin}. Donnez-le au chauffeur seulement à la prise en charge.\nRépondez 2 pour suivre la course, 3 pour annuler.`,
+    booked: (svc: string, fare: string, pin: string | null) => `Réservé ! Nous cherchons votre ${svc}. Prix ${fare} (espèces).\n${pin ? `Code de course : ${pin}. Donnez-le au chauffeur seulement à la prise en charge.` : 'Votre code de course arrive par SMS dès qu\'un chauffeur accepte. Donnez-le au chauffeur seulement à la prise en charge.'}\nRépondez 2 pour suivre la course, 3 pour annuler.`,
     noTrip: "Vous n'avez pas de course en ce moment. Répondez 1 pour réserver.",
     status: (s: Status) => s.active
       ? `${s.pickup.split(',')[0]} → ${s.destination.split(',')[0]} : ${STATUS_FR[s.status] ?? s.status}.${s.driver ? ` Chauffeur ${s.driver}${s.vehicle ? `, ${s.vehicle}` : ''}.` : ''}${s.pin ? ` Code ${s.pin}.` : ''}`
@@ -140,7 +140,7 @@ const T = {
     ePay: 'Répondez 1 pour payer en espèces à la livraison, 2 pour payer avec le portefeuille.',
     eConfirm: 'Répondez OUI pour commander.',
     eLow: (bal: number, need: number) => `Votre portefeuille contient ${money(bal)} ; il faut ${money(need)}. Rechargez dans l'application (Portefeuille > Recharger) ou par Mobile Money, puis répondez OUI.`,
-    ePlaced: (code: string, pin: string | null) => `Commande ${code} enregistrée !${pin ? ` Code de livraison : ${pin} (à donner au livreur seulement à votre porte).` : ''} Nous vous écrivons dès qu'un livreur accepte. Répondez 5 pour suivre.`,
+    ePlaced: (code: string, pin: string | null) => `Commande ${code} enregistrée !${pin ? ` Code de livraison : ${pin} (à donner au livreur seulement à votre porte).` : ''} Nous vous écrivons dès qu'un livreur accepte${pin ? '' : ', avec votre code de livraison'}. Répondez 5 pour suivre.`,
     eStatus: (e: ErrandStatus) => `Commande ${e.code} : ${E_STATUS_FR[e.status] ?? e.status}.${e.driver ? ` Livreur : ${e.driver}.` : ''}${e.status === 'awaiting_approval' ? `\n${e.items ?? ''}\nArticles ${money(e.goods_total ?? 0)} + ${money(e.fees)}. Répondez OK pour valider.` : ''}${e.delivery_code && ['accepted', 'shopping', 'approved', 'delivering'].includes(e.status) ? ` Code de livraison : ${e.delivery_code}.` : ''}`,
     eNoErrand: "Vous n'avez pas de commande en cours. Répondez 4 pour commander.",
     eApproved: (n: number) => `Validé : ${money(n)} débités. Le livreur achète maintenant et vous apporte tout.`,
@@ -286,7 +286,7 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
       const service = /^(1|moto)$/.test(n) ? 'moto' : /^(2|car|voiture|taxi)$/.test(n) ? 'standard' : null;
       if (!service || state.prices[service] == null) return reply(L.choose(short(state.pickup), short(state.dest), 0, fmt(state.prices.moto), fmt(state.prices.standard)).replace(/ \(0 km\)/, ''));
       const b = await backend.book(service, state.pickup, state.dest);
-      return reply(L.booked(L.svc[service], money(b.fare), b.pin ?? '----'), { lang: state.lang }, isUssd);
+      return reply(L.booked(L.svc[service], money(b.fare), b.pin ?? null), { lang: state.lang }, isUssd);
     }
 
     return home();
@@ -310,7 +310,7 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
     const q = await backend.quote(s.pickup!, s.dest!);
     if (wanted && q.prices[wanted] != null) {
       const b = await backend.book(wanted, s.pickup!, s.dest!);
-      return reply(L.booked(L.svc[wanted], money(b.fare), b.pin ?? '----'), { lang: s.lang }, isUssd);
+      return reply(L.booked(L.svc[wanted], money(b.fare), b.pin ?? null), { lang: s.lang }, isUssd);
     }
     return reply(L.choose(short(s.pickup!), short(s.dest!), q.distance_km, fmt(q.prices.moto), fmt(q.prices.standard)), { ...s, step: 'service', prices: q.prices });
   }
@@ -418,7 +418,7 @@ export async function voiceMenu(digits: string | undefined, registered: boolean,
       case '2': {
         const r = await b.rebook();
         if (!r) return { say: 'We could not find a previous trip to book again. Please book by WhatsApp or SMS.', hangup: true };
-        return { say: `Booked from ${r.pickup.split(',')[0]} to ${r.destination.split(',')[0]}. The fare is ${r.fare} francs, in cash. Your trip PIN is ${digitsSpaced(r.pin ?? '')}. We will send it by SMS too.`, hangup: true };
+        return { say: `Booked from ${r.pickup.split(',')[0]} to ${r.destination.split(',')[0]}. The fare is ${r.fare} francs, in cash. ${r.pin ? `Your trip PIN is ${digitsSpaced(r.pin)}. We will send it by SMS too.` : 'Your trip PIN will come by SMS as soon as a driver accepts.'}`, hangup: true };
       }
       case '3': {
         const r = await b.cancel();

@@ -179,7 +179,15 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
             <input ref={receiptRef} type="file" accept="image/*" capture="environment" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) act('go', async () => rpc('start_errand_delivery', { p_errand: e.id, p_receipt: await uploadErrandPhoto(e.id, f, 'receipt') })); }} />
           </>
         )}
-        {e.status === 'delivering' && (
+        {e.status === 'delivering' && !e.arrived_at && navigator.onLine && (
+          <div className="space-y-2">
+            <button disabled={Boolean(busy)} onClick={() => act('door', () => rpc('errand_at_door', { p_errand: e.id }))} className={`${primary} w-full`}>
+              {busy === 'door' ? <Loader2 size={16} className="animate-spin" /> : <MapPin size={16} />} I'm at the door (ask for the code)
+            </button>
+            <p className="text-[11px] text-[#64748B]">{e.recipient_name.split(' ')[0]} is then asked for the 4-digit code, in the app and by SMS. You can type the code after this step.</p>
+          </div>
+        )}
+        {e.status === 'delivering' && (e.arrived_at || !navigator.onLine) && (
           <div className="space-y-3">
             <p className="text-sm text-[#475569]">At the door, ask <span className="font-semibold">{e.recipient_name.split(' ')[0]}</span> for the 4-digit delivery code{e.payment_method === 'cash' ? <> and collect <span className="font-semibold">{xaf(e.estimate + e.delivery_fee + e.service_fee)}</span> in cash</> : ''}.</p>
             <div className="flex gap-2">
@@ -190,7 +198,11 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
             </div>
             <input ref={proofRef} type="file" accept="image/*" capture="environment" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) act('proof', async () => setProof(await uploadErrandPhoto(e.id, f, 'delivery'))); }} />
             {savedOffline && <p role="status" className="rounded-xl bg-[#FFFBEB] px-3 py-2 text-xs font-medium text-[#92400E]">Saved without network, with the code {code} and the time. It is sent and checked as soon as the network returns. If the code is wrong, the team is told and contacts you.</p>}
-            <button disabled={Boolean(busy) || code.length !== 4 || savedOffline} onClick={() => { if (!navigator.onLine) { deliverOffline(); return; } act('done', () => rpc('complete_errand', { p_errand: e.id, p_code: code, p_proof: proof }).catch((x) => { if (isNetworkError(x)) { deliverOffline(); return null; } throw x; })); }} className={`${primary} w-full`}>
+            <button disabled={Boolean(busy) || code.length !== 4 || savedOffline} onClick={() => { if (!navigator.onLine) { deliverOffline(); return; } act('done', async () => {
+              const r = await rpc<{ status: string; remaining?: number; retry_in_s?: number } | null>('complete_errand', { p_errand: e.id, p_code: code, p_proof: proof }).catch((x) => { if (isNetworkError(x)) { deliverOffline(); return null; } throw x; });
+              if (r?.status === 'wrong_code') { setCode(''); throw new Error(`Wrong code. ${r.remaining} ${r.remaining === 1 ? 'try' : 'tries'} left. Check you are giving the goods to the right person.`); }
+              if (r?.status === 'locked') { setCode(''); throw new Error(`Too many wrong codes. Try again in ${Math.ceil((r.retry_in_s ?? 600) / 60)} min, after calling the customer. Support has been told.`); }
+            }); }} className={`${primary} w-full`}>
               {busy === 'done' ? <Loader2 size={16} className="animate-spin" /> : <PackageCheck size={16} />} Delivered
             </button>
           </div>

@@ -19,7 +19,7 @@ export interface Errand {
   driver_id: string | null; distance_km: number | null; estimate: number; goods_total: number | null; delivery_fee: number; service_fee: number;
   hold_amount: number; charged_amount: number | null; driver_earning: number | null; commission: number | null;
   payment_method: 'wallet' | 'cash'; payment_status: string; receipt_path: string | null; proof_path: string | null; track_token: string;
-  accepted_at: string | null; approved_at: string | null; picked_up_at: string | null; delivered_at: string | null; cancelled_at: string | null; cancel_reason: string | null;
+  accepted_at: string | null; approved_at: string | null; picked_up_at: string | null; arrived_at?: string | null; delivered_at: string | null; cancelled_at: string | null; cancel_reason: string | null;
   created_at: string; updated_at: string;
   vendor_id?: string | null; vendor_status?: 'pending' | 'accepted' | 'ready' | 'rejected' | null; vendor_amount?: number | null;
 }
