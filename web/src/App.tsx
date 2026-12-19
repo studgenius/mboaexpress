@@ -216,11 +216,12 @@ function Dashboard() {
 }
 
 function AppInner() {
-  const { user, loading } = useAuth();
+  const { user, loading, deviceBlocked } = useAuth();
   const mfa = useMfaGate();
   const [mfaPassed, setMfaPassed] = useState(false);
   useEffect(() => { if (!user) setMfaPassed(false); }, [user]);
   if (loading || (user && mfa === 'checking')) return <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]"><Spinner /></div>;
+  if (deviceBlocked && !user) return <DeviceBlocked />;
   if (!user) return <Login />;
   // The password was right; accounts with two-step verification enter the code.
   if (mfa === 'challenge' && !mfaPassed) return <MfaChallenge onDone={() => setMfaPassed(true)} />;
@@ -256,3 +257,17 @@ function App() {
 }
 
 export default App;
+
+/** Shown when the Security Center blocked this device: the session was ended. */
+function DeviceBlocked() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4">
+      <div role="alert" className="max-w-sm rounded-3xl bg-white p-7 text-center shadow-xl ring-1 ring-[#E2E8F0]">
+        <p className="font-display text-xl font-semibold text-[#0F172A]">This device has been blocked</p>
+        <p className="mt-2 text-sm text-[#475569]">For your safety, MboaExpress blocked this phone or computer after unusual activity. You have been signed out.</p>
+        <p className="mt-3 text-sm text-[#475569]">If this is a mistake, contact support from another device or by phone. Your account, wallet and history are safe.</p>
+        <button onClick={() => window.location.reload()} className="mt-5 w-full rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white">OK</button>
+      </div>
+    </div>
+  );
+}

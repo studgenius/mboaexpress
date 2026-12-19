@@ -587,6 +587,12 @@ Labels come from `web/src/lib/roles.ts`; the bell (`web/src/lib/notifications.ts
   (`admin_legal_settings`); until then the card says the team is being set up
   and to write in the chat.
 
+## Countries and devices
+
+**Countries** (migration `20261219110000_rollout_devices.sql`, Admin › Countries): each country's record holds its data law, data authority, rule for storing data abroad, the authority's decision, database hosting and project ref, rollout wave, regulator, payment methods and emergency numbers. Gabon, Côte d'Ivoire, Senegal and Congo are prepared as planned (hidden from users) with country-specific launch tasks. Plan: one Supabase project per country, same migrations (see the rollout plan doc).
+
+**Devices in the Security Center**: the app registers each session's device (`register_device`) with a random install ID (`lib/device.ts`, stored only as a SHA-256 hash), coarse details (platform, browser, form factor, installed app) and a position rounded to 0.1° only if location is already allowed. No IP address. Users see and sign out their devices in Settings › Your devices; admins see them in Security Center › Devices (`admin_devices`, each viewing logged) and can block a device on one account or on every account (`admin_block_device`): its sessions are deleted and `is_isolated` refuses guarded actions from its sessions. Detectors: one device on 3+ accounts, more than 3 new devices in 24 h, more than 500 km within 2 h. Retention: 180 days (`device_retention`, daily cron). Limit: a browser cannot prove its identity; resetting the app gives a new ID, so account isolation stays the tool for repeat cases.
+
 ## Handover PINs (rides, errands, shop orders, parcels)
 
 One rule everywhere (migration `20261219090000_handover_pins.sql`):

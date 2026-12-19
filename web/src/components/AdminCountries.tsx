@@ -20,6 +20,7 @@ interface Country {
   payment_methods: string[]; primary_language: string; languages: string[]; flag_emoji: string | null; timezone: string;
   cities: string[]; channels: Readiness['channels']; emergency: { label: string; number: string }[];
   regulator: string | null; data_law: string | null; launch_notes: string | null; target_launch: string | null; launch_status: Status; is_default: boolean;
+  data_authority: string | null; data_transfer_rule: string | null; data_authority_decision: string | null; data_hosting: string | null; database_ref: string | null; rollout_wave: number | null;
 }
 
 const STATUS: Record<Status, { label: string; chip: string; dot: string }> = {
@@ -172,7 +173,9 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
     const { error } = await supabase.from('countries').update({
       name: c.name, dial_code: c.dial_code, currency_code: c.currency_code, currency_symbol: c.currency_symbol, currency_locale: c.currency_locale,
       payment_methods: c.payment_methods, languages: c.languages, primary_language: c.primary_language, timezone: c.timezone, cities: c.cities,
-      regulator: c.regulator, data_law: c.data_law, launch_notes: c.launch_notes, target_launch: c.target_launch || null, flag_emoji: c.flag_emoji,
+      regulator: c.regulator, data_law: c.data_law, launch_notes: c.launch_notes,
+      data_authority: c.data_authority || null, data_transfer_rule: c.data_transfer_rule || null, data_authority_decision: c.data_authority_decision || null,
+      data_hosting: c.data_hosting || null, database_ref: c.database_ref || null, rollout_wave: c.rollout_wave ?? null, target_launch: c.target_launch || null, flag_emoji: c.flag_emoji,
       channels: c.channels, emergency: c.emergency.filter((e) => e.label.trim() && e.number.trim()),
     }).eq('code', code);
     setBusy(false);
@@ -252,6 +255,12 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
               <label><span className={lab}>Main language</span><input className={field} value={c.primary_language} onChange={(e) => set({ primary_language: e.target.value })} /></label>
               <label className="col-span-2"><span className={lab}>Transport regulator</span><input className={field} value={c.regulator ?? ''} onChange={(e) => set({ regulator: e.target.value })} placeholder="Ministry of Transport" /></label>
               <label className="col-span-2"><span className={lab}>Personal data law</span><input className={field} value={c.data_law ?? ''} onChange={(e) => set({ data_law: e.target.value })} /></label>
+              <label className="col-span-2"><span className={lab}>Data protection authority</span><input className={field} value={c.data_authority ?? ''} onChange={(e) => set({ data_authority: e.target.value })} placeholder="ARTCI, CDP, APDPVP…" /></label>
+              <label className="col-span-2"><span className={lab}>Rule for storing data abroad</span><input className={field} value={c.data_transfer_rule ?? ''} onChange={(e) => set({ data_transfer_rule: e.target.value })} placeholder="Prior authorisation needed" /></label>
+              <label className="col-span-2"><span className={lab}>Authority's decision (reference, date)</span><input className={field} value={c.data_authority_decision ?? ''} onChange={(e) => set({ data_authority_decision: e.target.value })} placeholder="Authorisation No. …, dated …" /></label>
+              <label><span className={lab}>Database hosting</span><input className={field} value={c.data_hosting ?? ''} onChange={(e) => set({ data_hosting: e.target.value })} placeholder="Supabase, Paris (eu-west-3)" /></label>
+              <label><span className={lab}>Database (project ref)</span><input className={field} value={c.database_ref ?? ''} onChange={(e) => set({ database_ref: e.target.value.trim() })} placeholder="abcd1234…" /></label>
+              <label><span className={lab}>Rollout wave</span><input type="number" min={0} max={20} className={field} value={c.rollout_wave ?? ''} onChange={(e) => set({ rollout_wave: e.target.value === '' ? null : Number(e.target.value) })} /></label>
               <label><span className={lab}>Target launch</span><input type="date" className={field} value={c.target_launch ?? ''} onChange={(e) => set({ target_launch: e.target.value })} /></label>
               <label className="col-span-2"><span className={lab}>Notes</span><textarea className={field} rows={3} value={c.launch_notes ?? ''} onChange={(e) => set({ launch_notes: e.target.value })} /></label>
               <p className="col-span-2 text-[11px] text-[#64748B]">Fares and commission per service are set on the Pricing page.</p>

@@ -14,6 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { formatRelative } from '@/lib/utils';
 import { PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import { BarChart, RankBars, StackedBars } from '@/components/Charts';
+import { approxArea } from '@/lib/device';
 
 type Severity = 'low' | 'medium' | 'high' | 'critical';
 type Status = 'logged' | 'investigating' | 'resolved' | 'escalated';
@@ -568,6 +569,7 @@ export function SiemDashboard() {
           </ul>
         </div>
       </div>
+      <DeviceMonitor />
     </>
   );
 }
@@ -698,5 +700,109 @@ export function AiSecurityScanner() {
         </Card>
       )}
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Devices: which phones and computers use which accounts, roughly where.
+// Coarse by design (platform, browser, ~10 km area, no IP); every viewing is
+// logged. A device can be blocked on one account or on every account.
+// ---------------------------------------------------------------------------
+interface AdminDevice {
+  id: string; user_id: string; user_name: string | null; user_email: string | null; label: string; platform: string; browser: string | null;
+  form_factor: string; installed: boolean; app_version: string | null; approx_lat: number | null; approx_lng: number | null; country_code: string | null;
+  first_seen: string; last_seen: string; seen_count: number; status: 'active' | 'signed_out' | 'blocked'; block_scope: 'account' | 'all_accounts' | null;
+  blocked_reason: string | null; accounts_on_device: number; user_isolated: boolean;
+}
+
+function DeviceMonitor() {
+  const [filter, setFilter] = useState<'recent' | 'new' | 'shared' | 'blocked'>('recent');
+  const [search, setSearch] = useState('');
+  const [list, setList] = useState<AdminDevice[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState('');
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await supabase.rpc('admin_devices', { p_filter: filter, p_search: search.trim() || null, p_user: null });
+    setLoading(false);
+    if (error) { setNotice('Could not load the devices.'); return; }
+    setList((data as AdminDevice[]) ?? []);
+  }, [filter, search]);
+  useEffect(() => { const t = window.setTimeout(load, search ? 400 : 0); return () => window.clearTimeout(t); }, [load, search]);
+
+  const block = async (d: AdminDevice, scope: 'account' | 'all_accounts') => {
+    const who = scope === 'all_accounts' ? `on all ${d.accounts_on_device} accounts that used it` : `on ${d.user_name ?? 'this account'} only`;
+    const reason = window.prompt(`Block "${d.label}" ${who}? It is signed out at once and cannot book, pay, top up or accept jobs.\n\nReason (kept in the audit log):`);
+    if (!reason) return;
+    const { data, error } = await supabase.rpc('admin_block_device', { p_device: d.id, p_scope: scope, p_reason: reason });
+    if (error) { setNotice(error.message.replace(/^[A-Z_]+: ?/, '')); return; }
+    const r = data as { blocked: number; sessions_revoked: number };
+    setNotice(`Blocked on ${r.blocked} account${r.blocked > 1 ? 's' : ''}; ${r.sessions_revoked} session${r.sessions_revoked === 1 ? '' : 's'} signed out.`);
+    load();
+  };
+  const unblock = async (d: AdminDevice) => {
+    const reason = window.prompt(`Unblock "${d.label}"? Reason (kept in the audit log):`);
+    if (!reason) return;
+    const { error } = await supabase.rpc('admin_unblock_device', { p_device: d.id, p_reason: reason });
+    if (error) { setNotice(error.message.replace(/^[A-Z_]+: ?/, '')); return; }
+    setNotice('Device unblocked. The user can sign in again from it.'); load();
+  };
+  const isolateUser = async (d: AdminDevice) => { if (await isolate(d.user_id, d.user_name ?? 'this account')) { setNotice('Account isolated.'); load(); } };
+
+  const counts = useMemo(() => ({
+    phones: list.filter((d) => d.form_factor === 'phone').length,
+    computers: list.filter((d) => d.form_factor === 'computer').length,
+    shared: list.filter((d) => d.accounts_on_device >= 2).length,
+    blocked: list.filter((d) => d.status === 'blocked').length,
+  }), [list]);
+
+  return (
+    <Card className="mt-6">
+      <SectionHeader title="Devices" subtitle="Device type and approximate area (about 10 km) per account. No exact position, no IP address. Each viewing is logged."
+        action={<button onClick={load} className="flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold"><RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh</button>} />
+      <div className="space-y-4 p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex gap-1 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
+            {([['recent', 'Last 30 days'], ['new', 'New (24 h)'], ['shared', 'Shared by accounts'], ['blocked', 'Blocked']] as [typeof filter, string][]).map(([k, l]) => (
+              <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`rounded-lg px-3 py-1.5 ${filter === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
+            ))}
+          </span>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email or phone" aria-label="Search devices" className="ml-auto w-56 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs" />
+        </div>
+        <p className="text-xs text-[#64748B]">{list.length} devices shown · {counts.phones} phones · {counts.computers} computers · {counts.shared} used by several accounts · {counts.blocked} blocked</p>
+        {notice && <p role="status" className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#0F172A]">{notice}</p>}
+        {list.length === 0 ? <EmptyState icon={<Shield size={22} />} title="No devices here" subtitle="Devices appear when people sign in with the current app version." /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="text-[#64748B]"><tr><th className="py-2 pr-3">Account</th><th className="pr-3">Device</th><th className="pr-3">Approximate area</th><th className="pr-3">Last used</th><th className="pr-3">Accounts on it</th><th className="text-right">Action</th></tr></thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {list.map((d) => (
+                  <tr key={d.id} className={d.status === 'blocked' ? 'bg-[#FEF2F2]/60' : ''}>
+                    <td className="py-2.5 pr-3"><span className="font-semibold">{d.user_name ?? 'Unknown'}</span>{d.user_isolated && <span className="ml-1 rounded-full bg-[#FEE2E2] px-1.5 text-[10px] font-semibold text-[#B91C1C]">isolated</span>}<span className="block text-[#64748B]">{d.user_email}</span></td>
+                    <td className="pr-3">{d.label}<span className="block text-[#64748B]">{d.app_version ?? ''} · first seen {new Date(d.first_seen).toLocaleDateString()}</span></td>
+                    <td className="pr-3">{approxArea(d.approx_lat, d.approx_lng) ?? <span className="text-[#94A3B8]">not shared</span>}{d.country_code ? <span className="block text-[#64748B]">account country {d.country_code}</span> : null}</td>
+                    <td className="pr-3">{formatRelative(d.last_seen)}<span className="block text-[#64748B]">{d.seen_count} visits</span></td>
+                    <td className={`pr-3 font-semibold ${d.accounts_on_device >= 3 ? 'text-[#B91C1C]' : d.accounts_on_device === 2 ? 'text-[#B45309]' : ''}`}>{d.accounts_on_device}</td>
+                    <td className="text-right">
+                      {d.status === 'blocked' ? (
+                        <div className="flex flex-col items-end gap-1"><span className="text-[11px] font-semibold text-[#B91C1C]">Blocked{d.block_scope === 'all_accounts' ? ' (all accounts)' : ''}: {d.blocked_reason}</span>
+                          <button onClick={() => unblock(d)} className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold">Unblock</button></div>
+                      ) : (
+                        <div className="flex flex-wrap justify-end gap-1">
+                          <button onClick={() => block(d, 'account')} className="flex items-center gap-1 rounded-lg bg-[#B91C1C] px-2.5 py-1 text-[11px] font-semibold text-white"><Ban size={11} /> Block device</button>
+                          {d.accounts_on_device >= 2 && <button onClick={() => block(d, 'all_accounts')} className="rounded-lg border border-[#FECACA] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#B91C1C]">On all {d.accounts_on_device} accounts</button>}
+                          {!d.user_isolated && <button onClick={() => isolateUser(d)} className="flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold"><UserX size={11} /> Isolate account</button>}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-[11px] text-[#94A3B8]">Blocking a device signs it out and refuses its actions, without touching the account's other devices. Isolating an account stops it on every device. The device ID is a random number made by the app, stored only as a hash: someone who resets the app gets a new one, so use isolation for repeat cases.</p>
+      </div>
+    </Card>
   );
 }

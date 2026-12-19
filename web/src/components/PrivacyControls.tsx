@@ -38,10 +38,11 @@ export function PrivacyControls() {
 
   const download = async () => {
     setBusy('export');
-    const { data, error } = await supabase.rpc('export_my_data');
+    const [{ data, error }, devices] = await Promise.all([supabase.rpc('export_my_data'), supabase.rpc('export_my_devices')]);
     setBusy(null);
     if (error) { setMsg('Could not prepare your data. Please try again.'); return; }
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const all = data && typeof data === 'object' ? { ...(data as Record<string, unknown>), devices: devices.data ?? [] } : data;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = `mboaexpress-my-data-${new Date().toISOString().slice(0, 10)}.json`;

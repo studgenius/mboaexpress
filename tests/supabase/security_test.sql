@@ -1264,26 +1264,26 @@ RESET ROLE;
 SELECT t_as('00000000-0000-0000-0000-00000000000a');
 SET ROLE authenticated;
 DO $$ DECLARE r jsonb; BEGIN
-  INSERT INTO countries (code, name, dial_code, currency_code, launch_status) VALUES ('ga', 'Gabon', '+241', 'XAF', 'planned');
-  IF (SELECT count(*) FROM country_launch_tasks WHERE country_code = 'GA') < 10 THEN PERFORM t_fail('default checklist missing'); END IF;
-  IF (SELECT is_active FROM countries WHERE code = 'GA') THEN PERFORM t_fail('planned country is active'); END IF;
-  BEGIN UPDATE countries SET launch_status = 'live' WHERE code = 'GA'; PERFORM t_fail('status changed without the checklist'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO countries (code, name, dial_code, currency_code, launch_status) VALUES ('td', 'Chad', '+235', 'XAF', 'planned');
+  IF (SELECT count(*) FROM country_launch_tasks WHERE country_code = 'TD') < 10 THEN PERFORM t_fail('default checklist missing'); END IF;
+  IF (SELECT is_active FROM countries WHERE code = 'TD') THEN PERFORM t_fail('planned country is active'); END IF;
+  BEGIN UPDATE countries SET launch_status = 'live' WHERE code = 'TD'; PERFORM t_fail('status changed without the checklist'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN INSERT INTO countries (code, name, currency_code, launch_status) VALUES ('SN', 'Senegal', 'XOF', 'live'); PERFORM t_fail('country inserted as live'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-  BEGIN PERFORM admin_set_country_status('GA', 'pilot'); PERFORM t_fail('pilot with open checklist'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CHECKLIST_OPEN%' THEN RAISE; END IF; END;
-  UPDATE country_launch_tasks SET done = true WHERE country_code = 'GA';
-  IF EXISTS (SELECT 1 FROM country_launch_tasks WHERE country_code = 'GA' AND (done_at IS NULL OR done_by IS NULL)) THEN PERFORM t_fail('task not stamped'); END IF;
-  PERFORM admin_set_country_status('GA', 'pilot', 'Libreville pilot');
-  IF NOT (SELECT is_active FROM countries WHERE code = 'GA') THEN PERFORM t_fail('pilot country not active'); END IF;
+  BEGIN PERFORM admin_set_country_status('TD', 'pilot'); PERFORM t_fail('pilot with open checklist'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CHECKLIST_OPEN%' THEN RAISE; END IF; END;
+  UPDATE country_launch_tasks SET done = true WHERE country_code = 'TD';
+  IF EXISTS (SELECT 1 FROM country_launch_tasks WHERE country_code = 'TD' AND (done_at IS NULL OR done_by IS NULL)) THEN PERFORM t_fail('task not stamped'); END IF;
+  PERFORM admin_set_country_status('TD', 'pilot', 'N''Djamena pilot');
+  IF NOT (SELECT is_active FROM countries WHERE code = 'TD') THEN PERFORM t_fail('pilot country not active'); END IF;
   BEGIN PERFORM admin_set_country_status('CM', 'paused'); PERFORM t_fail('default country paused'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'DEFAULT_COUNTRY%' THEN RAISE; END IF; END;
   r := admin_country_readiness();
-  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r) e WHERE e ->> 'code' = 'GA' AND (e ->> 'required_open')::int = 0) THEN PERFORM t_fail('readiness wrong'); END IF;
-  PERFORM admin_set_country_status('GA', 'paused');
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r) e WHERE e ->> 'code' = 'TD' AND (e ->> 'required_open')::int = 0) THEN PERFORM t_fail('readiness wrong'); END IF;
+  PERFORM admin_set_country_status('TD', 'paused');
 END $$;
 RESET ROLE;
 SELECT t_as('00000000-0000-0000-0000-00000000000c');
 SET ROLE authenticated;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM countries WHERE code = 'GA') THEN PERFORM t_fail('paused country visible to users'); END IF;
+  IF EXISTS (SELECT 1 FROM countries WHERE code = 'TD') THEN PERFORM t_fail('paused country visible to users'); END IF;
   IF EXISTS (SELECT 1 FROM country_launch_tasks) THEN PERFORM t_fail('user read launch tasks'); END IF;
   BEGIN PERFORM admin_country_readiness(); PERFORM t_fail('user read readiness'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM admin_set_country_status('CM', 'live'); PERFORM t_fail('user changed a country'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -2531,6 +2531,120 @@ RESET ROLE;
 DO $$ DECLARE r jsonb := parcel_public((SELECT track_token FROM parcel_shipments WHERE id = (SELECT id FROM t_ids WHERE name = 'parcel_home'))); BEGIN
   IF r ->> 'status' <> 'delivered' OR r ? 'recipient_phone' OR r::text LIKE '%690000951%' OR r::text LIKE '%' || t_parcel_code((SELECT id FROM t_ids WHERE name = 'parcel_home')) || '"%' THEN
     PERFORM t_fail('tracking page wrong or leaks the phone/code: ' || r); END IF;
+END $$;
+
+\echo '47. Rollout data per country; devices in the Security Center (coarse, hashed), blocking a device'
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT count(*) FROM countries WHERE code IN ('GA', 'CI', 'SN', 'CG') AND data_authority IS NOT NULL AND rollout_wave IS NOT NULL) < 4 THEN PERFORM t_fail('next countries not prepared'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM country_launch_tasks WHERE country_code = 'CI' AND title LIKE 'VTC authorisation from ARTI%') THEN PERFORM t_fail('country-specific task missing'); END IF;
+  IF EXISTS (SELECT 1 FROM countries WHERE code IN ('CI', 'SN', 'CG') AND is_active) THEN PERFORM t_fail('planned country active'); END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.t_as_session(uid text, sid text) RETURNS void LANGUAGE sql AS $$
+  SELECT set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'session_id', sid)::text, false);
+$$;
+GRANT EXECUTE ON FUNCTION public.t_as_session(text, text) TO authenticated;
+SELECT t_as_session('00000000-0000-0000-0000-0000000fd002', '11111111-0000-4000-8000-000000000001');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  BEGIN PERFORM register_device('short', '{}'); PERFORM t_fail('short device id accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_DEVICE%' THEN RAISE; END IF; END;
+  r := register_device('shared-install-id-0000000000000001', '{"platform":"android","browser":"Chrome 131","form_factor":"phone","installed":"yes","lat":4.0512,"lng":9.7043,"label":"<b>Tecno</b> phone"}');
+  IF r ->> 'status' <> 'active' OR NOT (r ->> 'new')::boolean THEN PERFORM t_fail('device not registered: ' || r); END IF;
+  IF (SELECT approx_lat FROM user_devices WHERE id = (r ->> 'device_id')::uuid) <> 4.1 OR (SELECT label FROM user_devices WHERE id = (r ->> 'device_id')::uuid) LIKE '%<%' THEN PERFORM t_fail('location not coarse or label not cleaned'); END IF;
+  BEGIN PERFORM device_hash FROM user_devices LIMIT 1; PERFORM t_fail('user read the device hash'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO user_devices (user_id, device_hash) VALUES (auth.uid(), repeat('a', 64)); PERFORM t_fail('client inserted a device'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_devices(); PERFORM t_fail('user listed devices'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_block_device((r ->> 'device_id')::uuid, 'account', 'testing a block'); PERFORM t_fail('user blocked a device'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO t_ids VALUES ('dev_fd002', (r ->> 'device_id')::uuid);
+END $$;
+RESET ROLE;
+-- The same install ID on two more accounts: a shared device.
+SELECT t_as_session('00000000-0000-0000-0000-0000000fd003', '11111111-0000-4000-8000-000000000003');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM register_device('shared-install-id-0000000000000001', '{"platform":"android"}');
+  IF (SELECT count(*) FROM user_devices) <> 1 THEN PERFORM t_fail('user sees other accounts'' devices'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as_session('00000000-0000-0000-0000-0000000af002', '11111111-0000-4000-8000-000000000004');
+SET ROLE authenticated;
+DO $$ BEGIN PERFORM register_device('shared-install-id-0000000000000001', '{"platform":"android"}'); END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE event_type = 'fraud_scam' AND fingerprint LIKE 'shared_device:%') THEN PERFORM t_fail('shared device not reported'); END IF;
+END $$;
+-- The first account shows up 5,000 km away within minutes: possible stolen account.
+SELECT t_as_session('00000000-0000-0000-0000-0000000fd002', '11111111-0000-4000-8000-000000000002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM register_device('laptop-install-id-000000000000002', '{"platform":"windows","form_factor":"computer","lat":48.86,"lng":2.35}');
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE fingerprint = 'travel:00000000-0000-0000-0000-0000000fd002') THEN PERFORM t_fail('distant use not reported'); END IF;
+END $$;
+-- The admin blocks the phone on that account only.
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE did uuid := (SELECT id FROM t_ids WHERE name = 'dev_fd002'); r jsonb; BEGIN
+  IF NOT EXISTS (SELECT 1 FROM admin_devices('shared') WHERE id = did AND accounts_on_device = 3) THEN PERFORM t_fail('admin list wrong'); END IF;
+  BEGIN PERFORM admin_block_device(did, 'account', 'no'); PERFORM t_fail('block without a reason'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'REASON_REQUIRED%' THEN RAISE; END IF; END;
+  r := admin_block_device(did, 'account', 'Account takeover suspected');
+  IF (r ->> 'blocked')::int <> 1 THEN PERFORM t_fail('block wrong: ' || r); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE fingerprint = 'device_view:00000000-0000-0000-0000-00000000000a:' || current_date) THEN PERFORM t_fail('device viewing not logged'); END IF;
+END $$;
+SELECT t_as_session('00000000-0000-0000-0000-0000000fd002', '11111111-0000-4000-8000-000000000001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF NOT is_isolated(auth.uid()) THEN PERFORM t_fail('blocked device not isolated'); END IF;
+  IF register_device('shared-install-id-0000000000000001', '{}') ->> 'status' <> 'blocked' THEN PERFORM t_fail('blocked device registered as active'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as_session('00000000-0000-0000-0000-0000000fd002', '11111111-0000-4000-8000-000000000002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF is_isolated(auth.uid()) THEN PERFORM t_fail('the other device of the account was blocked too'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as_session('00000000-0000-0000-0000-0000000fd003', '11111111-0000-4000-8000-000000000003');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF is_isolated(auth.uid()) THEN PERFORM t_fail('an account-only block reached another account'); END IF;
+END $$;
+RESET ROLE;
+-- Then on every account (fraud ring), and back.
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ DECLARE did uuid := (SELECT id FROM t_ids WHERE name = 'dev_fd002'); BEGIN
+  IF (admin_block_device(did, 'all_accounts', 'Fraud ring on one phone') ->> 'blocked')::int <> 3 THEN PERFORM t_fail('device not blocked on every account'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as_session('00000000-0000-0000-0000-0000000fd003', '11111111-0000-4000-8000-000000000003');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF NOT is_isolated(auth.uid()) THEN PERFORM t_fail('device blocked on every account still works'); END IF;
+  BEGIN PERFORM sign_out_my_device((SELECT id FROM t_ids WHERE name = 'dev_fd002')); PERFORM t_fail('signed out someone else''s device'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SET ROLE authenticated;
+DO $$ BEGIN PERFORM admin_unblock_device((SELECT id FROM t_ids WHERE name = 'dev_fd002'), 'Cleared after a call'); END $$;
+RESET ROLE;
+SELECT t_as_session('00000000-0000-0000-0000-0000000fd003', '11111111-0000-4000-8000-000000000003');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF is_isolated(auth.uid()) THEN PERFORM t_fail('unblocked device still isolated'); END IF;
+  IF register_device('shared-install-id-0000000000000001', '{}') ->> 'status' <> 'active' THEN PERFORM t_fail('unblocked device not active'); END IF;
+  IF jsonb_array_length(export_my_devices()) <> 1 THEN PERFORM t_fail('devices missing from the export'); END IF;
+END $$;
+RESET ROLE;
+UPDATE user_devices SET last_seen = now() - interval '200 days' WHERE user_id = '00000000-0000-0000-0000-0000000af002';
+DO $$ BEGIN
+  PERFORM device_retention();
+  IF EXISTS (SELECT 1 FROM user_devices WHERE user_id = '00000000-0000-0000-0000-0000000af002') THEN PERFORM t_fail('old device kept past retention'); END IF;
 END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

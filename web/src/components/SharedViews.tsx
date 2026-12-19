@@ -5,6 +5,7 @@ import { roleLabel } from '@/lib/roles';
 import { readOffline, saveOffline, type OfflineCircle } from '@/lib/offline';
 import { smsLink, sosSmsBody } from '@/lib/offline-core';
 import { dataSaverChoice, setDataSaverChoice } from '@/lib/connectivity';
+import { approxArea, installId } from '@/lib/device';
 import { DonutChart } from '@/components/Charts';
 import { LegalSettingsCard, LegalTeamCard, OfficesCard } from '@/components/PublicOffices';
 import { useState, useEffect, useCallback } from 'react';
@@ -832,6 +833,10 @@ export function SettingsView() {
           {sectionTitle(<ShieldCheck size={20} />, 'Sign-in security', 'Two-step verification with an authenticator app')}
           <MfaSettings />
         </Card>
+        <Card>
+          {sectionTitle(<ShieldCheck size={20} />, 'Your devices', 'Phones and computers signed in to your account')}
+          <MyDevices />
+        </Card>
         {isAdmin && <LegalSettingsCard />}
         <Card>
           {sectionTitle(<Lock size={20} />, 'Privacy & your data', "Your rights under Cameroon's Law No. 2024/017")}
@@ -1109,6 +1114,46 @@ function DataSaverSetting() {
         {([['auto', 'Automatic'], ['on', 'Always on'], ['off', 'Off']] as const).map(([k, l]) => <button key={k} onClick={() => pick(k)} aria-pressed={choice === k} className={`rounded-lg px-3 py-1.5 ${choice === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>)}
       </div>
       <p className="mt-3 text-[11px] text-[#94A3B8]">Without connection, the bar at the top shows what still works: emergency calls, SOS by SMS, your trip PIN and delivery codes, booking by SMS or USSD.</p>
+    </div>
+  );
+}
+
+interface MyDevice { id: string; label: string; platform: string; form_factor: string; installed: boolean; approx_lat: number | null; approx_lng: number | null; first_seen: string; last_seen: string; status: 'active' | 'signed_out' | 'blocked'; blocked_reason: string | null }
+function MyDevices() {
+  const { user, signOut } = useAuth();
+  const [list, setList] = useState<MyDevice[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [current, setCurrent] = useState<string | null>(null);
+  const load = () => supabase.from('user_devices').select('id, label, platform, form_factor, installed, approx_lat, approx_lng, first_seen, last_seen, status, blocked_reason')
+    .eq('user_id', user?.id ?? '').order('last_seen', { ascending: false }).limit(20).then(({ data }) => setList((data as MyDevice[]) ?? []));
+  useEffect(() => {
+    if (!user?.id) return;
+    load();
+    // Which row is this device: the server tells us when we register.
+    supabase.rpc('register_device', { p_device: installId(), p_info: {} }).then(({ data }) => setCurrent((data as { device_id?: string } | null)?.device_id ?? null));
+  }, [user?.id]);
+  const signOutDevice = async (d: MyDevice) => {
+    if (d.id === current) { await signOut(); return; }
+    setBusy(d.id);
+    await supabase.rpc('sign_out_my_device', { p_device: d.id });
+    setBusy(null); load();
+  };
+  return (
+    <div className="px-5 py-4 sm:px-6">
+      {list.length === 0 ? <p className="text-xs text-[#64748B]">No device recorded yet.</p> : (
+        <ul className="divide-y divide-[#F1F5F9]">
+          {list.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center gap-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">{d.label}{d.id === current && <span className="ml-2 rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#047857]">This device</span>}{d.status === 'blocked' && <span className="ml-2 rounded-full bg-[#FEF2F2] px-2 py-0.5 text-[10px] font-semibold text-[#B91C1C]">Blocked</span>}</p>
+                <p className="text-xs text-[#64748B]">Last used {new Date(d.last_seen).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}{approxArea(d.approx_lat, d.approx_lng) ? ` · ${approxArea(d.approx_lat, d.approx_lng)}` : ''} · first seen {new Date(d.first_seen).toLocaleDateString()}</p>
+              </div>
+              {d.status === 'active' && <button disabled={busy === d.id} onClick={() => signOutDevice(d)} className="rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC] disabled:opacity-50">Sign out</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-[11px] text-[#94A3B8]">A device you don't recognise? Sign it out, change your password and tell support. We keep only the device type, browser and an area of about 10 km, never your exact position or IP address, and delete unused devices after 180 days.</p>
     </div>
   );
 }

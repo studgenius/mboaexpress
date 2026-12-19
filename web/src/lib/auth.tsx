@@ -3,10 +3,11 @@ import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type { Profile, UserRole } from './types';
 import { clearOfflineData } from '@/lib/offline';
+import { registerDevice } from '@/lib/device';
 
 /** Bump when the terms or privacy notice change; users are asked again. */
 // Bumped when the terms or privacy notice change: everyone accepts the new version once.
-export const PRIVACY_NOTICE_VERSION = '2026-12-4';
+export const PRIVACY_NOTICE_VERSION = '2026-12-5';
 
 interface AuthContextValue {
   user: User | null;
@@ -18,6 +19,8 @@ interface AuthContextValue {
   signInWithProvider: (provider: SocialProvider) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  /** Set when the Security Center blocked this device: the session was ended. */
+  deviceBlocked: boolean;
 }
 
 export type SocialProvider = 'google' | 'azure' | 'apple' | 'facebook';
@@ -35,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deviceBlocked, setDeviceBlocked] = useState(false);
 
   const fetchProfile = async (uid: string) => {
     const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
@@ -109,6 +113,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error?.message ?? null };
   };
 
+  // Tell the Security Center which device this session runs on (at sign-in, at
+  // start and every 30 minutes). A blocked device is signed out at once.
+  useEffect(() => {
+    if (!session?.user) return;
+    let alive = true;
+    const check = async () => {
+      const status = await registerDevice();
+      if (alive && status === 'blocked') {
+        setDeviceBlocked(true);
+        clearOfflineData();
+        await supabase.auth.signOut();
+      }
+    };
+    check();
+    const t = window.setInterval(check, 30 * 60_000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [session?.user?.id]);
+
   const signOut = async () => {
     // Erase what was kept on this phone for offline use (trip PIN, codes, contacts).
     clearOfflineData();
@@ -123,7 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, profile, session, loading, signIn, signUp, signInWithProvider, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ user, profile, session, loading, signIn, signUp, signInWithProvider, signOut, refreshProfile, deviceBlocked }}>
       {children}
     </AuthContext.Provider>
   );
