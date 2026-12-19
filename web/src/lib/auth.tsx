@@ -6,7 +6,7 @@ import { clearOfflineData } from '@/lib/offline';
 
 /** Bump when the terms or privacy notice change; users are asked again. */
 // Bumped when the terms or privacy notice change: everyone accepts the new version once.
-export const PRIVACY_NOTICE_VERSION = '2026-12-3';
+export const PRIVACY_NOTICE_VERSION = '2026-12-4';
 
 interface AuthContextValue {
   user: User | null;

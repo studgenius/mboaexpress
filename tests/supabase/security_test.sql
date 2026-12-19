@@ -30,6 +30,10 @@ CREATE OR REPLACE FUNCTION public.t_code(eid uuid) RETURNS text LANGUAGE sql SEC
   SELECT code FROM public.errand_codes WHERE errand_id = eid;
 $$;
 GRANT EXECUTE ON FUNCTION public.t_code(uuid) TO authenticated;
+CREATE OR REPLACE FUNCTION public.t_parcel_code(sid uuid) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT code FROM public.parcel_codes WHERE shipment_id = sid;
+$$;
+GRANT EXECUTE ON FUNCTION public.t_parcel_code(uuid) TO authenticated;
 
 \echo '1. signup cannot grant admin'
 DO $$ BEGIN
@@ -2387,5 +2391,146 @@ DO $$ DECLARE eid uuid := (SELECT id FROM t_ids WHERE name = 'handover_errand');
   IF complete_errand(eid, t_code(eid)) ->> 'status' <> 'delivered' THEN PERFORM t_fail('right code refused after the lock'); END IF;
 END $$;
 RESET ROLE;
+
+\echo '46. Diaspora parcels: forwarder registers, recipient pays, courier delivers with a code; pick-up at the depot'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000af001', 'fret@test', '{"full_name":"Fret Owner","role":"partner"}'),
+  ('00000000-0000-0000-0000-0000000af002', 'curious@test', '{"full_name":"Curious Customer"}');
+UPDATE profiles SET wallet_balance = 50000, phone = '+237 690 00 09 51' WHERE id = '00000000-0000-0000-0000-0000000fd002';
+UPDATE profiles SET wallet_balance = 0 WHERE id = '00000000-0000-0000-0000-0000000fd003';
+DELETE FROM user_locations WHERE user_id = '00000000-0000-0000-0000-0000000fd003';
+SELECT t_as('00000000-0000-0000-0000-0000000af001');
+SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN
+  r := apply_vendor('{"name":"Fret Express Douala","category":"forwarder","address":"Bonabéri, Douala","lat":4.075,"lng":9.665,"phone":"+237 690 00 07 01","contact_name":"Fret Owner"}');
+  INSERT INTO t_ids VALUES ('forwarder', (r ->> 'id')::uuid);
+  BEGIN PERFORM forwarder_register_parcel((r ->> 'id')::uuid, '{}'); PERFORM t_fail('inactive forwarder registered a parcel');
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_ACTIVE%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+UPDATE vendors SET status = 'active' WHERE id = (SELECT id FROM t_ids WHERE name = 'forwarder');
+SELECT t_as('00000000-0000-0000-0000-0000000af001');
+SET ROLE authenticated;
+DO $$ DECLARE fid uuid := (SELECT id FROM t_ids WHERE name = 'forwarder'); r jsonb; b jsonb; BEGIN
+  BEGIN PERFORM forwarder_register_parcel(fid, '{"recipient_name":"Cliente","recipient_phone":"690000951","sender_name":"Tante Rose","description":"Clothes","weight_kg":0}');
+    PERFORM t_fail('zero weight accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_WEIGHT%' THEN RAISE; END IF; END;
+  r := forwarder_register_parcel(fid, '{"recipient_name":"Cliente Fidèle","recipient_phone":"6 90 00 09 51","sender_name":"Tante Rose","sender_country":"France",
+    "description":"Clothes and shoes","weight_kg":8,"declared_value":60000,"duties_amount":5000,"delivery_mode":"home","address":"Akwa, Douala","lat":4.05,"lng":9.70,"forwarder_ref":"AWB-001"}');
+  INSERT INTO t_ids VALUES ('parcel_home', (r ->> 'id')::uuid);
+  IF r ->> 'status' <> 'awaiting_payment' OR (r ->> 'amount_due')::int <> 5000 + (r ->> 'delivery_fee')::int + (r ->> 'service_fee')::int OR (r ->> 'delivery_fee')::int < 1000 THEN
+    PERFORM t_fail('home parcel registered wrong: ' || r); END IF;
+  r := forwarder_register_parcel(fid, '{"recipient_name":"Papa Jean","recipient_phone":"+237 699 12 34 56","sender_name":"Paul","description":"Medicine box (prescribed)","weight_kg":2,"delivery_mode":"pickup","prepaid":true}');
+  INSERT INTO t_ids VALUES ('parcel_pickup', (r ->> 'id')::uuid);
+  IF r ->> 'status' <> 'ready' OR (r ->> 'amount_due')::int <> 0 OR (r ->> 'delivery_fee')::int <> 0 THEN PERFORM t_fail('prepaid pick-up parcel wrong: ' || r); END IF;
+  b := forwarder_register_parcels(fid, '[{"recipient_name":"A B","recipient_phone":"690000111","sender_name":"C D","description":"Books","weight_kg":3,"delivery_mode":"pickup"},{"recipient_name":"X"}]');
+  IF NOT (b -> 0 ->> 'ok')::boolean OR (b -> 1 ->> 'ok')::boolean THEN PERFORM t_fail('bulk results wrong: ' || b); END IF;
+END $$;
+RESET ROLE;
+DO $$ DECLARE sid uuid := (SELECT id FROM t_ids WHERE name = 'parcel_home'); pid uuid := (SELECT id FROM t_ids WHERE name = 'parcel_pickup'); BEGIN
+  IF (SELECT recipient_user_id FROM parcel_shipments WHERE id = sid) IS DISTINCT FROM '00000000-0000-0000-0000-0000000fd002' THEN PERFORM t_fail('recipient not matched by phone'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE phone = '237690000951' AND body LIKE '%?parcel=%' AND body LIKE '%À payer%') THEN PERFORM t_fail('recipient not texted with the amount and tracking link'); END IF;
+  IF (SELECT code FROM parcel_codes WHERE shipment_id = pid) IS NULL THEN PERFORM t_fail('ready pick-up parcel has no code'); END IF;
+  IF EXISTS (SELECT 1 FROM parcel_codes WHERE shipment_id = sid) THEN PERFORM t_fail('home parcel has a code before a courier accepted'); END IF;
+  IF (SELECT balance FROM vendors WHERE id = (SELECT id FROM t_ids WHERE name = 'forwarder')) <> -300 THEN PERFORM t_fail('prepaid fees not owed by the forwarder'); END IF;
+END $$;
+
+-- Who sees what.
+SELECT t_as('00000000-0000-0000-0000-0000000af002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM parcel_shipments) OR EXISTS (SELECT 1 FROM parcel_events) THEN PERFORM t_fail('an outsider sees parcels'); END IF;
+  BEGIN PERFORM forwarder_register_parcel((SELECT id FROM t_ids WHERE name = 'forwarder'), '{}'); PERFORM t_fail('an outsider registered a parcel');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM pay_parcel((SELECT id FROM t_ids WHERE name = 'parcel_home')); PERFORM t_fail('an outsider paid / touched a parcel');
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO parcel_shipments (ref, forwarder_id, sender_name, recipient_name, recipient_phone, description, weight_kg) VALUES ('X', (SELECT id FROM t_ids WHERE name = 'forwarder'), 'a', 'b', '1', 'c', 1);
+    PERFORM t_fail('a client inserted a parcel'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF parcel_public((SELECT track_token FROM parcel_shipments WHERE false)) IS NOT NULL THEN PERFORM t_fail('tracking without a token'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM parcel_shipments) THEN PERFORM t_fail('courier reads parcels before accepting'); END IF;
+  IF EXISTS (SELECT 1 FROM parcel_open_jobs() WHERE id = (SELECT id FROM t_ids WHERE name = 'parcel_home')) THEN PERFORM t_fail('unpaid parcel offered to couriers'); END IF;
+END $$;
+RESET ROLE;
+
+-- The recipient pays in the app.
+SELECT t_as('00000000-0000-0000-0000-0000000fd002');
+SET ROLE authenticated;
+DO $$ DECLARE sid uuid := (SELECT id FROM t_ids WHERE name = 'parcel_home'); due int; r jsonb; BEGIN
+  SELECT duties_amount + delivery_fee + service_fee INTO due FROM parcel_shipments WHERE id = sid;
+  IF due IS NULL THEN PERFORM t_fail('recipient cannot see their parcel'); END IF;
+  r := pay_parcel(sid);
+  IF r ->> 'status' <> 'ready' OR (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 50000 - due THEN PERFORM t_fail('payment wrong: ' || r); END IF;
+  IF NOT (pay_parcel(sid) ->> 'already')::boolean THEN PERFORM t_fail('parcel paid twice'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT balance FROM vendors WHERE id = (SELECT id FROM t_ids WHERE name = 'forwarder')) <> -300 + 5000 THEN PERFORM t_fail('duties not credited to the forwarder'); END IF;
+END $$;
+
+-- The courier accepts; the forwarder hands it over; at the door; the code.
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ DECLARE sid uuid := (SELECT id FROM t_ids WHERE name = 'parcel_home'); j record; BEGIN
+  SELECT * INTO j FROM parcel_open_jobs() WHERE id = sid;
+  IF j.id IS NULL OR j.earning <= 0 THEN PERFORM t_fail('paid parcel not offered to couriers'); END IF;
+  PERFORM accept_parcel(sid);
+  IF (my_parcel_job() ->> 'recipient_phone') IS NULL THEN PERFORM t_fail('courier cannot see the address and phone after accepting'); END IF;
+  IF EXISTS (SELECT 1 FROM parcel_codes) THEN PERFORM t_fail('courier reads the parcel code'); END IF;
+  BEGIN PERFORM parcel_at_door(sid); PERFORM t_fail('"at the door" before collecting at the depot'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_STEP%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE phone = '237690000951' AND body LIKE '%Code de livraison : ' || t_parcel_code((SELECT id FROM t_ids WHERE name = 'parcel_home')) || '%') THEN
+    PERFORM t_fail('recipient not texted the delivery code on acceptance'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000fd002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF (SELECT code FROM parcel_codes WHERE shipment_id = (SELECT id FROM t_ids WHERE name = 'parcel_home')) !~ '^\d{4}$' THEN PERFORM t_fail('recipient cannot read their delivery code'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000af001');
+SET ROLE authenticated;
+DO $$ BEGIN PERFORM forwarder_handover((SELECT id FROM t_ids WHERE name = 'parcel_home')); END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ DECLARE sid uuid := (SELECT id FROM t_ids WHERE name = 'parcel_home'); r jsonb; wrong text; BEGIN
+  BEGIN PERFORM deliver_parcel(sid, t_parcel_code(sid)); PERFORM t_fail('delivered before "at the door"'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'AT_DOOR_FIRST%' THEN RAISE; END IF; END;
+  PERFORM parcel_at_door(sid);
+  wrong := CASE WHEN t_parcel_code(sid) = '0000' THEN '1111' ELSE '0000' END;
+  r := deliver_parcel(sid, wrong);
+  IF r ->> 'status' <> 'wrong_code' OR (r ->> 'remaining')::int <> 4 THEN PERFORM t_fail('wrong parcel code not counted: ' || r); END IF;
+  r := deliver_parcel(sid, t_parcel_code(sid));
+  IF r ->> 'status' <> 'delivered' OR (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> (r ->> 'earning')::int OR (r ->> 'earning')::int <= 0 THEN PERFORM t_fail('courier not paid: ' || r); END IF;
+  IF (driver_finances(current_date - 1, current_date) ->> 'errand_earnings')::int < (r ->> 'earning')::int THEN PERFORM t_fail('parcel earning missing from Finances & tax'); END IF;
+END $$;
+RESET ROLE;
+
+-- Pick-up at the depot with the code.
+SELECT t_as('00000000-0000-0000-0000-0000000af001');
+SET ROLE authenticated;
+DO $$ DECLARE pid uuid := (SELECT id FROM t_ids WHERE name = 'parcel_pickup'); r jsonb; BEGIN
+  IF EXISTS (SELECT 1 FROM parcel_codes) THEN PERFORM t_fail('forwarder reads pick-up codes'); END IF;
+  r := forwarder_collect(pid, CASE WHEN t_parcel_code(pid) = '0000' THEN '1111' ELSE '0000' END);
+  IF r ->> 'status' <> 'wrong_code' THEN PERFORM t_fail('wrong pick-up code accepted'); END IF;
+  IF forwarder_collect(pid, t_parcel_code(pid)) ->> 'status' <> 'collected' THEN PERFORM t_fail('pick-up with the right code failed'); END IF;
+  IF (SELECT count(*) FROM parcel_events WHERE shipment_id = pid) < 2 THEN PERFORM t_fail('pick-up not logged'); END IF;
+END $$;
+RESET ROLE;
+SET ROLE anon;
+DO $$ DECLARE r jsonb := parcel_public((SELECT track_token FROM parcel_shipments WHERE id = (SELECT id FROM t_ids WHERE name = 'parcel_home'))); BEGIN
+  NULL;
+END $$;
+RESET ROLE;
+DO $$ DECLARE r jsonb := parcel_public((SELECT track_token FROM parcel_shipments WHERE id = (SELECT id FROM t_ids WHERE name = 'parcel_home'))); BEGIN
+  IF r ->> 'status' <> 'delivered' OR r ? 'recipient_phone' OR r::text LIKE '%690000951%' OR r::text LIKE '%' || t_parcel_code((SELECT id FROM t_ids WHERE name = 'parcel_home')) || '"%' THEN
+    PERFORM t_fail('tracking page wrong or leaks the phone/code: ' || r); END IF;
+END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

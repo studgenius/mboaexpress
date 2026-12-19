@@ -57,6 +57,14 @@ export const PROFILE_FIELDS: Record<VendorCategory, ProfileField[]> = {
     { key: 'local_produce', label: 'Local produce from farmers', kind: 'bool' },
     { key: 'wholesale', label: 'Sells by the bag / wholesale', kind: 'bool' },
   ],
+  forwarder: [
+    { key: 'corridors', label: 'Routes you ship', kind: 'multi', options: ['France', 'Belgium', 'United Kingdom', 'Germany', 'Italy', 'Spain', 'Switzerland', 'United States', 'Canada', 'China'], required: true },
+    { key: 'modes', label: 'Transport', kind: 'multi', options: ['Air groupage', 'Sea groupage', 'Express'] },
+    { key: 'regulated_agent', label: 'Regulated agent or known consignor for air cargo', kind: 'bool', hint: 'EU aviation security validation, or the one of your air partner' },
+    { key: 'regulated_agent_ref', label: 'Validation reference', kind: 'text', when: 'regulated_agent' },
+    { key: 'customs_broker', label: 'Licensed customs broker you work with in Douala', kind: 'text', required: true },
+    { key: 'insurance', label: 'Goods-in-transit insurance', kind: 'bool' },
+  ],
   other: [
     { key: 'activity', label: 'Your activity', kind: 'text', required: true, hint: 'e.g. florist, butcher, hardware store' },
     { key: 'services', label: 'Main products or services', kind: 'text' },
@@ -79,6 +87,7 @@ export function profileBadges(category: VendorCategory, profile: BusinessProfile
     case 'pharmacy': out.push('Pharmacist on site'); if (p.on_duty) out.push('On duty'); if (p.parapharmacy) out.push('Parapharmacy'); break;
     case 'supermarket': if (typeof p.size === 'string') out.push(p.size); if (p.wholesale) out.push('Wholesale'); break;
     case 'grocery': if (p.local_produce) out.push('Local produce'); if (p.wholesale) out.push('Wholesale'); break;
+    case 'forwarder': out.push(...list('modes')); if (p.regulated_agent) out.push('Regulated agent'); if (p.insurance) out.push('Insured'); break;
     default: if (typeof p.activity === 'string') out.push(p.activity); break;
   }
   return out.slice(0, 4);

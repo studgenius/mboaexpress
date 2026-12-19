@@ -101,3 +101,11 @@ test("contract: complete articles, numbered without gaps, in both languages", ()
   for (const t of ["Purpose", "Obligations of MboaExpress", "Commission and payouts", "Quality and hygiene", "Termination", "Electronic acceptance and evidence"]) assert.match(en, new RegExp(`^## \\d+\\. ${t}$`, "m"));
   assert.match(en, /\*\*15%\*\*/);
 });
+
+test("freight forwarder contracts carry the parcel obligations (screening, customs broker, handover)", () => {
+  const fr = templateContract(ctx({ vendor: { ...ctx().vendor, name: "Fret Express", category: "forwarder" }, profile: { customs_broker: "Transit Wouri SARL", regulated_agent: true } }));
+  assert.match(fr, /commissionnaire agréé \(Transit Wouri SARL\)/);
+  assert.match(fr, /code à 4 chiffres/);
+  const en = templateContract(ctx({ language: "en", vendor: { ...ctx().vendor, name: "Fret Express", category: "forwarder" }, profile: {} }));
+  assert.match(en, /licensed customs broker \(\[to be completed\]\)/);
+});

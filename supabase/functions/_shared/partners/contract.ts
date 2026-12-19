@@ -18,7 +18,7 @@ export interface ContractContext {
 }
 export interface Draft { body: string; drafted_by: 'ai' | 'template'; terms: ContractContext['terms'] & { company?: ContractContext['company'] } }
 
-const CATEGORY_FR: Record<string, string> = { supermarket: 'supermarché', bakery: 'boulangerie-pâtisserie', restaurant: 'restaurant', bar: 'bar', pharmacy: 'pharmacie', grocery: 'épicerie', other: 'commerce' };
+const CATEGORY_FR: Record<string, string> = { supermarket: 'supermarché', bakery: 'boulangerie-pâtisserie', restaurant: 'restaurant', bar: 'bar', pharmacy: 'pharmacie', grocery: 'épicerie', forwarder: 'transitaire (colis de la diaspora)', other: 'commerce' };
 const FREQ_FR: Record<string, string> = { daily: 'quotidienne', weekly: 'hebdomadaire', monthly: 'mensuelle' };
 const blank = (v?: string | null) => (v && v.trim() ? v.trim() : '[à compléter]');
 const blankEn = (v?: string | null) => (v && v.trim() ? v.trim() : '[to be completed]');
@@ -49,13 +49,17 @@ export function categoryParagraph(category: string, profile: Record<string, unkn
       return fr
         ? `Le Partenaire vérifie les dates de péremption des produits remis et ne remplace un article manquant qu'avec l'accord du client. Les produits « 18+ » (alcool, tabac) suivent la règle de vérification d'âge à la livraison.`
         : `The Partner checks the expiry dates of the products handed over and only replaces a missing item with the customer's agreement. "18+" products (alcohol, tobacco) follow the age check at delivery.`;
+    case 'forwarder':
+      return fr
+        ? `Pour les colis de la diaspora, le Partenaire n'enregistre dans l'application que des colis arrivés à son dépôt, ayant fait l'objet des contrôles de sûreté au départ (agent habilité ou chargeur connu${p.regulated_agent_ref ? `, réf. ${str(p.regulated_agent_ref)}` : ''}) et dédouanés par son commissionnaire agréé (${b(str(p.customs_broker))}). Il déclare de bonne foi le contenu, le poids, la valeur et les droits, et refuse les marchandises interdites (armes, stupéfiants, devises, marchandises dangereuses). Il remet chaque colis uniquement au livreur désigné dans l'application, après vérification de son nom et de sa plaque, ou au destinataire contre son code à 4 chiffres. Les droits payés dans l'application lui sont reversés ; les frais de livraison et de service qu'il encaisse lui-même sont dus à MboaExpress.`
+        : `For diaspora parcels, the Partner only registers in the app parcels that have reached its depot, passed security controls at departure (regulated agent or known consignor${p.regulated_agent_ref ? `, ref. ${str(p.regulated_agent_ref)}` : ''}) and been cleared by its licensed customs broker (${b(str(p.customs_broker))}). It declares the contents, weight, value and duties in good faith and refuses forbidden goods (weapons, drugs, currency, dangerous goods). It hands each parcel only to the courier named in the app, after checking their name and plate, or to the recipient against their 4-digit code. Duties paid in the app are paid over to it; delivery and service fees it collects itself are owed to MboaExpress.`;
     default:
       return null;
   }
 }
 
 const FREQ_EN: Record<string, string> = { daily: 'daily', weekly: 'weekly', monthly: 'monthly' };
-const CATEGORY_EN: Record<string, string> = { supermarket: 'supermarket', bakery: 'bakery', restaurant: 'restaurant', bar: 'bar', pharmacy: 'pharmacy', grocery: 'grocery', other: 'business' };
+const CATEGORY_EN: Record<string, string> = { supermarket: 'supermarket', bakery: 'bakery', restaurant: 'restaurant', bar: 'bar', pharmacy: 'pharmacy', grocery: 'grocery', forwarder: 'freight forwarder (diaspora parcels)', other: 'business' };
 
 interface Article { title: string; paras: string[] }
 

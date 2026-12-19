@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { imageToBase64 } from '@/lib/errands';
 import { isDataSaver } from '@/lib/connectivity';
 
-export type VendorCategory = 'supermarket' | 'bakery' | 'restaurant' | 'bar' | 'pharmacy' | 'grocery' | 'other';
+export type VendorCategory = 'supermarket' | 'bakery' | 'restaurant' | 'bar' | 'pharmacy' | 'grocery' | 'forwarder' | 'other';
 export type VendorStatus = 'applied' | 'contract_draft' | 'contract_sent' | 'active' | 'paused' | 'rejected';
 
 export interface Vendor {
@@ -33,7 +33,7 @@ export interface WalletGift {
 }
 
 export const CATEGORY_LABEL: Record<VendorCategory, string> = {
-  supermarket: 'Supermarket', bakery: 'Bakery', restaurant: 'Restaurant', bar: 'Bar', pharmacy: 'Pharmacy', grocery: 'Grocery', other: 'Other shop',
+  supermarket: 'Supermarket', bakery: 'Bakery', restaurant: 'Restaurant', bar: 'Bar', pharmacy: 'Pharmacy', grocery: 'Grocery', forwarder: 'Freight forwarder', other: 'Other shop',
 };
 export const VENDOR_STATUS_TEXT: Record<VendorStatus, string> = {
   applied: 'Application received', contract_draft: 'Contract being prepared', contract_sent: 'Contract ready for you', active: 'Live', paused: 'Paused', rejected: 'Not accepted',

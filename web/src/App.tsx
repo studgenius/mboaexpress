@@ -40,6 +40,7 @@ import DriverRegistration from '@/components/DriverRegistration';
 import ProviderOnboarding, { ProviderSafetyCenter, ProviderQuality } from '@/components/ProviderOnboarding';
 import { Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
+import { PublicParcel } from '@/components/Parcels';
 
 function Dashboard() {
   const { profile, signOut } = useAuth();
@@ -240,6 +241,8 @@ function App() {
   // Errands sent to someone (e.g. paid by family abroad): the recipient follows them.
   const errandToken = params.get('errand');
   if (errandToken) return <PublicErrand token={errandToken} />;
+  const parcelToken = params.get('parcel');
+  if (parcelToken) return <PublicParcel token={parcelToken} />;
   // Summary of a trip or errand (live while under way, then the receipt).
   const summaryToken = params.get('summary');
   if (summaryToken) return <SummaryPage token={summaryToken} />;

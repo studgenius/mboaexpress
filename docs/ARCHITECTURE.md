@@ -587,6 +587,23 @@ Labels come from `web/src/lib/roles.ts`; the bell (`web/src/lib/notifications.ts
   (`admin_legal_settings`); until then the card says the team is being set up
   and to write in the chat.
 
+## Handover PINs (rides, errands, shop orders, parcels)
+
+One rule everywhere (migration `20261219090000_handover_pins.sql`):
+1. **Issued on acceptance.** The trip PIN (`ride_pins`) and the delivery code (`errand_codes`, `parcel_codes`) are created when a driver or courier accepts, and renewed if another one takes over. Customers cannot read them while the request is still searching. WhatsApp/SMS/USSD replies say the PIN comes by SMS on acceptance.
+2. **Arrival first.** The trip starts only from `arrived`: set by the geofence (120 m) or by `driver_arrived`, which is refused beyond 400 m when the phone shares a fresh position (`app_settings.handover`). Errands and parcels need `errand_at_door` / `parcel_at_door` before the code can be typed (offline handovers set the arrival time themselves).
+3. **The customer is prompted** (full-screen prompt with the PIN and a vibration; the recipient's tracking page shows "at the door") and gets the PIN by SMS as a backup.
+4. **The driver types it.** The customer says it out loud, so it works without the customer's data connection and for recipients without the app. Wrong attempts are counted (they were not, for errands, before), 5 lock entry for 10 minutes and alert the Security Center.
+
+## Diaspora parcels, phase 1
+
+Migration `20261219100000_diaspora_parcels.sql`, UI in `components/Parcels.tsx`. A freight forwarder is a partner business with category `forwarder` (apply, contract, activation as usual; the contract gets screening, customs broker and handover obligations).
+- **Forwarder** (`forwarder_register_parcel`, `forwarder_register_parcels` for a pasted manifest): registers parcels that reached its Douala depot. Fees come from `app_settings.parcels` (base + per km from the depot + per kg above 5, plus a service fee). The recipient is texted the amount and a `?parcel=` tracking link. Actions: set duties, hold/release, paid at counter, return, hand over to the courier, counter pick-up with the recipient's code.
+- **Recipient** (matched by phone; `claim_my_parcels` after sign-up): sees the parcel under Errands, pays from the wallet (`pay_parcel`), reads the code.
+- **Courier** (approved, Errands on): `parcel_open_jobs` (no name or phone before accepting), `accept_parcel` (code issued and texted), handover at the depot confirmed by the forwarder, `parcel_at_door`, `deliver_parcel` with the code. Earnings go to the wallet and to Finances & tax.
+- **Money**: duties paid in the app go to the forwarder's balance; the courier earns 85% of the delivery fee; service fee and commission stay with MboaExpress. Fees the forwarder collected itself (prepaid, paid at counter) are debited from its balance.
+- Not yet: customs data link (CAMCIS), booking from Europe, insurance, automatic return after a holding period, offline parcel handover.
+
 ## Power cuts and weak networks (resilience)
 
 Phones and shop tablets go offline when the power goes. The server keeps the service honest without them, and the app keeps the essentials working.

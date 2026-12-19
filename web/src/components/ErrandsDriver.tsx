@@ -9,6 +9,7 @@ import { DetailRow } from '@/components/Drawer';
 import { DRIVER_STATUS_LABEL, KIND_LABEL, rpc, uploadErrandPhoto, useErrand, useErrandPhoto, xaf, type Errand, type ErrandItem, type ErrandKind } from '@/lib/errands';
 import { queueAction } from '@/lib/offline';
 import { isNetworkError } from '@/lib/offline-core';
+import { CourierParcels } from '@/components/Parcels';
 
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
@@ -66,6 +67,7 @@ export function DriverErrands() {
       {enabled && !profile?.is_online && <Card className="mb-5 flex items-center gap-3 border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm text-[#78350F]"><Navigation size={16} /> Go online (Requests page) so customers can follow you on the map.</Card>}
       {error && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-3 py-2 text-sm font-medium text-[#B91C1C]">{error}</p>}
 
+      {approved && enabled && <CourierParcels busyWithErrand={Boolean(mine)} />}
       {mine ? <ActiveErrand id={mine.id} onChange={load} /> : enabled && (
         <Card className="p-5">
           <SectionHeader title="Open errands" subtitle={(profile?.vehicle_type ?? '').match(/van|truck|camion|pick|fourgon/i) ? 'Including moves (your vehicle can carry furniture).' : 'Moves go to drivers with a van or truck.'} />

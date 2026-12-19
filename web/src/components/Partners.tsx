@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Store, Loader2, CheckCircle2, FileSignature, Clock, Plus, Trash2, Save, Camera, Power, Banknote, ShoppingBag, Minus, MapPin, ChevronLeft,
-  Croissant, UtensilsCrossed, Wine, Pill, ShoppingBasket, Apple, Search, XCircle, Star,
+  Croissant, UtensilsCrossed, Wine, Pill, ShoppingBasket, Apple, Search, XCircle, Star, Package,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
@@ -23,12 +23,13 @@ import {
 import { ContractDocument, ContractDocumentById, DownloadContractButton, useContractDocument } from '@/components/ContractDocument';
 import { PROFILE_FIELDS, missingRequired, productFlags, profileBadges, type BusinessProfile } from '@/lib/business-profiles';
 import { pollMs } from '@/lib/connectivity';
+import { ForwarderParcels } from '@/components/Parcels';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
 const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
-export const CATEGORY_ICON: Record<VendorCategory, typeof Store> = { supermarket: ShoppingBasket, bakery: Croissant, restaurant: UtensilsCrossed, bar: Wine, pharmacy: Pill, grocery: Apple, other: Store };
+export const CATEGORY_ICON: Record<VendorCategory, typeof Store> = { supermarket: ShoppingBasket, bakery: Croissant, restaurant: UtensilsCrossed, bar: Wine, pharmacy: Pill, grocery: Apple, forwarder: Package, other: Store };
 
 export function ContractText({ body }: { body: string }) {
   return (
@@ -122,7 +123,7 @@ export function PartnerHub() {
 
 const CATEGORY_HINT: Record<VendorCategory, string> = {
   restaurant: 'Dishes, menu of the day', bakery: 'Bread, pastries, cakes', bar: 'Drinks, snacks · 18+', supermarket: 'Groceries, fresh, household',
-  grocery: 'Food basics, local produce', pharmacy: 'Parapharmacy, OTC medicines', other: 'Florist, butcher, hardware…',
+  grocery: 'Food basics, local produce', pharmacy: 'Parapharmacy, OTC medicines', forwarder: 'Parcels from abroad, delivered here', other: 'Florist, butcher, hardware…',
 };
 
 function ApplyForm({ onDone }: { onDone: () => void }) {
@@ -379,7 +380,8 @@ function ContractOffer({ contractId, vendor, onChange }: { contractId: string; v
 // Vendor dashboard
 // ---------------------------------------------------------------------------
 function VendorDashboard({ vendor, onChange }: { vendor: Vendor; onChange: () => void }) {
-  const [tab, setTab] = useState<'orders' | 'products' | 'shop' | 'money'>('orders');
+  const forwarder = vendor.category === 'forwarder';
+  const [tab, setTab] = useState<'orders' | 'products' | 'shop' | 'money' | 'parcels'>(forwarder ? 'parcels' : 'orders');
   // Tells MboaExpress the shop is reachable. If it stops (power cut, no network),
   // customers can no longer order after 20 minutes and the shop closes after 30.
   useEffect(() => {
@@ -394,20 +396,23 @@ function VendorDashboard({ vendor, onChange }: { vendor: Vendor; onChange: () =>
   const toggleOpen = async () => { await rpc('update_vendor_profile', { p_vendor: vendor.id, p: { is_open: !vendor.is_open } }).catch(() => null); onChange(); };
   return (
     <>
-      <PageHeader title={vendor.name} subtitle={`${CATEGORY_LABEL[vendor.category]} · ${vendor.status === 'paused' ? 'Paused by MboaExpress' : vendor.is_open ? 'Open: customers can order' : 'Closed'} · commission ${vendor.commission_pct}%`} tone="violet"
-        action={vendor.status === 'active' ? <button onClick={toggleOpen} className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${vendor.is_open ? 'bg-[#047857] text-white' : 'border border-[#CBD5E1] bg-white'}`}><Power size={15} /> {vendor.is_open ? 'Open' : 'Open the shop'}</button> : undefined} />
-      {vendor.auto_closed_at && !vendor.is_open && vendor.status === 'active' && (
+      <PageHeader title={vendor.name} subtitle={forwarder ? `${CATEGORY_LABEL[vendor.category]} · ${vendor.status === 'paused' ? 'Paused by MboaExpress' : 'Diaspora parcels: register arrivals, MboaExpress delivers'}` : `${CATEGORY_LABEL[vendor.category]} · ${vendor.status === 'paused' ? 'Paused by MboaExpress' : vendor.is_open ? 'Open: customers can order' : 'Closed'} · commission ${vendor.commission_pct}%`} tone="violet"
+        action={vendor.status === 'active' && !forwarder ? <button onClick={toggleOpen} className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${vendor.is_open ? 'bg-[#047857] text-white' : 'border border-[#CBD5E1] bg-white'}`}><Power size={15} /> {vendor.is_open ? 'Open' : 'Open the shop'}</button> : undefined} />
+      {!forwarder && vendor.auto_closed_at && !vendor.is_open && vendor.status === 'active' && (
         <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm text-[#92400E]">
           <span>Your shop was closed automatically at {new Date(vendor.auto_closed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} because we lost contact with this device (power cut or no network). Orders that were waiting were refunded to the customers.</span>
           <button onClick={toggleOpen} className="rounded-xl bg-[#047857] px-4 py-2 text-xs font-bold text-white">Reopen the shop</button>
         </div>
       )}
-      <p className="mb-3 text-[11px] text-[#94A3B8]">Keep this page open on a charged phone while the shop is open: if this device stays silent for 30 minutes (power cut, no network), the shop closes on its own so customers are not left waiting.</p>
+      {!forwarder && <p className="mb-3 text-[11px] text-[#94A3B8]">Keep this page open on a charged phone while the shop is open: if this device stays silent for 30 minutes (power cut, no network), the shop closes on its own so customers are not left waiting.</p>}
       <div role="tablist" className="mb-5 inline-flex flex-wrap gap-1 rounded-2xl bg-[#E2E8F0]/70 p-1">
-        {([['orders', 'Orders'], ['products', 'Products'], ['shop', 'Shop'], ['money', 'Money']] as const).map(([k, l]) => (
+        {(forwarder
+          ? [['parcels', 'Parcels'], ['shop', 'Business'], ['money', 'Money']] as [typeof tab, string][]
+          : [['orders', 'Orders'], ['products', 'Products'], ['shop', 'Shop'], ['money', 'Money']] as [typeof tab, string][]).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
         ))}
       </div>
+      {tab === 'parcels' && <ForwarderParcels vendor={vendor} />}
       {tab === 'orders' && <VendorOrders vendor={vendor} />}
       {tab === 'products' && <ProductsEditor vendor={vendor} />}
       {tab === 'shop' && <ShopSettings vendor={vendor} onChange={onChange} />}
@@ -669,7 +674,7 @@ export function Shops() {
   const [orderId, setOrderId] = useState<string | null>(null);
   const [specials, setSpecials] = useState<(VendorProduct & { vendor: string })[]>([]);
   useEffect(() => {
-    supabase.from('vendors').select('*').eq('status', 'active').order('featured', { ascending: false }).order('name').then(({ data }) => setVendors((data as Vendor[]) ?? []));
+    supabase.from('vendors').select('*').eq('status', 'active').neq('category', 'forwarder').order('featured', { ascending: false }).order('name').then(({ data }) => setVendors((data as Vendor[]) ?? []));
     supabase.from('vendor_products').select('*, vendors!inner(name, status, is_open)').eq('is_daily_special', true).eq('is_available', true).eq('vendors.status', 'active').limit(12)
       .then(({ data }) => setSpecials(((data as (VendorProduct & { vendors: { name: string } })[]) ?? []).map((p) => ({ ...p, vendor: p.vendors.name }))));
   }, []);
