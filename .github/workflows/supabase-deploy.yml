@@ -109,7 +109,7 @@ jobs:
         run: |
           pw="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"], safe=""))')"
           echo "::add-mask::$pw"
-          supabase db push --db-url "postgresql://$POOLER_USER:$pw@$POOLER_HOST:5432/postgres"
+          supabase db push --remote="postgresql://$POOLER_USER:$pw@$POOLER_HOST:5432/postgres" --yes
 
       - name: Deploy the Edge Functions
         if: steps.check.outputs.ready == 'true'
