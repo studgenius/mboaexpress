@@ -95,7 +95,7 @@ export function LocationAutocomplete({
 
   return (
     <div className="relative" ref={containerRef}>
-      <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">{label}</span>
+      <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">{label}</span>
       {icon === 'pickup' ? (
         <Navigation size={16} className="absolute left-3 top-[33px] text-[#047857]" />
       ) : (

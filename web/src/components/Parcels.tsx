@@ -584,7 +584,7 @@ export function SendParcel() {
       )}
       {open && (offers.length === 0 ? <p className={`text-sm ${error ? 'text-red-600' : 'text-[#64748B]'}`}>{error || 'No partner forwarder takes bookings yet.'}</p> : (
         <div className="space-y-4">
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className={`grid gap-2 ${offers.length > 1 ? 'sm:grid-cols-2' : ''}`}>
             {offers.map((o) => (
               <button key={o.id} onClick={() => setFwd(o.id)} aria-pressed={fwd === o.id} className={`rounded-2xl border p-3 text-left transition ${fwd === o.id ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0] bg-white hover:bg-[#F8FAFC]'}`}>
                 <p className="text-sm font-semibold">{o.name}</p>
@@ -596,7 +596,8 @@ export function SendParcel() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label><span className={label}>Recipient's name *</span><input value={f.recipient_name} onChange={set('recipient_name')} autoComplete="off" className={field} /></label>
             <label><span className={label}>Recipient's phone in Cameroon *</span><input value={f.recipient_phone} onChange={set('recipient_phone')} inputMode="tel" placeholder="6 90 00 00 00" className={field} /></label>
-            <label className="sm:col-span-2"><span className={label}>Contents *</span><input value={f.description} onChange={set('description')} placeholder="e.g. clothes, shoes, school books" className={field} /></label>
+            <label><span className={label}>Contents *</span><input value={f.description} onChange={set('description')} placeholder="e.g. clothes, shoes, school books" className={field} /></label>
+            <label><span className={label}>You send from</span><input value={f.sender_country} onChange={set('sender_country')} placeholder="France" className={field} /></label>
             <label><span className={label}>Estimated weight (kg) *</span><input value={f.weight_kg} onChange={set('weight_kg')} inputMode="decimal" className={field} /></label>
             <label><span className={label}>Value (FCFA)</span><input value={f.declared_value} onChange={set('declared_value')} inputMode="numeric" className={field} /></label>
             <label><span className={label}>Transport</span><select value={f.transport} onChange={set('transport')} className={field}><option value="air">Air (about a week)</option><option value="sea">Sea (4 to 8 weeks)</option></select></label>
@@ -607,7 +608,6 @@ export function SendParcel() {
                 <input value={f.address_note} onChange={set('address_note')} placeholder="Directions (gate colour, floor, next to…)" className={`${field} mt-2`} />
               </div>
             )}
-            <label><span className={label}>You send from</span><input value={f.sender_country} onChange={set('sender_country')} placeholder="France" className={field} /></label>
           </div>
           {quote && (
             <div className="rounded-2xl bg-[#F8FAFC] p-4 text-sm">

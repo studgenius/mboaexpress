@@ -67,3 +67,12 @@ svg.lucide { stroke-width: 1.75; flex-shrink: 0; vertical-align: middle; }
 /* Support robot */
 @keyframes botfloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes botwave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-35deg); } }
+
+/* A SectionHeader placed in a padded Card spans the card edge to edge, with
+   its text lined up with the card's content (not indented twice). */
+.p-4 > .mbx-section-header { margin-left: -1rem; margin-right: -1rem; padding-left: 1rem; padding-right: 1rem; }
+.p-5 > .mbx-section-header { margin-left: -1.25rem; margin-right: -1.25rem; padding-left: 1.25rem; padding-right: 1.25rem; }
+.p-6 > .mbx-section-header { margin-left: -1.5rem; margin-right: -1.5rem; padding-left: 1.5rem; padding-right: 1.5rem; }
+.p-4 > .mbx-section-header:first-child { margin-top: -1rem; margin-bottom: 1rem; }
+.p-5 > .mbx-section-header:first-child { margin-top: -1.25rem; margin-bottom: 1rem; }
+.p-6 > .mbx-section-header:first-child { margin-top: -1.5rem; margin-bottom: 1rem; }

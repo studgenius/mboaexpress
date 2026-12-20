@@ -41,7 +41,7 @@ export function Card({ children, className = '' }: { children: React.ReactNode; 
 
 export function SectionHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-4 sm:px-6">
+    <div className="mbx-section-header flex items-center justify-between gap-3 border-b border-[#F1F5F9] px-5 py-4 sm:px-6">
       <div>
         <h3 className="font-display text-base font-semibold">{title}</h3>
         {subtitle && <p className="mt-0.5 text-xs text-[#64748B]">{subtitle}</p>}
