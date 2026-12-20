@@ -1,5 +1,17 @@
 # Online test version (shareable link) and testing on a phone
 
+> **Working straight from GitHub (no computer needed).** Every push to `main`
+> deploys itself: changes under `web/` rebuild the site on Vercel
+> (`.github/workflows/vercel-deploy.yml`), and changes under `supabase/`
+> apply the new database migrations and redeploy every Edge Function
+> (`.github/workflows/supabase-deploy.yml`). Set its three secrets once in
+> GitHub › Settings › Secrets and variables › Actions: `SUPABASE_ACCESS_TOKEN`,
+> `SUPABASE_PROJECT_ID`, `SUPABASE_DB_PASSWORD`. Follow each run under the
+> **Actions** tab. Test seeds (`testers.sql`, `parcels-sample.sql`…) and
+> function secrets stay manual, in the Supabase dashboard. The terminal steps
+> below are only for a first setup or working on a computer.
+
+
 This puts MboaExpress online with its own **test** database, so you can
 share a link with testers and install it on phones. It uses the sample
 accounts, so it is for testing only, never for real users.
