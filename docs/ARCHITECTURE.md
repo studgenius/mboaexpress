@@ -608,7 +608,12 @@ Migration `20261219100000_diaspora_parcels.sql`, UI in `components/Parcels.tsx`.
 - **Recipient** (matched by phone; `claim_my_parcels` after sign-up): sees the parcel under Errands, pays from the wallet (`pay_parcel`), reads the code.
 - **Courier** (approved, Errands on): `parcel_open_jobs` (no name or phone before accepting), `accept_parcel` (code issued and texted), handover at the depot confirmed by the forwarder, `parcel_at_door`, `deliver_parcel` with the code. Earnings go to the wallet and to Finances & tax.
 - **Money**: duties paid in the app go to the forwarder's balance; the courier earns 85% of the delivery fee; service fee and commission stay with MboaExpress. Fees the forwarder collected itself (prepaid, paid at counter) are debited from its balance.
-- Not yet: customs data link (CAMCIS), booking from Europe, insurance, automatic return after a holding period, offline parcel handover.
+- **Booking from abroad (proof of concept, migration `20261220090000_parcel_bookings.sql`)**: forwarders that take bookings publish their €/kg rates and drop-off address in their profile (`parcel_forwarders`, `parcel_quote`). The sender books (`book_parcel`: contents confirmed, estimated freight paid to the forwarder at drop-off, Cameroon fees optionally paid from the wallet), can cancel before drop-off with a refund, and follows the parcel. The forwarder advances it (`forwarder_advance_booking`: received abroad with the real weight → shipped with the flight or vessel → arrived in Douala with duties), then phase 1 takes over. Statuses: booked, received_origin, in_transit before awaiting_payment/ready.
+- Not yet: customs data link (CAMCIS), insurance, automatic return after a holding period, offline parcel handover, card payment by the sender.
+
+## Phones
+
+The web app is laid out for phones first: a bottom tab bar (`MobileTabBar.tsx`) with each role's four main places and "More" for the full menu (hidden on the booking screen, which has its own bar, and from large screens, which show the sidebar); a sticky header that respects the phone's notch (`viewport-fit=cover`, safe-area padding); 16 px fields so iPhones do not zoom; no double-tap delay; tables scroll inside their card.
 
 ## Power cuts and weak networks (resilience)
 

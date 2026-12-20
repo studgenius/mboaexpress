@@ -7,7 +7,9 @@
 .font-display { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.02em; }
 button, input, select, textarea { font-family: inherit; }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; min-width: 320px; -webkit-tap-highlight-color: transparent; overflow-x: clip; }
+/* No double-tap zoom delay on buttons and links */
+button, a, [role='button'] { touch-action: manipulation; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 
@@ -25,7 +27,11 @@ button { -webkit-user-select: none; user-select: none; }
 /* Larger touch targets on mobile */
 @media (max-width: 768px) {
   button, a { min-height: 36px; }
+  /* 16px stops iPhones zooming into a field when it is tapped */
   input, select, textarea { font-size: 16px; }
+  /* Wide tables scroll sideways inside their card instead of stretching the page */
+  table { max-width: none; }
+  .overflow-x-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 }
 
 /* Hide scrollbar but keep functionality */

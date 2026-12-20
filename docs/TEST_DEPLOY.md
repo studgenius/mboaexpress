@@ -148,7 +148,8 @@ online project** (adds `vendor-contract` and updates `payment-collect`).
   Douala (exemple)", and three sample parcels for `tester.rider01` and
   `tester.rider02`: one to pay in the app, one prepaid (offered to couriers at
   once), one to collect at the depot with a code. Couriers see parcels under
-  Errands when Errands is switched on.
+  Errands when Errands is switched on. Any tester can also play the sender
+  abroad: Errands › Send a parcel to Cameroon books with the sample forwarder.
 - Testers who want to try the business side create a **Business** account
   at sign-up (a separate account from their personal one). You draft and
   approve the contract in admin › Partners, they accept it in the app.

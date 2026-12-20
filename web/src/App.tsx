@@ -41,6 +41,7 @@ import ProviderOnboarding, { ProviderSafetyCenter, ProviderQuality } from '@/com
 import { Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
 import { PublicParcel } from '@/components/Parcels';
+import { MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
 
 function Dashboard() {
   const { profile, signOut } = useAuth();
@@ -137,14 +138,14 @@ function Dashboard() {
       {menuOpen && <div className="fixed inset-0 z-[1055] bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} />}
       <main className="lg:ml-[248px]">
         <ConnectivityBanner />
-        <header className="relative z-[1050] flex h-[60px] items-center justify-between border-b border-[#E2E8F0] bg-white/80 px-4 backdrop-blur-md sm:h-[78px] sm:px-8 lg:px-10">
+        <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] flex min-h-[60px] items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white/90 px-3 backdrop-blur-md sm:relative sm:min-h-[78px] sm:px-8 lg:px-10">
           <div className="flex items-center gap-4">
             <button className="rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
             <div>
               <p className="hidden text-xs font-medium text-[#64748B] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
               <h1 className="mt-0.5 font-display text-base font-semibold tracking-tight sm:text-xl">{view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : pageTitle(role, view)}</h1>
             </div>
-            <WeatherTrafficChip />
+            <span className="hidden sm:block"><WeatherTrafficChip /></span>
           </div>
           <div className="flex items-center gap-3">
             {/* Notifications */}
@@ -154,7 +155,7 @@ function Dashboard() {
                 {bell.unread > 0 && <span className="absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F97316] px-1 text-[9px] font-bold text-white">{bell.unread}</span>}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl">
+                <div className="absolute right-0 top-full z-50 mt-2 w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl">
                   <div className="flex items-center justify-between border-b border-[#F1F5F9] p-4">
                     <p className="text-sm font-semibold">Notifications</p>
                     <button onClick={() => setNotifOpen(false)} className="text-[#94A3B8] hover:text-[#334155]"><X size={16} /></button>
@@ -204,13 +205,14 @@ function Dashboard() {
             </div>
           </div>
         </header>
-        <div className="mx-auto max-w-[1450px] px-5 py-7 sm:px-8 lg:px-10 lg:py-9">
+        <div className={`mx-auto max-w-[1450px] px-4 py-5 sm:px-8 sm:py-7 lg:px-10 lg:py-9 ${VIEWS_WITH_OWN_BAR.includes(view) ? '' : 'pb-28 lg:pb-9'}`}>
           {role === 'driver' && profile.is_online && locationProblem && (
             <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]">{locationProblem}</p>
           )}
           {renderView()}
         </div>
       </main>
+      <MobileTabBar role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />
     </div>
   );
 }
