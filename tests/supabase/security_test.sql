@@ -2647,4 +2647,72 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM user_devices WHERE user_id = '00000000-0000-0000-0000-0000000af002') THEN PERFORM t_fail('old device kept past retention'); END IF;
 END $$;
 
+\echo '48. Parcels booked from abroad: quote, booking, cancel and refund, depot abroad, transit, arrival, delivery'
+RESET ROLE;
+UPDATE vendors SET profile = coalesce(profile, '{}'::jsonb) || '{"rate_air_eur":6,"rate_sea_eur":2.5,"dropoff_address":"12 rue des Poissonniers, 75018 Paris","accepts_bookings":true}'
+ WHERE id = (SELECT id FROM t_ids WHERE name = 'forwarder');
+UPDATE profiles SET wallet_balance = 30000 WHERE id = '00000000-0000-0000-0000-0000000af002';
+SELECT t_as('00000000-0000-0000-0000-0000000af002');
+SET ROLE authenticated;
+DO $$ DECLARE fid uuid := (SELECT id FROM t_ids WHERE name = 'forwarder'); q jsonb; r jsonb; bal int; BEGIN
+  IF NOT EXISTS (SELECT 1 FROM parcel_forwarders() WHERE id = fid AND rate_air_eur = 6) THEN PERFORM t_fail('forwarder not offered for bookings'); END IF;
+  q := parcel_quote(fid, 'air', 10, 'home', 4.05, 9.70);
+  IF (q ->> 'freight_eur')::numeric <> 60 OR (q ->> 'freight_xaf')::int <> 39350 OR (q ->> 'delivery_fee')::int < 1000 THEN PERFORM t_fail('quote wrong: ' || q); END IF;
+  BEGIN PERFORM book_parcel(fid, '{"recipient_name":"Cliente","recipient_phone":"690000951","description":"Clothes","weight_kg":10,"address":"Akwa"}');
+    PERFORM t_fail('booked without confirming the contents'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CONFIRM_CONTENTS%' THEN RAISE; END IF; END;
+  -- A booking cancelled before drop-off is refunded.
+  r := book_parcel(fid, '{"recipient_name":"Cliente Fidèle","recipient_phone":"690000951","description":"Shoes","weight_kg":3,"delivery_mode":"home","address":"Akwa, Douala","lat":4.05,"lng":9.70,"transport":"air","no_forbidden_goods":"true","pay_fees_now":"true","sender_country":"France"}');
+  IF NOT (r ->> 'fees_paid')::boolean OR (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 30000 - (r ->> 'fees')::int THEN PERFORM t_fail('fees not paid in the app: ' || r); END IF;
+  q := cancel_parcel_booking((r ->> 'id')::uuid);
+  IF (q ->> 'refunded')::int <> (r ->> 'fees')::int OR (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 30000 THEN PERFORM t_fail('cancel not refunded'); END IF;
+  -- The real one: fees paid now, home delivery.
+  r := book_parcel(fid, '{"recipient_name":"Cliente Fidèle","recipient_phone":"690000951","description":"Clothes and school books","weight_kg":10,"delivery_mode":"home","address":"Akwa, Douala","lat":4.05,"lng":9.70,"transport":"air","no_forbidden_goods":"true","pay_fees_now":"true"}');
+  INSERT INTO t_ids VALUES ('booked_parcel', (r ->> 'id')::uuid);
+  IF (SELECT status FROM parcel_shipments WHERE id = (r ->> 'id')::uuid) <> 'booked' THEN PERFORM t_fail('sender cannot see the booking'); END IF;
+  BEGIN PERFORM forwarder_advance_booking((r ->> 'id')::uuid, 'received', '10'); PERFORM t_fail('sender advanced the forwarder steps'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE phone = '237690000951' AND body LIKE '%vous envoie un colis%') THEN PERFORM t_fail('recipient not told about the booking'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000af001');
+SET ROLE authenticated;
+DO $$ DECLARE sid uuid := (SELECT id FROM t_ids WHERE name = 'booked_parcel'); r jsonb; BEGIN
+  BEGIN PERFORM forwarder_advance_booking(sid, 'shipped', 'AF946'); PERFORM t_fail('shipped before reaching the depot'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_STEP%' THEN RAISE; END IF; END;
+  PERFORM forwarder_advance_booking(sid, 'received', '11,5', 'AWB-777');
+  PERFORM forwarder_advance_booking(sid, 'shipped', NULL, 'AF946 CDG-DLA');
+  r := forwarder_advance_booking(sid, 'arrived', '0');
+  IF r ->> 'status' <> 'ready' OR (r ->> 'amount_due')::int <> 0 THEN PERFORM t_fail('prepaid booking with no duties not ready on arrival: ' || r); END IF;
+  IF (SELECT weight_kg FROM parcel_shipments WHERE id = sid) <> 11.5 THEN PERFORM t_fail('real weight not kept'); END IF;
+  IF (SELECT count(*) FROM parcel_events WHERE shipment_id = sid) < 5 THEN PERFORM t_fail('journey not logged'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE phone = '237690000951' AND body LIKE '%est arrivé à Douala%Rien à payer%') THEN PERFORM t_fail('recipient not told of the arrival'); END IF;
+  IF (SELECT balance FROM vendors WHERE id = (SELECT id FROM t_ids WHERE name = 'forwarder')) <> 4700 THEN PERFORM t_fail('fees paid in the app wrongly owed by the forwarder'); END IF;
+END $$;
+-- Then the usual delivery: a courier, the depot handover, the door, the code.
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ BEGIN PERFORM accept_parcel((SELECT id FROM t_ids WHERE name = 'booked_parcel')); END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000af001');
+SET ROLE authenticated;
+DO $$ BEGIN PERFORM forwarder_handover((SELECT id FROM t_ids WHERE name = 'booked_parcel')); END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ DECLARE sid uuid := (SELECT id FROM t_ids WHERE name = 'booked_parcel'); BEGIN
+  PERFORM parcel_at_door(sid);
+  IF deliver_parcel(sid, t_parcel_code(sid)) ->> 'status' <> 'delivered' THEN PERFORM t_fail('booked parcel not delivered'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000af002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF (SELECT status FROM parcel_shipments WHERE id = (SELECT id FROM t_ids WHERE name = 'booked_parcel')) <> 'delivered' THEN PERFORM t_fail('sender does not see the delivery'); END IF;
+  IF EXISTS (SELECT 1 FROM parcel_codes) THEN PERFORM t_fail('sender reads the recipient''s code'); END IF;
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

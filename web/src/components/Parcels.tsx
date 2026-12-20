@@ -14,7 +14,7 @@ import { Card, EmptyState, SectionHeader } from '@/components/ui';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { Logo } from '@/components/Logo';
 
-export type ParcelStatus = 'awaiting_payment' | 'ready' | 'assigned' | 'out_for_delivery' | 'delivered' | 'collected' | 'held' | 'returned' | 'cancelled';
+export type ParcelStatus = 'booked' | 'received_origin' | 'in_transit' | 'awaiting_payment' | 'ready' | 'assigned' | 'out_for_delivery' | 'delivered' | 'collected' | 'held' | 'returned' | 'cancelled';
 export interface Parcel {
   id: string; ref: string; forwarder_id: string; forwarder_ref: string | null; sender_name: string; sender_country: string | null;
   recipient_name: string; recipient_phone: string; recipient_user_id: string | null; delivery_mode: 'home' | 'pickup';
@@ -22,18 +22,21 @@ export interface Parcel {
   duties_amount: number; delivery_fee: number; service_fee: number; payment_status: 'due' | 'paid' | 'prepaid' | 'paid_at_counter';
   status: ParcelStatus; hold_reason: string | null; courier_id: string | null; arrived_at: string | null; delivered_at: string | null;
   track_token: string; created_at: string;
+  origin?: 'depot' | 'booked'; sender_user_id?: string | null; transport?: 'air' | 'sea' | null; freight_estimate_eur?: number | null; fees_prepaid_in_app?: boolean; shipment_ref?: string | null;
 }
 
 export const PARCEL_STATUS: Record<ParcelStatus, string> = {
+  booked: 'Booked: to drop off at the depot abroad', received_origin: 'At the depot abroad', in_transit: 'On its way to Cameroon',
   awaiting_payment: 'Waiting for payment', ready: 'Ready', assigned: 'Courier on the way to the depot', out_for_delivery: 'Out for delivery',
   delivered: 'Delivered', collected: 'Collected at the depot', held: 'Held', returned: 'Returned', cancelled: 'Cancelled',
 };
 const TONE: Record<ParcelStatus, string> = {
+  booked: 'bg-[#F1F5F9] text-[#334155]', received_origin: 'bg-[#E0F2FE] text-[#075985]', in_transit: 'bg-[#E0F2FE] text-[#075985]',
   awaiting_payment: 'bg-[#FEF3C7] text-[#92400E]', ready: 'bg-[#E0F2FE] text-[#075985]', assigned: 'bg-[#EDE9FE] text-[#5B21B6]', out_for_delivery: 'bg-[#EDE9FE] text-[#5B21B6]',
   delivered: 'bg-[#DCFCE7] text-[#166534]', collected: 'bg-[#DCFCE7] text-[#166534]', held: 'bg-[#FEE2E2] text-[#991B1B]', returned: 'bg-[#F1F5F9] text-[#475569]', cancelled: 'bg-[#F1F5F9] text-[#475569]',
 };
-export const amountDue = (p: Pick<Parcel, 'payment_status' | 'duties_amount' | 'delivery_fee' | 'service_fee'>) =>
-  p.payment_status === 'due' ? p.duties_amount + p.delivery_fee + p.service_fee : 0;
+export const amountDue = (p: Pick<Parcel, 'payment_status' | 'duties_amount' | 'delivery_fee' | 'service_fee'> & { fees_prepaid_in_app?: boolean }) =>
+  p.payment_status === 'due' ? p.duties_amount + (p.fees_prepaid_in_app ? 0 : p.delivery_fee + p.service_fee) : 0;
 
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
@@ -58,7 +61,7 @@ const EMPTY = { recipient_name: '', recipient_phone: '', sender_name: '', sender
 
 export function ForwarderParcels({ vendor }: { vendor: Vendor }) {
   const [list, setList] = useState<Parcel[]>([]);
-  const [filter, setFilter] = useState<'open' | 'done' | 'all'>('open');
+  const [filter, setFilter] = useState<'open' | 'bookings' | 'done' | 'all'>('open');
   const [adding, setAdding] = useState<'one' | 'list' | null>(null);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const load = () => supabase.from('parcel_shipments').select('*').eq('forwarder_id', vendor.id).order('created_at', { ascending: false }).limit(200)
@@ -68,7 +71,8 @@ export function ForwarderParcels({ vendor }: { vendor: Vendor }) {
     const t = window.setInterval(load, pollMs(30_000));
     return () => window.clearInterval(t);
   }, [vendor.id]);
-  const shown = list.filter((p) => filter === 'all' || (filter === 'open' ? !['delivered', 'collected', 'returned', 'cancelled'].includes(p.status) : ['delivered', 'collected', 'returned', 'cancelled'].includes(p.status)));
+  const shown = list.filter((p) => filter === 'all' || (filter === 'bookings' ? ['booked', 'received_origin', 'in_transit'].includes(p.status)
+    : filter === 'open' ? !['delivered', 'collected', 'returned', 'cancelled'].includes(p.status) : ['delivered', 'collected', 'returned', 'cancelled'].includes(p.status)));
   const counts = useMemo(() => ({
     due: list.filter((p) => p.status === 'awaiting_payment').length,
     ready: list.filter((p) => p.status === 'ready').length,
@@ -87,7 +91,7 @@ export function ForwarderParcels({ vendor }: { vendor: Vendor }) {
         <button onClick={() => { setAdding(adding === 'one' ? null : 'one'); setMsg(null); }} className={primary}><Plus size={15} /> Register a parcel</button>
         <button onClick={() => { setAdding(adding === 'list' ? null : 'list'); setMsg(null); }} className={ghost}><Upload size={14} /> Paste a list</button>
         <span className="ml-auto inline-flex gap-1 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
-          {(['open', 'done', 'all'] as const).map((k) => <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`rounded-lg px-3 py-1.5 ${filter === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{k === 'open' ? 'In progress' : k === 'done' ? 'Finished' : 'All'}</button>)}
+          {(['open', 'bookings', 'done', 'all'] as const).map((k) => <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`rounded-lg px-3 py-1.5 ${filter === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{k === 'open' ? 'In progress' : k === 'bookings' ? `Booked abroad (${list.filter((p) => ['booked', 'received_origin', 'in_transit'].includes(p.status)).length})` : k === 'done' ? 'Finished' : 'All'}</button>)}
         </span>
       </div>
       {msg && <p role="status" className={`rounded-xl px-3 py-2 text-xs font-semibold ${msg.tone === 'ok' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{msg.text}</p>}
@@ -202,9 +206,12 @@ function ForwarderRow({ p, onChange }: { p: Parcel; onChange: () => void }) {
         </div>
         <StatusPill s={p.status} />
       </div>
-      <p className="mt-2 text-xs text-[#475569]">Duties {xaf(p.duties_amount)} · delivery {xaf(p.delivery_fee)} · service {xaf(p.service_fee)} · {due > 0 ? <span className="font-semibold text-[#92400E]">to pay {xaf(due)}</span> : p.payment_status === 'paid' ? 'paid in the app' : p.payment_status === 'prepaid' ? 'prepaid by the sender' : 'paid at your counter'}</p>
+      <p className="mt-2 text-xs text-[#475569]">Duties {xaf(p.duties_amount)} · delivery {xaf(p.delivery_fee)} · service {xaf(p.service_fee)} · {p.fees_prepaid_in_app && <span className="text-[#047857]">fees paid by the sender in the app · </span>}{due > 0 ? <span className="font-semibold text-[#92400E]">to pay {xaf(due)}</span> : ['booked', 'received_origin', 'in_transit'].includes(p.status) ? 'duties set on arrival' : p.payment_status === 'paid' ? 'paid in the app' : p.payment_status === 'prepaid' ? 'prepaid by the sender' : 'paid at your counter'}{p.origin === 'booked' && p.transport ? ` · booked by the sender (${p.transport}${p.freight_estimate_eur ? `, freight about ${p.freight_estimate_eur} €` : ''})` : ''}{p.shipment_ref ? ` · ${p.shipment_ref}` : ''}</p>
       {p.hold_reason && p.status === 'held' && <p className="mt-1 text-xs text-[#991B1B]">Held: {p.hold_reason}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
+        {p.status === 'booked' && <button disabled={busy} onClick={() => { const v = window.prompt(`Parcel ${p.ref} received at your depot. Real weight (kg)?`, String(p.weight_kg)); if (v) act(() => rpc('forwarder_advance_booking', { p_shipment: p.id, p_step: 'received', p_value: v, p_ref: p.forwarder_ref })); }} className={primary}><Package size={15} /> Received at our depot</button>}
+        {p.status === 'received_origin' && <button disabled={busy} onClick={() => { const v = window.prompt('Shipped. Flight or vessel reference?'); if (v != null) act(() => rpc('forwarder_advance_booking', { p_shipment: p.id, p_step: 'shipped', p_value: null, p_ref: v })); }} className={primary}><Truck size={15} /> Shipped</button>}
+        {p.status === 'in_transit' && <button disabled={busy} onClick={() => { const v = window.prompt('Arrived at your Douala depot. Duties to collect (FCFA, 0 if none)?', '0'); if (v != null) act(() => rpc('forwarder_advance_booking', { p_shipment: p.id, p_step: 'arrived', p_value: v })); }} className={primary}><CheckCircle2 size={15} /> Arrived in Douala</button>}
         {p.status === 'awaiting_payment' && <>
           <button disabled={busy} onClick={() => { const v = window.prompt('Duties to collect (FCFA)', String(p.duties_amount)); if (v != null) update('set_duties', v); }} className={ghost}>Change duties</button>
           <button disabled={busy} onClick={() => { if (window.confirm(`Mark ${xaf(due)} as paid at your counter? You then owe MboaExpress ${xaf(p.delivery_fee + p.service_fee)}.`)) update('paid_at_counter'); }} className={ghost}><Banknote size={13} /> Paid at our counter</button>
@@ -291,10 +298,11 @@ function MyParcel({ p, onChange }: { p: Parcel; onChange: () => void }) {
       {!atDoor && code && (
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#0F172A] px-3 py-2 text-white"><KeyRound size={15} className="text-[#FACC15]" /><span className="flex-1 text-xs text-white/70">{p.delivery_mode === 'pickup' ? 'Pick-up code: give it at the counter' : 'Delivery code: give it to the courier at the door only'}</span><span className="font-display text-xl font-bold tracking-[0.3em]">{code}</span></p>
       )}
+      {['booked', 'received_origin', 'in_transit'].includes(p.status) && <p className="mt-2 text-xs text-[#475569]">{p.fees_prepaid_in_app ? 'The sender already paid the delivery in Cameroon. ' : ''}Duties, if any, are set when it reaches Douala. We text you at each step.</p>}
       {p.status === 'held' && p.hold_reason && <p className="mt-2 text-xs text-[#991B1B]">Held: {p.hold_reason}</p>}
       {due > 0 && p.status === 'awaiting_payment' && (
         <div className="mt-3 rounded-xl bg-[#FFFBEB] p-3">
-          <p className="text-xs text-[#92400E]">Duties {xaf(p.duties_amount)} · delivery {xaf(p.delivery_fee)} · service {xaf(p.service_fee)}</p>
+          <p className="text-xs text-[#92400E]">Duties {xaf(p.duties_amount)}{p.fees_prepaid_in_app ? ' (delivery already paid by the sender)' : ` · delivery ${xaf(p.delivery_fee)} · service ${xaf(p.service_fee)}`}</p>
           <button onClick={pay} disabled={busy} className={`${primary} mt-2 w-full`}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Wallet size={15} />} Pay {xaf(due)} from my wallet</button>
           <p className="mt-1 text-[11px] text-[#92400E]">Top up by mobile money in Wallet, or ask family abroad to send you a top-up. You can also pay at the forwarder's counter.</p>
         </div>
@@ -401,12 +409,15 @@ interface PublicParcelData {
   ref: string; status: ParcelStatus; recipient: string; sender: string; sender_country: string | null; forwarder: string; depot: string; mode: 'home' | 'pickup';
   area: string; weight_kg: number; pieces: number; amount_due: number; duties: number; delivery_fee: number; service_fee: number; hold_reason: string | null;
   courier: string | null; at_door: boolean; delivered_at: string | null; events: { kind: string; at: string }[] | null;
+  fees_prepaid?: boolean; transport?: 'air' | 'sea' | null;
 }
 const FR: Record<ParcelStatus, string> = {
+  booked: 'Réservé : à déposer au dépôt de départ', received_origin: 'Au dépôt de départ', in_transit: 'En route vers le Cameroun',
   awaiting_payment: 'En attente de paiement', ready: 'Prêt', assigned: 'Un livreur va le chercher au dépôt', out_for_delivery: 'En route vers vous',
   delivered: 'Livré', collected: 'Retiré au dépôt', held: 'Retenu', returned: 'Retourné', cancelled: 'Annulé',
 };
 const EVENT_FR: Record<string, string> = {
+  booked: 'Envoi réservé par l’expéditeur', fees_paid: 'Frais au Cameroun payés par l’expéditeur', received_origin: 'Reçu au dépôt de départ', shipped: 'Parti vers le Cameroun', cancelled: 'Annulé',
   registered: 'Arrivé au dépôt à Douala', prepaid: 'Payé par l’expéditeur', paid: 'Payé dans l’app', paid_at_counter: 'Payé au guichet', duties_set: 'Montant mis à jour',
   held: 'Retenu', released: 'Libéré', assigned: 'Livreur trouvé', handed_over: 'Remis au livreur', at_door: 'Livreur à la porte', delivered: 'Livré', collected: 'Retiré',
   returned: 'Retourné', released_by_courier: 'Nouveau livreur recherché', code_locked: 'Code bloqué quelques minutes',
@@ -446,7 +457,7 @@ export function PublicParcel({ token }: { token: string }) {
               {d.amount_due > 0 && (
                 <div className="mt-3 rounded-xl bg-[#FFFBEB] p-3 text-sm text-[#92400E]">
                   <p className="font-semibold">À payer : {xaf(d.amount_due)}</p>
-                  <p className="text-xs">Droits {xaf(d.duties)} · livraison {xaf(d.delivery_fee)} · service {xaf(d.service_fee)}. Payez dans l’app MboaExpress (même numéro de téléphone) ou au guichet de {d.forwarder} ({d.depot}).</p>
+                  <p className="text-xs">Droits {xaf(d.duties)}{d.fees_prepaid ? ' (livraison déjà payée par l’expéditeur)' : ` · livraison ${xaf(d.delivery_fee)} · service ${xaf(d.service_fee)}`}. Payez dans l’app MboaExpress (même numéro de téléphone) ou au guichet de {d.forwarder} ({d.depot}).</p>
                 </div>
               )}
               <p className="mt-3 text-sm text-[#64748B]">{d.mode === 'home' ? `Livraison à ${d.area}` : `Retrait au dépôt : ${d.depot}`}{d.courier && !['delivered', 'collected'].includes(d.status) ? ` · Livreur : ${d.courier}` : ''}</p>
@@ -499,6 +510,130 @@ export function AdminParcels() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Sender abroad: book a parcel with a partner forwarder, follow what I sent
+// ---------------------------------------------------------------------------
+interface ForwarderOffer { id: string; name: string; depot: string; dropoff: string | null; rate_air_eur: number | null; rate_sea_eur: number | null; departures: string | null; corridors: string[]; regulated_agent: boolean; insured: boolean }
+interface Quote { delivery_fee: number; service_fee: number; distance_km: number | null; rate_eur: number | null; freight_eur: number | null; freight_xaf: number | null }
+const BOOK_EMPTY = { recipient_name: '', recipient_phone: '', description: '', weight_kg: '', declared_value: '', delivery_mode: 'home' as 'home' | 'pickup', address: '', address_note: '', transport: 'air' as 'air' | 'sea', sender_country: '', pay_fees_now: true, no_forbidden_goods: false };
+
+export function SendParcel() {
+  const { user, profile, refreshProfile } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [offers, setOffers] = useState<ForwarderOffer[]>([]);
+  const [fwd, setFwd] = useState<string>('');
+  const [f, setF] = useState(BOOK_EMPTY);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState<{ ref: string; track_token: string; dropoff: string; freight_eur: number | null; fees_paid: boolean } | null>(null);
+  const [sent, setSent] = useState<Parcel[]>([]);
+  const loadSent = () => supabase.from('parcel_shipments').select('*').eq('sender_user_id', user?.id ?? '').order('created_at', { ascending: false }).limit(10)
+    .then(({ data }) => setSent((data as Parcel[]) ?? []));
+  useEffect(() => { if (user?.id) loadSent(); }, [user?.id]);
+  useEffect(() => {
+    if (!open || offers.length) return;
+    supabase.rpc('parcel_forwarders').then(({ data }) => { const list = (data as ForwarderOffer[]) ?? []; setOffers(list); if (list[0]) setFwd(list[0].id); });
+  }, [open]);
+  const offer = offers.find((o) => o.id === fwd) ?? null;
+  const weight = Number(f.weight_kg.replace(',', '.'));
+  useEffect(() => {
+    if (!fwd || !(weight > 0)) { setQuote(null); return; }
+    const t = window.setTimeout(() => {
+      supabase.rpc('parcel_quote', { p_vendor: fwd, p_transport: f.transport, p_weight: weight, p_mode: f.delivery_mode, p_lat: null, p_lng: null })
+        .then(({ data }) => setQuote((data as Quote | null) ?? null));
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [fwd, weight, f.transport, f.delivery_mode]);
+  const set = (k: keyof typeof BOOK_EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value } as typeof BOOK_EMPTY);
+  const fees = quote ? quote.delivery_fee + quote.service_fee : 0;
+  const submit = async () => {
+    setBusy(true); setError('');
+    try {
+      const at = f.delivery_mode === 'home' && f.address ? await geocodeAddress(f.address) : null;
+      const r = await rpc<{ ref: string; track_token: string; dropoff: string; freight_eur: number | null; fees_paid: boolean }>('book_parcel', {
+        p_vendor: fwd, p: { ...f, weight_kg: String(weight), lat: at?.lat ?? null, lng: at?.lng ?? null, pay_fees_now: f.pay_fees_now ? 'true' : 'false', no_forbidden_goods: f.no_forbidden_goods ? 'true' : 'false' },
+      });
+      setDone(r); setF(BOOK_EMPTY); loadSent(); refreshProfile();
+    } catch (x) { setError(x instanceof Error ? x.message : String(x)); } finally { setBusy(false); }
+  };
+  const trackUrl = (t: string) => `${window.location.origin}/?parcel=${t}`;
+  const share = async (ref: string, t: string) => {
+    const text = `Je t'envoie un colis (${ref}) avec MboaExpress. Suivi : ${trackUrl(t)}`;
+    if (navigator.share) await navigator.share({ text }).catch(() => null); else await navigator.clipboard.writeText(text);
+  };
+  return (
+    <Card className="mb-5 p-5">
+      <SectionHeader title="Send a parcel to Cameroon" subtitle="From abroad, with a partner freight forwarder. Delivered to the door with a code." action={!open ? <button onClick={() => { setOpen(true); setDone(null); }} className={primary}><Package size={15} /> Book a parcel</button> : undefined} />
+      {done && (
+        <div role="status" className="mb-4 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] p-4 text-sm">
+          <p className="font-semibold text-[#166534]">Booked: {done.ref}</p>
+          <p className="mt-1 text-[#166534]">Take the parcel to <span className="font-semibold">{done.dropoff}</span> with the reference {done.ref} written on it.{done.freight_eur ? ` Freight of about ${done.freight_eur} € is paid to the forwarder at drop-off.` : ''} {done.fees_paid ? 'Delivery in Cameroon is paid.' : 'The recipient pays the delivery in Cameroon.'}</p>
+          <button onClick={() => share(done.ref, done.track_token)} className={`${ghost} mt-3`}><Share2 size={13} /> Send the tracking link to the recipient</button>
+        </div>
+      )}
+      {open && (offers.length === 0 ? <p className="text-sm text-[#64748B]">No partner forwarder takes bookings yet.</p> : (
+        <div className="space-y-4">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {offers.map((o) => (
+              <button key={o.id} onClick={() => setFwd(o.id)} aria-pressed={fwd === o.id} className={`rounded-2xl border p-3 text-left transition ${fwd === o.id ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0] bg-white hover:bg-[#F8FAFC]'}`}>
+                <p className="text-sm font-semibold">{o.name}</p>
+                <p className="text-xs text-[#64748B]">{[o.rate_air_eur ? `Air ${o.rate_air_eur} €/kg` : null, o.rate_sea_eur ? `Sea ${o.rate_sea_eur} €/kg` : null].filter(Boolean).join(' · ') || 'Rates on request'}{o.departures ? ` · ${o.departures}` : ''}</p>
+                <p className="mt-1 text-[11px] text-[#64748B]">Drop-off: {o.dropoff ?? 'ask the forwarder'}{o.regulated_agent ? ' · security-screened' : ''}{o.insured ? ' · insured' : ''}</p>
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label><span className={label}>Recipient's name *</span><input value={f.recipient_name} onChange={set('recipient_name')} autoComplete="off" className={field} /></label>
+            <label><span className={label}>Recipient's phone in Cameroon *</span><input value={f.recipient_phone} onChange={set('recipient_phone')} inputMode="tel" placeholder="6 90 00 00 00" className={field} /></label>
+            <label className="sm:col-span-2"><span className={label}>Contents *</span><input value={f.description} onChange={set('description')} placeholder="e.g. clothes, shoes, school books" className={field} /></label>
+            <label><span className={label}>Estimated weight (kg) *</span><input value={f.weight_kg} onChange={set('weight_kg')} inputMode="decimal" className={field} /></label>
+            <label><span className={label}>Value (FCFA)</span><input value={f.declared_value} onChange={set('declared_value')} inputMode="numeric" className={field} /></label>
+            <label><span className={label}>Transport</span><select value={f.transport} onChange={set('transport')} className={field}><option value="air">Air (about a week)</option><option value="sea">Sea (4 to 8 weeks)</option></select></label>
+            <label><span className={label}>In Cameroon</span><select value={f.delivery_mode} onChange={set('delivery_mode')} className={field}><option value="home">Delivered to the door</option><option value="pickup">Collected at the forwarder's depot</option></select></label>
+            {f.delivery_mode === 'home' && (
+              <div className="sm:col-span-2">
+                <LocationAutocomplete label="Delivery address in Cameroon *" value={f.address} onChange={(v) => setF({ ...f, address: v })} placeholder="Neighbourhood or landmark" />
+                <input value={f.address_note} onChange={set('address_note')} placeholder="Directions (gate colour, floor, next to…)" className={`${field} mt-2`} />
+              </div>
+            )}
+            <label><span className={label}>You send from</span><input value={f.sender_country} onChange={set('sender_country')} placeholder="France" className={field} /></label>
+          </div>
+          {quote && (
+            <div className="rounded-2xl bg-[#F8FAFC] p-4 text-sm">
+              <div className="flex justify-between"><span className="text-[#475569]">Freight, paid to {offer?.name ?? 'the forwarder'} at drop-off</span><span className="font-semibold">{quote.freight_eur != null ? `about ${quote.freight_eur} € (${xaf(quote.freight_xaf ?? 0)})` : 'on request'}</span></div>
+              <div className="mt-1 flex justify-between"><span className="text-[#475569]">{f.delivery_mode === 'home' ? 'Delivery to the door' : 'Pick-up at the depot'} + service in Cameroon</span><span className="font-semibold">{xaf(fees)}</span></div>
+              <p className="mt-1 text-[11px] text-[#64748B]">Customs duties, if any, are set when it arrives in Douala. Final freight follows the weight at the depot.</p>
+              <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={f.pay_fees_now} onChange={(e) => setF({ ...f, pay_fees_now: e.target.checked })} /> Pay the {xaf(fees)} now from my wallet ({xaf(profile?.wallet_balance ?? 0)}), so the recipient pays nothing for delivery</label>
+            </div>
+          )}
+          <label className="flex items-start gap-2 text-xs text-[#475569]"><input type="checkbox" className="mt-0.5" checked={f.no_forbidden_goods} onChange={(e) => setF({ ...f, no_forbidden_goods: e.target.checked })} /> I confirm the parcel holds no weapons, drugs, currency, medicines without prescription, or dangerous goods (aerosols, loose lithium batteries, flammables). The forwarder checks it at drop-off.</label>
+          {error && <p role="alert" className="rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button onClick={submit} disabled={busy || !f.no_forbidden_goods || !(weight > 0)} className={`${primary} sm:flex-1`}>{busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />} Book and text the recipient</button>
+            <button onClick={() => setOpen(false)} className={ghost}>Close</button>
+          </div>
+        </div>
+      ))}
+      {sent.length > 0 && (
+        <div className="mt-5">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Parcels you sent</p>
+          <ul className="divide-y divide-[#F1F5F9]">
+            {sent.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-2 py-2.5">
+                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.ref} · to {p.recipient_name.split(' ')[0]}</p><p className="truncate text-xs text-[#64748B]">{p.description} · {p.weight_kg} kg</p></div>
+                <StatusPill s={p.status} />
+                <button onClick={() => share(p.ref, p.track_token)} className={ghost} aria-label={`Share tracking for ${p.ref}`}><Share2 size={13} /></button>
+                {p.status === 'booked' && <button onClick={async () => { if (window.confirm(`Cancel ${p.ref}?${p.fees_prepaid_in_app ? ' The fees paid in the app are refunded.' : ''}`)) { await supabase.rpc('cancel_parcel_booking', { p_shipment: p.id }); loadSent(); refreshProfile(); } }} className={`${ghost} text-[#B91C1C]`}>Cancel</button>}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </Card>

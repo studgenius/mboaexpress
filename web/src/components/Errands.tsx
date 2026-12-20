@@ -22,7 +22,7 @@ import {
   useErrandDriver, useErrandPhoto, videoFrames, xaf,
   type CatalogItem, type DraftItem, type Errand, type ErrandItem, type ErrandKind, type ErrandStatus, type HouseholdCycle, type MovingEstimate, type Quote,
 } from '@/lib/errands';
-import { MyParcels } from '@/components/Parcels';
+import { MyParcels, SendParcel } from '@/components/Parcels';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
 const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
@@ -62,6 +62,7 @@ export function CustomerErrands() {
     <>
       <PageHeader title="Errands" subtitle="Market shopping, gas and water, gifts for family, and moving: handled by verified drivers, paid from your wallet." tone="lime" />
       <MyParcels />
+      <SendParcel />
       {due.map((c) => (
         <Card key={c.kind} className="mb-4 flex flex-wrap items-center gap-3 border-[#FDE68A] bg-[#FFFBEB] p-4">
           <Bell size={18} className="text-[#B45309]" />

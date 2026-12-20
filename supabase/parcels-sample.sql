@@ -10,6 +10,8 @@
 --      - for tester.rider02: home delivery, prepaid by the sender (offered to
 --        couriers at once);
 --      - for tester.rider01: pick-up at the depot, prepaid (pick-up code sent).
+-- 3. Lets senders abroad book with it in the app (Errands › Send a parcel to
+--    Cameroon): air 6 €/kg, sea 2.5 €/kg, drop-off in Paris.
 -- Running it again gives the account a NEW password and adds no duplicates.
 
 DO $$
@@ -54,6 +56,9 @@ BEGIN
       '{"corridors":["France","Belgium"],"modes":["Air groupage","Sea groupage"],"regulated_agent":true,"customs_broker":"Transit Wouri SARL (exemple)","insurance":true}')
     RETURNING id INTO vid;
   END IF;
+  -- Bookings from abroad (proof of concept): rates and the drop-off address in Paris.
+  UPDATE public.vendors SET profile = coalesce(profile, '{}'::jsonb) || '{"accepts_bookings":true,"dropoff_address":"Fret Express Paris (exemple), 12 rue des Poissonniers, 75018 Paris","rate_air_eur":6,"rate_sea_eur":2.5,"departures":"Air every Thursday, sea monthly"}'
+   WHERE id = vid;
   INSERT INTO public.vendor_members (vendor_id, user_id, role) VALUES (vid, uid, 'owner') ON CONFLICT DO NOTHING;
 
   FOR r IN SELECT * FROM (VALUES

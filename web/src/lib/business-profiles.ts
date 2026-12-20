@@ -64,6 +64,11 @@ export const PROFILE_FIELDS: Record<VendorCategory, ProfileField[]> = {
     { key: 'regulated_agent_ref', label: 'Validation reference', kind: 'text', when: 'regulated_agent' },
     { key: 'customs_broker', label: 'Licensed customs broker you work with in Douala', kind: 'text', required: true },
     { key: 'insurance', label: 'Goods-in-transit insurance', kind: 'bool' },
+    { key: 'accepts_bookings', label: 'Senders abroad can book with you in the app', kind: 'bool' },
+    { key: 'dropoff_address', label: 'Drop-off address abroad', kind: 'text', hint: 'e.g. 12 rue des Poissonniers, 75018 Paris', when: 'accepts_bookings' },
+    { key: 'rate_air_eur', label: 'Air rate (€ per kg)', kind: 'number', when: 'accepts_bookings' },
+    { key: 'rate_sea_eur', label: 'Sea rate (€ per kg)', kind: 'number', when: 'accepts_bookings' },
+    { key: 'departures', label: 'Departures', kind: 'text', hint: 'e.g. air every Thursday, sea monthly', when: 'accepts_bookings' },
   ],
   other: [
     { key: 'activity', label: 'Your activity', kind: 'text', required: true, hint: 'e.g. florist, butcher, hardware store' },
