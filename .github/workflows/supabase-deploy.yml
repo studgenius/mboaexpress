@@ -119,5 +119,5 @@ jobs:
             [ "$name" = "_shared" ] && continue
             [ -f "$dir/index.ts" ] || continue
             echo "→ $name"
-            supabase functions deploy "$name" --project-ref "$PROJECT_ID" --no-verify-jwt
+            supabase functions deploy "$name" --remote="$PROJECT_ID" --no-verify-jwt --yes
           done
