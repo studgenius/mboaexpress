@@ -1,0 +1,37 @@
+# Read-only health check of the online Supabase project, run by hand from
+# Actions > Check Supabase > Run workflow. It prints counts and settings
+# only, never personal data: this repository's logs are public.
+name: Check Supabase
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - name: Run the checks
+        run: |
+          region="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$PROJECT_ID" | jq -r '.region // empty')"
+          user="postgres.$PROJECT_ID"; host=""
+          for candidate in "aws-0-$region.pooler.supabase.com" "aws-1-$region.pooler.supabase.com"; do
+            if PGPASSWORD="$SUPABASE_DB_PASSWORD" PGCONNECT_TIMEOUT=10 psql "host=$candidate port=5432 user=$user dbname=postgres sslmode=require" -tAc 'select 1' >/dev/null 2>&1; then
+              host="$candidate"; break
+            fi
+          done
+          [ -n "$host" ] || { echo "::error::Could not reach the database."; exit 1; }
+          PGPASSWORD="$SUPABASE_DB_PASSWORD" psql "host=$host port=5432 user=$user dbname=postgres sslmode=require" -v ON_ERROR_STOP=0 <<'SQL'
+          \pset footer off
+          select 'test project' as check, coalesce((select value::text from app_settings where key = 'demo_wallet_topups'), 'missing') as value;
+          select 'last migration' as check, max(version) as value from supabase_migrations.schema_migrations;
+          select 'forwarders' as check, status, coalesce(profile->>'accepts_bookings', '(unset)') as bookings, count(*)
+            from vendors where category = 'forwarder' group by 2, 3;
+          select 'sample forwarder' as check, count(*) as value from vendors where name = 'Fret Express Douala (exemple)';
+          select 'parcel_forwarders()' as check, count(*) as value from parcel_forwarders();
+          select 'parcels' as check, status, count(*) from parcel_shipments group by 2;
+          select 'parcels setting' as check, coalesce((select value::text from app_settings where key = 'parcels'), 'missing') as value;
+          SQL
