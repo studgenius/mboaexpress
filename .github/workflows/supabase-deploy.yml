@@ -45,7 +45,7 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: steps.check.outputs.ready == 'true'
         with:
           fetch-depth: 2
@@ -60,11 +60,39 @@ jobs:
         run: |
           # The CLI needs a config file; the repository does not keep one.
           [ -f supabase/config.toml ] || printf 'project_id = "mboaexpress"\n' > supabase/config.toml
-          supabase link --project-ref "$PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+          supabase link --project-ref "$PROJECT_ID"
+
+      # GitHub runners have no IPv6 and the database's direct address is
+      # IPv6 only, so migrations go through the project's connection pooler
+      # (IPv4), in session mode. Its address comes from the Management API.
+      - name: Find the pooler address
+        if: steps.check.outputs.ready == 'true'
+        id: pooler
+        run: |
+          json="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJECT_ID/config/database/pooler")" || {
+            echo "::error::Could not read the pooler settings. The access token needs the Connection pooling (read) permission, or Full access."
+            exit 1
+          }
+          host="$(echo "$json" | jq -r '[.[] | select((.database_type // "PRIMARY") == "PRIMARY")][0].db_host // empty')"
+          user="$(echo "$json" | jq -r '[.[] | select((.database_type // "PRIMARY") == "PRIMARY")][0].db_user // empty')"
+          if [ -z "$host" ] || [ -z "$user" ]; then
+            echo "::error::The pooler settings had no host or user."
+            exit 1
+          fi
+          echo "host=$host" >> "$GITHUB_OUTPUT"
+          echo "user=$user" >> "$GITHUB_OUTPUT"
+          echo "Pooler: $host"
 
       - name: Apply new database migrations
         if: steps.check.outputs.ready == 'true'
-        run: supabase db push --linked --password "$SUPABASE_DB_PASSWORD"
+        env:
+          POOLER_HOST: ${{ steps.pooler.outputs.host }}
+          POOLER_USER: ${{ steps.pooler.outputs.user }}
+        run: |
+          pw="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"], safe=""))')"
+          echo "::add-mask::$pw"
+          supabase db push --db-url "postgresql://$POOLER_USER:$pw@$POOLER_HOST:5432/postgres"
 
       - name: Deploy the Edge Functions
         if: steps.check.outputs.ready == 'true'
