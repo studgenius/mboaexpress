@@ -9,6 +9,16 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
+  "browserslist": [
+    "chrome >= 87",
+    "edge >= 88",
+    "firefox >= 78",
+    "safari >= 14",
+    "ios_saf >= 14",
+    "samsung >= 14",
+    "and_chr >= 87",
+    "opera >= 73"
+  ],
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
     "leaflet": "^1.9.4",

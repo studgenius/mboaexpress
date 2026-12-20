@@ -23,6 +23,7 @@ import {
   type CatalogItem, type DraftItem, type Errand, type ErrandItem, type ErrandKind, type ErrandStatus, type HouseholdCycle, type MovingEstimate, type Quote,
 } from '@/lib/errands';
 import { MyParcels, SendParcel } from '@/components/Parcels';
+import { shareOrCopy } from '@/lib/clipboard';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
 const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
@@ -515,7 +516,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
         {e.scheduled_for && <DetailRow label="When" value={<span className="flex items-center gap-1"><Clock size={12} /> {new Date(e.scheduled_for).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}</span>} />}
       </div>
       {e.for_someone_else && ACTIVE.includes(e.status) && (
-        <button onClick={async () => { const text = `Suivez vos courses MboaExpress : ${trackUrl}`; if (navigator.share) await navigator.share({ text }).catch(() => null); else { await navigator.clipboard.writeText(trackUrl); setCopied(true); } }} className={`${ghost} mt-4 w-full py-2.5`}>
+        <button onClick={async () => { const text = `Suivez vos courses MboaExpress : ${trackUrl}`; if ((await shareOrCopy({ text })) === 'copied') setCopied(true); }} className={`${ghost} mt-4 w-full py-2.5`}>
           {copied ? <><Copy size={13} /> Link copied</> : <><Share2 size={13} /> Share the tracking link with {e.recipient_name.split(' ')[0]}</>}
         </button>
       )}

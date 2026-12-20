@@ -148,6 +148,9 @@ export async function videoFrames(file: File, count = 10, max = 1024): Promise<{
 
 /** Records a voice note with the microphone; stop() resolves with the audio. */
 export async function startRecording(): Promise<{ stop: () => Promise<Blob>; cancel: () => void }> {
+  if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    throw new Error('This browser cannot record voice notes. Type the list or send a photo of it instead.');
+  }
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) ?? '';
   const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);

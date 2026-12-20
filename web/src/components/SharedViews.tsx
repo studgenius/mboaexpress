@@ -20,6 +20,7 @@ import { shortRoute } from '@/components/RouteStops';
 import { formatRelative } from '@/lib/utils';
 import { PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import type { SosAlert, Promotion, Complaint, NotificationPreference, AppLanguage, ComplaintRoute } from '@/lib/types';
+import { copyText } from '@/lib/clipboard';
 
 // Profile: who you are (details, vehicle, reputation). Everything about how
 // the app behaves for you (notifications, language, privacy) is in Settings.
@@ -469,7 +470,7 @@ export function Promotions() {
   }, []);
 
   const copyCode = (code: string) => {
-    navigator.clipboard?.writeText(code);
+    void copyText(code);
     setCopiedCode(code);
     window.setTimeout(() => setCopiedCode(null), 2000);
   };

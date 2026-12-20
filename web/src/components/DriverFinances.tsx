@@ -10,6 +10,7 @@ import { PageHeader, Card, EmptyState, Spinner, StatCard } from '@/components/ui
 import { BarChart } from '@/components/Charts';
 import { Drawer } from '@/components/Drawer';
 import { breakdownLines, printStatement, printTripReceipt, receiptsCsv, totalIncome, type Finances, type TripReceipt } from '@/lib/finance';
+import { copyText } from '@/lib/clipboard';
 
 type Period = 'this_month' | 'last_month' | 'this_quarter' | 'this_year' | 'last_year';
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -139,7 +140,7 @@ export function DriverFinances() {
                       <p className="font-mono text-lg font-bold tracking-wider text-[#065F46]">{stmt.code}</p>
                       <div className="mt-2 grid grid-cols-2 gap-2">
                         <button onClick={() => printStatement(f, stmt)} className="flex items-center justify-center gap-1.5 rounded-lg bg-white py-2 text-xs font-semibold ring-1 ring-[#A7F3D0]"><FileText size={13} /> PDF</button>
-                        <button onClick={() => navigator.clipboard?.writeText(stmt.link)} className="flex items-center justify-center gap-1.5 rounded-lg bg-white py-2 text-xs font-semibold ring-1 ring-[#A7F3D0]"><Copy size={13} /> Copy link</button>
+                        <button onClick={() => void copyText(stmt.link)} className="flex items-center justify-center gap-1.5 rounded-lg bg-white py-2 text-xs font-semibold ring-1 ring-[#A7F3D0]"><Copy size={13} /> Copy link</button>
                         <a href={`mailto:?subject=${encodeURIComponent(`Income statement ${label} - ${f.driver.name ?? ''}`)}&body=${encodeURIComponent(`Income statement (${label}) from MboaExpress.\nVerification code: ${stmt.code}\nCheck it here: ${stmt.link}`)}`} className="flex items-center justify-center gap-1.5 rounded-lg bg-white py-2 text-xs font-semibold ring-1 ring-[#A7F3D0]"><Mail size={13} /> Email</a>
                         <a href={`https://wa.me/?text=${encodeURIComponent(`MboaExpress income statement ${label}. Code ${stmt.code}: ${stmt.link}`)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1.5 rounded-lg bg-white py-2 text-xs font-semibold ring-1 ring-[#A7F3D0]"><MessageCircle size={13} /> WhatsApp</a>
                       </div>

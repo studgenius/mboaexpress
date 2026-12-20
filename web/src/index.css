@@ -7,7 +7,7 @@
 .font-display { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.02em; }
 button, input, select, textarea { font-family: inherit; }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; -webkit-tap-highlight-color: transparent; overflow-x: clip; }
+body { margin: 0; min-width: 320px; -webkit-tap-highlight-color: transparent; overflow-x: hidden; overflow-x: clip; }
 /* No double-tap zoom delay on buttons and links */
 button, a, [role='button'] { touch-action: manipulation; }
 button, input, select, textarea { font: inherit; }

@@ -7,6 +7,7 @@ import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { Drawer } from '@/components/Drawer';
 import { BarChart, DonutChart, LineChart } from '@/components/Charts';
 import type { Promotion, ServiceConfig } from '@/lib/types';
+import { copyText } from '@/lib/clipboard';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none focus:border-[#047857] focus:bg-white';
 const lab = 'mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]';
@@ -173,7 +174,7 @@ export function AdminPromotions() {
     setOpen(false); setForm({ ...form, code: randomCode(), title: '', description: '' }); load();
   };
   const toggle = async (p: Promotion) => { await supabase.from('promotions').update({ is_active: !p.is_active }).eq('id', p.id); load(); };
-  const copy = async (code: string) => { try { await navigator.clipboard.writeText(code); setCopied(code); window.setTimeout(() => setCopied(null), 1500); } catch { /* blocked */ } };
+  const copy = async (code: string) => { if (await copyText(code)) { setCopied(code); window.setTimeout(() => setCopied(null), 1500); } };
 
   if (loading) return <Spinner />;
   const live = promotions.filter((p) => promoState(p).label === 'Live');

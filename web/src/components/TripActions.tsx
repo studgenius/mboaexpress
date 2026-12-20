@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Check, Copy, Loader2, MessageCircle, Phone, Share2, Smartphone, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { copyText } from '@/lib/clipboard';
 
 const btn = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-40';
 
@@ -72,7 +73,7 @@ export function ShareTripButton({ rideId, info, disabled }: { rideId: string; in
 
   const copy = async () => {
     if (!sheet) return;
-    try { await navigator.clipboard.writeText(`${sheet.text} ${sheet.url}`); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ }
+    if (await copyText(`${sheet.text} ${sheet.url}`)) { setCopied(true); window.setTimeout(() => setCopied(false), 2000); }
   };
 
   return (

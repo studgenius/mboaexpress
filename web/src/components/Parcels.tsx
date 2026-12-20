@@ -13,6 +13,7 @@ import type { Vendor } from '@/lib/partners';
 import { Card, EmptyState, SectionHeader } from '@/components/ui';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { Logo } from '@/components/Logo';
+import { shareOrCopy } from '@/lib/clipboard';
 
 export type ParcelStatus = 'booked' | 'received_origin' | 'in_transit' | 'awaiting_payment' | 'ready' | 'assigned' | 'out_for_delivery' | 'delivered' | 'collected' | 'held' | 'returned' | 'cancelled';
 export interface Parcel {
@@ -307,7 +308,7 @@ function MyParcel({ p, onChange }: { p: Parcel; onChange: () => void }) {
           <p className="mt-1 text-[11px] text-[#92400E]">Top up by mobile money in Wallet, or ask family abroad to send you a top-up. You can also pay at the forwarder's counter.</p>
         </div>
       )}
-      <button onClick={async () => { if (navigator.share) await navigator.share({ text: `Suivi du colis ${p.ref} : ${trackUrl}` }).catch(() => null); else { await navigator.clipboard.writeText(trackUrl); setCopied(true); } }} className={`${ghost} mt-3`}>
+      <button onClick={async () => { if ((await shareOrCopy({ text: `Suivi du colis ${p.ref} : ${trackUrl}` })) === 'copied') setCopied(true); }} className={`${ghost} mt-3`}>
         {copied ? <><Copy size={13} /> Link copied</> : <><Share2 size={13} /> Share the tracking link</>}
       </button>
       {error && <p role="alert" className="mt-2 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
@@ -570,7 +571,7 @@ export function SendParcel() {
   const trackUrl = (t: string) => `${window.location.origin}/?parcel=${t}`;
   const share = async (ref: string, t: string) => {
     const text = `Je t'envoie un colis (${ref}) avec MboaExpress. Suivi : ${trackUrl(t)}`;
-    if (navigator.share) await navigator.share({ text }).catch(() => null); else await navigator.clipboard.writeText(text);
+    await shareOrCopy({ text });
   };
   return (
     <Card className="mb-5 p-5">

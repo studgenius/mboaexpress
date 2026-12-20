@@ -13,6 +13,7 @@ import { LiveMap } from '@/components/LiveMap';
 import { RouteStops } from '@/components/RouteStops';
 import { emailSummary, getSummaryLink, summaryTotal, type Summary, type SummaryKind } from '@/lib/summary';
 import { pollMs } from '@/lib/connectivity';
+import { shareOrCopy } from '@/lib/clipboard';
 
 const xaf = (n: number | null | undefined) => `${Math.round(n ?? 0).toLocaleString('fr-FR').replace(/[  ]/g, ' ')} FCFA`;
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null);
@@ -227,8 +228,9 @@ export function SummaryActions({ kind, id, className = '' }: { kind: SummaryKind
     setBusy('link'); setMsg(null);
     try {
       const l = await getLink();
-      if (navigator.share) await navigator.share({ title: kind === 'trip' ? 'MboaExpress trip summary' : 'MboaExpress order summary', url: l }).catch(() => null);
-      else { await navigator.clipboard.writeText(l); setMsg({ ok: true, text: 'Link copied.' }); }
+      const how = await shareOrCopy({ title: kind === 'trip' ? 'MboaExpress trip summary' : 'MboaExpress order summary', url: l });
+      if (how === 'copied') setMsg({ ok: true, text: 'Link copied.' });
+      else if (how === 'failed') setMsg({ ok: true, text: l });
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { setBusy(''); }
   };
   const mail = async () => {

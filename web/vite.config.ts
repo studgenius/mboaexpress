@@ -9,6 +9,9 @@ export default defineConfig({
     // Matches the `@/...` imports used throughout src/.
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // Browsers we support: Chrome/Edge/Samsung Internet from 2020, Firefox 78+,
+  // Safari and iPhone from iOS 14. index.html tells older browsers what to do.
+  build: { target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'] },
   optimizeDeps: {
     exclude: ['lucide-react'],
   },

@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { useCountry } from '@/lib/country-config';
 import { contactsFor } from '@/lib/emergency-contacts';
 import { PageHeader, Card } from '@/components/ui';
+import { copyText } from '@/lib/clipboard';
 
 interface Ctx {
   driver: { name: string | null; phone: string | null; licence: string | null };
@@ -185,7 +186,7 @@ function SharePanel({ created, ctx, onDone }: { created: Created; ctx: Ctx | nul
         <p className="mt-1 text-sm text-[#475569]">The safety team has it. Now send it to your insurer and, if they came, the police. The link works without an account for 30 days.</p>
         <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#F8FAFC] p-2 pl-3">
           <span className="min-w-0 flex-1 truncate font-mono text-xs text-[#334155]">{url}</span>
-          <button onClick={() => { navigator.clipboard?.writeText(url); setCopied(true); record('copied', 'link'); window.setTimeout(() => setCopied(false), 2000); }} className="flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold ring-1 ring-[#E2E8F0]">{copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy'}</button>
+          <button onClick={() => { void copyText(url); setCopied(true); record('copied', 'link'); window.setTimeout(() => setCopied(false), 2000); }} className="flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold ring-1 ring-[#E2E8F0]">{copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy'}</button>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" onClick={() => record('whatsapp', 'whatsapp')} className="flex items-center justify-center gap-2 rounded-xl bg-[#25D366] py-2.5 text-sm font-semibold text-white"><MessageCircle size={15} /> WhatsApp</a>

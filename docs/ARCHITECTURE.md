@@ -658,3 +658,14 @@ screen and adds what a browser cannot do well. Notes for that step:
   BEAC rules in CEMAC) or must run under a licensed partner's licence, and
   how foreign-exchange rules apply to transfers from abroad.
 
+
+## Browsers
+
+- Supported: Chrome, Edge and Samsung Internet from 2020 (Chrome 87+), Firefox 78+,
+  Safari and iPhone/iPad from iOS 14. Set in `web/vite.config.ts` (build target) and
+  `browserslist` in `web/package.json` (CSS prefixes).
+- Older or "lite" browsers (Opera Mini, very old Android) get a short French/English
+  page in `web/index.html` telling them which browser to use, instead of a blank screen.
+- Copy and share go through `web/src/lib/clipboard.ts`, which falls back to the old
+  copy method where the Clipboard or Share API is missing. Optional features
+  (vibration, battery, voice notes, random IDs) are checked before use.
