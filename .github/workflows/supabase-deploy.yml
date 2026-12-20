@@ -69,15 +69,32 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         id: pooler
         run: |
-          json="$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            "https://api.supabase.com/v1/projects/$PROJECT_ID/config/database/pooler")" || {
-            echo "::error::Could not read the pooler settings. The access token needs the Connection pooling (read) permission, or Full access."
-            exit 1
-          }
-          host="$(echo "$json" | jq -r '[.[] | select((.database_type // "PRIMARY") == "PRIMARY")][0].db_host // empty')"
-          user="$(echo "$json" | jq -r '[.[] | select((.database_type // "PRIMARY") == "PRIMARY")][0].db_user // empty')"
-          if [ -z "$host" ] || [ -z "$user" ]; then
-            echo "::error::The pooler settings had no host or user."
+          api="https://api.supabase.com/v1/projects/$PROJECT_ID"
+          auth="Authorization: Bearer $SUPABASE_ACCESS_TOKEN"
+          host=""; user=""
+          # 1) Ask for the pooler settings (needs the Connection pooling permission).
+          if json="$(curl -fsS -H "$auth" "$api/config/database/pooler" 2>/dev/null)"; then
+            pick='[.[] | select((.database_type // "PRIMARY") == "PRIMARY")][0]'
+            host="$(echo "$json" | jq -r "$pick.db_host // empty")"
+            user="$(echo "$json" | jq -r "$pick.db_user // empty")"
+          fi
+          # 2) Otherwise work it out from the project's region (needs Project settings).
+          if [ -z "$host" ]; then
+            region="$(curl -fsS -H "$auth" "$api" | jq -r '.region // empty')" || true
+            if [ -z "$region" ]; then
+              echo "::error::Could not read the project's region. Give the access token Project settings (read) or Connection pooling (read)."
+              exit 1
+            fi
+            user="postgres.$PROJECT_ID"
+            for candidate in "aws-0-$region.pooler.supabase.com" "aws-1-$region.pooler.supabase.com"; do
+              if PGPASSWORD="$SUPABASE_DB_PASSWORD" PGCONNECT_TIMEOUT=10 \
+                 psql "host=$candidate port=5432 user=$user dbname=postgres sslmode=require" -tAc 'select 1' >/dev/null 2>&1; then
+                host="$candidate"; break
+              fi
+            done
+          fi
+          if [ -z "$host" ]; then
+            echo "::error::Could not reach the database through the pooler. Check SUPABASE_DB_PASSWORD (Project Settings > Database)."
             exit 1
           fi
           echo "host=$host" >> "$GITHUB_OUTPUT"
