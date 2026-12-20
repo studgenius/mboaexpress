@@ -110,6 +110,9 @@ jobs:
           pw="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"], safe=""))')"
           echo "::add-mask::$pw"
           supabase db push --remote="postgresql://$POOLER_USER:$pw@$POOLER_HOST:5432/postgres" --yes
+          # Make the API (PostgREST) pick up new tables and functions at once.
+          PGPASSWORD="$SUPABASE_DB_PASSWORD" psql "host=$POOLER_HOST port=5432 user=$POOLER_USER dbname=postgres sslmode=require" \
+            -c "NOTIFY pgrst, 'reload schema';" || echo "::warning::Could not ask the API to reload its schema."
 
       - name: Deploy the Edge Functions
         if: steps.check.outputs.ready == 'true'

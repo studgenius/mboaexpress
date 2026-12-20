@@ -539,7 +539,11 @@ export function SendParcel() {
   useEffect(() => { if (user?.id) loadSent(); }, [user?.id]);
   useEffect(() => {
     if (!open || offers.length) return;
-    supabase.rpc('parcel_forwarders').then(({ data }) => { const list = (data as ForwarderOffer[]) ?? []; setOffers(list); if (list[0]) setFwd(list[0].id); });
+    setError('');
+    supabase.rpc('parcel_forwarders').then(({ data, error: e }) => {
+      if (e) { setError(`Could not load the forwarders: ${e.message}`); return; }
+      const list = (data as ForwarderOffer[]) ?? []; setOffers(list); if (list[0]) setFwd(list[0].id);
+    });
   }, [open]);
   const offer = offers.find((o) => o.id === fwd) ?? null;
   const weight = Number(f.weight_kg.replace(',', '.'));
@@ -578,7 +582,7 @@ export function SendParcel() {
           <button onClick={() => share(done.ref, done.track_token)} className={`${ghost} mt-3`}><Share2 size={13} /> Send the tracking link to the recipient</button>
         </div>
       )}
-      {open && (offers.length === 0 ? <p className="text-sm text-[#64748B]">No partner forwarder takes bookings yet.</p> : (
+      {open && (offers.length === 0 ? <p className={`text-sm ${error ? 'text-red-600' : 'text-[#64748B]'}`}>{error || 'No partner forwarder takes bookings yet.'}</p> : (
         <div className="space-y-4">
           <div className="grid gap-2 sm:grid-cols-2">
             {offers.map((o) => (
