@@ -478,7 +478,12 @@ export function Support() {
             {emergency.medicalNote && <p className="border-t border-[#F1F5F9] px-5 py-3 text-[11px] leading-relaxed text-[#64748B] sm:px-6">{emergency.medicalNote}</p>}
           </Card>
           )}
-          <OfficesCard role={profile?.role} category={category} />
+          <SupportBot faqs={isDriver || isBusiness ? faqs : [...faqs, ...PARCEL_FAQS]} isDriver={isDriver} />
+          {!isBusiness && <SurveyCard compact />}
+        </div>
+      </div>
+          <div className={`mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 ${isBusiness ? '' : isDriver ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+          <OfficesCard wide={isBusiness} role={profile?.role} category={category} />
           <LegalTeamCard />
 
           {isDriver && (
@@ -492,10 +497,7 @@ export function Support() {
               <p className="mt-3 text-[11px] text-[#94A3B8]">We do not list phone numbers we have not confirmed. Our team can give you the right contact in the chat.</p>
             </Card>
           )}
-          <SupportBot faqs={isDriver || isBusiness ? faqs : [...faqs, ...PARCEL_FAQS]} isDriver={isDriver} />
-          {!isBusiness && <SurveyCard compact />}
-        </div>
-      </div>
+          </div>
     </>
   );
 }

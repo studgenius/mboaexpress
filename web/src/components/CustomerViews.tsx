@@ -828,7 +828,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const blockingReason =
     isDaily && quotesExpired ? 'Your fare has expired. Refresh to continue'
     : isDaily && quotesError ? quotesError
-    : stage === 'route' ? (isAirport && specialMode === 'airport' ? (!airportDirection ? 'Choose pickup at or drop-off to the airport' : !selectedAirport ? 'Choose the airport' : 'Enter the address to continue') : 'Enter your pickup and destination to continue')
+    : stage === 'route' ? (isAirport && specialMode === 'airport' ? (!airportDirection ? 'Choose pickup at or drop-off to the airport' : !selectedAirport ? 'Choose the airport' : 'Enter the address to continue') : pickup.trim() && destination.trim() && geoFailed ? 'We could not find one of these places. Try a landmark or a district.' : 'Enter your pickup and destination to continue')
     : stage === 'ride' ? (isDaily && quotesLoading ? 'Getting live fares...' : scheduled && !scheduledTime ? 'Choose a pickup date and time slot to continue' : isMotoPro && !helmetConfirmed ? 'Confirm the helmet requirement to continue' : isAirport ? (specialLoading ? 'Getting a fixed price…' : flightClean === '' ? 'Check the flight number' : specialMode === 'intercity' && specialInfo && !specialInfo.is_intercity ? 'This trip is within one city' : specialMode === 'intercity' && !scheduledTime ? 'Choose when you want to leave' : 'Complete the trip details to continue') : isPrivateDriver && !tripType ? 'Choose a trip type to continue' : 'Choose your ride to continue')
     : stage === 'payment' ? (walletShort ? 'Top up your wallet or pick another payment method' : 'Choose how you want to pay')
     : '';
@@ -844,9 +844,46 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const vehicleLabel = isAirport && specialMode === 'intercity' ? (intercityKind === 'private_driver' ? 'Private driver' : 'Private car') : isDelivery ? (deliveryVehicle === 'moto' ? 'Moto delivery' : 'Car delivery') : isDaily ? (selectedEligible ? (isMotoPro ? 'Moto Pro' : selectedEligible.label) : 'Select a ride') : vehicle;
   const routeLabel = isAirport && specialMode === 'airport' && selectedAirport ? `${airportDirection === 'dropoff' ? pickup : selectedAirport.name} → ${airportDirection === 'dropoff' ? selectedAirport.name : destination}` : `${pickup || 'Pickup'} → ${destination || (destinationDisabled ? 'Driver at disposal' : 'Destination')}`;
 
+  const around = <>
+    <NearbyAvailability vehicles={nearby} loading={nearbyLoading} hasPickup={Boolean(mapPickup)} />
+    <BookAgain routes={recentRoutes} onPick={(r) => { selectCategory('daily'); setPickup(r.pickup); setDestination(r.destination); }} />
+  </>;
+  const savedSpots = <>
+            {places.length > 0 && (
+              <div className="mt-4">
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Saved spots</p>
+                <div className="flex flex-wrap gap-2">
+                {places.map((place) => {
+                  const usePlace = () => {
+                    setPickup(place.address);
+                    if (place.landmark || place.note) {
+                      setLandmark(place.landmark ?? '');
+                      setPickupNote(place.note ?? '');
+                      setShowLandmark(true);
+                    }
+                  };
+                  return <button key={place.id} onClick={usePlace} title={place.landmark ? `Landmark: ${place.landmark}` : undefined} className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-[11px] font-semibold text-[#334155] transition hover:border-[#047857] hover:bg-[#ECFDF5]">{place.type === 'home' ? <Home size={13} className="text-[#047857]" /> : place.type === 'work' ? <Briefcase size={13} className="text-[#047857]" /> : <MapPin size={13} className="text-[#047857]" />} {place.label}</button>;
+                })}
+                </div>
+              </div>
+            )}
+            {pickup && (
+              <div className="mt-4">
+                {!showSavePlace ? <button onClick={() => setShowSavePlace(true)} className="text-xs font-semibold text-[#047857] hover:underline">+ Save this pickup location</button> : (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#F8FAFC] p-3">
+                    <input value={savePlaceLabel} onChange={(e) => setSavePlaceLabel(e.target.value)} placeholder="Name this place" className="min-w-[130px] flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs outline-none focus:border-[#047857]" />
+                    <select value={savePlaceType} onChange={(e) => setSavePlaceType(e.target.value as 'home' | 'work' | 'other')} className="rounded-lg border border-[#E2E8F0] bg-white px-2 py-2 text-xs"><option value="home">Home</option><option value="work">Work</option><option value="other">Other</option></select>
+                    <button onClick={savePlace} className="rounded-lg bg-[#047857] px-3 py-2 text-xs font-semibold text-white">Save</button>
+                  </div>
+                )}
+              </div>
+            )}
+  </>;
+
   return (
     <>
-      <PageHeader title={isAirport ? (specialMode === 'intercity' ? 'Intercity trip' : 'Airport transfer') : isDelivery ? 'Send a package' : scheduled ? 'Schedule a ride' : 'Book a ride'} subtitle="Set your route, pick a ride, pay. Your fare is fixed before you confirm." />
+      {/* On a phone the top bar already names the page. */}
+      <div className="hidden sm:block"><PageHeader title={isAirport ? (specialMode === 'intercity' ? 'Intercity trip' : 'Airport transfer') : isDelivery ? 'Send a package' : scheduled ? 'Schedule a ride' : 'Book a ride'} subtitle="Set your route, pick a ride, pay. Your fare is fixed before you confirm." /></div>
 
       {/* One compact switch instead of repeating the home-screen tiles. */}
       <div role="tablist" aria-label="Service" className="mb-4 flex w-full max-w-xl rounded-2xl border border-[#E2E8F0] bg-white p-1 shadow-card sm:w-auto">
@@ -880,17 +917,15 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         <div className="order-1 space-y-4">
           <div className="xl:sticky xl:top-24">
             <BookingMap pickup={pickup} destination={destination} stage={stage} distanceKm={tripCoords ? routeInfo?.estimatedDistanceKm : undefined} durationMin={tripCoords ? routeInfo?.estimatedDurationMin : undefined} detecting={detecting} onUseCurrentLocation={detectLocation} pickupCoords={mapPickup} destinationCoords={tripCoords?.destination ?? null} vehicles={nearby} />
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <NearbyAvailability vehicles={nearby} loading={nearbyLoading} hasPickup={Boolean(mapPickup)} />
-              <BookAgain routes={recentRoutes} onPick={(r) => { selectCategory('daily'); setPickup(r.pickup); setDestination(r.destination); }} />
-            </div>
+            {revealRide && <div className="mt-4 hidden gap-4 xl:grid">{around}</div>}
           </div>
         </div>
         <div className="order-2 space-y-5">
-          {/* Step 1: route first */}
+          {/* One box for the whole trip: the route, then the rides for it. */}
           <Card className="overflow-visible p-5 sm:p-6">
+            {!isAirport && <>
             <div className="mb-4 flex items-center justify-between gap-3">
-              <SectionHeader step={1} title="Where to?" inline />
+              <SectionHeader step={1} title="Your trip" inline />
               {isDaily && (
                 <div className="flex rounded-xl bg-[#F1F5F9] p-0.5 text-[11px] font-semibold">
                   <button onClick={() => { setScheduled(false); setScheduledTime(''); setScheduleDate(''); setScheduleSlot(''); }} className={`rounded-lg px-3 py-1.5 transition ${!scheduled ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>Now</button>
@@ -899,7 +934,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
               )}
             </div>
             <div className="space-y-3">
-              <LocationAutocomplete label="PICKUP LOCATION" value={pickup} onChange={setPickup} icon="pickup" placeholder="Carrefour, market, station or landmark" showGeolocate onGeolocate={detectLocation} detecting={detecting} excludeValue={destination} />
+              <LocationAutocomplete label="PICKUP LOCATION" value={pickup} onChange={setPickup} icon="pickup" placeholder="Carrefour, market, landmark" showGeolocate onGeolocate={detectLocation} detecting={detecting} excludeValue={destination} />
               {(away || abroad) && !pickup && <p className="rounded-xl bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A]">You are not in Cameroon: type the place where the person travelling will be picked up.</p>}
               <LocationAutocomplete label="DESTINATION" value={destination} onChange={setDestination} icon="destination" placeholder="Where should we take you?" excludeValue={pickup} />
               {scheduled && (
@@ -926,7 +961,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 </div>
               )}
             </div>
-            {!isAirport && (
+            {(
               <div className="mt-3">
                 {!showLandmark && !landmark && !pickupNote ? (
                   <button onClick={() => setShowLandmark(true)} className="flex items-center gap-1.5 text-xs font-semibold text-[#047857] hover:underline"><MapPin size={13} /> No exact address? Add a landmark</button>
@@ -940,41 +975,13 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 )}
               </div>
             )}
-            {places.length > 0 && (
-              <div className="mt-4">
-                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Saved spots</p>
-                <div className="flex flex-wrap gap-2">
-                {places.map((place) => {
-                  const usePlace = () => {
-                    setPickup(place.address);
-                    if (place.landmark || place.note) {
-                      setLandmark(place.landmark ?? '');
-                      setPickupNote(place.note ?? '');
-                      setShowLandmark(true);
-                    }
-                  };
-                  return <button key={place.id} onClick={usePlace} title={place.landmark ? `Landmark: ${place.landmark}` : undefined} className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-[11px] font-semibold text-[#334155] transition hover:border-[#047857] hover:bg-[#ECFDF5]">{place.type === 'home' ? <Home size={13} className="text-[#047857]" /> : place.type === 'work' ? <Briefcase size={13} className="text-[#047857]" /> : <MapPin size={13} className="text-[#047857]" />} {place.label}</button>;
-                })}
-                </div>
-              </div>
-            )}
-            {pickup && (
-              <div className="mt-4">
-                {!showSavePlace ? <button onClick={() => setShowSavePlace(true)} className="text-xs font-semibold text-[#047857] hover:underline">+ Save this pickup location</button> : (
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#F8FAFC] p-3">
-                    <input value={savePlaceLabel} onChange={(e) => setSavePlaceLabel(e.target.value)} placeholder="Name this place" className="min-w-[130px] flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs outline-none focus:border-[#047857]" />
-                    <select value={savePlaceType} onChange={(e) => setSavePlaceType(e.target.value as 'home' | 'work' | 'other')} className="rounded-lg border border-[#E2E8F0] bg-white px-2 py-2 text-xs"><option value="home">Home</option><option value="work">Work</option><option value="other">Other</option></select>
-                    <button onClick={savePlace} className="rounded-lg bg-[#047857] px-3 py-2 text-xs font-semibold text-white">Save</button>
-                  </div>
-                )}
-              </div>
-            )}
-          </Card>
-
-          {/* Step 2: choose ride */}
-          {revealRide && (
-          <Card className="p-5 sm:p-6">
-            <SectionHeader step={2} title="Choose your ride" />
+            {savedSpots}
+            </>}
+            {isAirport && <SectionHeader step={1} title="Your trip" />}
+            {isAirport && (away || abroad) && !pickup && (specialMode === 'intercity' || airportDirection === 'dropoff') && <p className="mb-4 rounded-xl bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A]">You are not in Cameroon: type the place where the person travelling will be picked up.</p>}
+            {revealRide && (
+            <div className={isAirport ? '' : 'mt-5 border-t border-[#F1F5F9] pt-5'}>
+            {!isAirport && <SectionHeader step={2} title={isDelivery ? 'Your package' : 'Choose your ride'} />}
             {isDaily && (
               <div className="space-y-3">
                 {busy && <p role="status" className="flex items-start gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#854D0E]"><TrendingUp size={15} className="mt-0.5 shrink-0" /><span><strong className="block">{`Busy time: +${Math.round(busy.busy_pct)}%`}</strong>{busy.busy_reason === 'demand' ? 'Many people are asking for a ride right now.' : 'This is a busy hour.'} The increase stays under the maximum set by the authorities. The price you see is the one you pay.</span></p>}
@@ -1047,18 +1054,21 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 intercityKind={intercityKind} setIntercityKind={setIntercityKind}
                 info={specialInfo} quote={specialQuote} quotesLoading={specialLoading} quoteError={specialError}
                 formatCurrency={formatCurrency}
+                onLocate={detectLocation} locating={detecting}
                 onNormalRide={() => selectCategory('daily')} onCoRide={() => onNavigate('coride')}
               />
             )}
             {isDelivery && <div className="space-y-3"><textarea value={packageDesc} onChange={(e) => setPackageDesc(e.target.value)} placeholder="What are you sending? Size, weight, contents..." rows={2} className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" /><div className="grid grid-cols-2 gap-2"><button onClick={() => setDeliveryVehicle('moto')} className={`rounded-xl border p-3 text-left ${deliveryVehicle === 'moto' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><Bike size={18} className="text-[#047857]" /><p className="mt-1 text-xs font-semibold">Moto delivery</p><p className="text-[10px] text-[#94A3B8]">Small packages</p></button><button onClick={() => setDeliveryVehicle('car')} className={`rounded-xl border p-3 text-left ${deliveryVehicle === 'car' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><CarFront size={18} className="text-[#047857]" /><p className="mt-1 text-xs font-semibold">Car delivery</p><p className="text-[10px] text-[#94A3B8]">Larger items</p></button></div></div>}
             {!isDelivery && <div className="mt-4"><RiderFields rider={rider} onChange={setRider} known={loved} /></div>}
+            {isAirport && (specialMode === 'intercity' || airportDirection === 'dropoff') && savedSpots}
+            </div>
+            )}
           </Card>
-          )}
 
           {/* Review & confirm */}
           {revealPayment && (
           <Card className="p-5 sm:p-6">
-            <SectionHeader step={isAirport && selectedAirport ? 4 : 3} title="Review & confirm" />
+            <SectionHeader step={isAirport ? 2 : 3} title="Review & confirm" />
             <div className="space-y-2.5">
               <SummaryRow label="Route" value={routeLabel} />
               {landmark.trim() && <SummaryRow label="Landmark" value={landmark.trim()} />}
@@ -1082,6 +1092,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             </button>
           </Card>
           )}
+          <div className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-1 ${revealRide ? 'xl:hidden' : ''}`}>{around}</div>
 
         </div>
       </div>
@@ -1206,13 +1217,11 @@ function NearbyAvailability({ vehicles, loading, hasPickup }: { vehicles: MapVeh
 }
 
 function BookAgain({ routes, onPick }: { routes: { pickup: string; destination: string }[]; onPick: (r: { pickup: string; destination: string }) => void }) {
+  if (!routes.length) return null;
   return (
     <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-card">
       <p className="text-sm font-semibold text-[#0F172A]">Book again</p>
       <p className="mt-0.5 text-[11px] text-[#64748B]">One tap fills in a recent route</p>
-      {routes.length === 0 ? (
-        <p className="mt-3 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#64748B]">Your recent trips will appear here.</p>
-      ) : (
         <div className="mt-3 space-y-2">
           {routes.map((r) => (
             <button key={`${r.pickup}→${r.destination}`} onClick={() => onPick(r)} className="group flex w-full items-center gap-3 rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-left transition hover:bg-[#ECFDF5]">
@@ -1225,7 +1234,6 @@ function BookAgain({ routes, onPick }: { routes: { pickup: string; destination: 
             </button>
           ))}
         </div>
-      )}
     </div>
   );
 }

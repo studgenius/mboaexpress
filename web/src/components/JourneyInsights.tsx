@@ -9,7 +9,7 @@ export function JourneyInsightsPanel({ insights: i, audience }: { insights: Jour
   const time = i.durationMin >= 60 ? `${Math.floor(i.durationMin / 60)} h ${String(i.durationMin % 60).padStart(2, '0')}` : `${i.durationMin} min`;
   return (
     <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4 xl:grid-cols-2">
         <p className="flex items-center gap-2 font-semibold"><RouteIcon size={15} className="shrink-0 text-[#047857]" /> ~{i.distanceKm} km</p>
         <p className="flex items-center gap-2 font-semibold"><Clock size={15} className="shrink-0 text-[#047857]" /> ~{time}</p>
         <p className="flex items-center gap-2 text-[#475569]"><Gauge size={15} className="shrink-0" /><span className={`h-2 w-2 shrink-0 rounded-full ${DOT[i.traffic.level]}`} /> {i.traffic.label}</p>

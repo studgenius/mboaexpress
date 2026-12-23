@@ -39,11 +39,11 @@ export function BookingMap({ pickup, destination, stage, distanceKm, durationMin
   const motos = vehicles.filter((v) => v.kind === 'moto').length;
 
   return (
-    <div className="relative isolate h-[340px] overflow-hidden rounded-2xl border border-[#E2E8F0] shadow-card xl:h-[520px]">
+    <div className="relative isolate h-[210px] sm:h-[300px] overflow-hidden rounded-2xl border border-[#E2E8F0] shadow-card xl:h-[520px]">
       <LiveMap pickup={pickupCoords} destination={destinationCoords} vehicles={vehicles} />
 
       {/* Status and live vehicles */}
-      <div className="pointer-events-none absolute left-3 top-3 z-[500] flex flex-wrap items-center gap-2">
+      <div className="pointer-events-none absolute left-3 right-16 top-3 z-[500] flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 shadow-card backdrop-blur">
           <span className={`h-2 w-2 rounded-full ${stage === 'ready' ? 'bg-[#16A34A]' : 'animate-pulse bg-[#F59E0B]'}`} />
           <span className="text-[11px] font-semibold text-[#0F172A]">{STAGE_LABEL[stage]}</span>
@@ -70,7 +70,7 @@ export function BookingMap({ pickup, destination, stage, distanceKm, durationMin
       )}
 
       {/* Route card (leaves room for the zoom buttons on the right) */}
-      <div className="absolute bottom-3 left-3 right-14 z-[500] max-w-md rounded-2xl bg-white/95 p-3 shadow-card backdrop-blur">
+      {(pickup.trim() || destination.trim()) && <div className="absolute bottom-3 left-3 right-14 z-[500] hidden sm:block max-w-md rounded-2xl bg-white/95 p-3 shadow-card backdrop-blur">
         <div className="flex items-start gap-2.5">
           <div className="mt-1 flex flex-col items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-full bg-[#047857] ring-2 ring-[#D1FAE5]" />
@@ -88,7 +88,7 @@ export function BookingMap({ pickup, destination, stage, distanceKm, durationMin
             </div>
           )}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

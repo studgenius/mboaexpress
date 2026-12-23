@@ -333,7 +333,9 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
             )}
           </Card>
         )}
+      </div>
 
+      <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
         <Card className="p-5">
           <SectionHeader title={kind === 'moving' ? 'New address' : 'Delivery'} />
           <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
@@ -356,9 +358,6 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
             <label><span className={label}>Note for the driver</span><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. ripe plantains" className={field} /></label>
           </div>
         </Card>
-      </div>
-
-      <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
         <Card className="p-5">
           <SectionHeader title="Summary" subtitle={kind === 'market' ? `We hold the estimate + ${quote?.margin_pct ?? 15}% and charge only what the shopper really pays, after your OK.` : 'Fixed price, charged at delivery.'} />
           {!quote ? (

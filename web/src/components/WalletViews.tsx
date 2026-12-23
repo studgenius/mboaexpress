@@ -137,6 +137,7 @@ export function WalletCenter() {
   const { country, formatCurrency } = useCountry();
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [all, setAll] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState<string | null>(null);
 
   const balance = profile?.wallet_balance ?? 0;
@@ -172,7 +173,7 @@ export function WalletCenter() {
     <>
       <PageHeader title="Wallet & payments" subtitle="Top up your MboaExpress Wallet, manage how you pay, and follow every transaction." />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
         <div className="space-y-6">
           {/* Balance hero */}
           <Card className="overflow-hidden p-0">
@@ -186,23 +187,6 @@ export function WalletCenter() {
             </div>
           </Card>
 
-          <GiftCard onDone={() => { refreshProfile(); loadTransactions(); }} />
-
-          {/* Payment methods */}
-          <div>
-            <div className="mb-3 flex items-baseline justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Payment methods</h3>
-              <p className="text-[10px] text-[#94A3B8]">Hover or tap a card to turn it over</p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {methodCards.map((c) => (
-                <FlipCard key={c.name} card={c} onTopUp={() => setTopUpOpen(c.topUp && !/wallet/i.test(c.name) ? c.name : topUpMethods[0] ?? '')} />
-              ))}
-            </div>
-            <div className="mt-3 flex items-center gap-2 text-[10px] text-[#64748B]"><ShieldCheck size={13} className="text-[#047857]" /> Every payment is protected. Your wallet balance can only change through a confirmed transaction.</div>
-          </div>
-        </div>
-
         {/* Transactions */}
         <div>
           <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Recent activity</h3>
@@ -213,7 +197,7 @@ export function WalletCenter() {
               <div className="p-6"><EmptyState icon={<Wallet size={22} />} title="No transactions yet" subtitle="Top up your wallet to see your activity here." /></div>
             ) : (
               <ul className="divide-y divide-[#F1F5F9]">
-                {transactions.map((t) => {
+                {(all ? transactions : transactions.slice(0, 5)).map((t) => {
                   const credit = t.direction === 'credit';
                   return (
                     <li key={t.id} className="flex items-center gap-3 px-4 py-3">
@@ -230,9 +214,32 @@ export function WalletCenter() {
                 })}
               </ul>
             )}
+            {transactions.length > 5 && (
+              <button onClick={() => setAll(!all)} className="w-full border-t border-[#F1F5F9] py-3 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">{all ? 'Show less' : 'Show all'}</button>
+            )}
           </Card>
         </div>
+
+        </div>
+
+        <div>
+          <GiftCard onDone={() => { refreshProfile(); loadTransactions(); }} />
+        </div>
       </div>
+
+          {/* Payment methods */}
+          <div className="mt-6">
+            <div className="mb-3 flex items-baseline justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Payment methods</h3>
+              <p className="text-[10px] text-[#94A3B8]">Hover or tap a card to turn it over</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {methodCards.map((c) => (
+                <FlipCard key={c.name} card={c} onTopUp={() => setTopUpOpen(c.topUp && !/wallet/i.test(c.name) ? c.name : topUpMethods[0] ?? '')} />
+              ))}
+            </div>
+            <div className="mt-3 flex items-center gap-2 text-[10px] text-[#64748B]"><ShieldCheck size={13} className="text-[#047857]" /> Every payment is protected. Your wallet balance can only change through a confirmed transaction.</div>
+          </div>
 
       {topUpOpen !== null && <TopUpDrawer methods={topUpMethods} initial={topUpOpen} onClose={() => setTopUpOpen(null)} onDone={onTopUpDone} formatCurrency={formatCurrency} />}
     </>

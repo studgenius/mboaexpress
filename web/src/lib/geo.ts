@@ -110,6 +110,13 @@ async function fromGoogle(address: string, countryCode: string): Promise<LatLng 
   }
 }
 
+// City centres, for the city buttons: they must work without a map service.
+const CITY_CENTRES: Record<string, LatLng> = Object.fromEntries(([
+  ['Douala', 4.0511, 9.7679], ['Yaoundé', 3.848, 11.5021], ['Kribi', 2.9406, 9.9102], ['Limbé', 4.0242, 9.2149], ['Buea', 4.1527, 9.241],
+  ['Edéa', 3.8, 10.1333], ['Kumba', 4.6363, 9.4469], ['Bafoussam', 5.4778, 10.4176], ['Dschang', 5.4439, 10.0533], ['Bamenda', 5.9631, 10.1591],
+] as [string, number, number][]).map(([n, lat, lng]) => [norm(n), { lat, lng }]));
+const cityCentre = (address: string): LatLng | null => CITY_CENTRES[norm(address.replace(/,\s*(cameroon|cameroun)\s*$/i, ''))] ?? null;
+
 export async function geocodeAddress(address: string, countryCode = 'CM'): Promise<LatLng | null> {
   const key = norm(address);
   if (!key) return null;
@@ -117,7 +124,7 @@ export async function geocodeAddress(address: string, countryCode = 'CM'): Promi
   if (exact) return exact;
   if (cache.has(key)) return cache.get(key) ?? null;
 
-  const coords = (await fromLandmarks(address)) ?? (await fromGoogle(address, countryCode));
+  const coords = (await fromLandmarks(address)) ?? (await fromGoogle(address, countryCode)) ?? (countryCode === 'CM' ? cityCentre(address) : null);
   cache.set(key, coords);
   return coords;
 }

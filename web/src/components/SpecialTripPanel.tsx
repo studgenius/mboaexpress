@@ -70,6 +70,7 @@ interface Props {
   // price
   info: SpecialInfo | null; quote: SpecialQuote | null; quotesLoading: boolean; quoteError: string;
   formatCurrency: (n: number) => string;
+  onLocate?: () => void; locating?: boolean;
   onNormalRide: () => void; onCoRide: () => void;
 }
 
@@ -132,7 +133,7 @@ export function SpecialTripPanel(p: Props) {
             <>
               {p.direction === 'pickup'
                 ? <LocationAutocomplete label="WHERE TO?" value={p.destination} onChange={p.setDestination} icon="destination" placeholder="Hotel, home, office…" />
-                : <LocationAutocomplete label="PICK ME UP AT" value={p.pickup} onChange={p.setPickup} icon="pickup" placeholder="Hotel, home, office…" />}
+                : <LocationAutocomplete label="PICK ME UP AT" value={p.pickup} onChange={p.setPickup} icon="pickup" showGeolocate={Boolean(p.onLocate)} onGeolocate={p.onLocate} detecting={p.locating} placeholder="Hotel, home, office…" />}
 
               <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                 <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><Plane size={16} className="text-[#2563EB]" /> Your flight <span className="text-[11px] font-normal text-[#64748B]">(optional, helps your driver)</span></p>
@@ -164,7 +165,7 @@ export function SpecialTripPanel(p: Props) {
         </>
       ) : (
         <>
-          <LocationAutocomplete label="FROM" value={p.pickup} onChange={p.setPickup} icon="pickup" placeholder="Your address in your city" />
+          <LocationAutocomplete label="FROM" value={p.pickup} onChange={p.setPickup} icon="pickup" showGeolocate={Boolean(p.onLocate)} onGeolocate={p.onLocate} detecting={p.locating} placeholder="Your address in your city" />
           <div>
             <LocationAutocomplete label="TO" value={p.destination} onChange={p.setDestination} icon="destination" placeholder="Address in the other city" />
             <div className="mt-2 flex flex-wrap gap-1.5">

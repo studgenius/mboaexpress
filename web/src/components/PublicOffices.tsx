@@ -47,13 +47,13 @@ export function officesFor(role: UserRole | undefined, category?: string | null)
   return null;
 }
 
-export function OfficesCard({ role, category }: { role: UserRole | undefined; category?: string | null }) {
+export function OfficesCard({ role, category, wide = false }: { role: UserRole | undefined; category?: string | null; wide?: boolean }) {
   const o = officesFor(role, category);
   if (!o) return null;
   return (
     <Card>
       <SectionHeader title={o.title} subtitle={o.subtitle} />
-      <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">
+      <div className={`divide-y divide-[#F1F5F9] border-t border-[#F1F5F9] ${wide && o.list.length > 2 ? 'lg:grid lg:grid-cols-2 lg:divide-y-0 lg:py-2' : ''}`}>
         {o.list.map((x) => (
           <div key={x.name} className="flex gap-3 px-5 py-3.5 sm:px-6">
             <Building2 size={16} className="mt-0.5 shrink-0 text-[#047857]" />
@@ -100,7 +100,7 @@ export function LegalTeamCard() {
           {l.hours && line(<Clock size={13} className="mt-0.5 shrink-0 text-[#94A3B8]" />, l.hours)}
         </div>
       ) : (
-        <p className="rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-xs text-[#475569]">Our legal team is being set up. Until its contacts are published here, write to our team in the chat below: legal questions and formal requests are passed on and answered in writing.</p>
+        <p className="rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-xs text-[#475569]">Our legal team is being set up. Until its contacts are published here, write to our team in the chat on this page: legal questions and formal requests are passed on and answered in writing.</p>
       )}
       {(l.dpo_name || l.dpo_email) && (
         <div className="mt-3 border-t border-[#F1F5F9] pt-3">

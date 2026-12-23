@@ -173,9 +173,9 @@ export function AdminRules() {
           )}
           {r.months.length === 0 ? <p className="mt-4 text-sm text-[#64748B]">The first ride completed from now on starts the first month.</p> : <ul className="mt-2 divide-y divide-[#F1F5F9]">{r.months.map((m) => <MonthRow key={`${m.month}-${m.paid_on}`} m={m} run={run} />)}</ul>}
         </Card>
-        <Card className="p-5">
+        <Card className="p-5 xl:col-span-2">
           {title(MapPin, 'Border posts', 'Passengers can book the ride to a post only if it was confirmed open in the last 30 days.')}
-          <ul className="mt-2 divide-y divide-[#F1F5F9]">{r.crossings.map((c) => <CrossingRow key={`${c.id}-${c.checked_on}-${c.state}`} c={c} asked={r.demand[c.far_country] ?? 0} run={run} />)}</ul>
+          <ul className="mt-2 grid gap-x-8 xl:grid-cols-2">{r.crossings.map((c) => <CrossingRow key={`${c.id}-${c.checked_on}-${c.state}`} c={c} asked={r.demand[c.far_country] ?? 0} run={run} />)}</ul>
         </Card>
       </div>
     </>

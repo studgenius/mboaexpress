@@ -81,17 +81,6 @@ export function DriverAccident({ onNavigate }: { onNavigate: (view: string) => v
       ) : ctx && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <div className="space-y-5">
-            <Card className="p-5">
-              <p className="mb-3 text-sm font-semibold">First, make it safe</p>
-              <ul className="space-y-2">
-                {steps.map((s, i) => (
-                  <li key={s}><label className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm transition ${checks[i] ? 'border-[#A7F3D0] bg-[#F0FDF4]' : 'border-[#E2E8F0]'}`}>
-                    <input type="checkbox" checked={checks[i]} onChange={() => setChecks((c) => c.map((x, j) => (j === i ? !x : x)))} className="h-4 w-4 accent-[#047857]" />{s}
-                  </label></li>
-                ))}
-              </ul>
-            </Card>
-
             <Card className="space-y-4 p-5">
               <p className="text-sm font-semibold">The accident</p>
               <label className="block"><span className="mb-1 block text-xs font-semibold text-[#334155]">Where</span>
@@ -121,7 +110,17 @@ export function DriverAccident({ onNavigate }: { onNavigate: (view: string) => v
             </Card>
           </div>
 
-          <div className="space-y-5">
+          <div className="order-first space-y-5 xl:order-none">
+            <Card className="p-5">
+              <p className="mb-3 text-sm font-semibold">First, make it safe</p>
+              <ul className="space-y-2">
+                {steps.map((s, i) => (
+                  <li key={s}><label className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm transition ${checks[i] ? 'border-[#A7F3D0] bg-[#F0FDF4]' : 'border-[#E2E8F0]'}`}>
+                    <input type="checkbox" checked={checks[i]} onChange={() => setChecks((c) => c.map((x, j) => (j === i ? !x : x)))} className="h-4 w-4 accent-[#047857]" />{s}
+                  </label></li>
+                ))}
+              </ul>
+            </Card>
             <Card className="overflow-hidden">
               <div className="bg-gradient-to-r from-[#EFF6FF] to-[#F0FDFA] px-5 py-4"><p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck size={16} className="text-[#047857]" /> Added to your report automatically</p></div>
               <div className="space-y-3 p-5 text-sm">

@@ -198,7 +198,7 @@ const fr: Record<string, string> = {
   "Now": "Maintenant",
   "Later": "Plus tard",
   "PICKUP LOCATION": "LIEU DE DÉPART",
-  "Carrefour, market, station or landmark": "Carrefour, marché, station ou repère",
+  "Carrefour, market, landmark": "Carrefour, marché, repère",
   "Where should we take you?": "Où vous emmène-t-on ?",
   "When should we pick you up?": "Quand venir vous chercher ?",
   "Time slot": "Créneau",
@@ -2268,7 +2268,7 @@ const fr: Record<string, string> = {
   "Public transport rules and driver authorisations.": "Règles du transport public et autorisations des chauffeurs.",
   "Independent public authority created by Law No. 2024/017 (in force since 23 June 2026): complaints about the use of personal data, authorisations and data breaches.": "Autorité publique indépendante créée par la loi n° 2024/017 (en vigueur depuis le 23 juin 2026) : plaintes sur l'usage des données personnelles, autorisations et violations de données.",
   "Contracts, disputes, formal notices and personal data requests": "Contrats, litiges, mises en demeure et demandes sur les données personnelles",
-  "Our legal team is being set up. Until its contacts are published here, write to our team in the chat below: legal questions and formal requests are passed on and answered in writing.": "Notre équipe juridique se met en place. En attendant ses coordonnées, écrivez à notre équipe ci-dessous : les questions juridiques et demandes officielles sont transmises et reçoivent une réponse écrite.",
+  "Our legal team is being set up. Until its contacts are published here, write to our team in the chat on this page: legal questions and formal requests are passed on and answered in writing.": "Notre équipe juridique se met en place. En attendant ses coordonnées, écrivez à notre équipe de cette page : les questions juridiques et demandes officielles sont transmises et reçoivent une réponse écrite.",
   "Chat with us": "Discutez avec nous",
   "Hover over Mboa (or tap it) to start a conversation.": "Touchez Mboa pour commencer une conversation.",
   "Never share your Mobile Money PIN, password or SMS codes, here or anywhere.": "Ne donnez jamais votre code Mobile Money, mot de passe ou codes SMS, ni ici ni ailleurs.",
@@ -3116,5 +3116,10 @@ const fr: Record<string, string> = {
   "Yes, until the forwarder has received it. The fees you paid in the app go back to your wallet. After that, contact the forwarder.": "Oui, tant que le transitaire ne l’a pas reçu. Les frais payés dans l’application reviennent sur votre portefeuille. Ensuite, contactez le transitaire.",
   "My parcel is late, held or damaged. What do I do?": "Mon colis est en retard, bloqué ou abîmé. Que faire ?",
   "Open the parcel in the app: if it is held, the reason is shown. If it is damaged, take photos before you give the code. Then send us a complaint with the parcel reference. We contact the forwarder with you.": "Ouvrez le colis dans l’application : s’il est bloqué, la raison est indiquée. S’il est abîmé, prenez des photos avant de donner le code. Envoyez-nous ensuite une réclamation avec la référence du colis. Nous contactons le transitaire avec vous.",
+  "Your trip": "Votre trajet",
+  "Your package": "Votre colis",
+  "Show all": "Tout afficher",
+  "Show less": "Afficher moins",
+  "We could not find one of these places. Try a landmark or a district.": "Nous ne trouvons pas l’un de ces lieux. Essayez un repère ou un quartier.",
 };
 export default fr;
