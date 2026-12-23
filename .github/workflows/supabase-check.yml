@@ -37,5 +37,16 @@ jobs:
           select 'timer' as check, jobname, schedule, active from cron.job order by jobname;
           select 'timer runs, last 24 h' as check, j.jobname, d.status, count(*), max(d.start_time) as last
             from cron.job_run_details d join cron.job j using (jobid) where d.start_time > now() - interval '24 hours' group by 2, 3 order by 2;
+          -- Why a timer fails. The message can quote the job's text, which may hold a key:
+          -- keep the first line only, without anything in quotes or any address.
+          select 'timer error' as check, j.jobname, count(*),
+                 left(regexp_replace(regexp_replace(split_part(d.return_message, E'\n', 1), '"[^"]*"', '"..."', 'g'), '(https?://|key=)\S*', '[hidden]', 'g'), 90) as error,
+                 bool_or(d.return_message like '%schema "net"%') as pg_net_missing
+            from cron.job_run_details d join cron.job j using (jobid)
+           where d.status = 'failed' and d.start_time > now() - interval '24 hours' group by 2, 4;
+          select 'extension' as check, name, installed_version from pg_available_extensions where name in ('pg_net', 'http', 'pg_cron');
+          select 'messages' as check, channel, count(*) filter (where sent_at is null) as waiting, count(*) filter (where sent_at is not null) as sent from channel_outbox group by 2;
+          select 'emails' as check, status, count(*) from email_outbox group by 2;
+          select 'links point to' as check, key, value ->> 'app_url' as value from app_settings where value ? 'app_url';
           select 'parcels setting' as check, coalesce((select value::text from app_settings where key = 'parcels'), 'missing') as value;
           SQL
