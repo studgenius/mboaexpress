@@ -55,3 +55,25 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// Phone notifications (new deliveries for couriers, orders without a courier for the team).
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+  event.waitUntil(self.registration.showNotification(data.title || 'MboaExpress', {
+    body: data.body || '', tag: data.tag || undefined, renotify: Boolean(data.tag), icon: '/icons/icon-192.png', badge: '/icons/icon-192.png',
+    vibrate: [300, 120, 300], data: { url: data.url || '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  // Only pages of this site.
+  const url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin);
+  const target = url.origin === self.location.origin ? url : new URL('/', self.location.origin);
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => 'focus' in c);
+    if (open) { open.postMessage({ open: target.searchParams.get('open') }); return open.focus(); }
+    return self.clients.openWindow(target.href);
+  }));
+});

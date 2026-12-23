@@ -686,3 +686,13 @@ Migration `20261223100000_order_updates.sql`, settings in `app_settings.order_up
 - Messages for orders placed in the app: confirmation (email, or SMS without a mailbox), on the way (slot + delivery code), cancelled by someone else, delivered with a rating link. Orders by WhatsApp or SMS keep `errand_notify`; rides keep their own messages.
 - Rating: `rate_errand` in the app, or `/?review=<token>` without an account. The token is in `errand_review_links`, which nobody can read, because the courier can see the tracking link. One rating per order, within 14 days, stored in `ride_reviews.errand_id` and counted in the courier's quality score.
 - Texts and emails leave only if the every-minute `summary-mailer` job works (docs/TEST_DEPLOY.md); `Check Supabase` in GitHub Actions says whether it does.
+
+## Finding a courier
+
+Migration `20261224090000_dispatch.sql`, settings in `app_settings.dispatch`.
+- `dispatch_on_open` starts the search when an order needs a courier (a shop order: at "ready", or 15 min before the end of the preparation; a scheduled one: 45 min before). `dispatch_sweep` (every minute) runs the next round.
+- Rounds: 5 nearest free couriers within 3 km, then 15 within 6 km, then everyone within 15 km, plus couriers whose phone lost the connection but accepted notifications (6:00 to 22:00 Douala). "Go offline" is respected (`profiles.offline_by_choice`). The open list stays visible to all approved couriers.
+- After 4 min: bonus of 150 FCFA, 300 at most, paid by MboaExpress (`errands.courier_bonus`, included in `driver_earning`). After 10 min: the team is notified; Admin › Errands shows waiting orders and can alert everyone again.
+- Alerts: `courier_offers` (card with sound, `CourierAlerts.tsx`) and `push_outbox` (Web Push, `push-send`). Offers never contain the customer's name or phone.
+
+**Calls from the database.** `call_function(name)` posts to our Edge Functions with a random key in `internal_config` (readable by the server only); the address is written there by the deploy workflow. The timer `mboa-send` replaces the job typed by hand in the dashboard. `ensure_timers()` creates every timer and runs at each deploy: add new timers there.

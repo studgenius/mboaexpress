@@ -1,11 +1,12 @@
 // Admin › Errands: follow and cancel errands, set fees, keep the gas/water
 // catalogue and the usual market prices (used to flag high prices).
-import { useEffect, useState } from 'react';
-import { Loader2, Plus, Save, Trash2, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { BellRing, Loader2, Plus, Save, Trash2, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Card, PageHeader, SectionHeader, StatCard } from '@/components/ui';
 import { ACTIVE, KIND_LABEL, STATUS_LABEL, rpc, xaf, type CatalogItem, type Errand } from '@/lib/errands';
 import { AdminParcels } from '@/components/Parcels';
+import { PushSwitch } from '@/components/CourierAlerts';
 
 const field = 'w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-sm outline-none focus:border-[#047857]';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC] disabled:opacity-50';
@@ -34,12 +35,46 @@ export function AdminErrands() {
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
         ))}
       </div>
-      {tab === 'errands' && <ErrandsTable />}
+      {tab === 'errands' && <><PushSwitch why="Be told on this phone when an order has waited 10 minutes without a courier." /><WaitingOrders /><ErrandsTable /></>}
       {tab === 'parcels' && <AdminParcels />}
       {tab === 'settings' && <SettingsForm />}
       {tab === 'catalog' && <CatalogEditor />}
       {tab === 'prices' && <PricesEditor />}
     </>
+  );
+}
+
+interface Waiting { online: number; reachable: number; orders: { id: string; code: string; kind: Errand['kind']; from: string | null; to: string; minutes: number; alerted: number; declined: number; bonus: number; late: boolean }[] }
+
+/** Orders still without a courier, and what the search has done so far. */
+function WaitingOrders() {
+  const [w, setW] = useState<Waiting | null>(null);
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => { rpc<Waiting>('admin_waiting_orders', {}).then(setW).catch(() => null); }, []);
+  useEffect(() => { load(); const t = window.setInterval(load, 20_000); return () => window.clearInterval(t); }, [load]);
+  if (!w) return null;
+  const again = async (id: string, code: string) => {
+    try { const r = await rpc<{ alerted: number }>('admin_alert_couriers', { p_errand: id }); setMsg(r.alerted ? `${code}: ${r.alerted} courier${r.alerted > 1 ? 's' : ''} alerted.` : `${code}: no free courier can be reached right now.`); load(); }
+    catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
+  };
+  return (
+    <Card className="mb-5 p-5">
+      <SectionHeader title="Looking for a courier" subtitle={`${w.online} courier${w.online === 1 ? '' : 's'} online, ${w.reachable} more reachable by notification`} />
+      {w.orders.length === 0 ? <p className="text-sm text-[#64748B]">Every order has a courier.</p> : (
+        <ul className="divide-y divide-[#F1F5F9]">
+          {w.orders.map((o) => (
+            <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+              <div>
+                <p className="font-semibold">{o.code} · {o.from ? `${o.from} → ` : ''}{o.to}{o.late && <span className="ml-2 rounded-full bg-[#FEF2F2] px-2 py-0.5 text-xs font-bold text-[#B91C1C]">Needs help</span>}</p>
+                <p className="text-xs text-[#64748B]">Waiting {o.minutes} min · {o.alerted} alerted, {o.declined} declined{o.bonus ? ` · bonus ${xaf(o.bonus)}` : ''}</p>
+              </div>
+              <button onClick={() => again(o.id, o.code)} className={ghost}><BellRing size={14} /> Alert everyone again</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {msg && <p role="status" className="mt-2 text-xs font-semibold text-[#334155]">{msg}</p>}
+    </Card>
   );
 }
 

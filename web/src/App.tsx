@@ -41,11 +41,20 @@ import ProviderOnboarding, { ProviderSafetyCenter, ProviderQuality } from '@/com
 import { Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
 import { PublicParcel } from '@/components/Parcels';
+import { CourierAlerts } from '@/components/CourierAlerts';
 import { MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
 
 function Dashboard() {
   const { profile, signOut } = useAuth();
-  const [activeView, setActiveView] = useState('home');
+  // A notification opens its page: /?open=derrands, or a message when the app is already open.
+  const [activeView, setActiveView] = useState(() => new URLSearchParams(window.location.search).get('open') ?? 'home');
+  useEffect(() => {
+    if (window.location.search.includes('open=')) window.history.replaceState(null, '', '/');
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (e: MessageEvent) => { const v = (e.data as { open?: unknown } | null)?.open; if (typeof v === 'string') setActiveView(v); };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -212,6 +221,7 @@ function Dashboard() {
           {renderView()}
         </div>
       </main>
+      <CourierAlerts onOpen={() => { setActiveView('derrands'); window.scrollTo({ top: 0 }); }} />
       <MobileTabBar role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />
     </div>
   );

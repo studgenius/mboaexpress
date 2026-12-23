@@ -22,7 +22,7 @@ export interface Errand {
   accepted_at: string | null; approved_at: string | null; picked_up_at: string | null; arrived_at?: string | null; delivered_at: string | null; cancelled_at: string | null; cancel_reason: string | null;
   created_at: string; updated_at: string;
   vendor_id?: string | null; vendor_status?: 'pending' | 'accepted' | 'ready' | 'rejected' | 'returned' | null; vendor_amount?: number | null;
-  vendor_hold_until?: string | null; vendor_restocked_at?: string | null; slot_from?: string | null; slot_to?: string | null;
+  courier_bonus?: number; vendor_hold_until?: string | null; vendor_restocked_at?: string | null; slot_from?: string | null; slot_to?: string | null;
 }
 export interface ErrandItem {
   id: string; errand_id: string; position: number; name: string; qty: number; unit: string; catalog_id: string | null;

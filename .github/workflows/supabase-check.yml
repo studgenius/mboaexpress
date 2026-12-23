@@ -45,6 +45,10 @@ jobs:
             from cron.job_run_details d join cron.job j using (jobid)
            where d.status = 'failed' and d.start_time > now() - interval '24 hours' group by 2, 4;
           select 'extension' as check, name, installed_version from pg_available_extensions where name in ('pg_net', 'http', 'pg_cron');
+          select 'function calls, last hour' as check, status_code, left(regexp_replace(coalesce(content, error_msg), '[0-9a-f-]{20,}', '...', 'g'), 80) as answer, count(*)
+            from net._http_response where created > now() - interval '1 hour' group by 2, 3;
+          select 'push keys ready' as check, exists (select 1 from internal_config where key = 'push_keys') as value;
+          select 'couriers' as check, count(*) filter (where is_online and errands_enabled) as online, count(*) filter (where errands_enabled) as errands_on from profiles where role = 'driver';
           select 'messages' as check, channel, count(*) filter (where sent_at is null) as waiting, count(*) filter (where sent_at is not null) as sent from channel_outbox group by 2;
           select 'emails' as check, status, count(*) from email_outbox group by 2;
           select 'links point to' as check, key, value ->> 'app_url' as value from app_settings where value ? 'app_url';

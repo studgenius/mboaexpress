@@ -10,6 +10,7 @@ import { DRIVER_STATUS_LABEL, KIND_LABEL, rpc, uploadErrandPhoto, useErrand, use
 import { queueAction } from '@/lib/offline';
 import { isNetworkError } from '@/lib/offline-core';
 import { CourierParcels } from '@/components/Parcels';
+import { PushSwitch } from '@/components/CourierAlerts';
 import { HoldNotice, clock, useNow } from '@/components/OrderTracker';
 
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
@@ -68,6 +69,7 @@ export function DriverErrands() {
       {enabled && !profile?.is_online && <Card className="mb-5 flex items-center gap-3 border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm text-[#78350F]"><Navigation size={16} /> Go online (Requests page) so customers can follow you on the map.</Card>}
       {error && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-3 py-2 text-sm font-medium text-[#B91C1C]">{error}</p>}
 
+      {approved && enabled && <PushSwitch why="Get new deliveries near you even when your phone is locked or the app is closed." />}
       {approved && enabled && <CourierParcels busyWithErrand={Boolean(mine)} />}
       {mine ? <ActiveErrand id={mine.id} onChange={load} /> : enabled && (
         <Card className="p-5">
@@ -109,7 +111,7 @@ function OpenErrand({ e, busy, onAccept }: { e: Errand; busy: boolean; onAccept:
         <p className="truncate text-xs text-[#64748B]">
           {e.market_name ? `${e.market_name.split(',')[0]} → ` : ''}{e.address.split(',')[0]} · {e.distance_km} km{e.scheduled_for ? ` · ${new Date(e.scheduled_for).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
         </p>
-        <p className="mt-0.5 text-xs text-[#475569]">{e.kind === 'vendor' ? `Paid order · pick up at the shop${e.vendor_status === 'ready' ? ` (ready now${e.vendor_hold_until ? `, collect before ${clock(e.vendor_hold_until)}` : ''})` : ''} · ` : ''}{e.kind === 'market' ? `Goods ~${xaf(e.estimate)} (you advance, reimbursed) · ` : ''}Fee {xaf(e.delivery_fee)}{e.payment_method === 'cash' ? ` · collect ${xaf(e.estimate + e.delivery_fee + e.service_fee)} cash` : ''}</p>
+        <p className="mt-0.5 text-xs text-[#475569]">{e.kind === 'vendor' ? `Paid order · pick up at the shop${e.vendor_status === 'ready' ? ` (ready now${e.vendor_hold_until ? `, collect before ${clock(e.vendor_hold_until)}` : ''})` : ''} · ` : ''}{e.kind === 'market' ? `Goods ~${xaf(e.estimate)} (you advance, reimbursed) · ` : ''}Fee {xaf(e.delivery_fee)}{e.courier_bonus ? ` + ${xaf(e.courier_bonus)} bonus` : ''}{e.payment_method === 'cash' ? ` · collect ${xaf(e.estimate + e.delivery_fee + e.service_fee)} cash` : ''}</p>
       </div>
       <button onClick={onAccept} disabled={busy} className={primary}>{busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />} Accept</button>
     </div>
@@ -231,7 +233,8 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
           {e.kind === 'moving' && <DetailRow label="Volume" value={`${e.details.volume_m3} m³ · ${e.details.helpers} helpers · floors ${e.details.floors_from ?? 0} → ${e.details.floors_to ?? 0}`} />}
           <DetailRow label="Payment" value={<span className="flex items-center gap-1">{e.payment_method === 'cash' ? <><Banknote size={13} /> Cash at the door</> : <><Wallet size={13} /> Wallet (paid)</>}</span>} />
           {e.kind === 'vendor' && <DetailRow label="Shop" value={e.vendor_status === 'ready' ? 'Ready for pick-up' : 'Preparing'} />}
-          <DetailRow label="Your share of the fee" value={xaf(e.delivery_fee)} />
+          <DetailRow label="Delivery fee" value={xaf(e.delivery_fee)} />
+          {Boolean(e.courier_bonus) && <DetailRow label="Bonus for you" value={xaf(e.courier_bonus)} />}
         </div>
         {e.kind === 'moving' && e.details.inventory && e.details.inventory.length > 0 && (
           <p className="mt-3 text-xs text-[#64748B]">{e.details.inventory.map((x) => `${x.qty > 1 ? `${x.qty}× ` : ''}${x.name}`).join(', ')}</p>

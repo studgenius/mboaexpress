@@ -2872,7 +2872,7 @@ END $$;
 -- The link works without an account, once; the rating counts for the courier.
 CREATE TEMP TABLE t_link AS SELECT token, (SELECT left(track_token, 16) FROM errands WHERE code = 'E-UPD1') AS track FROM errand_review_links WHERE errand_id = 'ae001000-0000-0000-0000-000000000001';
 GRANT SELECT ON t_link TO anon;
-SELECT set_config('request.jwt.claims', '', false);
+SELECT set_config('request.jwt.claims', '{}', false);
 SET ROLE anon;
 DO $$ DECLARE k text := (SELECT token FROM t_link); BEGIN
   IF errand_public((SELECT track FROM t_link)) ->> 'code' <> 'E-UPD1' THEN PERFORM t_fail('short tracking link broken'); END IF;
@@ -2886,6 +2886,103 @@ END $$;
 RESET ROLE;
 DO $$ BEGIN
   IF (SELECT rating FROM ride_reviews WHERE errand_id = 'ae001000-0000-0000-0000-000000000001' AND driver_id = '00000000-0000-0000-0000-0000000fd003') <> 4 THEN PERFORM t_fail('rating not kept for the courier'); END IF;
+END $$;
+
+
+-- 51. Finding a courier: nearest first, wider, bonus, team alert -------------------------
+RESET ROLE;
+UPDATE app_settings SET value = value || '{"max_km": 15}' WHERE key = 'dispatch';
+UPDATE errands SET status = 'cancelled' WHERE status NOT IN ('delivered', 'cancelled');
+UPDATE profiles SET is_online = false, errands_enabled = false WHERE role IN ('driver', 'owner');
+INSERT INTO auth.users (id, email) SELECT ('af10000' || n || '-0000-0000-0000-000000000001')::uuid, 'courier' || n || '@x.cm' FROM generate_series(1, 5) n;
+INSERT INTO profiles (id, full_name, role) SELECT ('af10000' || n || '-0000-0000-0000-000000000001')::uuid, 'Courier ' || n, 'driver' FROM generate_series(1, 5) n
+  ON CONFLICT (id) DO UPDATE SET role = 'driver';
+UPDATE profiles SET role = 'driver', provider_status = 'approved', vehicle_type = 'Moto', errands_enabled = true, is_online = true WHERE id::text LIKE 'af10000%';
+-- 1 at 1 km, 2 at 5 km, 3 at 12 km, 4 at 100 km, 5 phone locked but reachable by notification.
+INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES
+  ('af100001-0000-0000-0000-000000000001', 4.059, 9.70, now()), ('af100002-0000-0000-0000-000000000001', 4.095, 9.70, now()),
+  ('af100003-0000-0000-0000-000000000001', 4.158, 9.70, now()), ('af100004-0000-0000-0000-000000000001', 4.95, 9.70, now())
+  ON CONFLICT (user_id) DO UPDATE SET latitude = EXCLUDED.latitude, updated_at = now();
+UPDATE profiles SET is_online = false WHERE id = 'af100005-0000-0000-0000-000000000001';
+SELECT t_as('af100005-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM save_push_subscription('https://evil.example/x', repeat('B', 87), repeat('a', 22)); PERFORM t_fail('push to any address accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM save_push_subscription('https://fcm.googleapis.com.evil.example/x', repeat('B', 87), repeat('a', 22)); PERFORM t_fail('look-alike push address accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM save_push_subscription('https://fcm.googleapis.com/fcm/send/abc', repeat('B', 87), repeat('a', 22));
+  BEGIN PERFORM 1 FROM push_subscriptions; PERFORM t_fail('subscriptions readable'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM 1 FROM internal_config; PERFORM t_fail('internal keys readable'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM push_keys(); PERFORM t_fail('push keys readable'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM dispatch_errand('af200001-0000-0000-0000-000000000001'); PERFORM t_fail('client ran the dispatch'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_waiting_orders(); PERFORM t_fail('courier read the team view'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM call_function('push-send'); PERFORM t_fail('client called functions'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+CREATE FUNCTION t_offers() RETURNS text LANGUAGE sql AS $$ SELECT string_agg(substr(driver_id::text, 8, 1), '' ORDER BY driver_id) FROM courier_offers WHERE errand_id = 'af200001-0000-0000-0000-000000000001' AND declined_at IS NULL $$;
+CREATE FUNCTION t_later(m int) RETURNS void LANGUAGE sql AS $$ UPDATE errand_dispatch SET from_at = now() - make_interval(mins => m), last_run_at = now() - interval '1 minute' WHERE errand_id = 'af200001-0000-0000-0000-000000000001'; UPDATE courier_offers SET created_at = created_at - interval '1 minute'; $$;
+INSERT INTO errands (id, code, customer_id, kind, recipient_name, recipient_phone, address, lat, lng, estimate, delivery_fee, distance_km, payment_method, payment_status)
+VALUES ('af200001-0000-0000-0000-000000000001', 'E-DISP1', '00000000-0000-0000-0000-0000000fd002', 'essentials', 'Cliente', '237690000952', 'Bonapriso', 4.05, 9.70, 3000, 1000, 5, 'cash', 'cash_due');
+DO $$ BEGIN
+  IF t_offers() IS DISTINCT FROM '1' THEN PERFORM t_fail('nearest courier not alerted first: ' || coalesce(t_offers(), 'nobody')); END IF;
+  PERFORM t_later(1); PERFORM dispatch_sweep();
+  IF t_offers() <> '12' THEN PERFORM t_fail('second round wrong: ' || t_offers()); END IF;
+  PERFORM t_later(2); PERFORM dispatch_sweep();
+  IF t_offers() NOT IN ('123', '1235') THEN PERFORM t_fail('third round wrong: ' || t_offers()); END IF;
+  IF extract(hour FROM now() AT TIME ZONE 'Africa/Douala') BETWEEN 6 AND 21 AND (t_offers() <> '1235' OR NOT EXISTS (SELECT 1 FROM push_outbox WHERE title LIKE '%850 FCFA')) THEN PERFORM t_fail('locked phone not notified'); END IF;
+  IF (SELECT courier_bonus FROM errands WHERE code = 'E-DISP1') <> 0 THEN PERFORM t_fail('bonus too early'); END IF;
+  PERFORM t_later(5); PERFORM dispatch_sweep();
+  IF (SELECT courier_bonus FROM errands WHERE code = 'E-DISP1') <> 150 THEN PERFORM t_fail('bonus not raised'); END IF;
+  PERFORM t_later(40); PERFORM dispatch_sweep();
+  IF (SELECT courier_bonus FROM errands WHERE code = 'E-DISP1') <> 300 THEN PERFORM t_fail('bonus over its limit'); END IF;
+  IF (SELECT team_alerted_at FROM errand_dispatch WHERE errand_id = 'af200001-0000-0000-0000-000000000001') IS NULL THEN PERFORM t_fail('team not alerted'); END IF;
+END $$;
+SELECT t_as('af100002-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ DECLARE o jsonb := my_courier_offers(); BEGIN
+  IF jsonb_array_length(o) <> 1 OR (o -> 0 ->> 'pay')::int <> 1150 OR o::text LIKE '%952%' THEN PERFORM t_fail('courier offer wrong: ' || o); END IF;
+  IF EXISTS (SELECT 1 FROM courier_offers WHERE driver_id <> auth.uid()) THEN PERFORM t_fail('courier sees other offers'); END IF;
+  UPDATE errands SET courier_bonus = 5000 WHERE code = 'E-DISP1';
+  PERFORM decline_courier_offer('af200001-0000-0000-0000-000000000001');
+  IF jsonb_array_length(my_courier_offers()) <> 0 THEN PERFORM t_fail('declined offer still shown'); END IF;
+END $$;
+RESET ROLE;
+-- Accepted, given back: the others are asked again, not him.
+SELECT t_as('af100001-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM accept_errand('af200001-0000-0000-0000-000000000001');
+  IF jsonb_array_length(my_courier_offers()) <> 0 THEN PERFORM t_fail('busy courier gets offers'); END IF;
+  PERFORM release_errand('af200001-0000-0000-0000-000000000001');
+  IF jsonb_array_length(my_courier_offers()) <> 0 THEN PERFORM t_fail('offer back to the courier who gave it up'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN IF t_offers() IS NULL THEN PERFORM t_fail('nobody asked after a release'); END IF; END $$;
+-- Delivered: the bonus is paid by MboaExpress, on top of the cash.
+SELECT t_as('af100003-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ DECLARE x uuid := 'af200001-0000-0000-0000-000000000001'; BEGIN
+  PERFORM accept_errand(x); PERFORM start_errand_delivery(x);
+  UPDATE user_locations SET latitude = 4.05, updated_at = now() WHERE user_id = auth.uid();
+  PERFORM errand_at_door(x); PERFORM complete_errand(x, t_code(x));
+  IF (SELECT driver_earning FROM errands WHERE id = x) <> 1150 THEN PERFORM t_fail('bonus not in the earning'); END IF;
+  IF (SELECT charged_amount FROM errands WHERE id = x) > 4000 THEN PERFORM t_fail('customer charged for the bonus'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 300 THEN PERFORM t_fail('cash order bonus not paid'); END IF;
+  -- Going offline is a choice; losing the network is not.
+  UPDATE profiles SET is_online = false WHERE id = auth.uid();
+  IF NOT (SELECT offline_by_choice FROM profiles WHERE id = auth.uid()) THEN PERFORM t_fail('offline choice not kept'); END IF;
+END $$;
+RESET ROLE;
+-- Notifications are taken once; a dead phone is forgotten; so are erased accounts.
+DO $$ DECLARE r jsonb; k text := (SELECT value FROM internal_config WHERE key = 'call_key'); BEGIN
+  PERFORM push_notify('af100005-0000-0000-0000-000000000001', 'T', 'B', '/', 'x');
+  r := push_take(50);
+  IF jsonb_array_length(r) < 1 OR jsonb_array_length(push_take(50)) <> 0 THEN PERFORM t_fail('notifications taken twice'); END IF;
+  PERFORM push_done((r -> 0 ->> 'id')::bigint, false, true);
+  IF EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = 'af100005-0000-0000-0000-000000000001') THEN PERFORM t_fail('dead phone kept'); END IF;
+  IF NOT internal_key_ok(k) OR internal_key_ok(left(k, 63) || 'x') OR internal_key_ok(NULL) THEN PERFORM t_fail('internal key check wrong'); END IF;
+  INSERT INTO channel_outbox (channel, phone, body, created_at) VALUES ('sms', '237600000001', 'old', now() - interval '1 day'), ('sms', '237600000001', 'new', now());
+  IF EXISTS (SELECT 1 FROM channel_outbox_take(200) WHERE body = 'old') THEN PERFORM t_fail('stale text sent'); END IF;
+  IF EXISTS (SELECT 1 FROM channel_outbox_take(200) WHERE body = 'new') THEN PERFORM t_fail('text taken twice'); END IF;
 END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

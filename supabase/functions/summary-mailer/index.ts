@@ -1,6 +1,6 @@
 // POST /functions/v1/summary-mailer
-//  - Every minute (Supabase Cron) with ?key=CHANNEL_WEBHOOK_SECRET or the
-//    service role key: sends the queued emails (order confirmations, trips
+//  - Every minute, called by the database itself (timer mboa-send), or with
+//    ?key=CHANNEL_WEBHOOK_SECRET or the service role key: sends the queued emails (order confirmations, trips
 //    completed, errands delivered) and the waiting SMS / WhatsApp messages.
 //  - From the app with the user's JWT and { kind: 'trip' | 'errand', id }:
 //    "Email it to me" queues that summary and sends right away.
@@ -9,6 +9,7 @@
 
 import { database, DbError } from '../_shared/payments/db.ts';
 import { corsHeaders, appUrl } from '../_shared/http/cors.ts';
+import { internalCall } from '../_shared/http/internal.ts';
 import { keyOk } from '../_shared/channels/http.ts';
 import { flushOutbox } from '../_shared/channels/backend.ts';
 import { confirmationEmail, mailConfigured, sendMail, summaryEmail, type ConfirmationRow, type OutboxRow } from '../_shared/summaries/email.ts';
@@ -43,7 +44,7 @@ Deno.serve(async (request: Request) => {
   const service = env('SUPABASE_SERVICE_ROLE_KEY');
 
   // Scheduled run.
-  if (keyOk(new URL(request.url)) || (service && bearer === service)) {
+  if (keyOk(new URL(request.url)) || (service && bearer === service) || (await internalCall(request, database(env)))) {
     try {
       const emails = await flushEmails(50);
       const messages = await flushOutbox(env).catch((e) => { console.error('outbox', e); return { sent: 0, failed: 0 }; });

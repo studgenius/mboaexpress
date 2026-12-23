@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 import type { Profile, UserRole } from './types';
 import { clearOfflineData } from '@/lib/offline';
 import { registerDevice } from '@/lib/device';
+import { disablePush } from '@/lib/push';
 
 /** Bump when the terms or privacy notice change; users are asked again. */
 // Bumped when the terms or privacy notice change: everyone accepts the new version once.
@@ -134,6 +135,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     // Erase what was kept on this phone for offline use (trip PIN, codes, contacts).
     clearOfflineData();
+    // No more notifications for this account on this phone (at most 3 s, also offline).
+    await Promise.race([disablePush(), new Promise((r) => window.setTimeout(r, 3000))]);
     await supabase.auth.signOut();
     setProfile(null);
     setUser(null);

@@ -184,7 +184,7 @@ online project** (adds `summary-mailer`). Summary pages work straight away
    Also set `CHANNEL_WEBHOOK_SECRET` to a long random text if it is not set yet:
    `npx supabase secrets set CHANNEL_WEBHOOK_SECRET=$(openssl rand -hex 24)`.
    `npx supabase secrets list` shows which secrets are set (not their values).
-3. Send the queue every minute: Supabase dashboard › **Integrations › Cron**
+3. (No longer needed: the timer `mboa-send` does it. Delete a job made by hand earlier.) Old way: Supabase dashboard › **Integrations › Cron**
    (enable it if asked) › **Create job**: name `summary-mailer`, schedule
    `* * * * *`, type **HTTP request**, method POST, URL
    `https://<project-ref>.supabase.co/functions/v1/summary-mailer?key=<CHANNEL_WEBHOOK_SECRET>`.
