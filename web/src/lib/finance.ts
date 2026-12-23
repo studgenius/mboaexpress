@@ -7,6 +7,7 @@ export interface TripReceipt {
   distance_km: number | null; duration_min: number | null; base_fare: number; per_km_rate: number; per_minute_rate: number; min_fare: number;
   distance_amount: number; time_amount: number; minimum_topup: number; adjustment: number; fare: number;
   commission_pct: number; commission: number; pass_applied: boolean; driver_earning: number; estimated: boolean;
+  busy_pct?: number; busy_amount?: number; loyalty_tier?: string | null;
 }
 export interface Line { label: string; detail?: string; amount: number; kind: 'add' | 'sub' | 'total' | 'grand' }
 
@@ -22,12 +23,13 @@ export function breakdownLines(r: TripReceipt, tip = 0): Line[] {
     lines.push({ label: 'Distance', detail: `${n(r.distance_km).toFixed(1)} km × ${n(r.per_km_rate)} XAF`, amount: n(r.distance_amount), kind: 'add' });
     if (n(r.time_amount) || n(r.per_minute_rate)) lines.push({ label: 'Time', detail: `${Math.round(n(r.duration_min))} min × ${n(r.per_minute_rate)} XAF`, amount: n(r.time_amount), kind: 'add' });
     if (n(r.minimum_topup)) lines.push({ label: 'Minimum fare top-up', detail: `minimum ${xaf(n(r.min_fare))}`, amount: n(r.minimum_topup), kind: 'add' });
+    if (n(r.busy_amount)) lines.push({ label: 'Busy time', detail: `+${Math.round(n(r.busy_pct))}%`, amount: n(r.busy_amount), kind: 'add' });
     if (n(r.adjustment)) lines.push({ label: n(r.adjustment) < 0 ? 'Discount, shared seat or rounding' : 'Other charges (waiting, hourly, rounding)', amount: n(r.adjustment), kind: n(r.adjustment) < 0 ? 'sub' : 'add' });
   } else {
     lines.push({ label: 'Trip fare', detail: 'distance not recorded for this trip', amount: n(r.fare), kind: 'add' });
   }
   lines.push({ label: 'Fare paid by the passenger', amount: n(r.fare), kind: 'total' });
-  lines.push({ label: 'MboaExpress commission', detail: `${n(r.commission_pct)}%${r.pass_applied ? ' (driver pass)' : ''}`, amount: -n(r.commission), kind: 'sub' });
+  lines.push({ label: 'MboaExpress commission', detail: `${n(r.commission_pct)}%${r.pass_applied ? ' (driver pass)' : r.loyalty_tier ? ` (${r.loyalty_tier[0].toUpperCase()}${r.loyalty_tier.slice(1)} driver)` : ''}`, amount: -n(r.commission), kind: 'sub' });
   lines.push({ label: 'Your earning', amount: n(r.driver_earning), kind: 'total' });
   if (tip) lines.push({ label: 'Tip (no commission)', amount: tip, kind: 'add' });
   lines.push({ label: 'Total income from this trip', amount: n(r.driver_earning) + tip, kind: 'grand' });

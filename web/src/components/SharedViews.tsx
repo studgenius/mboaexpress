@@ -16,6 +16,9 @@ import { supabase } from '@/lib/supabase';
 import { PrivacyControls } from '@/components/PrivacyControls';
 import { EmailSummariesSetting } from '@/components/Summary';
 import { useCountry } from '@/lib/country-config';
+import { IdCard } from 'lucide-react';
+import { DriverFace } from '@/components/DriverFace';
+import { PortraitCard, useStart } from '@/components/StartGuide';
 import { contactsFor } from '@/lib/emergency-contacts';
 import { shortRoute } from '@/components/RouteStops';
 import { formatRelative } from '@/lib/utils';
@@ -40,6 +43,7 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
     supabase.from('ride_requests').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'completed').then(({ count }) => setTripCount(count ?? 0));
   }, [user, profile?.role]);
   const isBusiness = profile?.role === 'partner';
+  const { start, reload: reloadStart } = useStart(isProvider);
 
   const save = async () => {
     setMsg('');
@@ -64,7 +68,7 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
         <Card className="overflow-hidden">
           <div className="bg-gradient-to-br from-[#0F172A] to-[#065F46] px-6 pb-6 pt-7 text-white">
             <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FACC15] font-display text-2xl font-bold text-[#0F172A]">{profile?.full_name?.charAt(0).toUpperCase() ?? 'U'}</div>
+              <DriverFace driverId={isProvider ? user?.id : null} name={profile?.full_name} size={76} version={start?.photo.status} />
               <div className="min-w-0">
                 <p className="truncate text-lg font-semibold">{profile?.full_name}</p>
                 <p className="text-sm text-white/70">{roleLabel(profile?.role)}{profile?.created_at ? ` · since ${new Date(profile.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : ''}</p>
@@ -115,6 +119,14 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
             {msg && <p className={`mt-3 flex items-center gap-2 text-sm font-semibold ${msg.startsWith('Could') ? 'text-[#B91C1C]' : 'text-[#047857]'}`}>{msg.startsWith('Could') ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
           </div>
         </Card>
+        {isProvider && start && <PortraitCard status={start.photo.status} note={start.photo.note} onSent={reloadStart} />}
+        {isProvider && onNavigate && (
+          <button onClick={() => onNavigate('start')} className="flex w-full items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-card transition hover:bg-[#F8FAFC]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><IdCard size={18} /></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">My papers</span><span className="block text-xs text-[#64748B]">ID, licence, registration and insurance</span></span>
+            <ChevronRight size={18} className="text-[#94A3B8]" />
+          </button>
+        )}
         {onNavigate && (
           <button onClick={() => onNavigate('settings')} className="flex w-full items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-card transition hover:bg-[#F8FAFC]">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Bell size={18} /></span>

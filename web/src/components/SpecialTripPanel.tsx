@@ -4,6 +4,7 @@
 import { GroupFit } from '@/components/VehicleSpace';
 import { Briefcase, Bike, CalendarDays, CarFront, Clock, Plane, PlaneLanding, PlaneTakeoff, Route, Search, Sparkles, UserRound, Users } from 'lucide-react';
 import type { Airport } from '@/lib/types';
+import { isAbroad, showTripTime, toTripInput, tripTime } from '@/lib/abroad';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { NumberStepper } from '@/components/ui';
 
@@ -22,11 +23,9 @@ export function cleanFlightNumber(raw: string): string | null {
   return /^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(v) ? v : '';
 }
 
-const toLocalInput = (d: Date) => {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
-const hhmm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+// Every time on this page is a clock in Cameroon.
+const toLocalInput = (d: Date) => toTripInput(d);
+const hhmm = (d: Date) => showTripTime(d, { hour: '2-digit', minute: '2-digit' });
 
 /**
  * When the driver should be there.
@@ -36,8 +35,8 @@ const hhmm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2
  */
 export function suggestPickupTime(direction: 'pickup' | 'dropoff', flightTime: string, international: boolean, driveMin: number | null): { at: Date; text: string } | null {
   if (!flightTime) return null;
-  const t = new Date(flightTime);
-  if (Number.isNaN(t.getTime())) return null;
+  const t = tripTime(flightTime);
+  if (!t) return null;
   if (direction === 'pickup') {
     const wait = international ? 45 : 25;
     const at = new Date(t.getTime() + wait * 60000);
@@ -197,6 +196,7 @@ export function SpecialTripPanel(p: Props) {
             <span className="relative block"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
               <input type="datetime-local" value={p.scheduledTime} onChange={(e) => p.setScheduledTime(e.target.value)} min={toLocalInput(new Date())} className={`${field} pl-9`} />
             </span>
+            {isAbroad() && <span className="mt-1 block text-xs text-[#64748B]">Time in Cameroon</span>}
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <NumberStepper label="Passengers" icon={<Users size={16} />} value={p.passengers} min={1} max={4} onChange={p.setPassengers} />

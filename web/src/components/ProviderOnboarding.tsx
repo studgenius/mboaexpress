@@ -6,6 +6,8 @@ import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { useVerification, printDossier, printCertificate, openOriginal, PHOTO_LABELS } from '@/lib/verification';
 import { VerificationTracker } from '@/components/VerificationTracker';
 import { SafetyCenter } from '@/components/SharedViews';
+import { MISSING_TEXT } from '@/components/DriverRegistration';
+import { useStart } from '@/components/StartGuide';
 import { planFor, SERVICE_LABEL } from '@/lib/service-plan';
 import { TrainingSection } from '@/components/DriverTraining';
 import type { ComplianceStatus, ProviderApplication, ProviderDocument, ProviderQualityScore, ProviderVehicle, SafetyTraining, ServiceType } from '@/lib/types';
@@ -46,6 +48,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
   const [busy, setBusy] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
+  const { start } = useStart();
   const [identity, setIdentity] = useState({ fullName: profile?.full_name ?? '', dob: '', address: '', nationality: 'Cameroonian', idType: 'National ID', idNumber: '' });
   const [credentials, setCredentials] = useState({ licenceNumber: '', category: 'B', expiry: '', transportNumber: '', capacityNumber: '' });
   const [vehicleForm, setVehicleForm] = useState({ type: 'Car', make: '', model: '', year: '', color: '', registration: '', vin: '', seats: '4' });
@@ -118,7 +121,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
     const r = data as { ok: boolean; case_id?: string; missing?: string[] } | null;
     if (error || !r) { setBusy(false); setHubMsg('Could not submit. Please try again.'); return; }
     if (!r.ok) {
-      const labels = (r.missing ?? []).map((m) => m.startsWith('photo:') ? `photo: ${PHOTO_LABELS[m.slice(6)] ?? m.slice(6)}` : m === 'identity_and_licence' ? 'identity & licence (form below)' : m === 'vehicle_details' ? 'vehicle details (My vehicle)' : m === 'safety_confirmations' ? 'safety confirmations (My vehicle)' : m);
+      const labels = (r.missing ?? []).map((m) => m.startsWith('photo:') ? `photo: ${PHOTO_LABELS[m.slice(6)] ?? m.slice(6)}` : m === 'identity_and_licence' ? 'identity & licence (form below)' : m === 'vehicle_details' ? 'vehicle details (My vehicle)' : m === 'safety_confirmations' ? 'safety confirmations (My vehicle)' : MISSING_TEXT[m] ?? m);
       setBusy(false); setHubMsg(`Still needed: ${labels.join(', ')}.`); return;
     }
     setHubMsg('Submitted. Checking your photos…');
@@ -198,8 +201,11 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
   if (!user) return <Spinner />;
   const formOpen = !locked && (showForm || !wizardDone);
   const isCustomer = profile?.role === 'customer';
-  const vehicleDone = vehicleReady.app && vehicleReady.photos >= Object.keys(PHOTO_LABELS).length;
-  const readyToSubmit = wizardDone && vehicleDone;
+  // The licence and insurance copies are already in "Photo & papers".
+  const shots = vehicleReady.files.filter((f) => !f.photo_type.endsWith('_document')).length;
+  const vehicleDone = vehicleReady.app && shots >= 4;
+  const fileDone = Boolean(start && ['sent', 'approved'].includes(start.photo.status) && start.documents.every((d) => d.optional || d.status === 'sent' || d.status === 'approved'));
+  const readyToSubmit = wizardDone && vehicleDone && fileDone;
   const openForm = () => {
     setShowForm(true);
     setStep((s) => (s >= 6 ? 1 : s));
@@ -213,7 +219,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#A7F3D0]">What you need</p>
             <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-              {['National ID or passport', 'Valid driving licence', 'Vehicle registration (carte grise)', 'Current insurance', 'Six photos of the vehicle and documents', 'About 15 minutes'].map((t) => <li key={t} className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-[#FACC15]" />{t}</li>)}
+              {['National ID or passport', 'Valid driving licence', 'Vehicle registration (carte grise)', 'Current insurance', 'Your photo and four photos of the vehicle', 'About 15 minutes'].map((t) => <li key={t} className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-[#FACC15]" />{t}</li>)}
             </ul>
           </div>
           <div className="rounded-2xl bg-white/10 p-4 text-xs leading-relaxed text-[#E2E8F0] ring-1 ring-white/15">
@@ -256,17 +262,18 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
             {vcase?.status === 'changes_requested' && (
               <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] p-4"><AlertTriangle size={18} className="mt-0.5 shrink-0 text-[#C2410C]" /><div><p className="text-sm font-semibold text-[#C2410C]">Changes requested</p><p className="mt-0.5 text-xs text-[#9A3412]">{vSteps.find((st) => st.status === 'failed')?.note ?? 'Update your details and submit again.'}</p></div></div>
             )}
-            <h2 className="font-display text-xl font-semibold">Get verified in 3 steps</h2>
+            <h2 className="font-display text-xl font-semibold">Get verified in 4 steps</h2>
             <p className="mt-1 text-sm text-[#64748B]">Then an AI check, the MboaExpress review and the authority's approval follow automatically. You can follow each step here.</p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {[
-                { n: 1, title: 'Identity, licence & safety', done: wizardDone, sub: wizardDone ? 'Saved · tap to edit' : `Form below · step ${Math.min(step + 1, 6)} of 6`, go: openForm, disabled: false },
-                { n: 2, title: 'Vehicle & photos', done: vehicleDone, sub: vehicleReady.app ? `${vehicleReady.photos} of ${Object.keys(PHOTO_LABELS).length} photos · tap to ${vehicleDone ? 'review' : 'continue'}` : 'Opens My vehicle', go: () => onNavigate?.('application'), disabled: false },
-                { n: 3, title: 'Submit for verification', done: false, sub: readyToSubmit ? 'Sends everything for checks' : 'Finish steps 1 and 2 first', go: submitForVerification, disabled: !readyToSubmit },
+                { n: 1, title: 'Photo & papers', done: fileDone, sub: fileDone ? 'Received · tap to review' : 'Your photo, ID, licence, carte grise, insurance', go: () => onNavigate?.('start'), disabled: false },
+                { n: 2, title: 'Identity, licence & safety', done: wizardDone, sub: wizardDone ? 'Saved · tap to edit' : `Form below · step ${Math.min(step + 1, 6)} of 6`, go: openForm, disabled: false },
+                { n: 3, title: 'Vehicle & photos', done: vehicleDone, sub: vehicleReady.app ? `${shots} of 4 photos · tap to ${vehicleDone ? 'review' : 'continue'}` : 'Opens My vehicle', go: () => onNavigate?.('application'), disabled: false },
+                { n: 4, title: 'Submit for verification', done: false, sub: readyToSubmit ? 'Sends everything for checks' : 'Finish steps 1 to 3 first', go: submitForVerification, disabled: !readyToSubmit },
               ].map((c) => (
-                <button key={c.n} onClick={c.go} disabled={busy || c.disabled} aria-disabled={busy || c.disabled} className={`flex items-center gap-3 rounded-2xl border-2 p-4 text-left transition disabled:cursor-not-allowed ${c.done ? 'border-[#10B981] bg-[#ECFDF5] hover:bg-[#D1FAE5]' : c.n === 3 ? (c.disabled ? 'border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8]' : 'border-[#0F172A] bg-[#0F172A] text-white hover:bg-[#1E293B]') : 'border-[#E2E8F0] hover:border-[#047857] hover:bg-[#F8FAFC]'}`}>
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${c.done ? 'bg-[#047857] text-white' : c.n === 3 && !c.disabled ? 'bg-[#FACC15] text-[#0F172A]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{c.done ? <Check size={16} /> : c.n}</span>
-                  <span><span className="block text-sm font-semibold">{c.title}</span><span className={`block text-[11px] ${c.n === 3 && !c.disabled ? 'text-[#CBD5E1]' : 'text-[#64748B]'}`}>{busy && c.n === 3 ? 'Submitting…' : c.sub}</span></span>
+                <button key={c.n} onClick={c.go} disabled={busy || c.disabled} aria-disabled={busy || c.disabled} className={`flex items-center gap-3 rounded-2xl border-2 p-4 text-left transition disabled:cursor-not-allowed ${c.done ? 'border-[#10B981] bg-[#ECFDF5] hover:bg-[#D1FAE5]' : c.n === 4 ? (c.disabled ? 'border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8]' : 'border-[#0F172A] bg-[#0F172A] text-white hover:bg-[#1E293B]') : 'border-[#E2E8F0] hover:border-[#047857] hover:bg-[#F8FAFC]'}`}>
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${c.done ? 'bg-[#047857] text-white' : c.n === 4 && !c.disabled ? 'bg-[#FACC15] text-[#0F172A]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{c.done ? <Check size={16} /> : c.n}</span>
+                  <span><span className="block text-sm font-semibold">{c.title}</span><span className={`block text-[11px] ${c.n === 4 && !c.disabled ? 'text-[#CBD5E1]' : 'text-[#64748B]'}`}>{busy && c.n === 4 ? 'Submitting…' : c.sub}</span></span>
                 </button>
               ))}
             </div>
@@ -279,7 +286,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
             <div className="flex items-center justify-between gap-2 overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white p-3">
               {steps.map((item, index) => <div key={item.label} className={`flex min-w-fit items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${step === index ? 'bg-[#0F172A] text-white' : index < step ? 'bg-[#D1FAE5] text-[#065F46]' : 'text-[#64748B]'}`}><span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20">{index < step ? <Check size={14} /> : item.icon}</span>{item.label}</div>)}
             </div>
-            <div className="flex items-start gap-3 rounded-2xl border border-[#D1FAE5] bg-[#ECFDF5] p-4"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><LockKeyhole size={17} /></div><div className="min-w-0"><p className="text-sm font-semibold capitalize text-[#047857]">Compliance status: {statusLabel}</p><p className="mt-1 text-xs leading-relaxed text-[#475569]">Registration does not grant driving access. You can take rides once the transport authority has approved your dossier.</p></div></div>
+            <div className="flex items-start gap-3 rounded-2xl border border-[#D1FAE5] bg-[#ECFDF5] p-4"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><LockKeyhole size={17} /></div><div className="min-w-0"><p className="text-sm font-semibold text-[#047857]">Compliance status: {statusLabel}</p><p className="mt-1 text-xs leading-relaxed text-[#475569]">Registration does not grant driving access. You can take rides once the transport authority has approved your dossier.</p></div></div>
             <Card className="p-6 sm:p-8">
               {step === 0 && <ServiceStep selected={selectedServices} onToggle={toggleService} onReplace={setSelectedServices} />}
               {step === 1 && <IdentityStep value={identity} onChange={(value) => setIdentity(value as typeof identity)} />}

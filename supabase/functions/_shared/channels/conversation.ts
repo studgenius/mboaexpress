@@ -34,7 +34,7 @@ export interface ErrandBackend {
 }
 export interface Backend {
   findPlaces(text: string): Promise<Place[]>;
-  quote(from: Place, to: Place): Promise<{ distance_km: number; prices: Record<string, number> }>;
+  quote(from: Place, to: Place): Promise<{ distance_km: number; prices: Record<string, number>; busy_pct?: number }>;
   book(service: 'moto' | 'standard', from: Place, to: Place): Promise<{ fare: number; pin: string | null }>;
   status(): Promise<Status | null>;
   cancel(): Promise<{ cancelled: boolean }>;
@@ -70,7 +70,7 @@ const T = {
     askDest: 'Where are you going?',
     pick: (list: string) => `Which one?\n${list}\nOr type another place.`,
     unknown: (loc: boolean) => `I don't know that place. Try a well-known landmark nearby${loc ? ' or send your location' : ''}.`,
-    choose: (from: string, to: string, km: number, moto?: string, car?: string) => `${from} → ${to} (${km} km)\n${moto ? `1 Moto: ${moto}\n` : ''}${car ? `2 Car: ${car}\n` : ''}Pay cash to the driver. Reply 1 or 2.`,
+    choose: (from: string, to: string, km: number, moto?: string, car?: string, busy = 0) => `${from} → ${to} (${km} km)\n${moto ? `1 Moto: ${moto}\n` : ''}${car ? `2 Car: ${car}\n` : ''}${busy > 0 ? `Busy time: +${Math.round(busy)}% included.\n` : ''}Pay cash to the driver. Reply 1 or 2.`,
     booked: (svc: string, fare: string, pin: string | null) => `Booked! We are finding your ${svc}. Fare ${fare} (cash).\n${pin ? `Trip PIN: ${pin}. Give it to the driver only at pickup.` : 'Your trip PIN comes by SMS as soon as a driver accepts. Give it to the driver only at pickup.'}\nReply 2 to follow your trip, 3 to cancel.`,
     noTrip: 'You have no trip right now. Reply 1 to book.',
     status: (s: Status) => s.active
@@ -114,7 +114,7 @@ const T = {
     askDest: 'Où allez-vous ?',
     pick: (list: string) => `Lequel ?\n${list}\nOu écrivez un autre lieu.`,
     unknown: (loc: boolean) => `Je ne connais pas ce lieu. Essayez un lieu connu à proximité${loc ? ' ou envoyez votre position' : ''}.`,
-    choose: (from: string, to: string, km: number, moto?: string, car?: string) => `${from} → ${to} (${km} km)\n${moto ? `1 Moto : ${moto}\n` : ''}${car ? `2 Voiture : ${car}\n` : ''}Paiement en espèces au chauffeur. Répondez 1 ou 2.`,
+    choose: (from: string, to: string, km: number, moto?: string, car?: string, busy = 0) => `${from} → ${to} (${km} km)\n${moto ? `1 Moto : ${moto}\n` : ''}${car ? `2 Voiture : ${car}\n` : ''}${busy > 0 ? `Forte demande : +${Math.round(busy)} % inclus.\n` : ''}Paiement en espèces au chauffeur. Répondez 1 ou 2.`,
     booked: (svc: string, fare: string, pin: string | null) => `Réservé ! Nous cherchons votre ${svc}. Prix ${fare} (espèces).\n${pin ? `Code de course : ${pin}. Donnez-le au chauffeur seulement à la prise en charge.` : 'Votre code de course arrive par SMS dès qu\'un chauffeur accepte. Donnez-le au chauffeur seulement à la prise en charge.'}\nRépondez 2 pour suivre la course, 3 pour annuler.`,
     noTrip: "Vous n'avez pas de course en ce moment. Répondez 1 pour réserver.",
     status: (s: Status) => s.active
@@ -312,7 +312,7 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
       const b = await backend.book(wanted, s.pickup!, s.dest!);
       return reply(L.booked(L.svc[wanted], money(b.fare), b.pin ?? null), { lang: s.lang }, isUssd);
     }
-    return reply(L.choose(short(s.pickup!), short(s.dest!), q.distance_km, fmt(q.prices.moto), fmt(q.prices.standard)), { ...s, step: 'service', prices: q.prices });
+    return reply(L.choose(short(s.pickup!), short(s.dest!), q.distance_km, fmt(q.prices.moto), fmt(q.prices.standard), q.busy_pct), { ...s, step: 'service', prices: q.prices });
   }
 
   async function catalogStep(kind: 'gas' | 'water'): Promise<Reply> {

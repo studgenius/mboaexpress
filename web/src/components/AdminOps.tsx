@@ -8,6 +8,7 @@ import { Drawer } from '@/components/Drawer';
 import { BarChart, DonutChart, LineChart } from '@/components/Charts';
 import type { Promotion, ServiceConfig } from '@/lib/types';
 import { copyText } from '@/lib/clipboard';
+import { AdminPricingRules } from '@/components/AdminPricingRules';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none focus:border-[#047857] focus:bg-white';
 const lab = 'mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]';
@@ -63,6 +64,7 @@ export function AdminPricing() {
       } />
       {msg && <p role="status" className={`mb-4 flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${msg.tone === 'error' ? 'bg-[#FEF2F2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{msg.tone === 'error' ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}{msg.text}</p>}
 
+      <AdminPricingRules />
       <div className="mb-5 grid gap-4 lg:grid-cols-[1fr_1fr_2fr]">
         <Card className="p-5"><p className="text-xs text-[#64748B]">Active services</p><p className="mt-1 font-display text-3xl font-bold">{active.length}<span className="text-base font-normal text-[#94A3B8]"> / {configs.length}</span></p></Card>
         <Card className="p-5"><p className="text-xs text-[#64748B]">Average commission</p><p className="mt-1 font-display text-3xl font-bold">{avgCommission}%</p><p className="text-[11px] text-[#94A3B8]">Drivers keep {100 - avgCommission}% on average</p></Card>
@@ -73,7 +75,7 @@ export function AdminPricing() {
             <input type="number" min={1} max={600} value={mins} onChange={(e) => setMins(Math.max(1, Number(e.target.value) || 1))} className="w-20 rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-sm" /> min
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">{active.slice(0, 8).map((c) => <span key={c.id} className="rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[11px] ring-1 ring-[#E2E8F0]"><strong>{c.label}</strong> {formatXaf(priceOf(c, km, mins))}</span>)}</div>
-          <p className="mt-2 text-[10px] text-[#94A3B8]">Base + per km + per min, at least the minimum fare. Before any surge, distance rules or promotion.</p>
+          <p className="mt-2 text-[10px] text-[#94A3B8]">Base + per km + per min, at least the minimum fare. Before any busy-time increase or promotion.</p>
         </Card>
       </div>
 

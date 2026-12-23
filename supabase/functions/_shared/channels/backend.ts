@@ -37,7 +37,7 @@ export function channelData(env: Env, channel: Channel, phone: string, doFetch: 
       if (rows?.length) return rows.map((r) => ({ name: `${r.name}, ${r.city}`, lat: r.lat, lng: r.lng }));
       return geocode(text);
     },
-    quote: async (from, to) => (await rpc('channel_quote', { p_from_lat: from.lat, p_from_lng: from.lng, p_to_lat: to.lat, p_to_lng: to.lng })) as { distance_km: number; prices: Record<string, number> },
+    quote: async (from, to) => (await rpc('channel_quote', { p_from_lat: from.lat, p_from_lng: from.lng, p_to_lat: to.lat, p_to_lng: to.lng })) as { distance_km: number; prices: Record<string, number>; busy_pct?: number },
     book: async (service, from, to) => (await rpc('channel_book', {
       p_channel: channel, p_phone: phone, p_service: service,
       p_pickup: from.name, p_pickup_lat: from.lat, p_pickup_lng: from.lng,

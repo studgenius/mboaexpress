@@ -135,6 +135,7 @@ function TripSummary({ s }: { s: Summary }) {
                 {r.distance_amount > 0 && <Row k="Distance" v={xaf(r.distance_amount)} />}
                 {r.time_amount > 0 && <Row k="Time" v={xaf(r.time_amount)} />}
                 {r.minimum_topup > 0 && <Row k="Minimum fare top-up" v={xaf(r.minimum_topup)} />}
+                {Number(r.busy_amount ?? 0) > 0 && <Row k="Busy time" v={xaf(Number(r.busy_amount))} />}
                 {r.adjustment !== 0 && <Row k="Adjustments" v={xaf(r.adjustment)} />}
               </>
             ) : null}

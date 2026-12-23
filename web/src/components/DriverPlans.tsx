@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { formatXaf } from '@/lib/utils';
 import { startMobilePayment, waitForPayment, type MobileOperator } from '@/lib/payments';
 import { Card, PageHeader, Spinner } from '@/components/ui';
+import { LoyaltyCard } from '@/components/Loyalty';
 
 interface Summary {
   day_price: number; week_price: number; pass_commission: number; plan: 'day' | 'week' | null; expires_at: string | null;
@@ -95,7 +96,7 @@ export function DriverPlans({ onNavigate }: { onNavigate: (v: string) => void })
 
   return (
     <>
-      <PageHeader title="Driver plan" subtitle="Pay commission per trip, or buy a pass that lowers it. No automatic renewal." />
+      <PageHeader title="Driver plan" subtitle="The more you drive, the less commission you pay. A pass lowers it further." />
       <div className="mx-auto max-w-5xl space-y-5">
         {!active && (
           <div className="flex flex-col gap-2 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -107,11 +108,13 @@ export function DriverPlans({ onNavigate }: { onNavigate: (v: string) => void })
         <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">Your plan now</p>
-            <p className="mt-1 font-display text-lg font-semibold">{s.plan ? `${s.plan === 'day' ? 'Day' : 'Week'} pass · ${s.pass_commission}% per trip` : 'Pay as you go · standard commission'}</p>
+            <p className="mt-1 font-display text-lg font-semibold">{s.plan ? `${s.plan === 'day' ? 'Day' : 'Week'} pass · ${s.pass_commission}% per trip` : 'Pay as you go'}</p>
             {s.expires_at && <p className="text-xs text-[#64748B]">Until {new Date(s.expires_at).toLocaleString([], { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>}
           </div>
           <div className="flex items-center gap-2 rounded-xl bg-[#F8FAFC] px-3 py-2 text-xs"><Wallet size={15} className="text-[#047857]" /> Wallet <strong>{formatXaf(s.wallet_balance ?? 0)}</strong></div>
         </Card>
+
+        <LoyaltyCard />
 
         <div className="grid gap-4 md:grid-cols-3">
           {card('payg', 'Pay as you go', 'Free', 'Commission on each trip', <BadgePercent size={20} />, ['15–20% per trip, by service', 'Nothing to pay upfront', 'Best for occasional driving'])}

@@ -8,7 +8,7 @@ import { useVerification, printDossier, printCertificate, openOriginal, PHOTO_LA
 import { overallLabel } from '@/components/VerificationTracker';
 import type { DriverApplication, DriverVehiclePhoto, VehicleType } from '@/lib/types';
 
-const photoFields = [
+const allFields = [
   { id: 'inside', label: 'Vehicle interior', hint: 'Dashboard and seats' },
   { id: 'outside_front', label: 'Front exterior', hint: 'Front of the vehicle' },
   { id: 'outside_back', label: 'Rear exterior', hint: 'Rear with the number plate' },
@@ -17,13 +17,20 @@ const photoFields = [
   { id: 'insurance_document', label: 'Insurance document', hint: 'Current insurance proof' },
 ] as const;
 
-type PhotoId = typeof photoFields[number]['id'];
+// Asked in "My file"; still shown here once the file is sent.
+const photoFields = allFields.filter((f) => f.id !== 'license_document' && f.id !== 'insurance_document');
+type PhotoId = typeof allFields[number]['id'];
 type PhotoFile = { file: File; preview: string };
 
-const MISSING_TEXT: Record<string, string> = {
+export const MISSING_TEXT: Record<string, string> = {
   vehicle_details: 'vehicle details',
   safety_confirmations: 'the three safety confirmations',
   identity_and_licence: 'your identity and licence details (Verification page)',
+  portrait: 'your photo (My file)',
+  'document:identity_document': 'your ID card or passport (My file)',
+  'document:driving_licence': 'your driving licence (My file)',
+  'document:vehicle_registration': 'the carte grise (My file)',
+  'document:insurance': 'the insurance certificate (My file)',
 };
 
 export default function DriverRegistration({ onNavigate }: { onNavigate?: (view: string) => void }) {
@@ -120,8 +127,9 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
     if (!r.ok) {
       const missing = (r.missing ?? []).map((m) => (m.startsWith('photo:') ? PHOTO_LABELS[m.slice(6)] ?? m : MISSING_TEXT[m] ?? m));
       const needsIdentity = (r.missing ?? []).includes('identity_and_licence');
+      const needsFile = (r.missing ?? []).some((m) => m === 'portrait' || m.startsWith('document:'));
       setBusy(false);
-      setMessage({ tone: 'ok', text: `Vehicle saved. Still needed before verification: ${missing.join(', ')}.`, action: needsIdentity ? { label: 'Complete identity & licence', view: 'onboarding' } : undefined });
+      setMessage({ tone: 'ok', text: `Vehicle saved. Still needed before verification: ${missing.join(', ')}.`, action: needsFile ? { label: 'Open my file', view: 'start' } : needsIdentity ? { label: 'Complete identity & licence', view: 'onboarding' } : undefined });
       loadApp(); return;
     }
     setMessage({ tone: 'ok', text: 'Submitted for verification. Checking your photos now…' });
@@ -184,7 +192,7 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
                 <p className="mt-1 text-xs text-[#64748B]">{vcase.ai_report?.summary ?? 'Waiting for the check.'}{vcase.ai_report?.model ? ` (${vcase.ai_report.model === 'rules' ? 'rules check' : 'AI assistant'})` : ''}</p></div>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {photoFields.map((f) => {
+              {allFields.map((f) => {
                 const p = saved.find((x) => x.photo_type === f.id);
                 const badge = p?.review_status === 'passed' ? 'bg-[#D1FAE5] text-[#065F46]' : p?.review_status === 'needs_review' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#F1F5F9] text-[#64748B]';
                 return (
@@ -287,7 +295,7 @@ function CheckRow({ checked, onChange, children }: { checked: boolean; onChange:
   return <label className="flex cursor-pointer items-start gap-3 text-sm text-[#475569]"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="mt-0.5 h-5 w-5 accent-[#10B981]" /><span>{children}</span></label>;
 }
 
-function PhotoPicker({ field, selected, existing, thumb, onSelect, onRemove }: { field: typeof photoFields[number]; selected?: PhotoFile; existing?: DriverVehiclePhoto; thumb?: string; onSelect: (file: File) => void; onRemove: () => void }) {
+function PhotoPicker({ field, selected, existing, thumb, onSelect, onRemove }: { field: typeof allFields[number]; selected?: PhotoFile; existing?: DriverVehiclePhoto; thumb?: string; onSelect: (file: File) => void; onRemove: () => void }) {
   const bg = selected?.file.type.startsWith('image/') ? selected.preview : !selected ? thumb : undefined;
   return <label className="relative flex min-h-[150px] cursor-pointer flex-col justify-end overflow-hidden rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 transition hover:border-[#10B981] hover:bg-[#ECFDF5]">{bg && <img src={bg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}<input type="file" accept="image/*,.pdf" onChange={(event) => { const file = event.target.files?.[0]; if (file) onSelect(file); }} className="sr-only" />{selected ? <><button type="button" onClick={(event) => { event.preventDefault(); onRemove(); }} className="absolute right-2 top-2 rounded-full bg-white/90 p-1.5 text-[#334155] shadow-sm"><X size={14} /></button><span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-[#10B981] text-white"><CheckCircle2 size={18} /></span><span className="relative mt-3 text-sm font-semibold">{field.label} added</span><span className="relative mt-1 truncate text-[11px] text-[#475569]">{selected.file.name}</span></> : existing ? <><span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#047857] shadow-sm"><CheckCircle2 size={18} /></span><span className="relative mt-3 text-sm font-semibold">{field.label} on file</span><span className="relative mt-1 line-clamp-2 text-[11px] text-[#475569]">{existing.ai_notes} · tap to replace</span></> : <><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#047857] shadow-sm"><Upload size={18} /></span><span className="mt-3 text-sm font-semibold">{field.label}</span><span className="mt-1 text-[11px] text-[#64748B]">{field.hint}</span></>}</label>;
 }

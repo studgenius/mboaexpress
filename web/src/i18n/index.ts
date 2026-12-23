@@ -31,7 +31,7 @@ export function useDictionary(entries: Record<string, string>): void {
       return /[a-z]$/.test(all[i - 1] ?? '') ? '([a-z]{0,3})' : '(.+?)';
     }).join('');
     const letters = en.replace(/\{\d\}/g, '').replace(/[^A-Za-z]/g, '').length;
-    patterns.push({ re: new RegExp(`^${re}$`), to: fr, order, strict: letters < 9 && !en.startsWith('Hello') });
+    patterns.push({ re: new RegExp(`^${re}$`), to: fr, order, strict: letters < 9 && !/^(Hello|Welcome),/.test(en) });
   }
   patterns.sort((a, b) => b.re.source.length - a.re.source.length);
 }

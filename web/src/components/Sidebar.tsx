@@ -128,11 +128,11 @@ const LINKED_PAGES: Record<UserRole, string[]> = {
   admin: [],
   partner: [],
 };
-const ACCOUNT_PAGES: Record<string, string> = { profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', topdrivers: 'Top drivers' };
+const ACCOUNT_PAGES: Record<string, string> = { profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', start: 'My file', topdrivers: 'Top drivers' };
 
 export function canOpen(role: UserRole, view: string): boolean {
   const { primary, secondary } = getNavItems(role);
-  return view === 'profile' || view === 'settings' || view === 'partner' || LINKED_PAGES[role].includes(view)
+  return view === 'start' || view === 'profile' || view === 'settings' || view === 'partner' || LINKED_PAGES[role].includes(view)
     || primary.some((i) => i.id === view) || secondary.some((i) => i.id === view);
 }
 

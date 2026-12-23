@@ -6,6 +6,8 @@ import { formatXaf, formatTime, formatRelative, timeUntil } from '@/lib/utils';
 import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner, NumberStepper } from '@/components/ui';
 import type { CoRide, CoRideBooking } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
+import { StartReminder } from '@/components/StartGuide';
+import { tripIso } from '@/lib/abroad';
 
 export function OwnerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
@@ -35,6 +37,7 @@ export function OwnerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
       <PageHeader title={`Hello, ${profile?.full_name?.split(' ')[0] ?? 'Owner'}`} subtitle="Manage your co-riding services." action={
         <button onClick={() => onNavigate('create')} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(13,47,53,0.14)] transition hover:-translate-y-0.5 hover:bg-[#1E293B]"><Plus size={17} /> Create co-ride</button>
       } />
+      <StartReminder onNavigate={onNavigate} />
       <div className="mb-7 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Active co-rides" tone="emerald" value={corides.filter((c) => c.status === 'open').length} sub="open for booking" icon={<CarFront size={17} />} />
         <StatCard label="Seats booked" tone="sky" value={totalSeats} sub="across your co-rides" icon={<Users size={17} />} />
@@ -161,11 +164,11 @@ export function CreateCoRide() {
     setBusy(true); setMsg('');
     const { error } = await supabase.from('corides').insert({
       owner_id: profile?.id, owner_name: profile?.full_name ?? 'Owner',
-      pickup, destination, departure_time: new Date(departure).toISOString(),
+      pickup, destination, departure_time: tripIso(departure),
       total_seats: seats, available_seats: seats, price_per_seat: price, vehicle_info: vehicleInfo, status: 'open',
     });
     setBusy(false);
-    if (error) { setMsg('Could not create co-ride'); return; }
+    if (error) { setMsg(error.message.includes('OWNER_NOT_APPROVED') ? 'Could not publish: your file must be approved first. Send your photo and papers from the home page.' : 'Could not create co-ride'); return; }
     setMsg('Co-ride published! Passengers can now book.');
     setPickup(''); setDestination(''); setDeparture('');
   };

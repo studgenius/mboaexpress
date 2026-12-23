@@ -13,7 +13,7 @@ export interface Summary {
   service?: string; vehicle_type?: string; booking_mode?: string | null; pickup?: string; destination?: string;
   pickup_lat?: number | null; pickup_lng?: number | null; destination_lat?: number | null; destination_lng?: number | null;
   scheduled_time?: string | null; arrived_at?: string | null; started_at?: string | null; completed_at?: string | null; plate?: string | null; fare?: number;
-  receipt?: { receipt_no: string; issued_at: string; distance_km: number | null; duration_min: number | null; base_fare: number; distance_amount: number; time_amount: number; minimum_topup: number; adjustment: number; fare: number; estimated: boolean } | null;
+  receipt?: { receipt_no: string; issued_at: string; distance_km: number | null; duration_min: number | null; base_fare: number; distance_amount: number; time_amount: number; minimum_topup: number; busy_amount?: number; adjustment: number; fare: number; estimated: boolean } | null;
   // errands
   errand_kind?: string; vendor_status?: string | null; shop?: string | null; market?: string | null; recipient?: string | null;
   address?: string; lat?: number | null; lng?: number | null; scheduled_for?: string | null;

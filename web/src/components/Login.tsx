@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { CarFront, Bike, Users, ArrowRight, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe, Eye, EyeOff, Check, BadgeCheck, Wallet, ChevronDown, KeyRound, Store } from 'lucide-react';
+import { CarFront, Bike, Users, ArrowLeft, ArrowRight, MailCheck, Mail, Lock, User, Phone, Loader2, ShieldCheck, Globe, Eye, EyeOff, Check, BadgeCheck, Wallet, ChevronDown, KeyRound, Store } from 'lucide-react';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { SteeringWheel } from '@/components/icons';
 import { useAuth, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/auth';
@@ -8,14 +8,15 @@ import { useCountry } from '@/lib/country-config';
 import type { UserRole } from '@/lib/types';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { supabase } from '@/lib/supabase';
+import { isAbroad, pendingPayLink } from '@/lib/abroad';
 
 // Administrator accounts are granted by an existing admin, never chosen at
 // sign-up (the database also refuses it).
-const roles: { id: UserRole; label: string; desc: string; icon: typeof CarFront }[] = [
-  { id: 'customer', label: 'Passenger', desc: 'Book rides', icon: Users },
-  { id: 'driver', label: 'Driver', desc: 'Car or moto, earn', icon: SteeringWheel },
-  { id: 'owner', label: 'Private owner', desc: 'Share seats', icon: CarFront },
-  { id: 'partner', label: 'Business', desc: 'Shop, restaurant, bar…', icon: Store },
+const roles: { id: UserRole; label: string; desc: string; need: string; icon: typeof CarFront }[] = [
+  { id: 'customer', label: 'Travel or send', desc: 'For me, or for my family from abroad', need: 'No papers needed', icon: Users },
+  { id: 'driver', label: 'Drive and earn', desc: 'With a car or a moto', need: 'Then: your photo, ID, licence, carte grise, insurance', icon: SteeringWheel },
+  { id: 'owner', label: 'Share my car seats', desc: 'On trips I already make', need: 'Then: your photo, ID, licence, carte grise, insurance', icon: CarFront },
+  { id: 'partner', label: 'Sell with my business', desc: 'Shop, restaurant, pharmacy, freight…', need: 'Then: RCCM, NIU and your ID', icon: Store },
 ];
 
 const features = [
@@ -27,7 +28,10 @@ const features = [
 export default function Login() {
   const { signIn, signUp, signInWithProvider } = useAuth();
   const { country, setCountryCode } = useCountry();
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  // Someone who opened a payment link is usually new here.
+  const [mode, setMode] = useState<'signin' | 'signup'>(pendingPayLink() ? 'signup' : 'signin');
+  const [step, setStep] = useState<'who' | 'form' | 'mail'>(pendingPayLink() ? 'form' : 'who');
+  const [resent, setResent] = useState(false);
   const [role, setRole] = useState<UserRole>('customer');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -47,7 +51,7 @@ export default function Login() {
     });
   }, []);
 
-  const switchMode = (m: 'signin' | 'signup') => { setMode(m); setError(''); };
+  const switchMode = (m: 'signin' | 'signup') => { setMode(m); setStep('who'); setError(''); };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,8 +62,12 @@ export default function Login() {
       if (error) setError(error);
     } else {
       if (!acceptedTerms) { setError('Please accept the terms and privacy notice.'); setBusy(false); return; }
-      const { error } = await signUp(email, password, fullName, phone, role);
-      if (error) setError(error);
+      if (fullName.trim().length < 2) { setError('Write your name.'); setBusy(false); return; }
+      const digits = phone.replace(/\D/g, '');
+      if (digits.length < 9 || digits.length > 15) { setError('Check your phone number. From abroad, start with + and the country code.'); setBusy(false); return; }
+      if (password.length < 8) { setError('Choose a password of at least 8 characters.'); setBusy(false); return; }
+      const { error, confirm } = await signUp(email.trim(), password, fullName.trim(), phone.replace(/[^\d+]/g, ''), role);
+      if (error) setError(error); else if (confirm) setStep('mail');
     }
     setBusy(false);
   };
@@ -67,9 +75,9 @@ export default function Login() {
   const social = async (provider: SocialProvider) => {
     setError('');
     setBusy(true);
-    // Remembered across the provider's page; the account is switched to Business on return.
+    // Remembered across the provider's page; the account gets its type on return.
     try {
-      if (mode === 'signup' && role === 'partner') window.localStorage.setItem('mbx_account_type', 'partner');
+      if (mode === 'signup' && role !== 'customer') window.localStorage.setItem('mbx_account_type', role);
       else window.localStorage.removeItem('mbx_account_type');
     } catch { /* storage blocked */ }
     const { error } = await signInWithProvider(provider);
@@ -77,6 +85,7 @@ export default function Login() {
     if (error) { setError(error); setBusy(false); }
   };
 
+  const chosen = roles.find((r) => r.id === role);
   const chip = (m: string) =>
     m === 'MTN MoMo' ? 'bg-[#FFCC00] text-[#0F172A]' : m === 'Orange Money' ? 'bg-[#FF7900] text-white' : 'bg-white/10 text-white ring-1 ring-white/15';
 
@@ -131,8 +140,8 @@ export default function Login() {
         <div className="w-full max-w-[440px]">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
-              <h2 className="font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
-              <p className="mt-1.5 text-sm text-[#64748B]">{mode === 'signin' ? 'Sign in to book or drive.' : 'It takes less than a minute.'}</p>
+              <h2 className="font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">{mode === 'signin' ? 'Welcome back' : step === 'who' ? 'What would you like to do?' : step === 'mail' ? 'Check your email' : 'Create your account'}</h2>
+              <p className="mt-1.5 text-sm text-[#64748B]">{mode === 'signin' ? 'Sign in to book or drive.' : step === 'who' ? 'Step 1 of 2' : step === 'mail' ? 'One last step.' : 'Step 2 of 2, less than a minute'}</p>
             </div>
             {countries.length > 1 && (
               <div className="relative shrink-0">
@@ -160,32 +169,43 @@ export default function Login() {
             ))}
           </div>
 
-          <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-card sm:p-7">
+          {mode === 'signup' && step === 'who' && (
+            <div className="space-y-2.5">
+              {roles.map((r) => (
+                <button key={r.id} type="button" onClick={() => { setRole(r.id); setStep('form'); }} className="flex w-full items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-card transition hover:border-[#047857]">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><r.icon size={23} /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-base font-semibold text-[#0F172A]">{r.label}</span><span className="block text-sm text-[#475569]">{r.desc}</span><span className="mt-1 block text-xs text-[#64748B]">{r.need}</span></span>
+                  <ArrowRight size={18} className="shrink-0 text-[#94A3B8]" />
+                </button>
+              ))}
+            </div>
+          )}
+          {mode === 'signup' && step === 'mail' && (
+            <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 text-center shadow-card" role="status">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]"><MailCheck size={26} /></span>
+              <p className="mt-4 text-sm text-[#475569]">We sent a link to</p>
+              <p className="text-base font-semibold" translate="no">{email}</p>
+              <p className="mt-2 text-sm text-[#475569]">Open it to confirm your address, then sign in. Look in your spam folder too.</p>
+              <button type="button" disabled={resent} onClick={async () => { const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() }); if (error) setError(error.message); else setResent(true); }} className="mt-5 min-h-[46px] w-full rounded-xl border border-[#E2E8F0] text-sm font-semibold disabled:opacity-60">{resent ? 'Sent again' : 'Send the link again'}</button>
+              <button type="button" onClick={() => switchMode('signin')} className="mt-2 min-h-[46px] w-full rounded-xl bg-[#047857] text-sm font-semibold text-white">I confirmed, sign in</button>
+              {error && <p role="alert" className="mt-3 text-xs font-semibold text-[#B91C1C]">{error}</p>}
+            </div>
+          )}
+          {(mode === 'signin' || step === 'form') && <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-card sm:p-7">
+            {mode === 'signup' && <button type="button" onClick={() => setStep('who')} className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-[#64748B]"><ArrowLeft size={14} /> Back</button>}
             <form onSubmit={submit} className="space-y-4">
-              {mode === 'signup' && (
-                <fieldset>
-                  <legend className="mb-2 text-xs font-semibold text-[#334155]">I want to</legend>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {roles.map((r) => {
-                      const Icon = r.icon;
-                      const on = role === r.id;
-                      return (
-                        <button key={r.id} type="button" aria-pressed={on} onClick={() => setRole(r.id)} className={`relative rounded-2xl border p-3 text-center transition ${on ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'}`}>
-                          {on && <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#FACC15] text-[#0F172A]"><Check size={10} strokeWidth={3} /></span>}
-                          <Icon size={20} className={`mx-auto ${on ? 'text-[#FACC15]' : 'text-[#047857]'}`} />
-                          <span className="mt-1.5 block text-xs font-semibold">{r.label}</span>
-                          <span className={`block text-[10px] ${on ? 'text-white/70' : 'text-[#64748B]'}`}>{r.desc}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
+              {mode === 'signup' && chosen && (
+                <button type="button" onClick={() => { setStep('who'); setError(''); }} className="flex w-full items-center gap-3 rounded-2xl bg-[#F8FAFC] p-3 text-left">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F172A] text-[#FACC15]"><chosen.icon size={19} /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{chosen.label}</span><span className="block text-xs text-[#64748B]">{chosen.need}</span></span>
+                  <span className="text-xs font-semibold text-[#047857]">Change</span>
+                </button>
               )}
 
               {mode === 'signup' && (
                 <>
                   <Field label={role === 'partner' ? 'Your name (contact person)' : 'Full name'} icon={<User size={16} />} placeholder="Amina Ngo" value={fullName} onChange={setFullName} autoComplete="name" required />
-                  <Field label="Phone (Mobile Money)" icon={<Phone size={16} />} placeholder="6XX XX XX XX" value={phone} onChange={setPhone} type="tel" autoComplete="tel" required />
+                  <Field label={role === 'customer' ? 'Phone' : 'Phone (Mobile Money)'} icon={<Phone size={16} />} placeholder={isAbroad() ? '+33 6 12 34 56 78' : '6XX XX XX XX'} value={phone} onChange={setPhone} type="tel" autoComplete="tel" required />
                 </>
               )}
               <Field label="Email" icon={<Mail size={16} />} placeholder="you@example.com" type="email" value={email} onChange={setEmail} autoComplete="email" required />
@@ -231,12 +251,6 @@ export default function Login() {
                     </button>
                   ))}
                 </div>
-                {mode === 'signup' && role === 'partner' && (
-                  <p className="mt-3 text-[11px] leading-relaxed text-[#64748B]">Continuing with Google or Microsoft creates a <span className="font-semibold">business account</span>: you set up your shop right after. A business account is for the shop only; use a personal account for rides.</p>
-                )}
-                {mode === 'signup' && role !== 'customer' && role !== 'partner' && (
-                  <p className="mt-3 text-[11px] leading-relaxed text-[#64748B]">These options create a passenger account. To drive or share seats, choose <span className="font-semibold">Become a driver</span> in your account afterwards, or sign up with email above.</p>
-                )}
                 {mode === 'signup' && (
                   <p className="mt-2 text-[11px] leading-relaxed text-[#64748B]">By continuing you accept the terms of use and privacy policy; we ask you to confirm them once inside.</p>
                 )}
@@ -249,7 +263,7 @@ export default function Login() {
                 {mode === 'signin' ? 'Create an account' : 'Sign in'}
               </button>
             </p>
-          </div>
+          </div>}
 
           <p className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-[#94A3B8]">
             <button onClick={() => setLegal('terms')} className="hover:text-[#0F172A] hover:underline">Terms of use</button>

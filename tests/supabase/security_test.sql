@@ -950,6 +950,12 @@ DO $$ DECLARE app uuid; r jsonb; BEGIN
   IF (r ->> 'ok')::boolean OR NOT (r -> 'missing') ? 'photo:insurance_document' THEN PERFORM t_fail('submitted with a missing photo: ' || r::text); END IF;
   INSERT INTO driver_vehicle_photos (application_id, driver_id, photo_type, storage_path) VALUES (app, auth.uid(), 'insurance_document', auth.uid() || '/' || app || '/ins.jpg');
   r := submit_verification();
+  IF (r ->> 'ok')::boolean OR NOT (r -> 'missing') @> '["portrait", "document:identity_document", "document:vehicle_registration"]' THEN PERFORM t_fail('submitted without portrait or papers: ' || r::text); END IF;
+  INSERT INTO storage.objects (bucket_id, name) VALUES ('profile-photos', auth.uid() || '/me.jpg'), ('driver-documents', auth.uid() || '/papers/id.jpg'), ('driver-documents', auth.uid() || '/papers/car.jpg');
+  PERFORM save_my_photo(auth.uid() || '/me.jpg');
+  PERFORM save_my_document('identity_document', auth.uid() || '/papers/id.jpg', 'ID123456');
+  PERFORM save_my_document('vehicle_registration', auth.uid() || '/papers/car.jpg', 'LT 900 VV');
+  r := submit_verification();
   IF NOT (r ->> 'ok')::boolean THEN PERFORM t_fail('could not submit: ' || r::text); END IF;
   PERFORM set_config('t.case', r ->> 'case_id', false);
   IF (SELECT current_step FROM verification_cases WHERE id = (r ->> 'case_id')::uuid) <> 'ai_check' THEN PERFORM t_fail('case not at the AI step'); END IF;
@@ -3219,6 +3225,212 @@ END $$;
 RESET ROLE;
 DO $$ BEGIN
   IF (SELECT string_agg(wallet_balance::text, ',' ORDER BY id) FROM profiles WHERE id IN ('b5000003-0000-0000-0000-000000000001', 'b5000004-0000-0000-0000-000000000001')) <> '200,500' THEN PERFORM t_fail('change amounts wrong'); END IF;
+END $$;
+
+\echo '54. Loyalty, busy times under an official ceiling, driver photo, papers, ride paid by a relative'
+RESET ROLE;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('b6000001-0000-0000-0000-000000000001', 'loyal54@test', '{"full_name":"Luc Fidele","role":"driver","phone":"690000961"}'),
+  ('b6000002-0000-0000-0000-000000000001', 'rider54@test', '{"full_name":"Awa Client","role":"customer","phone":"690000962"}'),
+  ('b6000003-0000-0000-0000-000000000001', 'abroad54@test', '{"full_name":"Paul Paris","role":"customer","phone":"+33612345678"}'),
+  ('b6000004-0000-0000-0000-000000000001', 'owner54@test', '{"full_name":"Olga Auto","role":"owner","phone":"690000964"}'),
+  ('b6000005-0000-0000-0000-000000000001', 'google54@test', '{"full_name":"Gus New"}');
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Car' WHERE id = 'b6000001-0000-0000-0000-000000000001';
+INSERT INTO ride_requests (user_id, driver_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, payment_status, completed_at)
+SELECT 'b6000002-0000-0000-0000-000000000001', 'b6000001-0000-0000-0000-000000000001', 'A', 'B', 'Car', 'Cash', 2000, 'completed', 'standard', 'paid', now() FROM generate_series(1, 150);
+DO $$ DECLARE d uuid := 'b6000001-0000-0000-0000-000000000001'; std numeric := (SELECT commission_rate FROM service_config WHERE service_type = 'standard'); BEGIN
+  IF driver_commission_rate(d, 'standard') <> std THEN PERFORM t_fail('discount before the tier was earned'); END IF;
+  IF refresh_loyalty(d) <> 'gold' THEN PERFORM t_fail('gold not earned'); END IF;
+  IF driver_commission_rate(d, 'standard') <> std - 4 THEN PERFORM t_fail('gold not applied'); END IF;
+  UPDATE ride_requests SET created_at = now() - interval '40 days' WHERE driver_id = d;
+  IF refresh_loyalty(d) <> 'gold' THEN PERFORM t_fail('tier lost after one quiet month'); END IF;
+  UPDATE driver_loyalty SET until = now() - interval '1 minute' WHERE driver_id = d;
+  IF driver_commission_rate(d, 'standard') <> std THEN PERFORM t_fail('expired tier still counts'); END IF;
+  IF refresh_loyalty(d) <> 'bronze' THEN PERFORM t_fail('tier kept for ever'); END IF;
+  UPDATE ride_requests SET created_at = now() WHERE driver_id = d;
+  INSERT INTO incident_reports (provider_id, reporter_id, category, description, risk_level) VALUES (d, 'b6000002-0000-0000-0000-000000000001', 'accident', 'x', 'high');
+  IF refresh_loyalty(d) <> 'bronze' THEN PERFORM t_fail('tier despite a serious incident'); END IF;
+  DELETE FROM incident_reports WHERE provider_id = d;
+  PERFORM refresh_loyalty(d);
+  INSERT INTO driver_plans (driver_id, plan, started_at, expires_at) VALUES (d, 'day', now() - interval '1 hour', now() + interval '1 hour');
+  IF driver_commission_rate(d, 'standard') <> 5 THEN PERFORM t_fail('pass and tier not the best of both'); END IF;
+  DELETE FROM driver_plans WHERE driver_id = d;
+END $$;
+SELECT t_as('b6000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  IF my_loyalty() ->> 'tier' <> 'gold' THEN PERFORM t_fail('driver cannot see the tier'); END IF;
+  BEGIN UPDATE driver_loyalty SET tier = 'platinum'; PERFORM t_fail('driver raised own tier'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_record_fare_cap('Moi', 'REF 1', current_date, current_date, NULL, 100); PERFORM t_fail('driver recorded a ceiling'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_set_pricing_rules('{"enabled": true, "hours": []}'); PERFORM t_fail('driver changed prices'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+-- Busy times: on in the settings, but nothing official recorded: the price does not move.
+UPDATE app_settings SET value = value || '{"enabled": true, "hours": [{"days": [1,2,3,4,5,6,7], "from": "00:00", "to": "23:59:59", "pct": 50}], "demand": {"enabled": false, "min_waiting": 5, "steps": []}}' WHERE key = 'busy_pricing';
+DO $$ BEGIN IF (SELECT total FROM busy_fare(2000, 'CM', 'standard', false)) <> 2000 THEN PERFORM t_fail('increase without an official ceiling'); END IF; END $$;
+UPDATE app_settings SET value = value || '{"enabled": false}' WHERE key = 'busy_pricing';
+SELECT t_as('00000000-0000-0000-0000-00000000000a'); SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM admin_set_pricing_rules('{"enabled": true, "hours": [{"days": [1,2,3,4,5,6,7], "from": "00:00", "to": "23:59:59", "pct": 50}], "demand": {"enabled": false}}'); PERFORM t_fail('switched on without a ceiling'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CEILING_FIRST%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_record_fare_cap('MINCOMMERCE', '', current_date, current_date, NULL, 20); PERFORM t_fail('ceiling without a reference'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'DECISION%' THEN RAISE; END IF; END;
+  PERFORM set_config('t.cap', admin_record_fare_cap('MINCOMMERCE', 'TEST 001/2026', current_date, current_date, NULL, 20)::text, false);
+  PERFORM admin_set_pricing_rules('{"enabled": true, "hours": [{"days": [1,2,3,4,5,6,7], "from": "00:00", "to": "23:59:59", "pct": 50}], "demand": {"enabled": false}}');
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT total || '/' || pct FROM busy_fare(2000, 'CM', 'standard', false)) <> '2400/20.00' THEN PERFORM t_fail('ceiling not respected: ' || (SELECT total || '/' || pct FROM busy_fare(2000, 'CM', 'standard', false))); END IF;
+  IF (SELECT total FROM busy_fare(2010, 'CM', 'standard', false)) > 2010 * 1.2 THEN PERFORM t_fail('rounded above the ceiling'); END IF;
+  IF (SELECT total FROM busy_fare(2000, 'CM', 'airport', false)) <> 2000 OR (SELECT total FROM busy_fare(2000, 'CM', 'standard', true)) <> 2000 THEN PERFORM t_fail('increase on a service without it'); END IF;
+END $$;
+SELECT t_as('b6000002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE q record; r uuid; later timestamptz := now() + interval '3 hours'; BEGIN
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6950, 1) WHERE service_type = 'standard';
+  IF q.total <= q.base_total OR q.total > q.base_total * 1.2 OR q.busy_reason <> 'hours' THEN PERFORM t_fail('quote does not show the busy price'); END IF;
+  r := book_ride_from_quote(q.quote_id, 'Akwa', 'Bonapriso', 'Cash');
+  IF (SELECT fare FROM ride_requests WHERE id = r) <> q.total OR (SELECT busy_pct FROM ride_requests WHERE id = r) <> q.busy_pct THEN PERFORM t_fail('booked at another price'); END IF;
+  UPDATE ride_requests SET busy_pct = 0 WHERE id = r;
+  IF (SELECT busy_pct FROM ride_requests WHERE id = r) = 0 THEN PERFORM t_fail('busy share rewritten by the passenger'); END IF;
+  PERFORM cancel_ride(r);
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6950, 1, later) WHERE service_type = 'standard';
+  BEGIN PERFORM book_ride_from_quote(q.quote_id, 'Akwa', 'Bonapriso', 'Cash'); PERFORM t_fail('price for later used now'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'QUOTE_EXPIRED%' THEN RAISE; END IF; END;
+  PERFORM cancel_ride(book_ride_from_quote(q.quote_id, 'Akwa', 'Bonapriso', 'Cash', 1, later));
+
+  -- A relative pays. The link says little, works once, and not for oneself.
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6950, 1) WHERE service_type = 'standard';
+  PERFORM set_config('t.pay', request_ride_payment(q.quote_id, 'Akwa, Rue 12, Douala', 'Bonapriso, Douala', 'Merci tonton') ->> 'token', false);
+  PERFORM set_config('t.fare', q.base_total::text, false);
+  BEGIN PERFORM pay_ride_request(current_setting('t.pay'), 'wallet'); PERFORM t_fail('paid own request'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'OWN%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+UPDATE profiles SET wallet_balance = 0 WHERE id = 'b6000002-0000-0000-0000-000000000001';
+SELECT set_config('request.jwt.claims', '{}', false); SET ROLE anon;
+DO $$ DECLARE i jsonb := ride_payment_info(current_setting('t.pay')); BEGIN
+  IF i ->> 'name' <> 'Awa' OR i ->> 'from' <> 'Akwa' OR i::text LIKE '%Rue 12%' OR i::text LIKE '%690000962%' THEN PERFORM t_fail('link says too much or too little: ' || i::text); END IF;
+  IF ride_payment_info('x') IS NOT NULL THEN PERFORM t_fail('guessed a link'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('b6000003-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN BEGIN PERFORM pay_ride_request(current_setting('t.pay'), 'wallet'); PERFORM t_fail('paid with an empty wallet'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'BALANCE%' THEN RAISE; END IF; END; END $$;
+RESET ROLE;
+UPDATE profiles SET wallet_balance = 50000 WHERE id = 'b6000003-0000-0000-0000-000000000001';
+SELECT t_as('b6000003-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  IF pay_ride_request(current_setting('t.pay'), 'wallet') ->> 'status' <> 'paid' THEN PERFORM t_fail('relative could not pay'); END IF;
+  BEGIN PERFORM pay_ride_request(current_setting('t.pay'), 'wallet'); PERFORM t_fail('paid twice'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'PAID%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+DO $$ DECLARE f int := current_setting('t.fare')::int; BEGIN
+  IF (SELECT wallet_balance FROM profiles WHERE id = 'b6000002-0000-0000-0000-000000000001') <> f OR (SELECT wallet_balance FROM profiles WHERE id = 'b6000003-0000-0000-0000-000000000001') <> 50000 - f THEN PERFORM t_fail('money did not move once'); END IF;
+END $$;
+UPDATE app_settings SET value = jsonb_set(value, '{hours,0,pct}', '19') WHERE key = 'busy_pricing';
+SELECT t_as('b6000002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE q record; r uuid; BEGIN
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6950, 1) WHERE service_type = 'standard';
+  IF q.total <> q.base_total THEN PERFORM t_fail('price went up after a relative paid'); END IF;
+  r := book_ride_from_quote(q.quote_id, 'Akwa', 'Bonapriso', 'MboaExpress Wallet');
+  IF (SELECT status FROM ride_pay_requests WHERE token = current_setting('t.pay')) <> 'booked' THEN PERFORM t_fail('request not closed'); END IF;
+  PERFORM set_config('t.ride', r::text, false);
+END $$;
+RESET ROLE;
+-- By card: the gift goes to the traveller's account and closes the request.
+INSERT INTO ride_pay_requests (requester_id, pickup, destination, service_type, amount) VALUES ('b6000002-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'moto', 1000);
+SELECT set_config('t.pay', (SELECT token FROM ride_pay_requests WHERE status = 'pending' AND requester_id = 'b6000002-0000-0000-0000-000000000001'), false);
+SELECT t_as('b6000003-0000-0000-0000-000000000001'); SET ROLE authenticated;
+SELECT set_config('t.gift', pay_ride_request(current_setting('t.pay'), 'payment') ->> 'gift_id', false);
+DO $$ BEGIN IF ride_payment_info(current_setting('t.pay')) ->> 'status' <> 'pending' THEN PERFORM t_fail('paid before the card payment'); END IF; END $$;
+RESET ROLE;
+SELECT deliver_gift(current_setting('t.gift')::uuid);
+DO $$ BEGIN IF ride_payment_info(current_setting('t.pay')) ->> 'status' <> 'paid' THEN PERFORM t_fail('card payment did not close the request'); END IF; END $$;
+
+UPDATE ride_requests SET driver_id = 'b6000001-0000-0000-0000-000000000001', status = 'accepted' WHERE id = current_setting('t.ride')::uuid;
+
+-- Photo: only the driver of my trip, only once approved.
+SELECT t_as('b6000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+INSERT INTO storage.objects (bucket_id, name) VALUES ('profile-photos', 'b6000001-0000-0000-0000-000000000001/a.jpg');
+DO $$ BEGIN
+  BEGIN INSERT INTO storage.objects (bucket_id, name) VALUES ('profile-photos', 'b6000002-0000-0000-0000-000000000001/a.jpg'); PERFORM t_fail('photo in another folder'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM save_my_photo('b6000001-0000-0000-0000-000000000001/none.jpg'); PERFORM t_fail('photo that never arrived'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM save_my_photo('b6000001-0000-0000-0000-000000000001/a.jpg');
+  BEGIN PERFORM admin_review_photo(auth.uid(), true); PERFORM t_fail('approved own photo'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('b6000002-0000-0000-0000-000000000001');
+DO $$ BEGIN IF driver_photo('b6000001-0000-0000-0000-000000000001') IS NOT NULL THEN PERFORM t_fail('photo shown before the review'); END IF; END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SELECT admin_review_photo('b6000001-0000-0000-0000-000000000001', true);
+SELECT t_as('b6000002-0000-0000-0000-000000000001');
+DO $$ BEGIN
+  IF driver_photo('b6000001-0000-0000-0000-000000000001') IS NULL OR NOT EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id = 'profile-photos') THEN PERFORM t_fail('passenger cannot see the driver'); END IF;
+END $$;
+SELECT t_as('b6000003-0000-0000-0000-000000000001');
+DO $$ BEGIN
+  IF driver_photo('b6000001-0000-0000-0000-000000000001') IS NOT NULL OR EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id = 'profile-photos') THEN PERFORM t_fail('stranger sees the photo'); END IF;
+END $$;
+
+-- Private owner: papers, review, then seats. Seats are counted once.
+SELECT t_as('b6000004-0000-0000-0000-000000000001');
+DO $$ DECLARE d text; me text := auth.uid()::text; r jsonb; BEGIN
+  BEGIN INSERT INTO corides (pickup, destination, departure_time, total_seats, available_seats) VALUES ('Douala', 'Yaounde', now() + interval '1 day', 2, 2); PERFORM t_fail('seats before approval'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF jsonb_array_length(submit_owner_file() -> 'missing') <> 5 THEN PERFORM t_fail('owner file sent empty'); END IF;
+  INSERT INTO storage.objects (bucket_id, name) VALUES ('profile-photos', me || '/a.jpg'); PERFORM save_my_photo(me || '/a.jpg');
+  FOREACH d IN ARRAY ARRAY['identity_document', 'driving_licence', 'vehicle_registration', 'insurance'] LOOP
+    INSERT INTO storage.objects (bucket_id, name) VALUES ('driver-documents', me || '/papers/' || d || '.jpg');
+    IF d = 'insurance' THEN BEGIN PERFORM save_my_document(d, me || '/papers/' || d || '.jpg', NULL, current_date - 1); PERFORM t_fail('expired paper accepted'); EXCEPTION WHEN raise_exception THEN NULL; END; END IF;
+    PERFORM save_my_document(d, me || '/papers/' || d || '.jpg', 'N1', current_date + 100);
+  END LOOP;
+  IF NOT (submit_owner_file() ->> 'ok')::boolean THEN PERFORM t_fail('owner file refused'); END IF;
+  BEGIN PERFORM admin_review_owner(auth.uid(), true); PERFORM t_fail('owner approved itself'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SELECT admin_review_owner('b6000004-0000-0000-0000-000000000001', true);
+SELECT t_as('b6000004-0000-0000-0000-000000000001');
+INSERT INTO corides (id, pickup, destination, departure_time, total_seats, available_seats) VALUES ('b6c00001-0000-0000-0000-000000000001', 'Douala', 'Yaounde', now() + interval '1 day', 2, 2);
+SELECT t_as('b6000002-0000-0000-0000-000000000001');
+DO $$ BEGIN
+  BEGIN INSERT INTO coride_bookings (coride_id, seats_booked) VALUES ('b6c00001-0000-0000-0000-000000000001', 3); PERFORM t_fail('more seats than the car'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  INSERT INTO coride_bookings (coride_id, seats_booked, passenger_name) VALUES ('b6c00001-0000-0000-0000-000000000001', 2, 'awa@mail');
+  IF (SELECT available_seats || status FROM corides WHERE id = 'b6c00001-0000-0000-0000-000000000001') <> '0full' THEN PERFORM t_fail('seats not counted'); END IF;
+END $$;
+-- An approved owner shares seats but gets no ride requests.
+RESET ROLE;
+DO $$ BEGIN IF (SELECT provider_status FROM profiles WHERE id = 'b6000004-0000-0000-0000-000000000001') <> 'pending' THEN PERFORM t_fail('owner opened for ride requests'); END IF; END $$;
+-- A card ride reaches drivers only once it is paid.
+INSERT INTO ride_requests (id, user_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, payment_status, pickup_lat, pickup_lng) VALUES
+  ('b6b00001-0000-0000-0000-000000000001', 'b6000003-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Car', 'Bank card (Visa, Mastercard)', 1000, 'searching', 'standard', 'pending', 4.05, 9.7);
+UPDATE ride_requests SET status = 'cancelled' WHERE driver_id = 'b6000001-0000-0000-0000-000000000001' AND status = 'accepted';
+SELECT t_as('b6000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE id = 'b6b00001-0000-0000-0000-000000000001') THEN PERFORM t_fail('unpaid card ride shown to drivers'); END IF;
+  BEGIN PERFORM accept_ride('b6b00001-0000-0000-0000-000000000001'); PERFORM t_fail('unpaid card ride accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_PAID%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+UPDATE ride_requests SET payment_status = 'paid' WHERE id = 'b6b00001-0000-0000-0000-000000000001';
+SELECT t_as('b6000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM ride_requests WHERE id = 'b6b00001-0000-0000-0000-000000000001') THEN PERFORM t_fail('paid card ride hidden'); END IF; END $$;
+-- Google sign-up: driver while the account is new; never back once used.
+SELECT t_as('b6000005-0000-0000-0000-000000000001');
+DO $$ BEGIN IF set_account_type('driver') <> 'driver' OR (SELECT provider_status FROM profiles WHERE id = auth.uid()) <> 'pending' THEN PERFORM t_fail('new account could not become a driver account'); END IF;
+  BEGIN PERFORM set_account_type('admin'); PERFORM t_fail('became admin'); EXCEPTION WHEN raise_exception THEN NULL; END; END $$;
+SELECT t_as('b6000002-0000-0000-0000-000000000001');
+DO $$ BEGIN BEGIN PERFORM set_account_type('driver'); PERFORM t_fail('used account changed type'); EXCEPTION WHEN raise_exception THEN NULL; END; END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SELECT admin_revoke_fare_cap(current_setting('t.cap')::uuid);
+RESET ROLE;
+DO $$ BEGIN IF (SELECT total FROM busy_fare(2000, 'CM', 'standard', false)) <> 2000 THEN PERFORM t_fail('increase after the ceiling was withdrawn'); END IF; END $$;
+-- Amounts set by the authorities bind the regular price too.
+INSERT INTO fare_caps (authority, reference, decided_on, valid_from, max_fare_day, max_fare_night) VALUES ('MINCOMMERCE', 'TEST 002', current_date, current_date, 3000, 3500);
+DO $$ BEGIN IF (SELECT total FROM busy_fare(9000, 'CM', 'standard', false)) NOT IN (3000, 3500) OR (SELECT total FROM busy_fare(9000, 'CM', 'standard', true)) <> 9000 THEN PERFORM t_fail('official amount not applied'); END IF; END $$;
+DELETE FROM fare_caps;
+-- Receipt.
+SELECT set_config('t.ride2', gen_random_uuid()::text, false);
+INSERT INTO ride_requests (id, user_id, driver_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, payment_status, booking_channel, busy_pct, pickup_lat, pickup_lng, destination_lat, destination_lng)
+  VALUES (current_setting('t.ride2')::uuid, 'b6000003-0000-0000-0000-000000000001', NULL, 'A', 'B', 'Car', 'Cash', 2400, 'searching', 'standard', 'pay_on_arrival', 'sms', 20, 4.0511, 9.7043, 4.03, 9.695);
+UPDATE ride_requests SET status = 'cancelled' WHERE id = current_setting('t.ride')::uuid AND status <> 'cancelled';
+UPDATE ride_requests SET driver_id = 'b6000001-0000-0000-0000-000000000001', status = 'accepted' WHERE id = current_setting('t.ride2')::uuid;
+UPDATE ride_requests SET status = 'in_progress' WHERE id = current_setting('t.ride2')::uuid;
+UPDATE ride_requests SET status = 'completed' WHERE id = current_setting('t.ride2')::uuid;
+DO $$ DECLARE t trip_receipts%ROWTYPE; BEGIN
+  SELECT * INTO t FROM trip_receipts WHERE ride_id = current_setting('t.ride2')::uuid;
+  IF t.busy_amount IS DISTINCT FROM 400 OR t.loyalty_tier IS DISTINCT FROM 'gold' OR t.base_fare + t.distance_amount + t.time_amount + t.minimum_topup + t.busy_amount + t.adjustment <> t.fare THEN PERFORM t_fail('receipt wrong: ' || to_jsonb(t)::text); END IF;
 END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

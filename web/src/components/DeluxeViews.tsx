@@ -6,6 +6,7 @@ import { BadgeCheck, Briefcase, CalendarDays, Check, Clock, Crown, Droplets, Gem
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country-config';
+import { toTripInput, tripIso, tripTime } from '@/lib/abroad';
 import { geocodeAddress, type LatLng } from '@/lib/geo';
 import { operatorFor, startMobilePayment } from '@/lib/payments';
 import { formatXaf } from '@/lib/utils';
@@ -42,10 +43,7 @@ const BENEFITS = [
   'Up to 3 extra stops on the way',
 ];
 
-const toLocalInput = (d: Date) => {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
+const toLocalInput = (d: Date) => toTripInput(d); // a clock in Cameroon
 
 export function DeluxePage({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile, refreshProfile } = useAuth();
@@ -207,7 +205,7 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
   const filledStops = stops.filter((s) => s.trim());
   const total = quote ? quote.total + stopFee * filledStops.length : 0;
   const flightClean = cleanFlightNumber(flight);
-  const tooSoon = !when || new Date(when).getTime() < Date.now() + leadMinutes * 60000;
+  const tooSoon = !when || (tripTime(when)?.getTime() ?? 0) < Date.now() + leadMinutes * 60000;
   const ready = Boolean(quote && coords && !tooSoon && flightClean !== '');
   const paymentOptions = Array.from(new Set([...country.payment_methods, 'MboaExpress Wallet']));
   const toggle = (id: string) => setAmenities((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
@@ -218,7 +216,7 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
     const { data, error } = await supabase.rpc('book_deluxe_trip', {
       p_quote_id: quote.quote_id, p_pickup: pickup, p_destination: destination,
       p_pickup_lat: coords.pickup.lat, p_pickup_lng: coords.pickup.lng, p_dest_lat: coords.destination.lat, p_dest_lng: coords.destination.lng,
-      p_payment_method: payment, p_scheduled_time: new Date(when).toISOString(), p_passengers: passengers, p_luggage: luggage,
+      p_payment_method: payment, p_scheduled_time: tripIso(when), p_passengers: passengers, p_luggage: luggage,
       p_occasion: occasion, p_amenities: amenities, p_sign_name: amenities.includes('meet_greet') ? signName : null,
       p_stops: filledStops, p_notes: notes || null, p_flight_number: occasion === 'airport' ? flightClean : null,
     });

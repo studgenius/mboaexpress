@@ -1,3 +1,4 @@
+import { StartReminder } from '@/components/StartGuide';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles, Receipt } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
@@ -133,6 +134,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
           <Power size={17} /> {online ? 'Go offline' : 'Go online'}
         </button>
       } />
+      <StartReminder onNavigate={onNavigate} />
       {profile?.provider_status && !['active', 'approved'].includes(profile.provider_status) && (
         <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#FFF7ED] bg-[#FFF7ED] p-4">
           <ShieldCheck size={20} className="mt-0.5 shrink-0 text-[#C2410C]" />
@@ -245,7 +247,7 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
                 {req.flight_number && <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[#1D4ED8]">✈ {req.flight_number}</span>}
                 {(req.passenger_count ?? 1) > 1 && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.passenger_count} passengers</span>}
                 {req.luggage_count ? <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.luggage_count} bag{req.luggage_count > 1 ? 's' : ''}</span> : null}
-                {req.scheduled_time && <span className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[#B45309]">{new Date(req.scheduled_time).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
+                {req.scheduled_time && <span className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[#B45309]">{new Date(req.scheduled_time).toLocaleString([], { timeZone: 'Africa/Douala', weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
               </p>
             )}
             {req.deluxe_details && <div className="mt-1.5"><DeluxeDetails details={req.deluxe_details} /></div>}

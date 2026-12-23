@@ -6,7 +6,7 @@ Ride-hailing for Cameroon, built to scale across Africa.
 on phones as a PWA) running on a single Supabase backend. The native app's
 server-side pricing and verified-payment model were ported into it. See
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design, deploy order
-and roadmap.
+and roadmap (see also `docs/ROADMAP.md`).
 
 **Try it locally with sample data:** see [`docs/LOCAL_DEV.md`](docs/LOCAL_DEV.md).
 

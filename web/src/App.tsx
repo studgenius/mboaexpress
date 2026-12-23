@@ -11,6 +11,7 @@ import { roleLabel } from '@/lib/roles';
 import { useBell } from '@/lib/notifications';
 import { ConnectivityBanner } from '@/components/ConnectivityBanner';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { pendingPayLink } from '@/lib/abroad';
 import { chosenLanguage, setLanguage } from '@/i18n';
 import { PageBoundary } from '@/components/PageBoundary';
 import { Spinner } from '@/components/ui';
@@ -56,6 +57,8 @@ const files = {
   ProviderOnboarding: () => import('@/components/ProviderOnboarding'),
   SecurityViews: () => import('@/components/SecurityViews'),
   SharedViews: () => import('@/components/SharedViews'),
+  StartGuide: () => import('@/components/StartGuide'),
+  FamilyRide: () => import('@/components/FamilyRide'),
   Summary: () => import('@/components/Summary'),
   TrackTrip: () => import('@/components/TrackTrip'),
   UbuntuCircle: () => import('@/components/UbuntuCircle'),
@@ -128,6 +131,9 @@ const ProviderSafetyCenter = page(files.ProviderOnboarding, 'ProviderSafetyCente
 const ProviderQuality = page(files.ProviderOnboarding, 'ProviderQuality');
 const PublicParcel = page(files.Parcels, 'PublicParcel');
 const CourierShifts = page(files.Shifts, 'CourierShifts');
+const StartGuide = page(files.StartGuide, 'StartGuide');
+const PayForPublic = page(files.FamilyRide, 'PayForPublic');
+const PayFor = page(files.FamilyRide, 'PayFor');
 // Fetched quietly in the background: the pages people need when the network drops.
 const ESSENTIAL: Record<string, (() => Promise<unknown>)[]> = {
   customer: [files.CustomerViews, files.JourneyViews, files.Errands],
@@ -163,6 +169,16 @@ function Dashboard() {
 
   const bell = useBell(profile);
 
+  // A new account opens on what it needs; only once on this phone.
+  const [payFor, setPayFor] = useState(pendingPayLink);
+  const isNew = Boolean(profile?.created_at && Date.now() - new Date(profile.created_at).getTime() < 24 * 3600_000);
+  const newId = isNew && profile?.role !== 'admin' && !['approved', 'active'].includes(String(profile?.provider_status)) && !payFor ? profile?.id : undefined;
+  useEffect(() => {
+    if (!newId) return;
+    try { if (localStorage.getItem('mbx:started') === newId) return; localStorage.setItem('mbx:started', newId); } catch { return; }
+    setActiveView((v) => (v === 'home' ? 'start' : v));
+  }, [newId, profile?.role]);
+
   // French chosen on another phone: use it here too.
   const saved = profile?.language;
   useEffect(() => { if (saved === 'fr' && !chosenLanguage()) setLanguage('fr'); }, [saved]);
@@ -184,7 +200,8 @@ function Dashboard() {
   const view = canOpen(role, activeView) ? activeView : 'home';
   const renderView = () => {
     switch (view) {
-      case 'home': return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : role === 'partner' ? <PartnerHub /> : <OwnerHome onNavigate={setActiveView} />;
+      case 'home': return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : role === 'partner' ? <PartnerHub onNavigate={setActiveView} /> : <OwnerHome onNavigate={setActiveView} />;
+      case 'start': return <StartGuide key={role} onNavigate={setActiveView} />;
       case 'book': return <BookRide onNavigate={setActiveView} />;
       case 'journey': return <ActiveJourney onNavigate={setActiveView} />;
       case 'topdrivers': return <TopDrivers />;
@@ -240,7 +257,7 @@ function Dashboard() {
       case 'support': return <Support />;
       case 'complaints': return <ComplaintsView onNavigate={setActiveView} />;
       case 'settings': return <SettingsView />;
-      default: return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : role === 'partner' ? <PartnerHub /> : <OwnerHome onNavigate={setActiveView} />;
+      default: return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : role === 'partner' ? <PartnerHub onNavigate={setActiveView} /> : <OwnerHome onNavigate={setActiveView} />;
     }
   };
 
@@ -325,6 +342,7 @@ function Dashboard() {
           <PageBoundary key={view}><Suspense fallback={<Spinner />}>{renderView()}</Suspense></PageBoundary>
         </div>
       </main>
+      {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
       <MobileTabBar role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />
     </div>
@@ -353,6 +371,7 @@ function App() {
 }
 
 function Routes() {
+  const [paying, setPaying] = useState(false);
   // Shared trip links (/?track=…) open without signing in.
   const params = new URLSearchParams(window.location.search);
   const trackToken = params.get('track');
@@ -371,6 +390,8 @@ function Routes() {
   const parcelToken = params.get('parcel');
   if (parcelToken) return <PublicParcel token={parcelToken} />;
   // Summary of a trip or errand (live while under way, then the receipt).
+  const payToken = params.get('payfor');
+  if (payToken && !paying) return <PayForPublic token={payToken} onContinue={() => { window.history.replaceState(null, '', '/'); setPaying(true); }} />;
   const summaryToken = params.get('summary');
   if (summaryToken) return <SummaryPage token={summaryToken} />;
   return (

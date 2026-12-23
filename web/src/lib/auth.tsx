@@ -8,7 +8,7 @@ import { disablePush } from '@/lib/push';
 
 /** Bump when the terms or privacy notice change; users are asked again. */
 // Bumped when the terms or privacy notice change: everyone accepts the new version once.
-export const PRIVACY_NOTICE_VERSION = '2026-12-5';
+export const PRIVACY_NOTICE_VERSION = '2026-12-6';
 
 interface AuthContextValue {
   user: User | null;
@@ -16,7 +16,7 @@ interface AuthContextValue {
   session: Session | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string, fullName: string, phone: string, role: UserRole) => Promise<{ error: string | null }>;
+  signUp: (email: string, password: string, fullName: string, phone: string, role: UserRole) => Promise<{ error: string | null; confirm?: boolean }>;
   signInWithProvider: (provider: SocialProvider) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -88,10 +88,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // records it as consent rows when the account is created.
       options: { data: { full_name: fullName, phone, role, accepted_terms_version: PRIVACY_NOTICE_VERSION } },
     });
-    if (error) return { error: error.message };
-    if (data.user) {
-      await fetchProfile(data.user.id);
-    }
+    if (error) return { error: /registered|exists/i.test(error.message) ? 'An account already uses this email. Sign in instead.' : error.message };
+    // Supabase hides an existing address behind an empty answer.
+    if (data.user && data.user.identities?.length === 0) return { error: 'An account already uses this email. Sign in instead.' };
+    if (!data.session) return { error: null, confirm: true };
+    if (data.user) await fetchProfile(data.user.id);
     return { error: null };
   };
 

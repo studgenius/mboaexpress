@@ -722,6 +722,17 @@ Migration `20261224090000_dispatch.sql`, settings in `app_settings.dispatch`.
 - `passenger_ratings`: averages are shown only from 5 ratings; "I felt unsafe" alerts the Security Center.
 - Pages are downloaded on first opening (`App.tsx`, `page()`); the essential ones are fetched in the background so they still open during a network cut.
 
+## Loyalty, busy times, photos, relatives who pay
+
+Migration `20261227090000_loyalty_busy_photo_family.sql`.
+
+* **Loyalty.** `refresh_loyalty()` counts rides, errands and parcels of the last 30 days, the rating, the cancellations and serious incidents, and stores the tier in `driver_loyalty`. A tier is kept 30 days after it was last earned. `driver_commission_rate()` stays the only place that sets a trip's commission: the lowest of the normal rate, the rate minus the tier's points, and the pass. Couriers get the same points off the delivery fee. Settings: `app_settings.loyalty`.
+* **Busy times.** `busy_fare()` prices every quote (app, WhatsApp, SMS, USSD). It raises a price only if the team switched it on **and** an official maximum percentage is in force in `fare_caps`; the lowest ceiling wins, and results are rounded down to 25 FCFA. A ceiling in francs also binds the normal price in town. The increase is on the quote, the ride and the receipt. A price asked for later is only valid for that time.
+* **Driver's photo.** `driver_photos` + private bucket `profile-photos`. Required by `submit_verification()`; approved by a person. `can_see_photo()` decides who may open it: the driver, the team, and a customer from acceptance to 24 hours after the trip. Pictures are redrawn on the phone, which removes the place where they were taken.
+* **Papers.** `my_start()` lists what each kind of account must send; `StartGuide.tsx` opens on it right after sign-up. Files go to `provider_documents`. Private owners have their own approval (`owner_files`), kept apart from `provider_status` so it never opens ride requests.
+* **A relative pays.** `ride_pay_requests`: the link shows a first name, two areas and the price. The payment is a wallet gift to the traveller, who then books; the price asked is kept for 48 hours. A ride paid by card reaches drivers only once the payment is confirmed (`waits_for_card`).
+* **From abroad.** `lib/abroad.ts`: times are always a clock in Cameroon. Being abroad is guessed from the phone's time zone; nothing is sent.
+
 ## French and English
 
 - `web/src/i18n`: `jsx-runtime.ts` stands in for `react/jsx-runtime` (alias in `vite.config.ts`) and translates the text of screen elements; `fr.ts` holds the French, keyed by the English text, with `{0}` for values. A missing text stays in English; nothing breaks.

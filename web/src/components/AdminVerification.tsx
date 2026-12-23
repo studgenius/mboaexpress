@@ -4,6 +4,7 @@ import { Bot, ChevronDown, Download, FileCheck2, Landmark, Loader2, Send, Shield
 import { supabase } from '@/lib/supabase';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { VerificationTracker, overallLabel } from '@/components/VerificationTracker';
+import { AdminPeopleFiles, PersonPapers } from '@/components/AdminPeopleFiles';
 import { PHOTO_LABELS, STEP_LABELS, printDossier, type VerificationCase, type VerificationStep } from '@/lib/verification';
 
 type Row = VerificationCase & { driver_name: string };
@@ -54,6 +55,7 @@ export function AdminVerification() {
   return (
     <>
       <PageHeader title="Driver verification" subtitle="AI check, compliance review, dossier to the transport authority, and its decision." />
+      <AdminPeopleFiles />
       {loadError && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{loadError}</p>}
       <div className="mb-5 flex flex-wrap gap-2">
         {([['action', 'Needs action'], ['progress', 'In progress'], ['approved', 'Approved'], ['closed', 'Changes / rejected']] as const).map(([f, label]) => (
@@ -186,6 +188,7 @@ function CaseCard({ c, open, onToggle, onChanged }: { c: Row; open: boolean; onT
                 </a>
               ))}
             </div>
+            <div><p className="mb-2 text-[11px] font-semibold text-[#64748B]">Papers sent by the driver</p><PersonPapers userId={c.driver_id} /></div>
             <button onClick={() => printDossier(c, steps, photos)} className="flex items-center gap-1.5 text-xs font-semibold text-[#047857] hover:underline"><Download size={13} /> Download dossier</button>
 
             {c.status === 'in_progress' && (

@@ -1,6 +1,7 @@
 // Admin: partner vendors. Review applications, have the assistant draft the
 // contract, edit and approve it (the vendor then accepts it in the app and goes
 // live), manage live shops and pay vendors out.
+import { PersonPapers } from '@/components/AdminPeopleFiles';
 import { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Save, Send, Store, Banknote, Star, CheckCircle2, XCircle, Building2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -179,6 +180,8 @@ function VendorDrawer({ vendor, onClose, onChange }: { vendor: Vendor; onClose: 
             </Card>
           );
         })()}
+
+        {vendor.owner_id && <Card className="p-4"><SectionHeader title="Papers of the business" /><PersonPapers userId={vendor.owner_id} /></Card>}
 
         <Card className="p-4">
           <SectionHeader title="Settings" />

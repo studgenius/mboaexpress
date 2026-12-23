@@ -3,6 +3,7 @@
 //    runs its shop (orders, products, settings, money).
 //  - Shops: customers browse live shops, fill a basket and order; delivery
 //    by MboaExpress drivers (the order then follows like an errand).
+import { StartReminder } from '@/components/StartGuide';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Store, Loader2, CheckCircle2, FileSignature, Clock, Plus, Trash2, Save, Camera, Power, Banknote, ShoppingBag, Minus, MapPin, ChevronLeft,
@@ -93,9 +94,9 @@ export function PendingAccountType() {
   useEffect(() => {
     let wanted: string | null = null;
     try { wanted = window.localStorage.getItem('mbx_account_type'); } catch { /* storage blocked */ }
-    if (!profile || wanted !== 'partner') return;
+    if (!profile || !wanted || !['driver', 'owner', 'partner'].includes(wanted)) return;
     try { window.localStorage.removeItem('mbx_account_type'); } catch { /* ignore */ }
-    if (profile.role === 'customer') supabase.rpc('set_account_type', { p_type: 'partner' }).then(({ error }) => { if (!error) refreshProfile(); });
+    if (profile.role === 'customer') supabase.rpc('set_account_type', { p_type: wanted }).then(({ error }) => { if (!error) refreshProfile(); });
   }, [profile?.id]);
   return null;
 }
@@ -103,7 +104,7 @@ export function PendingAccountType() {
 // ---------------------------------------------------------------------------
 // Partner hub
 // ---------------------------------------------------------------------------
-export function PartnerHub() {
+export function PartnerHub({ onNavigate }: { onNavigate?: (v: string) => void }) {
   const { profile } = useAuth();
   const [vendor, setVendor] = useState<Vendor | null | undefined>(undefined);
   const load = async () => {
@@ -117,9 +118,9 @@ export function PartnerHub() {
   useEffect(() => { load(); }, [profile?.id]);
 
   if (vendor === undefined) return <div className="p-10"><Loader2 className="mx-auto animate-spin text-[#94A3B8]" /></div>;
-  if (!vendor) return <ApplyForm onDone={load} />;
+  if (!vendor) return <>{onNavigate && <StartReminder onNavigate={onNavigate} />}<ApplyForm onDone={load} /></>;
   if (vendor.status === 'active' || vendor.status === 'paused') return <VendorDashboard vendor={vendor} onChange={load} />;
-  return <ApplicationStatus vendor={vendor} onChange={load} />;
+  return <>{onNavigate && <StartReminder onNavigate={onNavigate} />}<ApplicationStatus vendor={vendor} onChange={load} /></>;
 }
 
 const CATEGORY_HINT: Record<VendorCategory, string> = {

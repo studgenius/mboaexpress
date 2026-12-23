@@ -8,6 +8,7 @@ import { operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments'
 import { CallButton, ShareTripButton } from '@/components/TripActions';
 import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner, NumberStepper } from '@/components/ui';
+import { DriverFace } from '@/components/DriverFace';
 import type { RideRequest, RideReview, AiDriverRanking, RideMessage, Profile } from '@/lib/types';
 import { LiveMap } from '@/components/LiveMap';
 import { LogoMark } from '@/components/Logo';
@@ -365,7 +366,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
           {showPinPrompt && ride && tripPin && (
             <div role="dialog" aria-modal="true" aria-labelledby="pin-prompt-title" className="fixed inset-0 z-[2000] flex items-end justify-center bg-[#0F172A]/60 p-4 sm:items-center">
               <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
-                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]"><MapPin size={22} /></span>
+                <DriverFace driverId={ride.driver_id} name={ride.driver_name} size={88} className="mx-auto" />
                 <h2 id="pin-prompt-title" className="mt-3 font-display text-xl font-semibold">{ride.driver_name?.split(' ')[0] ?? 'Your driver'} has arrived</h2>
                 <p className="mt-1 text-sm text-[#475569]">Check the plate{driverProfile?.vehicle_plate ? ` ${driverProfile.vehicle_plate}` : ''} and the driver's face, then say this PIN out loud. The driver types it to start the trip.</p>
                 <div className="mt-4 flex gap-2" aria-label={`Trip PIN ${tripPin.split('').join(' ')}`}>
@@ -376,6 +377,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               </div>
             </div>
           )}
+          {ride.status === 'searching' && ride.payment_status === 'pending' && /card/i.test(ride.payment_method ?? '') && <p role="status" className="rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm font-semibold text-[#854D0E]">Waiting for your card payment. We call a driver as soon as the bank confirms it.</p>}
           {ride.rider_name && ride.rider_phone && ride.status !== 'in_progress' && <SendToRider name={ride.rider_name} phone={ride.rider_phone} pin={tripPin} driver={ride.driver_name ?? null} plate={driverProfile?.vehicle_plate ?? null} pickup={ride.pickup} />}
           {pinNeeded && tripPin && (
             <div className="rounded-2xl bg-[#0F172A] p-5 text-white shadow-card">
@@ -396,7 +398,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
           )}
           <Card className="p-5">
             <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FACC15] text-lg font-bold text-[#0F172A]">{driverInitial}</div>
+              <DriverFace driverId={driverAssigned ? ride.driver_id : null} name={driverAssigned ? driverName : driverInitial} size={64} />
               <div className="flex-1">
                 <p className="text-base font-semibold">{driverName}</p>
                 <p className="mt-0.5 text-xs text-[#64748B]">{rideTypeLabel(ride.vehicle_type, ride.service_type)} · {ride.payment_method}</p>
@@ -618,11 +620,11 @@ export function TopDrivers() {
       for (const [name, revs] of byDriver) {
         const avgRating = revs.reduce((s, r) => s + r.rating, 0) / revs.length;
         const profile = driverMap.get(name);
-        const totalTrips = profile?.total_trips ?? revs.length * 3;
+        const totalTrips = profile?.total_trips ?? revs.length;
         const positiveRevs = revs.filter((r) => r.rating >= 4).length;
         const sentimentRatio = positiveRevs / revs.length;
         const aiScore = Math.round((avgRating * 20 + totalTrips * 0.5 + sentimentRatio * 15) * 10) / 10;
-        const tier = aiScore >= 95 ? 'Platinum' : aiScore >= 85 ? 'Gold' : aiScore >= 70 ? 'Silver' : 'Bronze';
+        const tier = aiScore >= 95 ? 'Outstanding' : aiScore >= 85 ? 'Excellent' : aiScore >= 70 ? 'Very good' : 'Good';
         const sentiment = sentimentRatio >= 0.8 ? 'Excellent' : sentimentRatio >= 0.6 ? 'Good' : 'Average';
         const bestComment = revs.filter((r) => r.rating === 5).sort((a, b) => b.rating - a.rating)[0]?.comment ?? revs[0]?.comment ?? null;
         const vehicleType = profile?.vehicle_type ?? 'Moto';
@@ -637,10 +639,10 @@ export function TopDrivers() {
   if (loading) return <Spinner />;
 
   const tierColors: Record<string, string> = {
-    Platinum: 'bg-gradient-to-r from-[#E2E8F0] to-[#CBD5E1] text-[#555]',
-    Gold: 'bg-gradient-to-r from-[#f4d03f] to-[#e8b823] text-[#6b5300]',
-    Silver: 'bg-gradient-to-r from-[#CBD5E1] to-[#CBD5E1] text-[#334155]',
-    Bronze: 'bg-gradient-to-r from-[#e8a87c] to-[#d4936a] text-[#6b3a1a]',
+    Outstanding: 'bg-gradient-to-r from-[#E2E8F0] to-[#CBD5E1] text-[#555]',
+    Excellent: 'bg-gradient-to-r from-[#f4d03f] to-[#e8b823] text-[#6b5300]',
+    'Very good': 'bg-gradient-to-r from-[#CBD5E1] to-[#CBD5E1] text-[#334155]',
+    Good: 'bg-gradient-to-r from-[#e8a87c] to-[#d4936a] text-[#6b3a1a]',
   };
 
   return (

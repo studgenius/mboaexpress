@@ -19,6 +19,8 @@ async function itemsFor(profile: Profile): Promise<BellItem[]> {
         count(supabase.from('ride_requests').select('id', { count: 'exact', head: true }).eq('user_id', profile.id).in('status', ['searching', 'accepted', 'arrived', 'in_progress'])),
         count(supabase.from('errands').select('id', { count: 'exact', head: true }).eq('customer_id', profile.id).not('status', 'in', '(delivered,cancelled)')),
       ]);
+      const asked = await count(supabase.from('ride_pay_requests').select('id', { count: 'exact', head: true }).eq('requester_id', profile.id).eq('status', 'paid').gte('paid_at', since(48)));
+      if (asked) out.push({ id: 'ridepaid', title: 'Your ride is paid', desc: 'Call your driver when you are ready.', view: 'home', urgent: true });
       if (rides) out.push({ id: 'ride', title: 'Your ride is under way', desc: 'Follow it, share it or call your driver.', view: 'journey', urgent: true });
       if (errands) out.push({ id: 'errands', title: `${errands} errand${errands > 1 ? 's' : ''} in progress`, desc: 'See the basket, approve prices and follow the courier.', view: 'errands', urgent: true });
       if ((profile.wallet_balance ?? 0) < 1000) out.push({ id: 'wallet', title: 'Wallet almost empty', desc: 'Top up to pay rides, errands and shop orders in one tap.', view: 'wallet' });
@@ -27,7 +29,7 @@ async function itemsFor(profile: Profile): Promise<BellItem[]> {
     }
     case 'driver': {
       const verified = ['approved', 'active'].includes(String(profile.provider_status ?? ''));
-      if (!verified) out.push({ id: 'verify', title: 'Finish your verification', desc: 'You can take trips once your documents and vehicle are approved.', view: 'onboarding', urgent: true });
+      if (!verified) out.push({ id: 'verify', title: 'Finish your verification', desc: 'You can take trips once your documents and vehicle are approved.', view: 'start', urgent: true });
       if (verified && profile.is_online) {
         const waiting = await count(supabase.from('ride_requests').select('id', { count: 'exact', head: true }).eq('status', 'searching'));
         if (waiting) out.push({ id: 'requests', title: `${waiting} ride request${waiting > 1 ? 's' : ''} waiting`, desc: 'Open Requests to accept one.', view: 'home', urgent: true });

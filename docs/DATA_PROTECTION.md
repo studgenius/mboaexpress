@@ -25,3 +25,10 @@ After `process_due_deletions` completes a request, its `follow_up` column
 lists the steps outside the database: ban the login and replace its email
 through the Supabase Auth admin API, and delete the person's files in the
 `driver-documents` storage bucket.
+
+## Portraits, papers and payment links (December 2026)
+
+* Portrait: ordinary photo, no face recognition, never sent to an AI service. Legal basis: safety of passengers and checks before driving. Seen by the driver, the team, and the customer of a trip until 24 hours after it. Deleted with the account.
+* Papers (ID, licence, registration, insurance, RCCM, NIU): private bucket `driver-documents`, opened only by the person and administrators.
+* When an account is deleted, the files of `driver-documents/<id>` and `profile-photos/<id>` must be removed by hand in Supabase Storage; the data request says so.
+* Payment link: 64 random characters, open 48 hours, no phone number and no street.
