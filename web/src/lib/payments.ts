@@ -49,6 +49,13 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
   return data as T;
 }
 
+let methods: Promise<MobileOperator[] | null> | null = null;
+/** Mobile money and card services that are connected. null = not known (offline): offer them all. */
+export function connectedMethods(): Promise<MobileOperator[] | null> {
+  methods ??= invoke<{ methods?: MobileOperator[] }>('payment-collect', { purpose: 'methods' }).then((r) => r.methods ?? null).catch(() => { methods = null; return null; });
+  return methods;
+}
+
 export function startMobilePayment(body: {
   purpose: 'wallet_topup' | 'ride' | 'gift_topup';
   operator: MobileOperator;

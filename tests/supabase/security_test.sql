@@ -3598,4 +3598,26 @@ END $$;
 RESET ROLE;
 DO $$ BEGIN IF wallet_locked('b7000001-0000-0000-0000-000000000001') <> 20000 THEN PERFORM t_fail('locked part'); END IF; END $$;
 
+\echo '57. change how a ride is paid when the card does not go through'
+RESET ROLE;
+INSERT INTO ride_requests (id, user_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, payment_status) VALUES
+  ('b7c00001-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Car', 'Bank card (Visa, Mastercard)', 2500, 'searching', 'standard', 'pending'),
+  ('b7c00002-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Car', 'Bank card (Visa, Mastercard)', 1500, 'searching', 'standard', 'pending');
+INSERT INTO payment_attempts (reference, user_id, purpose, ride_id, amount, operator, phone, status) VALUES ('T57A', 'b7000002-0000-0000-0000-000000000001', 'ride', 'b7c00001-0000-0000-0000-000000000001', 2500, 'card', '0', 'initiated');
+SELECT set_config('t.before', wallet_balance::text, false) FROM profiles WHERE id = 'b7000002-0000-0000-0000-000000000001';
+SELECT t_as('b7000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN BEGIN PERFORM switch_ride_payment('b7c00001-0000-0000-0000-000000000001', 'cash'); PERFORM t_fail('changed the payment of another person'); EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'RIDE_NOT_FOUND' THEN RAISE; END IF; END; END $$;
+SELECT t_as('b7000002-0000-0000-0000-000000000001');
+SELECT switch_ride_payment('b7c00001-0000-0000-0000-000000000001', 'wallet');
+SELECT switch_ride_payment('b7c00002-0000-0000-0000-000000000001', 'cash');
+DO $$ DECLARE b int := current_setting('t.before')::int; BEGIN
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> b - 2500 THEN PERFORM t_fail('wallet not charged once'); END IF;
+  IF (SELECT payment_method || payment_status FROM ride_requests WHERE id = 'b7c00001-0000-0000-0000-000000000001') <> 'MboaExpress Walletpaid' OR (SELECT payment_method || payment_status FROM ride_requests WHERE id = 'b7c00002-0000-0000-0000-000000000001') <> 'Cashpay_on_arrival' THEN PERFORM t_fail('switch not recorded'); END IF;
+  BEGIN PERFORM switch_ride_payment('b7c00001-0000-0000-0000-000000000001', 'cash'); PERFORM t_fail('paid ride switched'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'ALREADY_PAID%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+-- The bank confirms after all: credited once.
+SELECT settle_payment('T57A', true, 2500); SELECT settle_payment('T57A', true, 2500);
+DO $$ BEGIN IF (SELECT wallet_balance FROM profiles WHERE id = 'b7000002-0000-0000-0000-000000000001') <> current_setting('t.before')::int THEN PERFORM t_fail('late card payment lost or doubled'); END IF; END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

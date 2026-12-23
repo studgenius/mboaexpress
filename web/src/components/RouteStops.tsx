@@ -22,10 +22,10 @@ export function RouteStops({ pickup, destination, className = '' }: { pickup: st
     { label: 'Drop-off', ...splitPlace(destination), dot: 'bg-[#F97316] ring-[#FFEDD5]' },
   ];
   return (
-    <ol className={`relative space-y-4 ${className}`}>
-      <span className="absolute bottom-[22px] left-[5px] top-[18px] w-px border-l-2 border-dashed border-[#CBD5E1]" aria-hidden="true" />
-      {stops.map((s) => (
-        <li key={s.label} className="relative flex gap-3">
+    <ol className={`flex flex-col ${className}`}>
+      {stops.map((s, i) => (
+        <li key={s.label} className={`relative flex gap-3 ${i === 0 ? 'pb-4' : ''}`}>
+          {i === 0 && <span className="absolute -bottom-1.5 left-[5px] top-[22px] border-l-2 border-dashed border-[#CBD5E1]" aria-hidden="true" />}
           <span className={`relative z-10 mt-1.5 h-3 w-3 shrink-0 rounded-full ring-4 ${s.dot}`} aria-hidden="true" />
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">{s.label}</p>

@@ -1,7 +1,8 @@
 // "Current trip" for a driver when no trip is in progress: what is waiting,
 // how today is going, money to confirm, and whether the account is ready.
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Award, BadgePercent, Banknote, CheckCircle2, ChevronRight, Coins, FileCheck2, Navigation, Power, Route, ShieldCheck, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Award, BadgePercent, Banknote, CheckCircle2, ChevronRight, Coins, FileCheck2, Navigation, Route, ShieldCheck, TrendingUp } from 'lucide-react';
+import { OnlineSwitch } from '@/components/OnlineSwitch';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatXaf, formatRelative } from '@/lib/utils';
@@ -11,7 +12,7 @@ import type { RideRequest } from '@/lib/types';
 interface Today { trips: number; earned: number; tips: number }
 
 export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void }) {
-  const { profile, refreshProfile } = useAuth();
+  const { profile } = useAuth();
   const [today, setToday] = useState<Today>({ trips: 0, earned: 0, tips: 0 });
   const [waiting, setWaiting] = useState(0);
   const [cash, setCash] = useState<RideRequest[]>([]);
@@ -53,12 +54,6 @@ export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void })
 
   const active = ['approved', 'active'].includes(profile?.provider_status ?? '');
   const online = Boolean(profile?.is_online);
-  const goOnline = async () => {
-    if (!profile) return;
-    const { data } = await supabase.from('profiles').update({ is_online: !online }).eq('id', profile.id).select('is_online').maybeSingle();
-    if (!online && data && !data.is_online) onNavigate?.('start');
-    await refreshProfile();
-  };
   const confirmCash = async (id: string) => { setBusy(id); await supabase.rpc('confirm_cash_payment', { p_ride: id }); setBusy(null); load(); };
   const confirmTip = async (id: string) => { setBusy(id); await supabase.rpc('confirm_cash_tip', { p_tip: id }); setBusy(null); load(); };
   const certDays = cert ? Math.ceil((new Date(cert).getTime() - Date.now()) / 86400_000) : null;
@@ -75,7 +70,7 @@ export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void })
             <h2 className="relative mt-1 font-display text-2xl font-bold sm:text-3xl">{!active ? 'You cannot take trips right now' : waiting > 0 ? `${waiting} request${waiting > 1 ? 's' : ''} waiting` : online ? 'Waiting for the next request' : 'Go online to receive requests'}</h2>
             <p className="relative mt-1 text-sm text-[#CBD5E1]">{!active ? 'See Verification for the reason, or contact support from Help & support.' : waiting > 0 ? 'Open Requests to accept one. Requests match your vehicle and service.' : 'New requests appear on the Requests page and here.'}</p>
             <div className="relative mt-5 flex flex-wrap gap-2">
-              {active && <button onClick={goOnline} className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${online ? 'bg-white/15 text-white hover:bg-white/25' : 'bg-[#FACC15] text-[#0F172A]'}`}><Power size={16} /> {online ? 'Go offline' : 'Go online'}</button>}
+              {active && <OnlineSwitch dark onBlocked={() => onNavigate?.('start')} />}
               <button onClick={() => go(active ? 'home' : 'onboarding')} className="flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#0F172A]">{active ? <><Navigation size={16} /> Open requests</> : <><FileCheck2 size={16} /> Verification</>}</button>
             </div>
           </section>

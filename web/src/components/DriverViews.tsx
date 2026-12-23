@@ -1,6 +1,7 @@
 import { StartReminder } from '@/components/StartGuide';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles, Receipt } from 'lucide-react';
+import { OnlineSwitch } from '@/components/OnlineSwitch';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { AfterTrip, useTripPassenger } from '@/components/TripExtras';
@@ -50,7 +51,7 @@ interface RideMessage {
 }
 
 export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) {
-  const { profile, refreshProfile } = useAuth();
+  const { profile } = useAuth();
   const [online, setOnline] = useState(profile?.is_online ?? false);
   const [todayEarnings, setTodayEarnings] = useState(0);
   const [byHour, setByHour] = useState<number[]>([]);
@@ -120,21 +121,10 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
 
   const noVehicle = !profile?.vehicle_type?.trim();
 
-  const toggleOnline = async () => {
-    const next = !online;
-    setOnline(next);
-    const { data } = await supabase.from('profiles').update({ is_online: next }).eq('id', profile?.id).select('is_online').maybeSingle();
-    // The server refuses when a transport paper is missing or out of date.
-    if (next && data && !data.is_online) { setOnline(false); onNavigate('start'); }
-    refreshProfile();
-  };
-
   return (
     <>
       <PageHeader title={`Hello, ${profile?.full_name?.split(' ')[0] ?? 'Driver'}`} subtitle={profile?.vehicle_type ? `${profile.vehicle_type}${profile.vehicle_plate ? ` · ${profile.vehicle_plate}` : ''}` : 'Ready to drive?'} action={
-        <button onClick={toggleOnline} className={`flex w-fit items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white transition ${online ? 'bg-[#F97316] hover:bg-[#EA580C]' : 'bg-[#047857] hover:bg-[#065F46]'}`}>
-          <Power size={17} /> {online ? 'Go offline' : 'Go online'}
-        </button>
+        <OnlineSwitch onBlocked={() => onNavigate('start')} />
       } />
       <StartReminder onNavigate={onNavigate} />
       {profile?.provider_status && !['active', 'approved'].includes(profile.provider_status) && (

@@ -125,7 +125,7 @@ export function CourierAlerts({ onOpen }: { onOpen: (view: string) => void }) {
 }
 
 /** Switch for notifications on this phone. */
-export function PushSwitch({ why }: { why: string }) {
+export function PushSwitch({ why, quiet = false }: { why: string; quiet?: boolean }) {
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -136,12 +136,16 @@ export function PushSwitch({ why }: { why: string }) {
     try { if (state === 'on') await disablePush(); else await enablePush(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setState(await pushState().catch(() => 'off' as const)); setBusy(false);
   };
+  // Already on: one quiet line, or nothing where the page has something better to say.
+  if (state === 'on' && !error) return quiet ? null : (
+    <p className="mb-5 flex items-center gap-2 px-1 text-xs text-[#64748B]"><Bell size={14} className="shrink-0 text-[#047857]" /> <span>Notifications are on</span> <button onClick={flip} disabled={busy} className="px-1 font-semibold text-[#475569] underline underline-offset-2 disabled:opacity-50">Turn off</button></p>
+  );
   return (
     <div className={`mb-5 rounded-2xl border p-4 ${state === 'on' ? 'border-[#E2E8F0] bg-white' : 'border-[#FDE68A] bg-[#FFFBEB]'}`}>
       <div className="flex flex-wrap items-center gap-3">
         <Bell size={18} className={state === 'on' ? 'text-[#047857]' : 'text-[#92400E]'} />
         <p className="min-w-[200px] flex-1 text-sm text-[#334155]">
-          {state === 'on' ? <><strong>Notifications are on</strong> on this phone.</>
+          {state === 'on' ? <><strong>Notifications are on</strong></>
             : state === 'install' ? <><strong>Get notified on iPhone:</strong> in Safari, tap Share, then Add to Home Screen. Open MboaExpress from its icon and come back to this page.</>
             : state === 'blocked' ? <><strong>Notifications are blocked.</strong> Allow them for this site in your phone or browser settings, then reload.</>
             : <><strong>Turn on notifications.</strong> {why}</>}

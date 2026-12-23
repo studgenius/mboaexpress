@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
-import { Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, SearchX, MapPin } from 'lucide-react';
+import { Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, SearchX, MapPin, CreditCard } from 'lucide-react';
 import { PushSwitch } from '@/components/CourierAlerts';
 import { SendToRider } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
+import { connectedMethods, operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
 import { CallButton, ShareTripButton } from '@/components/TripActions';
 import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner, NumberStepper } from '@/components/ui';
@@ -72,7 +72,42 @@ function PaymentStatusChip({ status }: { status?: string | null }) {
   };
   const s = map[status ?? ''];
   if (!s) return null;
-  return <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${s.cls}`}>{s.label}</span>;
+  return <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${s.cls}`}>{s.label}</span>;
+}
+
+/** The card was not charged: try again, or pay another way. Nobody is called before that. */
+function PayAnotherWay({ ride, balance, onChange }: { ride: RideRequest; balance: number; onChange: () => Promise<void> }) {
+  const [card, setCard] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => { void connectedMethods().then((m) => setCard(!m || m.includes('card'))); }, []);
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key); setError('');
+    try { await fn(); } catch (e) { const m = e instanceof Error ? e.message : String(e); setError(/ALREADY_PAID/.test(m) ? 'This ride is already paid.' : /INSUFFICIENT/.test(m) ? 'Your wallet balance is too low.' : 'That did not work. Please try again.'); await onChange(); }
+    setBusy('');
+  };
+  const change = (method: 'wallet' | 'cash') => run(method, async () => { const { error: e } = await supabase.rpc('switch_ride_payment', { p_ride: ride.id, p_method: method }); if (e) throw new Error(e.message); await onChange(); });
+  const payCard = () => run('card', async () => { const p = await startMobilePayment({ purpose: 'ride', operator: 'card', phone: ride.rider_phone ?? '', ride_id: ride.id }); if (p.action?.type === 'redirect') window.location.assign(p.action.url); else await onChange(); });
+  const enough = balance >= ride.fare;
+  const option = 'flex min-h-[56px] w-full items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-left transition hover:bg-[#F8FAFC] disabled:opacity-50';
+  const row = (key: string, icon: React.ReactNode, title: string, sub: string, onClick: () => void, off = false) => (
+    <button key={key} onClick={onClick} disabled={Boolean(busy) || off} className={option}>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ECFDF5] text-[#047857]">{busy === key ? <RefreshCw size={17} className="animate-spin" /> : icon}</span>
+      <span className="min-w-0"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-[#64748B]">{sub}</span></span>
+    </button>
+  );
+  return (
+    <Card className="mb-5 p-5">
+      <p className="font-display text-base font-semibold">{`Pay ${formatXaf(ride.fare)} to call a driver`}</p>
+      <p className="mt-0.5 text-xs text-[#64748B]">Your card payment has not arrived. Choose how to continue.</p>
+      <div className="mt-4 grid gap-2 sm:grid-cols-3">
+        {card && row('card', <CreditCard size={17} />, 'Pay by card', 'On the bank’s secure page', payCard)}
+        {row('wallet', <Wallet size={17} />, 'Use my wallet', enough ? `${formatXaf(balance)} available` : `Only ${formatXaf(balance)} available`, () => change('wallet'), !enough)}
+        {row('cash', <Banknote size={17} />, 'Pay in cash', ride.rider_name ? 'The person travelling pays the driver' : 'To the driver at drop-off', () => change('cash'))}
+      </div>
+      {error && <p role="alert" className="mt-3 text-xs font-semibold text-[#B91C1C]">{error}</p>}
+    </Card>
+  );
 }
 
 export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => void }) {
@@ -259,7 +294,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     );
   }
 
-  const driverName = ride.driver_name ?? 'Finding driver...';
+  const unpaid = ride.status === 'searching' && !ride.driver_id && ['pending', 'failed'].includes(ride.payment_status ?? '') && /card/i.test(ride.payment_method ?? '');
+  const driverName = ride.driver_name ?? (unpaid ? 'Your driver comes next' : 'Finding driver...');
   const driverInitial = ride.driver_name?.charAt(0).toUpperCase() ?? '?';
   const driverAssigned = Boolean(ride.driver_id) && ride.status !== 'searching';
   const pickupPoint = ride.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null;
@@ -275,12 +311,13 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     : phase === 'arriving' ? 'Your driver is here'
     : approachKm == null ? null : `Driver ~${etaMin(approachKm)} min away · ${roadKm(approachKm).toFixed(1)} km`;
   const middleLabel = phase === 'accepted' ? 'Driver en route' : phase === 'arriving' ? 'At pickup' : phase === 'completed' ? 'Arrived' : 'In trip';
-  const noDriver = phase === 'searching' && searchSecs >= NO_DRIVER_SECS;
+  const noDriver = !unpaid && phase === 'searching' && searchSecs >= NO_DRIVER_SECS;
 
   return (
     <>
       <PageHeader title="Active ride" subtitle="Track your driver's journey in real time." />
-      {['searching', 'accepted'].includes(ride.status) && <PushSwitch why="We tell you when a driver accepts and when they are at your door, even with the app closed." />}
+      {['searching', 'accepted'].includes(ride.status) && <PushSwitch quiet why="We tell you when a driver accepts and when they are at your door, even with the app closed." />}
+      {unpaid && <PayAnotherWay ride={ride} balance={profile?.wallet_balance ?? 0} onChange={async () => { const { data } = await supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle(); if (data) setRide(data as RideRequest); setKeepLookingKey((k) => k + 1); void refreshProfile(); }} />}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card className="overflow-hidden">
           <div className="relative isolate h-[400px] overflow-hidden">
@@ -295,7 +332,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 {driverEtaText}
               </div>
             )}
-            {phase === 'searching' && !noDriver && (
+            {phase === 'searching' && !noDriver && !unpaid && (
               <div className="absolute inset-0 z-[500] flex items-center justify-center bg-white/40 backdrop-blur-[1px]">
                 <div className="flex flex-col items-center gap-2 rounded-2xl bg-[#0F172A] px-6 py-5 text-white shadow-card">
                   <LogoMark size={84} mode="loop" tone="dark" title="Finding your driver" />
@@ -324,8 +361,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             ) : (
               <>
                 <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#047857]" role="status" aria-live="polite">
-                  {phase === 'completed' ? <CheckCircle2 size={18} /> : <LogoMark size={24} mode="loop" tone="light" title="" />}
-                  {phaseLabels[phase]}{phase === 'searching' && searchSecs > 0 ? ` (${searchSecs}s)` : ''}
+                  {phase === 'completed' ? <CheckCircle2 size={18} /> : unpaid ? <Clock size={18} className="text-[#B45309]" /> : <LogoMark size={24} mode="loop" tone="light" title="" />}
+                  {unpaid ? <span className="text-[#B45309]">Waiting for your payment</span> : phaseLabels[phase]}{phase === 'searching' && !unpaid && searchSecs > 0 ? ` (${searchSecs}s)` : ''}
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-[#F1F5F9]">
                   <div className="h-full rounded-full bg-gradient-to-r from-[#047857] to-[#10B981] transition-all duration-1000" style={{ width: `${progress}%` }} />
@@ -377,7 +414,6 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               </div>
             </div>
           )}
-          {ride.status === 'searching' && ride.payment_status === 'pending' && /card/i.test(ride.payment_method ?? '') && <p role="status" className="rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm font-semibold text-[#854D0E]">Waiting for your card payment. We call a driver as soon as the bank confirms it.</p>}
           {ride.rider_name && ride.rider_phone && ride.status !== 'in_progress' && <SendToRider name={ride.rider_name} phone={ride.rider_phone} pin={tripPin} driver={ride.driver_name ?? null} plate={driverProfile?.vehicle_plate ?? null} pickup={ride.pickup} />}
           {pinNeeded && tripPin && (
             <div className="rounded-2xl bg-[#0F172A] p-5 text-white shadow-card">
@@ -401,7 +437,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <DriverFace driverId={driverAssigned ? ride.driver_id : null} name={driverAssigned ? driverName : driverInitial} size={64} />
               <div className="flex-1">
                 <p className="text-base font-semibold">{driverName}</p>
-                <p className="mt-0.5 text-xs text-[#64748B]">{rideTypeLabel(ride.vehicle_type, ride.service_type)} · {ride.payment_method}</p>
+                <p className="mt-0.5 text-xs text-[#64748B]">{rideTypeLabel(ride.vehicle_type, ride.service_type)} · <span>{(ride.payment_method ?? '').replace(/ \(.*\)$/, '')}</span></p>
                 {driverAssigned && driverProfile ? (
                   <div className="mt-1 flex items-center gap-1 text-xs text-[#64748B]"><Star size={12} className="text-[#F59E0B]" fill="currentColor" /> {driverProfile.rating?.toFixed(1) ?? '5.0'} · {driverProfile.total_trips ?? 0} trips</div>
                 ) : (
@@ -426,7 +462,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             <div className="space-y-3 text-sm">
               <RouteStops pickup={ride.pickup} destination={ride.destination} className="pb-1" />
               <div className="flex items-center justify-between"><span className="text-[#64748B]">Fare</span><span className="font-semibold">{formatXaf(ride.fare)}</span></div>
-              <div className="flex items-center justify-between"><span className="text-[#64748B]">Payment</span><span className="flex items-center gap-2 font-semibold">{ride.payment_method}<PaymentStatusChip status={ride.payment_status} /></span></div>
+              <div className="flex items-start justify-between gap-4"><span className="shrink-0 text-[#64748B]">Payment</span><span className="flex min-w-0 flex-col items-end gap-1 text-right font-semibold sm:flex-row sm:items-center sm:gap-2"><span>{(ride.payment_method ?? '').replace(/ \(.*\)$/, '')}</span><PaymentStatusChip status={ride.payment_status} /></span></div>
               {Boolean(ride.luggage_count) && <div className="flex items-center justify-between"><span className="text-[#64748B]">Luggage</span><span className="font-semibold">{ride.luggage_count} suitcase{ride.luggage_count === 1 ? '' : 's'}</span></div>}
               <div className="flex items-center justify-between"><span className="text-[#64748B]">Booked</span><span className="font-semibold">{formatRelative(ride.created_at)}</span></div>
             </div>

@@ -29,6 +29,12 @@ Deno.serve(async (request: Request) => {
     return json({ error: 'Invalid JSON' }, 400);
   }
 
+  // Which ways to pay work here: the app does not offer the others.
+  if (body.purpose === 'methods') {
+    const adapters = allProviders(env);
+    return json({ methods: (['mtn', 'orange', 'card'] as Operator[]).filter((o) => providersFor(o, adapters, env).length > 0) });
+  }
+
   const db = database(env);
   const operator = body.operator as Operator;
 

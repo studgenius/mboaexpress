@@ -20,7 +20,7 @@ import { BookingMap } from '@/components/BookingMap';
 import { useSavedPlaces } from '@/lib/use-saved-places';
 import { getEligibleRides, type EligibleRide } from '@/lib/services';
 import { estimateTrip, geocodeAddress, googleGeocodingEnabled, rememberCoordinates, type LatLng } from '@/lib/geo';
-import { operatorFor, startMobilePayment } from '@/lib/payments';
+import { connectedMethods, operatorFor, startMobilePayment, type MobileOperator } from '@/lib/payments';
 import { ServicePicker, setBookIntent, takeBookIntent, setRouteIntent, takeRouteIntent, type ServiceKey } from '@/components/ServicePicker';
 import { DOUALA_CENTER, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
@@ -210,7 +210,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
       </div>
 
       {/* Book with WhatsApp */}
-      <div className="flex items-center gap-4 rounded-2xl border border-[#cdead7] bg-[#ECFDF5] p-5">
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#cdead7] bg-[#ECFDF5] p-5">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#25d366] text-white">
           <MessageCircle size={24} />
         </div>
@@ -220,7 +220,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
         </div>
         <button
           onClick={() => onNavigate('channels')}
-          className="shrink-0 rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
+          className="min-h-[44px] w-full rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1E293B] sm:w-auto"
         >
           Continue on WhatsApp
         </button>
@@ -780,6 +780,13 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   };
 
   const paymentOptions = useMemo(() => Array.from(new Set(abroad ? [CARD, 'MboaExpress Wallet', ...country.payment_methods] : [...country.payment_methods, 'MboaExpress Wallet', CARD])), [country, abroad]);
+  // Card and mobile money are offered only where a payment service is connected.
+  const [connected, setConnected] = useState<MobileOperator[] | null>(null);
+  useEffect(() => { void connectedMethods().then(setConnected); }, []);
+  const usable = useCallback((method: string) => { const op = operatorFor(method); return !op || !connected || connected.includes(op); }, [connected]);
+  useEffect(() => {
+    if (!usable(payment)) setPayment((profile?.wallet_balance ?? 0) > 0 && (profile?.wallet_balance ?? 0) >= fare ? 'MboaExpress Wallet' : 'Cash');
+  }, [usable, payment, fare, profile?.wallet_balance]);
   const isCash = /cash/i.test(payment);
   const isWallet = /wallet/i.test(payment);
   const walletBalance = profile?.wallet_balance ?? 0;
@@ -845,24 +852,24 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         ] as const).map((t) => {
           const on = (t.key === 'ride' && isDaily) || (t.key === 'airport' && isAirport) || (t.key === 'delivery' && isDelivery);
           return (
-            <button key={t.key} role="tab" aria-selected={on} onClick={() => pickService(t.key)} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-2 py-2.5 text-center text-xs font-semibold leading-tight transition sm:whitespace-nowrap sm:px-4 ${on ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'}`}>
+            <button key={t.key} role="tab" aria-selected={on} onClick={() => pickService(t.key)} className={`flex flex-1 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2 py-2.5 text-[11px] font-semibold leading-tight transition sm:flex-row sm:gap-2 sm:px-4 sm:text-xs ${on ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'}`}>
               <span className={on ? 'text-[#FACC15]' : 'text-[#047857]'}>{t.icon}</span>{t.label}
             </button>
           );
         })}
       </div>
 
-      <div className="mb-5 flex items-center gap-1 overflow-x-auto no-scrollbar pb-1">
+      <ol className="mb-5 flex max-w-xl items-center gap-2">
         {flowSteps.map((s, i) => (
-          <div key={s.label} className="flex shrink-0 items-center gap-1">
-            <span className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${s.done ? 'bg-[#047857] text-white' : s.current ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#64748B]'}`}>
-              {s.done ? <Check size={12} strokeWidth={3} /> : <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/25 text-[9px]">{i + 1}</span>}
-              {s.label}
+          <li key={s.label} aria-current={s.current ? 'step' : undefined} className={`flex items-center gap-2 ${i < flowSteps.length - 1 ? 'flex-1' : ''}`}>
+            <span className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full text-[11px] font-semibold transition sm:px-3 ${s.current ? 'px-3' : 'w-8 justify-center sm:w-auto'} ${s.done ? 'bg-[#047857] text-white' : s.current ? 'bg-[#0F172A] text-white' : 'bg-[#EEF2F6] text-[#64748B]'}`}>
+              {s.done ? <Check size={13} strokeWidth={3} /> : <span>{i + 1}</span>}
+              <span className={s.current ? '' : 'sr-only sm:not-sr-only'}>{s.label}</span>
             </span>
-            {i < flowSteps.length - 1 && <span className={`h-px w-4 shrink-0 ${s.done ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`} />}
-          </div>
+            {i < flowSteps.length - 1 && <span className={`h-px flex-1 ${s.done ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`} aria-hidden="true" />}
+          </li>
         ))}
-      </div>
+      </ol>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
         <div className="order-1 space-y-4">
@@ -1073,7 +1080,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
 
         </div>
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(13,47,53,0.10)] backdrop-blur-md safe-bottom xl:hidden"><div className="mx-auto flex max-w-lg items-center justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">{vehicleLabel}</p><p className="font-display text-xl font-semibold text-[#0F172A]">{formatCurrency(fare)}</p></div><button onClick={() => setShowPayment(true)} disabled={!!status || !canOpenPayment} className="flex-1 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white disabled:opacity-60">{status || 'Choose payment'}</button></div></div><div className="h-20 xl:hidden" />
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(13,47,53,0.10)] backdrop-blur-md safe-bottom xl:hidden"><div className="mx-auto flex max-w-lg items-center justify-between gap-3">{fare > 0 ? <div className="shrink-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">{vehicleLabel}</p><p className="font-display text-xl font-semibold text-[#0F172A]">{formatCurrency(fare)}</p></div> : !status && <p className="flex-1 text-xs font-medium leading-snug text-[#475569]">{blockingReason || 'Choose your ride to see the price'}</p>}<button onClick={() => setShowPayment(true)} disabled={!!status || !canOpenPayment} className={`rounded-xl px-5 py-3 text-sm font-semibold transition ${fare > 0 || status ? 'flex-1' : 'shrink-0'} ${status || canOpenPayment ? 'bg-[#0F172A] text-white' : 'bg-[#EEF2F6] text-[#94A3B8]'}`}>{status || 'Choose payment'}</button></div></div><div className="h-20 xl:hidden" />
       {showPayment && (
         <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-4" onClick={closePayment}>
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
@@ -1087,14 +1094,15 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 <span className="text-right"><span className="block text-lg font-bold text-[#0F172A]">{formatCurrency(fare)}</span>{abroad && <span className="block text-xs text-[#475569]">{euros(fare)}</span>}</span>
               </div>
               <div className="space-y-2">
-                {paymentOptions.map((method) => {
+                {[...paymentOptions].sort((a, b) => Number(usable(b)) - Number(usable(a))).map((method) => {
                   const selected = payment === method;
+                  const ok = usable(method);
                   return (
-                    <button key={method} onClick={() => setPayment(method)} className={`flex w-full items-center gap-3 rounded-xl border-2 p-3.5 text-left transition ${selected ? 'border-[#047857] bg-[#ECFDF5] shadow-[0_4px_14px_rgba(13,119,112,0.1)]' : 'border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'}`}>
+                    <button key={method} onClick={() => setPayment(method)} disabled={!ok} className={`flex w-full disabled:opacity-50 items-center gap-3 rounded-xl border-2 p-3.5 text-left transition ${selected ? 'border-[#047857] bg-[#ECFDF5] shadow-[0_4px_14px_rgba(13,119,112,0.1)]' : 'border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'}`}>
                       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-white' : 'bg-[#F8FAFC]'}`}><span className={`h-3 w-3 rounded-full ${paymentDotColor(method)}`} /></span>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-[#0F172A]">{method}</p>
-                        <p className="text-[10px] text-[#94A3B8]">{paymentHint(method)}</p>
+                        <p className="text-[10px] text-[#94A3B8]">{ok ? paymentHint(method) : 'Not available yet'}</p>
                       </div>
                       <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-[#047857] bg-[#047857]' : 'border-[#CBD5E1]'}`}>{selected && <Check size={12} className="text-white" strokeWidth={3} />}</span>
                     </button>
