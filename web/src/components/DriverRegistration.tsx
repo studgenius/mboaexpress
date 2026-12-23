@@ -31,6 +31,10 @@ export const MISSING_TEXT: Record<string, string> = {
   'document:driving_licence': 'your driving licence (My file)',
   'document:vehicle_registration': 'the carte grise (My file)',
   'document:insurance': 'the insurance certificate (My file)',
+  'document:transport_authorization': 'the transport licence (My file)',
+  'document:blue_card': 'the blue card (My file)',
+  'document:technical_inspection': 'the technical inspection (My file)',
+  'document:capacity_certificate': 'the capacity certificate (My file)',
 };
 
 export default function DriverRegistration({ onNavigate }: { onNavigate?: (view: string) => void }) {

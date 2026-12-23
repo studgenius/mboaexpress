@@ -123,7 +123,9 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
   const toggleOnline = async () => {
     const next = !online;
     setOnline(next);
-    await supabase.from('profiles').update({ is_online: next }).eq('id', profile?.id);
+    const { data } = await supabase.from('profiles').update({ is_online: next }).eq('id', profile?.id).select('is_online').maybeSingle();
+    // The server refuses when a transport paper is missing or out of date.
+    if (next && data && !data.is_online) { setOnline(false); onNavigate('start'); }
     refreshProfile();
   };
 

@@ -96,7 +96,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
   const complianceStatus = (application?.compliance_status ?? profile?.provider_status ?? 'pending') as ComplianceStatus;
   const statusLabel = complianceStatus.replace(/_/g, ' ');
   const requiredDocuments = useMemo(() => {
-    const list = ['identity_document', 'driving_licence', 'insurance', 'transport_authorization'];
+    const list = ['identity_document', 'driving_licence', 'insurance', 'transport_authorization', 'blue_card', 'technical_inspection', 'capacity_certificate'];
     if (selectedServices.includes('moto')) list.push('motorcycle_registration', 'helmet_compliance');
     if (!planFor(selectedServices).vehicleOptions.includes('Moto') || selectedServices.some((s) => ['standard', 'coride', 'airport'].includes(s))) list.push('vehicle_registration');
     return [...new Set(list)];

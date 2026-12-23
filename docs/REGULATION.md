@@ -1,0 +1,32 @@
+# Regulation: what the app applies (Cameroon)
+
+Checked on 23 December 2026. Not legal or tax advice: the points marked **to confirm** need a written answer from the authority or a lawyer. Migration `20261228090000_rules_tax_borders.sql`; team page: Admin › Rules & licences.
+
+## 1. Licences of the platform
+Decree 2022/8801/PM of 10 October 2022: special transport licence S10 plus an authorisation to operate the platform. The team records both (number, issuer, dates); the page warns 90 days before the end. The app does not switch itself off without them.
+
+## 2. Papers of drivers
+* Needed from every driver: ID, driving licence, carte grise, insurance, **transport licence, blue card, technical inspection, capacity certificate** (T for taxi, MT for moto). It is the list used in the sanctions of May 2026, and the list promised in our draft letter to the Ministry of Transport. Motos: decree 2008/3447/PM (licence S2, transport card, inspection, category A, certificate MT).
+* New drivers cannot send their file without them. Drivers approved before the rule have until `verification.transport_from` (6 January 2027, changed in the admin). After that `guard_driver_online()` and `accept_ride()` refuse them, also when the driving licence or insurance has expired. `rules_sweep()` (05:10 UTC) takes them offline and warns 30, 14, 7, 3, 1 and 0 days before an expiry.
+* A checked paper can no longer be edited or deleted by its owner; a renewal is a new copy, checked again.
+* Private owners who share seats at cost price are not asked for the four transport papers. **To confirm.**
+
+## 3. Taxi fare limits
+Order of MINCOMMERCE of 26 February 2024: 3,000 F by day and 3,500 F at night (from 22:00) for a drop-off. Recorded in `fare_caps`, for the Standard car, trips up to 30 km. **To confirm:** whether it binds app rides (the order also says fares are negotiated under the ceilings), the number of the order, and the distance: 30 km is our own choice, the order gives none.
+
+## 4. Tax of drivers
+* CGI 2026 art. 56 (2) g (income of individuals on digital platforms), art. 58 (passenger transport: 20% of the gross fare is taxable), art. 69 (3) (5%, final). So 1% of the fare. The DGI circular 008 of 2 March 2026 has the platform withhold it and pay it by the 15th of the next month.
+* Kept per ride in `driver_earnings.tax_withheld`, `trip_receipts.tax_withheld` and `driver_tax`; never mixed with the commission. Digital rides: kept at once. Cash rides: taken from the driver's wallet, oldest first, as soon as it holds enough; until then the amount is shown as still with the driver, and MboaExpress owes it to the tax office all the same.
+* Team: monthly total, list per driver with NIU (CSV), payment with receipt number, attestation numbers. The official attestation must come from the tax office's own system; ours is only a statement.
+* **To confirm with the DGI or a tax adviser:** (a) the council surcharge of art. 71 (+10%, which would make 1.1%): set to 0 as in the published example, one field to change; (b) deliveries, errands and parcels: art. 58 names passenger transport only, so nothing is withheld and the driver page lists this income as "to declare"; (c) drivers working for a fleet owner: the owner stays under ordinary law; (d) the 2027 finance law, which plans a 5.5% withholding on sums paid to vehicle owners; (e) VAT on our own commission (art. 149 quater).
+
+## 5. Borders (proof of concept)
+* `country_at()` finds the country of a point: a known border town within 2 km, else the outlines of Cameroon and its six neighbours (Natural Earth, public domain, about 700 m). A place outside these seven countries has no country and is not blocked.
+* `guard_cross_border` refuses every ride across, however it is booked. `border_plan()` gives the posts instead, and the app offers the ride to the post.
+* A post is "open" only for 30 days after the team confirmed it (who confirmed is recorded). At the start none is confirmed. Garoua-Boulaï and Kousséri are closed: governments advise against travel there.
+* The positions of Abang-Minko'o, Ntam, Ekok, Garoua-Boulaï and Kousséri are approximate. **To confirm**, like the papers asked for at each post.
+* `border_demand` counts requests per country and day, without any person.
+* Next: a partner on the other side with a second booking and a meeting point, then licensed partners.
+
+## Sources
+investiraucameroun.com, cameroon-tribune.cm, journalducameroun.com (decree, sanctions); stopblablacam.com, newsducamer.com (fares); impots.cm (CGI 2026), lefisk.cm (circular), ecomatin.net (2027 bill); afrik.com (motos); koaci.com, gabonreview.com (free movement, expulsions); dlca.logcluster.org (Kyé-Ossi).

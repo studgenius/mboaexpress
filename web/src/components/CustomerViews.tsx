@@ -25,6 +25,7 @@ import { ServicePicker, setBookIntent, takeBookIntent, setRouteIntent, takeRoute
 import { DOUALA_CENTER, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { useMembership } from '@/lib/premium';
+import { BorderCard, borderPlan, type BorderPlan } from '@/components/Borders';
 import { TripDetail, tripStatus } from '@/components/TripDetail';
 
 type Category = 'daily' | 'private_driver' | 'airport' | 'travel_delivery';
@@ -261,6 +262,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [quotesLoading, setQuotesLoading] = useState(false);
   const [quotesError, setQuotesError] = useState<string | null>(null);
+  const [border, setBorder] = useState<BorderPlan | null>(null);
   const [quotesExpiresAt, setQuotesExpiresAt] = useState<number | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const quoteReqRef = useRef(0);
@@ -428,6 +430,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   }, [eligibleRides, selectedRideId]);
 
   const fetchQuotes = useCallback(async () => {
+    setBorder(null);
     if (!isDaily || !routeInfo || !tripCoords) {
       setQuotes({}); setQuotesExpiresAt(null);
       setQuotesError(isDaily && geoFailed
@@ -451,6 +454,11 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     });
     if (reqId !== quoteReqRef.current) return;
     setQuotesLoading(false);
+    if (error?.message.includes('CROSS_BORDER')) {
+      const plan = await borderPlan(tripCoords.pickup, tripCoords.destination);
+      if (reqId !== quoteReqRef.current) return;
+      setBorder(plan); setQuotesError('This trip crosses a border: book the ride to the border post.'); setQuotes({}); setQuotesExpiresAt(null); return;
+    }
     if (error || !Array.isArray(data)) { setQuotesError('We could not get live fares. Please try again.'); setQuotes({}); setQuotesExpiresAt(null); return; }
     const map: Record<string, Quote> = {};
     let minExp = Infinity;
@@ -518,7 +526,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       if (!alive) return;
       setSpecialLoading(false);
       const rows = (data ?? []) as Array<SpecialQuote & SpecialInfo>;
-      if (error || rows.length === 0) { setSpecialError(error?.message?.includes('TRIP_TOO_SHORT') ? 'Pickup and drop-off are the same place.' : 'Could not get a price. Check the addresses.'); return; }
+      if (error || rows.length === 0) { setSpecialError(error?.message?.includes('CROSS_BORDER') ? 'This trip crosses a border. Use a daily ride to see the border posts.' : error?.message?.includes('TRIP_TOO_SHORT') ? 'Pickup and drop-off are the same place.' : 'Could not get a price. Check the addresses.'); return; }
       setSpecialQuotes(Object.fromEntries(rows.map((r) => [r.service_type, r])));
       setSpecialInfo({ distance_km: Number(rows[0].distance_km), duration_min: rows[0].duration_min, is_intercity: rows[0].is_intercity });
     });
@@ -959,14 +967,15 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
               <div className="space-y-3">
                 {busy && <p role="status" className="flex items-start gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#854D0E]"><TrendingUp size={15} className="mt-0.5 shrink-0" /><span><strong className="block">{`Busy time: +${Math.round(busy.busy_pct)}%`}</strong>{busy.busy_reason === 'demand' ? 'Many people are asking for a ride right now.' : 'This is a busy hour.'} The increase stays under the maximum set by the authorities. The price you see is the one you pay.</span></p>}
                 {journeyInsights && <JourneyInsightsPanel insights={journeyInsights} audience="customer" />}
-                {quotesError && (
+                {border && <BorderCard plan={border} onPlace={(side, place) => (side === 'pickup' ? setPickup(place) : setDestination(place))} />}
+                {quotesError && !border && (
                   <div className="flex items-center justify-between rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[11px] text-[#DC2626]"><span>{quotesError}</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0F172A] px-2.5 py-1 text-[10px] font-semibold text-white">Retry</button></div>
                 )}
                 {!quotesError && quotesExpiresAt && (quotesExpired
                   ? <div className="flex items-center justify-between rounded-xl border border-[#f0d8a8] bg-[#FFFBEB] px-3.5 py-2.5 text-[11px] text-[#8a6d1f]"><span>Your fares have expired.</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0F172A] px-2.5 py-1 text-[10px] font-semibold text-white">Refresh fares</button></div>
                   : <p className="text-[10px] text-[#94A3B8]">Live fares from MboaExpress · valid for {Math.max(0, Math.ceil((quotesExpiresAt - nowTick) / 1000))}s</p>)}
                 <div className="space-y-2.5">
-                {eligibleRides.map((option) => {
+                {!border && eligibleRides.map((option) => {
                   const active = selectedRideId === option.id;
                   const Icon = RIDE_ICONS[option.iconName];
                   const q = quotes[option.serviceType];
@@ -981,7 +990,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                         <span className="flex items-center gap-1 text-[#64748B]"><Users size={11} /> {option.capacity} {option.capacity === 1 ? 'seat' : 'seats'}</span>
                       </div>
                     </div>
-                    <span className="shrink-0 text-right">{priced ? <><strong className="block text-lg font-bold leading-none text-[#0F172A]">{formatCurrency(q.total)}</strong>{q.busy_pct > 0 && q.base_total ? <small className="block text-[10px] text-[#94A3B8] line-through">{formatCurrency(q.base_total)}</small> : null}<small className="text-[10px] text-[#94A3B8]">{abroad ? euros(q.total) : 'total fare'}</small></> : <span className="text-[11px] text-[#94A3B8]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
+                    <span className="shrink-0 text-right">{priced ? <><strong className="block text-lg font-bold leading-none text-[#0F172A]">{formatCurrency(q.total)}</strong>{q.busy_reason === 'ceiling' && <small className="block text-[10px] font-semibold text-[#047857]">Official taxi limit</small>}{q.busy_pct > 0 && q.base_total ? <small className="block text-[10px] text-[#94A3B8] line-through">{formatCurrency(q.base_total)}</small> : null}<small className="text-[10px] text-[#94A3B8]">{abroad ? euros(q.total) : 'total fare'}</small></> : <span className="text-[11px] text-[#94A3B8]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
                   </button>;
                 })}
                 </div>

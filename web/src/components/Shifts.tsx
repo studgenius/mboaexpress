@@ -43,7 +43,7 @@ export function CourierShifts({ onNavigate }: { onNavigate: (v: string) => void 
     if (!window.confirm(late ? 'It starts soon, so this counts as a missed shift. Cancel anyway?' : 'Cancel this shift? Another courier can take it.')) return;
     void act(m.id, () => job('cancel_shift_booking', { p_shift: m.id }), 'Shift cancelled.');
   };
-  const goOnline = async () => { await supabase.from('profiles').update({ is_online: true }).eq('id', profile?.id); await refreshProfile(); load(); };
+  const goOnline = async () => { const { data: p } = await supabase.from('profiles').update({ is_online: true }).eq('id', profile?.id).select('is_online').maybeSingle(); if (p && !p.is_online) { onNavigate?.('start'); return; } await refreshProfile(); load(); };
 
   const active = data.mine.find((m) => m.status === 'active');
   const next = data.mine.filter((m) => m.status === 'booked');

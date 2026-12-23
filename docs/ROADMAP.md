@@ -21,6 +21,8 @@ The portrait asked today is an ordinary photo looked at by a person. It is never
 
 ## 3. Crossing borders
 
+**Status, 23 December 2026:** steps 1 (block) and the first half of 2 (ride to the border post, papers, state of each post) are built as a proof of concept. See `REGULATION.md`. Licence papers, taxi limits and the driver tax of section 1 are built too.
+
 Principle: a driver approved in one country drives in that country. Nobody crosses a border by accident, and MboaExpress never offers a crossing that the vehicle, driver or passenger may not make.
 
 ### What we know (December 2026, to be confirmed by each ministry)

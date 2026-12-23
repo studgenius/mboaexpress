@@ -32,6 +32,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'wallet', label: 'Wallet', icon: Wallet },
       ],
       secondary: [
+        { id: 'borders', label: 'Neighbouring countries', icon: Globe2 },
         { id: 'promotions', label: 'Promotions', icon: Tag },
         { id: 'safety', label: 'Safety', icon: ShieldCheck },
         { id: 'support', label: 'Help & support', icon: LifeBuoy },
@@ -93,6 +94,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
       ],
       secondary: [
         { id: 'apricing', label: 'Pricing', icon: Tag },
+        { id: 'arules', label: 'Rules & licences', icon: Landmark },
         { id: 'acountries', label: 'Countries & rollout', icon: Globe2 },
         { id: 'adriverservices', label: 'Payouts & training', icon: Banknote },
         { id: 'aerrands', label: 'Errands', icon: ShoppingBasket },

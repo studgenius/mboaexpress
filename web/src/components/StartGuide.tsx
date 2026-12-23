@@ -8,16 +8,19 @@ import { sendPaper, sendPortrait } from '@/lib/photo';
 import { Card, PageHeader, Spinner } from '@/components/ui';
 import { DriverFace } from '@/components/DriverFace';
 
-type State = 'missing' | 'sent' | 'approved' | 'rejected';
-interface Paper { key: string; optional: boolean; status: State; number: string | null; expiry: string | null; note: string | null }
-export interface Start { role: string; provider_status: string; locked: boolean; documents: Paper[]; photo: { status: State; note: string | null }; details: boolean; vehicle: boolean; business: boolean }
+type State = 'missing' | 'sent' | 'approved' | 'rejected' | 'expired';
+interface Paper { key: string; optional: boolean; open?: boolean; status: State; number: string | null; expiry: string | null; note: string | null }
+export interface Start { role: string; provider_status: string; locked: boolean; documents: Paper[]; photo: { status: State; note: string | null }; details: boolean; vehicle: boolean; business: boolean; work?: { from: string; missing: string[]; blocked: boolean } | null }
 
-export const PAPER: Record<string, { title: string; hint: string; number?: string; expiry?: boolean }> = {
+export const PAPER: Record<string, { title: string; hint: string; number?: string; expiry?: boolean; noEnd?: boolean }> = {
   identity_document: { title: 'National ID card or passport', hint: 'The side with your photo', number: 'Number on the card' },
   driving_licence: { title: 'Driving licence', hint: 'Both sides on one photo if you can', number: 'Licence number', expiry: true },
   vehicle_registration: { title: 'Vehicle registration (carte grise)', hint: 'The plate must be readable', number: 'Number plate' },
   insurance: { title: 'Insurance certificate', hint: 'Valid today', number: 'Policy number', expiry: true },
-  transport_authorization: { title: 'Transport licence or permit', hint: 'Blue card, capacity certificate. The Ministry asks for them: send them as soon as you have them.', number: 'Reference' },
+  transport_authorization: { title: 'Transport licence', hint: 'From the Ministry of Transport', number: 'Licence number', expiry: true },
+  blue_card: { title: 'Blue card (carte bleue)', hint: 'The transport card of the vehicle', number: 'Card number', expiry: true, noEnd: true },
+  technical_inspection: { title: 'Technical inspection (visite technique)', hint: 'The latest certificate', number: 'Certificate number', expiry: true },
+  capacity_certificate: { title: 'Capacity certificate', hint: 'Category T for a taxi, MT for a moto-taxi', number: 'Certificate number', expiry: true, noEnd: true },
   trade_register: { title: 'Trade register (RCCM)', hint: 'The extract with your number', number: 'RCCM number' },
   tax_card: { title: 'Taxpayer card (NIU)', hint: 'From the tax office', number: 'NIU' },
   business_licence: { title: 'Licence for your activity', hint: 'Pharmacy, drinks, restaurant, freight… if your activity needs one', number: 'Reference' },
@@ -35,7 +38,7 @@ const left = (s: Start) => s.documents.filter((d) => !d.optional && !done(d.stat
 
 const BADGE: Record<State, [string, string]> = {
   missing: ['To send', 'bg-[#F1F5F9] text-[#475569]'], sent: ['Received', 'bg-[#EFF6FF] text-[#1D4ED8]'],
-  approved: ['Approved', 'bg-[#D1FAE5] text-[#065F46]'], rejected: ['To send again', 'bg-[#FEF2F2] text-[#B91C1C]'],
+  approved: ['Approved', 'bg-[#D1FAE5] text-[#065F46]'], rejected: ['To send again', 'bg-[#FEF2F2] text-[#B91C1C]'], expired: ['Expired', 'bg-[#FEF2F2] text-[#B91C1C]'],
 };
 const Badge = ({ s }: { s: State }) => <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${BADGE[s][1]}`}>{BADGE[s][0]}</span>;
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-sm outline-none focus:border-[#047857] focus:ring-4 focus:ring-[#047857]/10';
@@ -104,10 +107,10 @@ function PaperRow({ d, locked, onSent }: { d: Paper; locked: boolean; onSent: ()
           </label>
           <div className={`grid gap-3 ${t.expiry ? 'sm:grid-cols-2' : ''}`}>
             {t.number && <label><span className="mb-1 block text-xs font-semibold text-[#475569]">{t.number}</span><input value={number} onChange={(e) => setNumber(e.target.value.slice(0, 60))} autoComplete="off" className={field} /></label>}
-            {t.expiry && <label><span className="mb-1 block text-xs font-semibold text-[#475569]">Valid until</span><input type="date" value={expiry} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setExpiry(e.target.value)} className={field} /></label>}
+            {t.expiry && <label><span className="mb-1 block text-xs font-semibold text-[#475569]">{t.noEnd ? 'Valid until (if written on it)' : 'Valid until'}</span><input type="date" value={expiry} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setExpiry(e.target.value)} className={field} /></label>}
           </div>
           {msg && <p role="alert" className="text-xs font-semibold text-[#B91C1C]">{msg}</p>}
-          <button onClick={send} disabled={busy || !file || (t.expiry && !expiry)} className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />} {busy ? 'Sending…' : 'Send'}</button>
+          <button onClick={send} disabled={busy || !file || (t.expiry && !t.noEnd && !expiry)} className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />} {busy ? 'Sending…' : 'Send'}</button>
         </div>
       )}
     </li>
@@ -118,7 +121,7 @@ export function Papers({ start, onSent, title = 'Your papers' }: { start: Start;
   return (
     <Card className="overflow-hidden">
       <div className="border-b border-[#F1F5F9] px-5 py-4"><p className="text-sm font-semibold">{title}</p><p className="mt-0.5 text-xs text-[#64748B]">Only our verification team{start.role === 'driver' ? ' and the transport authority' : ''} can open them.</p></div>
-      <ul className="divide-y divide-[#F1F5F9]">{start.documents.map((d) => <PaperRow key={`${d.key}-${d.status}`} d={d} locked={start.locked || (start.role === 'owner' && start.provider_status === 'under_review')} onSent={onSent} />)}</ul>
+      <ul className="divide-y divide-[#F1F5F9]">{start.documents.map((d) => <PaperRow key={`${d.key}-${d.status}`} d={d} locked={(d.open === undefined ? start.locked : !d.open) || (start.role === 'owner' && start.provider_status === 'under_review')} onSent={onSent} />)}</ul>
     </Card>
   );
 }
@@ -198,6 +201,7 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#FACC15] transition-all" style={{ width: `${(100 * (total - todo)) / total}%` }} /></div>
           </div>
         )}
+        {start.work && start.work.missing.length > 0 && <WorkNotice work={start.work} documents={start.documents} />}
         <PortraitCard status={start.photo.status} note={start.photo.note} onSent={reload} />
         <Papers start={start} onSent={reload} />
         {role === 'driver' && !active && (
@@ -215,12 +219,26 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
   );
 }
 
+/** Transport papers an approved driver still owes, and what happens without them. */
+export function WorkNotice({ work, documents, onOpen }: { work: NonNullable<Start['work']>; documents: Paper[]; onOpen?: () => void }) {
+  const day = new Date(`${work.from}T12:00:00`).toLocaleDateString('fr-FR');
+  return (
+    <div role="alert" className={`mb-5 rounded-2xl border p-4 ${work.blocked ? 'border-[#FECACA] bg-[#FEF2F2]' : 'border-[#FDE68A] bg-[#FFFBEB]'}`}>
+      <p className={`text-sm font-semibold ${work.blocked ? 'text-[#B91C1C]' : 'text-[#854D0E]'}`}>{work.blocked ? 'You cannot go online yet' : `Transport papers needed before ${day}`}</p>
+      <p className="mt-1 text-xs text-[#475569]">{work.blocked ? 'The law asks for these papers. Send them: you can go online once our team has approved them.' : 'After this date, you cannot go online without them.'}</p>
+      <ul className="mt-2 list-disc pl-5 text-sm">{work.missing.map((k) => <li key={k}><span>{PAPER[k]?.title ?? k}</span>{documents.some((d) => d.key === k && d.status === 'sent') && <span className="ml-1.5 text-xs font-semibold text-[#1D4ED8]">Being checked</span>}</li>)}</ul>
+      {onOpen && <button onClick={onOpen} className="mt-3 min-h-[44px] w-full rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white sm:w-auto">Open my file</button>}
+    </div>
+  );
+}
+
 /** On the home page until the file is complete. */
 export function StartReminder({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
   const { start } = useStart(profile?.role === 'driver' || profile?.role === 'owner' || profile?.role === 'partner');
   if (!start || start.role === 'customer') return null;
   const active = ['approved', 'active'].includes(start.provider_status);
+  if (start.work && start.work.missing.length > 0) return <WorkNotice work={start.work} documents={start.documents} onOpen={() => onNavigate('start')} />;
   const n = start.role === 'partner' ? start.documents.filter((d) => !d.optional && !done(d.status)).length : active ? (done(start.photo.status) ? 0 : 1) : left(start);
   if (n === 0 && !(start.role === 'owner' && !active && start.provider_status !== 'under_review')) return null;
   return (

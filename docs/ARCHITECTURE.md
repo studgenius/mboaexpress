@@ -739,3 +739,7 @@ Migration `20261227090000_loyalty_busy_photo_family.sql`.
 - To add or correct a text, edit `fr.ts` only. When an English text changes in a page, change its key too. `translate="no"` on an element leaves its text alone.
 - Chosen on the sign-in page, in the account menu or in Settings; kept on the device and in `profiles.language`. The French terms and privacy policy must be checked by the lawyer before launch.
 - Not translated yet: driver onboarding, accident report, partner application and the team's pages.
+
+## Rules, driver tax and borders
+
+Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. Screens: `AdminRules.tsx` (team), `Borders.tsx` (passengers), the tax card in `DriverFinances.tsx`, `WorkNotice` in `StartGuide.tsx`. Timer `mboa-rules`. Tests: database group 55.

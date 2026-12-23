@@ -34,6 +34,8 @@ const files = {
   Shifts: () => import('@/components/Shifts'),
   AccidentReport: () => import('@/components/AccidentReport'),
   AdminCountries: () => import('@/components/AdminCountries'),
+  AdminRules: () => import('@/components/AdminRules'),
+  Borders: () => import('@/components/Borders'),
   AdminDriverServices: () => import('@/components/AdminDriverServices'),
   AdminErrands: () => import('@/components/AdminErrands'),
   AdminPartners: () => import('@/components/AdminPartners'),
@@ -106,6 +108,8 @@ const AdminSurveys = page(files.Feedback, 'AdminSurveys');
 const AdminCountries = page(files.AdminCountries, 'AdminCountries');
 const DriverWallet = page(files.DriverMoney, 'DriverWallet');
 const AdminDriverServices = page(files.AdminDriverServices, 'AdminDriverServices');
+const AdminRules = page(files.AdminRules, 'AdminRules');
+const BordersPage = page(files.Borders, 'BordersPage');
 const DriverAccident = page(files.AccidentReport, 'DriverAccident');
 const AccidentPublic = page(files.AccidentReport, 'AccidentPublic');
 const DriverFinances = page(files.DriverFinances, 'DriverFinances');
@@ -204,6 +208,7 @@ function Dashboard() {
       case 'start': return <StartGuide key={role} onNavigate={setActiveView} />;
       case 'book': return <BookRide onNavigate={setActiveView} />;
       case 'journey': return <ActiveJourney onNavigate={setActiveView} />;
+      case 'borders': return <BordersPage onNavigate={setActiveView} />;
       case 'topdrivers': return <TopDrivers />;
       case 'coride': return <FindCoRides />;
       case 'deluxe': return <DeluxePage onNavigate={setActiveView} />;
@@ -249,6 +254,7 @@ function Dashboard() {
       case 'complaintai': return <AiComplaintRouter />;
       case 'asurveys': return <AdminSurveys />;
       case 'acountries': return <AdminCountries />;
+      case 'arules': return <AdminRules />;
       case 'adriverservices': return <AdminDriverServices />;
       case 'accident': return <DriverAccident onNavigate={setActiveView} />;
       case 'dfinances': return <DriverFinances />;

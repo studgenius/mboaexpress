@@ -32,3 +32,7 @@ through the Supabase Auth admin API, and delete the person's files in the
 * Papers (ID, licence, registration, insurance, RCCM, NIU): private bucket `driver-documents`, opened only by the person and administrators.
 * When an account is deleted, the files of `driver-documents/<id>` and `profile-photos/<id>` must be removed by hand in Supabase Storage; the data request says so.
 * Payment link: 64 random characters, open 48 hours, no phone number and no street.
+
+### Driver tax (December 2026)
+
+Per ride: fare, tax and state, seen by the driver and the team. The monthly list for the tax office holds name, taxpayer number, rides, fares and tax: legal obligation of the platform. Opening the list is written to the security log. Kept as accounting records. Border requests are counted per country and day, without any person.

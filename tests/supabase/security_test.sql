@@ -4,6 +4,12 @@
 \set ON_ERROR_STOP on
 SET client_min_messages = warning;
 
+-- Groups 1 to 54 check amounts without the driver tax, the official taxi limit
+-- and the date of the transport papers. Group 55 switches all three on.
+UPDATE app_settings SET value = value || '{"enabled": false}' WHERE key = 'driver_tax';
+UPDATE app_settings SET value = value || '{"transport_from": "2999-01-01"}' WHERE key = 'verification';
+UPDATE fare_caps SET revoked_at = now() WHERE authority = 'MINCOMMERCE' AND decided_on = '2024-02-26';
+
 -- Users: C customer (asks for admin at signup!), O another customer,
 -- D and D2 drivers, X admin.
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
@@ -955,6 +961,11 @@ DO $$ DECLARE app uuid; r jsonb; BEGIN
   PERFORM save_my_photo(auth.uid() || '/me.jpg');
   PERFORM save_my_document('identity_document', auth.uid() || '/papers/id.jpg', 'ID123456');
   PERFORM save_my_document('vehicle_registration', auth.uid() || '/papers/car.jpg', 'LT 900 VV');
+  r := submit_verification();
+  IF (r ->> 'ok')::boolean OR NOT (r -> 'missing') @> '["document:transport_authorization", "document:blue_card", "document:technical_inspection", "document:capacity_certificate"]' THEN PERFORM t_fail('submitted without the transport papers: ' || r::text); END IF;
+  INSERT INTO storage.objects (bucket_id, name) SELECT 'driver-documents', auth.uid() || '/papers/' || t || '.jpg' FROM jsonb_array_elements_text(verification_setting('transport_documents')) t;
+  BEGIN PERFORM save_my_document('transport_authorization', auth.uid() || '/papers/transport_authorization.jpg', 'S1'); PERFORM t_fail('licence without expiry date'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM save_my_document(t, auth.uid() || '/papers/' || t || '.jpg', 'N1', current_date + 400) FROM jsonb_array_elements_text(verification_setting('transport_documents')) t;
   r := submit_verification();
   IF NOT (r ->> 'ok')::boolean THEN PERFORM t_fail('could not submit: ' || r::text); END IF;
   PERFORM set_config('t.case', r ->> 'case_id', false);
@@ -3432,5 +3443,143 @@ DO $$ DECLARE t trip_receipts%ROWTYPE; BEGIN
   SELECT * INTO t FROM trip_receipts WHERE ride_id = current_setting('t.ride2')::uuid;
   IF t.busy_amount IS DISTINCT FROM 400 OR t.loyalty_tier IS DISTINCT FROM 'gold' OR t.base_fare + t.distance_amount + t.time_amount + t.minimum_topup + t.busy_amount + t.adjustment <> t.fare THEN PERFORM t_fail('receipt wrong: ' || to_jsonb(t)::text); END IF;
 END $$;
+
+\echo '55. transport papers, official taxi limit, driver tax, borders'
+RESET ROLE;
+UPDATE app_settings SET value = value || '{"enabled": true}' WHERE key = 'driver_tax';
+INSERT INTO fare_caps (authority, reference, decided_on, valid_from, max_fare_day, max_fare_night, max_km) VALUES ('MINCOMMERCE', 'TEST 055', '2024-02-26', '2024-02-26', 3000, 3500, 30);
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('b7000001-0000-0000-0000-000000000001', 'b7d@test', '{"full_name":"Paul Papier","role":"driver"}'), ('b7000002-0000-0000-0000-000000000001', 'b7c@test', '{"full_name":"Rita Rider","role":"customer"}');
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Car', wallet_balance = 0 WHERE id = 'b7000001-0000-0000-0000-000000000001';
+UPDATE profiles SET wallet_balance = 100000 WHERE id = 'b7000002-0000-0000-0000-000000000001';
+INSERT INTO verification_cases (driver_id, status, current_step) VALUES ('b7000001-0000-0000-0000-000000000001', 'approved', 'approved');
+-- Before the date: may work. After it: not without the four papers.
+SELECT t_as('b7000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+UPDATE profiles SET is_online = true WHERE id = auth.uid();
+DO $$ BEGIN IF NOT (SELECT is_online FROM profiles WHERE id = auth.uid()) THEN PERFORM t_fail('stopped before the date'); END IF; END $$;
+RESET ROLE;
+UPDATE app_settings SET value = value || jsonb_build_object('transport_from', current_date) WHERE key = 'verification';
+SELECT set_config('request.jwt.claims', '{}', false);
+SELECT rules_sweep();
+DO $$ BEGIN IF (SELECT is_online FROM profiles WHERE id = 'b7000001-0000-0000-0000-000000000001') THEN PERFORM t_fail('still online without papers'); END IF; END $$;
+SELECT t_as('b7000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+UPDATE profiles SET is_online = true WHERE id = auth.uid();
+DO $$ DECLARE t text; me text := auth.uid()::text; s jsonb := my_start(); BEGIN
+  IF (SELECT is_online FROM profiles WHERE id = auth.uid()) THEN PERFORM t_fail('online without papers'); END IF;
+  IF jsonb_array_length(s #> '{work,missing}') <> 4 OR NOT (s #>> '{work,blocked}')::boolean THEN PERFORM t_fail('missing papers not told: ' || (s -> 'work')::text); END IF;
+  FOREACH t IN ARRAY ARRAY['transport_authorization', 'blue_card', 'technical_inspection', 'capacity_certificate', 'insurance', 'identity_document'] LOOP
+    INSERT INTO storage.objects (bucket_id, name) VALUES ('driver-documents', me || '/papers/' || t || '.jpg');
+    IF t = 'identity_document' THEN BEGIN PERFORM save_my_document(t, me || '/papers/' || t || '.jpg'); PERFORM t_fail('locked paper changed'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'LOCKED%' THEN RAISE; END IF; END;
+    ELSE PERFORM save_my_document(t, me || '/papers/' || t || '.jpg', 'N', current_date + 300); END IF;
+  END LOOP;
+  UPDATE profiles SET is_online = true WHERE id = auth.uid();
+  IF (SELECT is_online FROM profiles WHERE id = auth.uid()) THEN PERFORM t_fail('online with unchecked papers'); END IF;
+  BEGIN PERFORM admin_review_paper((SELECT id FROM provider_documents WHERE provider_id = auth.uid() LIMIT 1), true); PERFORM t_fail('driver approved own paper'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_rules(); PERFORM t_fail('driver read the team page'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ DECLARE f jsonb := admin_people_files(); d jsonb; BEGIN
+  IF jsonb_array_length(f -> 'papers') < 5 THEN PERFORM t_fail('papers not shown to the team'); END IF;
+  FOR d IN SELECT * FROM jsonb_array_elements(f -> 'papers') WHERE value ->> 'driver' = 'b7000001-0000-0000-0000-000000000001' LOOP PERFORM admin_review_paper((d ->> 'id')::uuid, true); END LOOP;
+END $$;
+SELECT t_as('b7000001-0000-0000-0000-000000000001');
+DO $$ DECLARE n int; BEGIN
+  UPDATE profiles SET is_online = true WHERE id = auth.uid();
+  IF NOT (SELECT is_online FROM profiles WHERE id = auth.uid()) THEN PERFORM t_fail('blocked with all papers approved'); END IF;
+  BEGIN UPDATE provider_documents SET expiry_date = current_date + 9000 WHERE provider_id = auth.uid() AND document_type = 'insurance'; PERFORM t_fail('driver moved an expiry date'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  DELETE FROM provider_documents WHERE provider_id = auth.uid(); GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN PERFORM t_fail('driver deleted checked papers'); END IF;
+END $$;
+-- An expired insurance stops the driver, and can be renewed.
+RESET ROLE;
+UPDATE provider_documents SET expiry_date = current_date - 1 WHERE provider_id = 'b7000001-0000-0000-0000-000000000001' AND document_type = 'insurance';
+DO $$ BEGIN IF driver_papers_missing('b7000001-0000-0000-0000-000000000001') <> '{insurance}' OR NOT driver_paper_open('b7000001-0000-0000-0000-000000000001', 'insurance') OR driver_paper_open('b7000001-0000-0000-0000-000000000001', 'blue_card') THEN PERFORM t_fail('expired insurance'); END IF; END $$;
+INSERT INTO ride_requests (id, user_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, payment_status) VALUES
+  ('b7b00001-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Car', 'Cash', 3000, 'searching', 'standard', 'pay_on_arrival'),
+  ('b7b00002-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Car', 'Wallet', 2000, 'searching', 'standard', 'paid'),
+  ('b7b00003-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Moto', 'Cash', 1000, 'searching', 'delivery', 'pay_on_arrival');
+SELECT t_as('b7000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN BEGIN PERFORM accept_ride('b7b00001-0000-0000-0000-000000000001'); PERFORM t_fail('accepted with expired insurance'); EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM NOT LIKE 'PAPERS%' THEN RAISE; END IF; END; END $$;
+RESET ROLE;
+UPDATE provider_documents SET expiry_date = current_date + 90 WHERE provider_id = 'b7000001-0000-0000-0000-000000000001' AND document_type = 'insurance';
+
+-- Tax: 1% of the fare, apart from the commission; cash waits for the wallet.
+UPDATE ride_requests SET driver_id = 'b7000001-0000-0000-0000-000000000001', status = 'accepted' WHERE id = 'b7b00001-0000-0000-0000-000000000001';
+UPDATE ride_requests SET status = 'in_progress' WHERE id = 'b7b00001-0000-0000-0000-000000000001';
+UPDATE ride_requests SET status = 'completed' WHERE id = 'b7b00001-0000-0000-0000-000000000001';
+DO $$ DECLARE t trip_receipts%ROWTYPE; BEGIN
+  SELECT * INTO t FROM trip_receipts WHERE ride_id = 'b7b00001-0000-0000-0000-000000000001';
+  IF (t.tax_withheld, t.commission, t.driver_earning, t.commission_pct) IS DISTINCT FROM (30, 450, 2520, 15.00) THEN PERFORM t_fail('tax on the receipt: ' || to_jsonb(t)::text); END IF;
+  IF (SELECT status FROM driver_tax WHERE ride_id = t.ride_id) <> 'due' OR (SELECT wallet_balance FROM profiles WHERE id = t.driver_id) <> 0 THEN PERFORM t_fail('cash tax taken from an empty wallet'); END IF;
+END $$;
+UPDATE ride_requests SET driver_id = 'b7000001-0000-0000-0000-000000000001', status = 'accepted' WHERE id = 'b7b00002-0000-0000-0000-000000000001';
+UPDATE ride_requests SET status = 'in_progress' WHERE id = 'b7b00002-0000-0000-0000-000000000001';
+UPDATE ride_requests SET status = 'completed' WHERE id = 'b7b00002-0000-0000-0000-000000000001';
+DO $$ BEGIN
+  -- 2000 - 300 - 20 = 1680 credited, then the 30 of the cash ride.
+  IF (SELECT wallet_balance FROM profiles WHERE id = 'b7000001-0000-0000-0000-000000000001') <> 1650 OR EXISTS (SELECT 1 FROM driver_tax WHERE driver_id = 'b7000001-0000-0000-0000-000000000001' AND status = 'due') THEN
+    PERFORM t_fail('tax not collected once: ' || (SELECT wallet_balance FROM profiles WHERE id = 'b7000001-0000-0000-0000-000000000001')); END IF;
+  PERFORM collect_driver_tax('b7000001-0000-0000-0000-000000000001');
+  IF (SELECT wallet_balance FROM profiles WHERE id = 'b7000001-0000-0000-0000-000000000001') <> 1650 THEN PERFORM t_fail('tax taken twice'); END IF;
+  IF driver_tax_on(1000, 'delivery') <> 0 OR driver_tax_on(10000, 'moto') <> 100 THEN PERFORM t_fail('tax base'); END IF;
+END $$;
+SELECT t_as('b7000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE f jsonb := driver_finances(current_date - 1, current_date + 1); BEGIN
+  IF (f ->> 'tax_withheld')::int <> 50 OR (f ->> 'gross_fares')::int <> (f ->> 'commission')::int + (f ->> 'tax_withheld')::int + (f ->> 'net_earnings')::int THEN PERFORM t_fail('finances do not add up: ' || f::text); END IF;
+  IF (f ->> 'taxed_fares')::int <> 5000 OR (f #>> '{monthly,0,tax}')::int <> 50 OR (f #>> '{tax_months,0,due}')::int <> 0 OR (f ->> 'other_ride_net')::int <> 0 THEN PERFORM t_fail('tax page: ' || f::text); END IF;
+  IF (driver_plan_summary() ->> 'commission_7d')::numeric <> 750 THEN PERFORM t_fail('tax counted as commission'); END IF;
+  BEGIN UPDATE driver_tax SET amount = 1 WHERE driver_id = auth.uid(); PERFORM t_fail('driver changed the tax'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_tax_rows(current_date); PERFORM t_fail('driver read the tax list'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('b7000002-0000-0000-0000-000000000001');
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM driver_tax) THEN PERFORM t_fail('passenger sees the tax of a driver'); END IF; END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+DO $$ BEGIN
+  IF NOT admin_tax_rows(current_date) @> '[{"name": "Paul Papier", "rides": 2, "fares": 5000, "tax": 50}]' THEN PERFORM t_fail('tax list: ' || admin_tax_rows(current_date)::text); END IF;
+  BEGIN PERFORM admin_record_tax_payment(current_date, 50, current_date, 'DGI 1'); PERFORM t_fail('paid an unfinished month'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM admin_record_tax_payment((date_trunc('month', current_date) - interval '1 month')::date, 50, current_date, 'DGI 1');
+  BEGIN PERFORM admin_save_attestation('b7000001-0000-0000-0000-000000000001', current_date, 'ARS 1'); PERFORM t_fail('attestation before the payment'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM admin_save_licence('s10_licence', 'S10-001', 'MINT', current_date - 10, current_date + 1800);
+  IF admin_rules() #>> '{licences,s10_licence,number}' <> 'S10-001' THEN PERFORM t_fail('licence not saved'); END IF;
+END $$;
+RESET ROLE;
+
+-- Official limit: cars in town up to 30 km; not motos, not longer trips.
+DO $$ DECLARE a int; r text; BEGIN
+  SELECT total, reason INTO a, r FROM busy_fare(5225, 'CM', 'standard', false, '2026-12-23 12:00+01', false, 3.5);
+  IF a <> 3000 OR r IS DISTINCT FROM 'ceiling' THEN PERFORM t_fail('day limit ' || a); END IF;
+  IF (SELECT total FROM busy_fare(5225, 'CM', 'standard', false, '2026-12-23 23:00+01', false, 3.5)) <> 3500 THEN PERFORM t_fail('night limit'); END IF;
+  IF (SELECT total FROM busy_fare(2000, 'CM', 'standard', false, '2026-12-23 12:00+01', false, 3.5)) <> 2000 THEN PERFORM t_fail('limit raised a price'); END IF;
+  IF (SELECT total FROM busy_fare(9000, 'CM', 'standard', false, '2026-12-23 12:00+01', false, 45)) <> 9000 OR (SELECT total FROM busy_fare(5225, 'CM', 'moto', false, '2026-12-23 12:00+01', false, 3.5)) <> 5225 THEN PERFORM t_fail('limit too wide'); END IF;
+END $$;
+
+-- Borders.
+DO $$ DECLARE x record; BEGIN
+  FOR x IN SELECT * FROM (VALUES ('Douala', 4.05, 9.70, 'CM'), ('Yaounde', 3.86, 11.52, 'CM'), ('Kousseri', 12.077, 15.031, 'CM'), ('N''Djamena', 12.112, 15.046, 'TD'), ('Kye-Ossi', 2.17, 11.343, 'CM'), ('Ebebiyin', 2.151, 11.335, 'GQ'),
+    ('Bitam', 2.08, 11.48, 'GA'), ('Libreville', 0.39, 9.45, 'GA'), ('Malabo', 3.75, 8.78, 'GQ'), ('Limbe', 4.02, 9.20, 'CM'), ('Kribi', 2.94, 9.91, 'CM'), ('Garoua', 9.30, 13.40, 'CM'), ('Bamenda', 5.96, 10.15, 'CM'), ('Maroua', 10.59, 14.32, 'CM'),
+    ('Bertoua', 4.58, 13.68, 'CM'), ('Ekok', 5.80, 8.86, 'CM'), ('Calabar', 4.96, 8.33, 'NG'), ('Paris', 48.85, 2.35, NULL)) v(n, la, lo, c) LOOP
+    IF country_at(x.la, x.lo) IS DISTINCT FROM x.c THEN PERFORM t_fail(x.n || ' is in ' || coalesce(country_at(x.la, x.lo), 'no country')); END IF;
+  END LOOP;
+END $$;
+SELECT t_as('b7000002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE p jsonb; BEGIN
+  BEGIN PERFORM quote_trip('CM', 2.90, 11.15, 2.0837, 11.4834, 1); PERFORM t_fail('quoted across a border'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CROSS_BORDER%' THEN RAISE; END IF; END;
+  IF NOT EXISTS (SELECT 1 FROM quote_trip('CM', 2.90, 11.15, 2.1719, 11.3433, 1)) THEN PERFORM t_fail('no price to the border post'); END IF;
+  p := border_plan(2.90, 11.15, 2.0837, 11.4834);
+  IF p ->> 'direction' <> 'out' OR p ->> 'far_country' <> 'GA' OR jsonb_array_length(p -> 'posts') <> 2 OR p #>> '{posts,0,state}' <> 'unknown' THEN PERFORM t_fail('border plan: ' || p::text); END IF;
+  IF border_plan(4.05, 9.70, 3.86, 11.52) IS NOT NULL THEN PERFORM t_fail('plan for a trip at home'); END IF;
+  BEGIN PERFORM admin_check_crossing('abang-minkoo', 'open', 'me'); PERFORM t_fail('customer opened a border'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a');
+SELECT admin_check_crossing('abang-minkoo', 'open', 'Police post, by phone');
+SELECT t_as('b7000002-0000-0000-0000-000000000001');
+DO $$ DECLARE p jsonb := border_plan(2.90, 11.15, 2.0837, 11.4834); BEGIN IF p #>> '{posts,0,id}' <> 'abang-minkoo' OR p #>> '{posts,0,state}' <> 'open' OR p::text LIKE '%by phone%' THEN PERFORM t_fail('open post not first'); END IF; END $$;
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN INSERT INTO ride_requests (user_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, pickup_lat, pickup_lng, destination_lat, destination_lng)
+    VALUES ('b7000002-0000-0000-0000-000000000001', 'Ebolowa', 'Bitam', 'Car', 'Cash', 5000, 'searching', 'intercity', 2.90, 11.15, 2.0837, 11.4834); PERFORM t_fail('booked across a border'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+UPDATE border_crossings SET checked_at = now() - interval '31 days' WHERE id = 'abang-minkoo';
+DO $$ BEGIN IF (SELECT crossing_state(status, checked_at) FROM border_crossings WHERE id = 'abang-minkoo') <> 'unknown' THEN PERFORM t_fail('old check still open'); END IF; END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

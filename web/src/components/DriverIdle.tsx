@@ -55,7 +55,8 @@ export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void })
   const online = Boolean(profile?.is_online);
   const goOnline = async () => {
     if (!profile) return;
-    await supabase.from('profiles').update({ is_online: !online }).eq('id', profile.id);
+    const { data } = await supabase.from('profiles').update({ is_online: !online }).eq('id', profile.id).select('is_online').maybeSingle();
+    if (!online && data && !data.is_online) onNavigate?.('start');
     await refreshProfile();
   };
   const confirmCash = async (id: string) => { setBusy(id); await supabase.rpc('confirm_cash_payment', { p_ride: id }); setBusy(null); load(); };

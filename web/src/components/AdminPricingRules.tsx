@@ -9,7 +9,7 @@ import { Card } from '@/components/ui';
 import { TIER_NAME, type Tier } from '@/components/Loyalty';
 
 interface Slot { days: number[]; from: string; to: string; pct: number }
-interface Cap { id: string; authority: string; reference: string; decided_on: string; valid_from: string; valid_until: string | null; max_increase_pct: number | null; max_fare_day: number | null; max_fare_night: number | null }
+interface Cap { id: string; authority: string; reference: string; decided_on: string; valid_from: string; valid_until: string | null; max_increase_pct: number | null; max_fare_day: number | null; max_fare_night: number | null; max_km: number | null }
 interface Rules {
   busy: { enabled: boolean; hours: Slot[]; demand: { enabled: boolean } }; loyalty: { enabled: boolean; min_rating: number; max_cancel_pct: number; tiers: Tier[] };
   caps: Cap[]; now: { pct: number; reason: string | null }; waiting: number; free_drivers: number; tiers: Record<string, number>;
@@ -19,7 +19,7 @@ const lab = 'mb-1 block text-[11px] font-semibold text-[#64748B]';
 const dark = 'flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white disabled:opacity-50';
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const EMPTY = { authority: '', reference: '', decided: '', from: '', until: '', pct: '', day: '', night: '' };
+const EMPTY = { authority: '', reference: '', decided: '', from: '', until: '', pct: '', day: '', night: '', km: '' };
 
 export function AdminPricingRules() {
   const [r, setR] = useState<Rules | null>(null);
@@ -53,7 +53,7 @@ export function AdminPricingRules() {
         <ul className="mt-3 divide-y divide-[#F1F5F9]">{r.caps.map((c) => (
           <li key={c.id} className="flex items-start gap-3 py-3 text-sm">
             <span className="min-w-0 flex-1"><span className="block font-semibold" translate="no">{c.authority} · {c.reference}</span>
-              <span className="block text-xs text-[#64748B]">{[c.max_increase_pct !== null && `+${c.max_increase_pct}% at most`, c.max_fare_day && `${formatXaf(c.max_fare_day)} by day`, c.max_fare_night && `${formatXaf(c.max_fare_night)} by night`].filter(Boolean).join(' · ')}</span>
+              <span className="block text-xs text-[#64748B]">{[c.max_increase_pct !== null && `+${c.max_increase_pct}% at most`, c.max_fare_day && `${formatXaf(c.max_fare_day)} by day`, c.max_fare_night && `${formatXaf(c.max_fare_night)} by night`, c.max_km && `up to ${Number(c.max_km)} km`].filter(Boolean).join(' · ')}</span>
               <span className="block text-xs text-[#64748B]" translate="no">{c.valid_from} → {c.valid_until ?? '…'}</span></span>
             <button disabled={busy} onClick={() => { if (window.confirm('Withdraw this ceiling?')) void run(() => job('admin_revoke_fare_cap', { p_id: c.id }), 'Ceiling withdrawn.'); }} aria-label="Withdraw" className="p-2 text-[#94A3B8] hover:text-[#B91C1C]"><X size={17} /></button>
           </li>
@@ -68,8 +68,9 @@ export function AdminPricingRules() {
             <label><span className={lab}>Maximum increase at busy times (%)</span><input type="number" min={0} max={100} value={f.pct} onChange={set('pct')} className={field} /></label>
             <label><span className={lab}>Highest fare in town by day, car (FCFA)</span><input type="number" min={0} value={f.day} onChange={set('day')} className={field} /></label>
             <label><span className={lab}>Highest fare by night, 22:00 to 05:00 (FCFA)</span><input type="number" min={0} value={f.night} onChange={set('night')} className={field} /></label>
+            <label><span className={lab}>Only for trips up to (km, empty: all town trips)</span><input type="number" min={1} value={f.km} onChange={set('km')} className={field} /></label>
             <p className="text-xs text-[#64748B] sm:col-span-2">Fill in only the limits written in the decision. A highest fare also applies outside busy times.</p>
-            <button disabled={busy} onClick={() => run(() => job('admin_record_fare_cap', { p_authority: f.authority, p_reference: f.reference, p_decided_on: f.decided || null, p_valid_from: f.from || f.decided || null, p_valid_until: f.until || null, p_max_pct: num(f.pct), p_day: num(f.day), p_night: num(f.night) }), 'Decision recorded.')} className={`${dark} sm:col-span-2`}>{busy && <Loader2 size={15} className="animate-spin" />} Record the decision</button>
+            <button disabled={busy} onClick={() => run(() => job('admin_record_fare_cap', { p_authority: f.authority, p_reference: f.reference, p_decided_on: f.decided || null, p_valid_from: f.from || f.decided || null, p_valid_until: f.until || null, p_max_pct: num(f.pct), p_day: num(f.day), p_night: num(f.night), p_max_km: num(f.km) }), 'Decision recorded.')} className={`${dark} sm:col-span-2`}>{busy && <Loader2 size={15} className="animate-spin" />} Record the decision</button>
           </div>
         )}
       </Card>

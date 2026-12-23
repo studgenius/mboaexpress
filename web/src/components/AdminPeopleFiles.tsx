@@ -36,7 +36,8 @@ export function PersonPapers({ userId }: { userId: string }) {
   );
 }
 
-interface Files { photos: { id: string; name: string; role: string; path: string; at: string }[]; owners: { id: string; name: string; phone: string; since: string }[]; without_photo: number }
+interface SentPaper { id: string; driver: string; name: string; plate: string | null; type: string; number: string | null; expiry: string | null; path: string }
+interface Files { papers: SentPaper[]; photos: { id: string; name: string; role: string; path: string; at: string }[]; owners: { id: string; name: string; phone: string; since: string }[]; without_photo: number }
 export function AdminPeopleFiles() {
   const [f, setF] = useState<Files | null>(null);
   const [note, setNote] = useState<Record<string, string>>({});
@@ -52,7 +53,9 @@ export function AdminPeopleFiles() {
       <div className="flex gap-2"><button onClick={yes} className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#047857] text-sm font-semibold text-white"><Check size={15} /> Approve</button><button onClick={no} disabled={(note[id] ?? '').trim().length < 5} className="min-h-[42px] flex-1 rounded-xl border border-[#FED7AA] text-sm font-semibold text-[#C2410C] disabled:opacity-50">Ask to change</button></div>
     </div>
   );
-  if (!photos.length && !f.owners.length && !f.without_photo) return null;
+  const papers = f.papers ?? [];
+  const openPaper = async (path: string) => { const w = window.open('', '_blank'); const { data } = await supabase.storage.from('driver-documents').createSignedUrl(path, 600); if (data?.signedUrl && w) w.location.href = data.signedUrl; else w?.close(); };
+  if (!photos.length && !f.owners.length && !f.without_photo && !papers.length) return null;
   return (
     <div className="mb-6 space-y-4">
       {msg && <p role="alert" className="rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{msg}</p>}
@@ -65,6 +68,17 @@ export function AdminPeopleFiles() {
           {buttons(o.id, () => decide('admin_review_owner', { p_owner: o.id, p_ok: true }), () => decide('admin_review_owner', { p_owner: o.id, p_ok: false, p_note: note[o.id] }))}
         </Card>
       ))}
+      {papers.length > 0 && (
+        <div className="grid gap-4 md:grid-cols-2">{papers.map((p) => (
+          <Card key={p.id} className="p-5">
+            <p className="text-xs font-semibold text-[#64748B]">Paper of an approved driver</p>
+            <p className="mt-1 font-semibold">{PAPER[p.type]?.title ?? p.type}</p>
+            <p className="text-xs text-[#64748B]" translate="no">{[p.name, p.plate, p.number, p.expiry && `→ ${new Date(p.expiry).toLocaleDateString('fr-FR')}`].filter(Boolean).join(' · ')}</p>
+            <button onClick={() => openPaper(p.path)} className="mt-3 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] text-sm font-semibold"><FileText size={16} className="text-[#047857]" /> Open the paper</button>
+            {buttons(p.id, () => decide('admin_review_paper', { p_id: p.id, p_ok: true }), () => decide('admin_review_paper', { p_id: p.id, p_ok: false, p_note: note[p.id] }))}
+          </Card>
+        ))}</div>
+      )}
       {photos.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2">{photos.map((p) => (
           <Card key={p.id} className="p-5">

@@ -36,3 +36,11 @@ test("CSV for accountants: BOM, semicolons, quoting", () => {
   assert.match(csv, /"Carrefour ""Ndokoti"""/);
   assert.match(csv, /;5155;500;5655\n$/);
 });
+
+test("the driver tax is its own line, apart from the commission", () => {
+  const ls = breakdownLines({ ...base, tax_withheld: 61, driver_earning: 5094 });
+  assert.equal(ls.find((l) => l.label.startsWith("Driver tax"))!.amount, -61);
+  assert.equal(ls.find((l) => l.label === "MboaExpress commission")!.amount, -910);
+  assert.equal(ls.find((l) => l.label === "Your earning")!.amount, 6065 - 910 - 61);
+  assert.match(receiptsCsv([{ ...base, tax_withheld: 61 }]), /Tax withheld XAF/);
+});
