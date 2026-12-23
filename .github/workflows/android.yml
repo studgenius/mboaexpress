@@ -67,7 +67,16 @@ jobs:
 
       - name: Compile
         working-directory: mobile/android
-        run: ./gradlew --no-daemon assembleRelease
+        run: |
+          # Maven Central sometimes refuses busy machines (429): use Google's copy first, and try again.
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+          allprojects {
+              buildscript { repositories { maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') } } }
+              repositories { maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') } }
+          }
+          GRADLE
+          for n in 1 2 3; do ./gradlew --no-daemon assembleRelease && exit 0; echo "Try $n failed"; sleep 45; done; exit 1
 
       # The test key is public on purpose: it only signs cm.mboaexpress.test.
       # The Play Store version will have its own secret key and its own name.
