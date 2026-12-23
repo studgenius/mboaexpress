@@ -6,10 +6,11 @@
 import { StartReminder } from '@/components/StartGuide';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Store, Loader2, CheckCircle2, FileSignature, Clock, Plus, Trash2, Save, Camera, Power, Banknote, ShoppingBag, Minus, MapPin, ChevronLeft,
+  Store, Loader2, CheckCircle2, FileSignature, Clock, Plus, Trash2, Save, Camera, Banknote, ShoppingBag, Minus, MapPin, ChevronLeft,
   Croissant, UtensilsCrossed, Wine, Pill, ShoppingBasket, Apple, Search, XCircle, Star, Package,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { StatusSwitch } from '@/components/OnlineSwitch';
 import { useAuth } from '@/lib/auth';
 import { geocodeAddress } from '@/lib/geo';
 import { Card, EmptyState, PageHeader, SectionHeader, StatCard } from '@/components/ui';
@@ -395,15 +396,16 @@ function VendorDashboard({ vendor, onChange }: { vendor: Vendor; onChange: () =>
     window.addEventListener('online', beat);
     return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', beat); window.removeEventListener('online', beat); };
   }, [vendor.id, vendor.status]);
-  const toggleOpen = async () => { await rpc('update_vendor_profile', { p_vendor: vendor.id, p: { is_open: !vendor.is_open } }).catch(() => null); onChange(); };
+  const flipShop = async (next: boolean) => { await rpc('update_vendor_profile', { p_vendor: vendor.id, p: { is_open: next } }); onChange(); };
+  const openSwitch = <StatusSwitch on={vendor.is_open} labels={{ on: 'Shop open', off: 'Shop closed' }} hints={{ on: 'Customers can order', off: 'Slide to open the shop' }} onFlip={flipShop} />;
   return (
     <>
       <PageHeader title={vendor.name} subtitle={forwarder ? `${CATEGORY_LABEL[vendor.category]} · ${vendor.status === 'paused' ? 'Paused by MboaExpress' : 'Diaspora parcels: register arrivals, MboaExpress delivers'}` : `${CATEGORY_LABEL[vendor.category]} · ${vendor.status === 'paused' ? 'Paused by MboaExpress' : vendor.is_open ? 'Open: customers can order' : 'Closed'} · commission ${vendor.commission_pct}%`} tone="violet"
-        action={vendor.status === 'active' && !forwarder ? <button onClick={toggleOpen} className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${vendor.is_open ? 'bg-[#047857] text-white' : 'border border-[#CBD5E1] bg-white'}`}><Power size={15} /> {vendor.is_open ? 'Open' : 'Open the shop'}</button> : undefined} />
+        action={vendor.status === 'active' && !forwarder ? openSwitch : undefined} />
       {!forwarder && vendor.auto_closed_at && !vendor.is_open && vendor.status === 'active' && (
         <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm text-[#92400E]">
           <span>Your shop was closed automatically at {new Date(vendor.auto_closed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} because we lost contact with this device (power cut or no network). Orders that were waiting were refunded to the customers.</span>
-          <button onClick={toggleOpen} className="rounded-xl bg-[#047857] px-4 py-2 text-xs font-bold text-white">Reopen the shop</button>
+          <span className="w-full sm:w-auto">{openSwitch}</span>
         </div>
       )}
       {!forwarder && <p className="mb-3 text-[11px] text-[#94A3B8]">Keep this page open on a charged phone while the shop is open: if this device stays silent for 30 minutes (power cut, no network), the shop closes on its own so customers are not left waiting.</p>}

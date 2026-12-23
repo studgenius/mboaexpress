@@ -2221,7 +2221,7 @@ const fr: Record<string, string> = {
   "A new order appears in Orders. Accept it (or say you cannot, and the customer is refunded in full), prepare it within your preparation time, then press Ready for pick-up. An MboaExpress courier collects it and delivers it with the customer’s 4-digit code.": "Une nouvelle commande apparaît dans Commandes. Acceptez-la (ou refusez, et le client est remboursé en totalité), préparez-la dans votre délai, puis touchez Prête à être prise. Un livreur MboaExpress la récupère et la livre avec le code à 4 chiffres du client.",
   "At each delivery your share (the goods minus the commission in your contract) is added to your balance in Money. Ask for a payout to MTN MoMo or Orange Money from the minimum shown; our team sends it and records the transaction id. Delivery fees are paid by the customer and go to the courier and MboaExpress.": "À chaque livraison, votre part (les articles moins la commission de votre contrat) s'ajoute à votre solde dans Argent. Demandez un versement vers MTN MoMo ou Orange Money à partir du minimum affiché ; notre équipe l'envoie et note la référence. Les frais de livraison sont payés par le client et vont au livreur et à MboaExpress.",
   "Mark alcohol and tobacco as 18+ in Products: the customer must confirm they are an adult and the courier checks an ID at the door. Pharmacies mark prescription medicines as Rx: they are shown in the app but sold only at the pharmacy, on prescription.": "Marquez l'alcool et le tabac 18+ dans Produits : le client doit confirmer qu'il est majeur et le livreur vérifie une pièce d'identité à la porte. Les pharmacies marquent Rx les médicaments sur ordonnance : affichés dans l'application mais vendus seulement en pharmacie, sur ordonnance.",
-  "Yes. Press the Open button at the top of My business to close; customers then see the shop as closed. Untick Available on any product that runs out.": "Oui. Touchez le bouton Ouvert en haut de Mon entreprise pour fermer ; les clients voient alors la boutique fermée. Décochez Disponible pour un produit épuisé.",
+  "Yes. Use the Shop open switch at the top of My business to close; customers then see the shop as closed. Untick Available on any product that runs out.": "Oui. Utilisez l’interrupteur Boutique ouverte en haut de Mon entreprise pour fermer ; les clients voient alors la boutique fermée. Décochez Disponible pour un produit épuisé.",
   "You see what you need to prepare the order. Under Law No. 2024/017 you may use customers’ details only for their order, not for your own marketing, and must not keep them longer than needed.": "Vous voyez ce qu'il faut pour préparer la commande. Selon la loi n° 2024/017, vous ne pouvez utiliser les informations des clients que pour leur commande, pas pour votre publicité, ni les garder plus longtemps que nécessaire.",
   "from": "à partir de",
   "Chauffeured luxury rides, booked ahead.": "Courses de luxe avec chauffeur, sur réservation.",
@@ -3227,5 +3227,14 @@ const fr: Record<string, string> = {
   "The app shows how long your driver waits, and warns you before the end. After that the driver may leave. If the ride was paid in advance, the fee shown when you booked may go to the driver, and the rest returns to your wallet. After several missed rides you pay in advance for 30 days.": "L’application montre combien de temps votre chauffeur attend et vous prévient avant la fin. Ensuite, il peut repartir. Si la course était payée d’avance, les frais affichés à la réservation peuvent revenir au chauffeur, et le reste revient sur votre portefeuille. Après plusieurs courses manquées, vous payez d’avance pendant 30 jours.",
   "Passenger did not come": "Le passager n’est pas venu",
   "If you do not come or cancel now, {0} goes to the driver and the rest back to your wallet.": "Si vous ne venez pas ou annulez maintenant, {0} vont au chauffeur et le reste revient sur votre portefeuille.",
+  "Errands off": "Services désactivés",
+  "You receive errands": "Vous recevez des services",
+  "Slide to receive errands": "Glissez pour recevoir des services",
+  "Customers can order": "Les clients peuvent commander",
+  "Slide to open the shop": "Glissez pour ouvrir la boutique",
+  "Go online so new errands reach you and customers can follow you on the map.": "Passez en ligne pour recevoir les nouveaux services et pour que les clients vous suivent sur la carte.",
+  "Shop open": "Boutique ouverte",
+  "Shop closed": "Boutique fermée",
+  "{0} · Closed · commission {1}%": "{0} · Fermée · commission {1} %",
 };
 export default fr;

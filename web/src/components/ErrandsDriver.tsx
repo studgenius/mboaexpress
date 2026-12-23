@@ -1,9 +1,10 @@
 // Errands for drivers: switch the service on, take an open errand, shop with
 // photos and prices for the customer's OK, then deliver against the code.
 import { useEffect, useRef, useState } from 'react';
-import { Store, Camera, CheckCircle2, Clock, KeyRound, Loader2, MapPin, PackageCheck, Power, ShoppingBasket, Truck, Flame, Wallet, Banknote, XCircle, Navigation } from 'lucide-react';
+import { Store, Camera, CheckCircle2, Clock, KeyRound, Loader2, MapPin, PackageCheck, ShoppingBasket, Truck, Flame, Wallet, Banknote, XCircle } from 'lucide-react';
 import { MessageButton } from '@/components/MessageThread';
 import { supabase } from '@/lib/supabase';
+import { OnlineSwitch, StatusSwitch } from '@/components/OnlineSwitch';
 import { useAuth } from '@/lib/auth';
 import { Card, EmptyState, PageHeader, SectionHeader } from '@/components/ui';
 import { DetailRow } from '@/components/Drawer';
@@ -46,12 +47,12 @@ export function DriverErrands({ onNavigate }: { onNavigate?: (v: string) => void
     return () => { supabase.removeChannel(ch); window.clearInterval(t); };
   }, [profile?.id, enabled]);
 
-  const toggle = async () => {
-    setBusy('toggle'); setError('');
-    const { error: e } = await supabase.from('profiles').update({ errands_enabled: !enabled }).eq('id', profile!.id);
-    setBusy(null);
-    if (e) setError(e.message.includes('NOT_APPROVED') ? 'Errands open once your driver account is approved.' : 'Could not change the setting.');
-    else refreshProfile();
+  const toggle = async (next: boolean) => {
+    setError('');
+    const { error: e } = await supabase.from('profiles').update({ errands_enabled: next }).eq('id', profile?.id);
+    if (e?.message.includes('NOT_APPROVED')) { setError('Errands open once your driver account is approved.'); return; }
+    if (e) throw e;
+    await refreshProfile();
   };
   const accept = async (id: string) => {
     setBusy(id); setError('');
@@ -62,12 +63,10 @@ export function DriverErrands({ onNavigate }: { onNavigate?: (v: string) => void
     <>
       <PageHeader title="Errands" subtitle="Shopping, gas, water and moves between rides. You advance the goods; they come back to your wallet at delivery with your share of the fee." tone="lime"
         action={approved ? (
-          <button onClick={toggle} disabled={busy === 'toggle'} className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${enabled ? 'bg-[#047857] text-white' : 'border border-[#CBD5E1] bg-white text-[#0F172A]'}`}>
-            <Power size={15} /> {enabled ? 'Errands on' : 'Switch errands on'}
-          </button>
+          <StatusSwitch on={enabled} labels={{ on: 'Errands on', off: 'Errands off' }} hints={{ on: 'You receive errands', off: 'Slide to receive errands' }} onFlip={toggle} />
         ) : undefined} />
       {!approved && <Card className="mb-5 p-5 text-sm text-[#475569]">Errands open once your driver account is approved.</Card>}
-      {enabled && !profile?.is_online && <Card className="mb-5 flex items-center gap-3 border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm text-[#78350F]"><Navigation size={16} /> Go online (Requests page) so customers can follow you on the map.</Card>}
+      {approved && enabled && !profile?.is_online && <Card className="mb-5 border-[#FDE68A] bg-[#FFFBEB] p-4"><p className="mb-3 text-sm text-[#78350F]">Go online so new errands reach you and customers can follow you on the map.</p><OnlineSwitch onBlocked={() => onNavigate?.('start')} /></Card>}
       {error && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-3 py-2 text-sm font-medium text-[#B91C1C]">{error}</p>}
 
       {approved && enabled && onNavigate && <button onClick={() => onNavigate('shifts')} className="mb-5 flex w-full items-center justify-between gap-3 rounded-2xl bg-[#0F172A] px-5 py-4 text-left text-white"><span><span className="block text-sm font-semibold">Book a shift</span><span className="mt-0.5 block text-xs text-[#CBD5E1]">Deliveries first in your zone, with a guaranteed minimum</span></span><span aria-hidden="true" className="text-[#FACC15]">→</span></button>}

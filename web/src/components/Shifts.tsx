@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, CheckCircle2, Clock, MapPin, Plus, ShieldCheck, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { OnlineSwitch } from '@/components/OnlineSwitch';
 import { useAuth } from '@/lib/auth';
 import { job } from '@/lib/jobs';
 import { formatXaf } from '@/lib/utils';
@@ -24,7 +25,7 @@ interface Rules { free_cancel_min: number; late_min: number; min_presence_pct: n
 interface ShiftData { allowed: boolean; rules: Rules; missed: number; mine: Mine[]; open: Slot[] }
 
 export function CourierShifts({ onNavigate }: { onNavigate: (v: string) => void }) {
-  const { profile, refreshProfile } = useAuth();
+  const { profile } = useAuth();
   const [data, setData] = useState<ShiftData | null>(null);
   const [day, setDay] = useState('');
   const [busy, setBusy] = useState('');
@@ -43,7 +44,6 @@ export function CourierShifts({ onNavigate }: { onNavigate: (v: string) => void 
     if (!window.confirm(late ? 'It starts soon, so this counts as a missed shift. Cancel anyway?' : 'Cancel this shift? Another courier can take it.')) return;
     void act(m.id, () => job('cancel_shift_booking', { p_shift: m.id }), 'Shift cancelled.');
   };
-  const goOnline = async () => { const { data: p } = await supabase.from('profiles').update({ is_online: true }).eq('id', profile?.id).select('is_online').maybeSingle(); if (p && !p.is_online) { onNavigate?.('start'); return; } await refreshProfile(); load(); };
 
   const active = data.mine.find((m) => m.status === 'active');
   const next = data.mine.filter((m) => m.status === 'booked');
@@ -64,7 +64,7 @@ export function CourierShifts({ onNavigate }: { onNavigate: (v: string) => void 
       {data.allowed && <PushSwitch why="We remind you an hour before your shift and tell you about each delivery." />}
       {msg && <p role="status" className={`mb-4 rounded-xl px-4 py-3 text-sm font-semibold ${msg.ok ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{msg.text}</p>}
 
-      {active && <ActiveShift m={active} rules={data.rules} online={Boolean(profile?.is_online)} onOnline={goOnline} />}
+      {active && <ActiveShift m={active} rules={data.rules} online={Boolean(profile?.is_online)} onBlocked={() => onNavigate?.('start')} onChanged={load} />}
 
       {next.length > 0 && (
         <Card className="mb-5">
@@ -77,7 +77,7 @@ export function CourierShifts({ onNavigate }: { onNavigate: (v: string) => void 
               </div>
             ))}
           </div>
-          {soon && !profile?.is_online && <div className="p-5 pt-0"><button onClick={goOnline} className="w-full rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white">Go online</button></div>}
+          {soon && !profile?.is_online && <div className="p-5 pt-0"><OnlineSwitch wide onBlocked={() => onNavigate?.('start')} onChanged={load} /></div>}
         </Card>
       )}
 
@@ -140,7 +140,7 @@ function SlotText({ s, noDay, extra }: { s: { zone: string; starts_at: string; e
   );
 }
 
-function ActiveShift({ m, rules, online, onOnline }: { m: Mine; rules: Rules; online: boolean; onOnline: () => void }) {
+function ActiveShift({ m, rules, online, onBlocked, onChanged }: { m: Mine; rules: Rules; online: boolean; onBlocked: () => void; onChanged: () => void }) {
   const total = hours(m.starts_at, m.ends_at) * 60, gone = Math.min(Math.max((Date.now() - new Date(m.starts_at).getTime()) / 60_000, 0), total);
   const guarantee = Math.round((m.guarantee_hour * total) / 60), earned = m.earned ?? 0;
   const pct = gone > 5 ? Math.min(100, Math.round((m.present / gone) * 100)) : 100;
@@ -154,7 +154,7 @@ function ActiveShift({ m, rules, online, onOnline }: { m: Mine; rules: Rules; on
       <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuenow={Math.round((gone / total) * 100)} aria-label="Shift progress"><div className="h-full rounded-full bg-[#34D399]" style={{ width: `${(gone / total) * 100}%` }} /></div>
       {guarantee > 0 && <p className="mt-3 text-sm text-[#E2E8F0]">{earned >= guarantee ? `Above your guarantee of ${formatXaf(guarantee)}. Well done!` : `Guaranteed: ${formatXaf(guarantee)}. We add the difference at the end.`}</p>}
       <p className="mt-1 text-xs text-[#CBD5E1]">Online {pct}% of the time ({rules.min_presence_pct}% needed) · {m.declined ?? 0} of {rules.max_declined} refusals used</p>
-      {!online && <button onClick={onOnline} className="mt-4 w-full rounded-xl bg-[#FACC15] py-3 text-sm font-semibold text-[#0F172A]">You are offline: go back online</button>}
+      {!online && <div className="mt-4"><OnlineSwitch dark wide onBlocked={onBlocked} onChanged={onChanged} /></div>}
     </div>
   );
 }

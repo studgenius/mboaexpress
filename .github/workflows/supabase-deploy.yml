@@ -50,8 +50,20 @@ jobs:
         with:
           fetch-depth: 2
 
+      # GitHub sometimes limits this download for a moment: wait, then try once more.
       - uses: supabase/setup-cli@v1
+        id: cli
         if: steps.check.outputs.ready == 'true'
+        continue-on-error: true
+        with:
+          version: latest
+
+      - name: Wait before a second try
+        if: steps.check.outputs.ready == 'true' && steps.cli.outcome == 'failure'
+        run: sleep 90
+
+      - uses: supabase/setup-cli@v1
+        if: steps.check.outputs.ready == 'true' && steps.cli.outcome == 'failure'
         with:
           version: latest
 
