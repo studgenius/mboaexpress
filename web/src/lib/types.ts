@@ -102,6 +102,9 @@ export interface RideRequest {
   scheduled_time?: string | null;
   passenger_count?: number;
   cancellation_reason?: string | null;
+  /** Set when the ride was booked for someone else. */
+  rider_name?: string | null;
+  rider_phone?: string | null;
   package_description?: string | null;
   driver_service_option?: 'driver_only' | 'driver_and_vehicle' | null;
   booking_mode?: 'single' | 'hourly';

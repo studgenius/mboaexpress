@@ -706,3 +706,18 @@ Migration `20261224090000_dispatch.sql`, settings in `app_settings.dispatch`.
 - **Alerts.** `job_dispatch` / `job_offers` do for rides and parcels what `errand_dispatch` / `courier_offers` do for orders (same `dispatch` settings; no bonus). The trigger is deferred to the end of the booking so luggage and pickup are known. Rides booked ahead alert drivers 90 minutes before.
 - **Steps.** `accept_ride`, `release_ride` (driver cannot come: the others are asked at once), `passenger_no_show` (10 minutes after arrival, `dispatch.no_show_min`), `cancel_ride` (until the trip starts). `one_job_at_a_time` stops a second job.
 - **Estimates shown to people** (`lib/predictions.ts`) are distance, time, usual traffic by hour and CO2. No live weather or traffic source is connected, so none is claimed.
+
+## Courier shifts
+
+- `courier_shifts` (zone, hours, places, guarantee per hour) are opened in Admin › Errands › Courier shifts; `shift_bookings` holds who booked and the result. Settings: `app_settings.shifts`.
+- `shift_sweep` runs every minute: reminder an hour before, automatic start when the courier is online in the zone (or on a job), presence in minutes, "missed" after 20 minutes, and the end (after a job under way).
+- Guarantee: `guarantee_hour × hours − earned` (deliveries, parcels and rides; never tips), paid once to the wallet. Needs 80% presence and at most 2 refusals; otherwise the reason is stored and shown. Capped by `max_guarantee_hour`.
+- Dispatch: a courier on shift in the zone is asked with the first round, before nearer couriers; rides reach them only when nobody else is found.
+- Shifts are optional and nobody loses work for not taking one. Have a labour lawyer check fixed hours with guaranteed pay before launch (risk of being treated as employment).
+
+## Around a trip
+
+- Ride for someone else: `set_ride_rider`; the driver sees and calls the traveller, who gets the PIN by text; the booker can also send it on WhatsApp.
+- `give_change`: the driver keeps the cash and the change moves from their wallet to the passenger's, once per cash trip, within 3 hours.
+- `passenger_ratings`: averages are shown only from 5 ratings; "I felt unsafe" alerts the Security Center.
+- Pages are downloaded on first opening (`App.tsx`, `page()`); the essential ones are fetched in the background so they still open during a network cut.

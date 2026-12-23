@@ -3,6 +3,7 @@ import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, Ch
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { GroupFit } from '@/components/VehicleSpace';
+import { NO_RIDER, RiderFields, riderOk, type Rider } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country-config';
@@ -227,6 +228,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const [category, setCategory] = useState<Category>('daily');
   const [vehicle, setVehicle] = useState<'Car' | 'Moto'>('Car');
   const [luggage, setLuggage] = useState(0);
+  const [rider, setRider] = useState<Rider>(NO_RIDER);
   const [motoPro, setMotoPro] = useState(false);
   const [helmetConfirmed, setHelmetConfirmed] = useState(false);
   const [pickup, setPickup] = useState('');
@@ -611,6 +613,11 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     setSavePlaceLabel(''); setShowSavePlace(false);
   };
 
+  /** The person travelling, when it is not the one who books. */
+  const tagRider = async (rideId: string) => {
+    if (rider.on) await supabase.rpc('set_ride_rider', { p_ride: rideId, p_name: rider.name, p_phone: rider.phone });
+  };
+
   const submit = async () => {
     if (submittingRef.current || !canSubmit) return;
     submittingRef.current = true;
@@ -649,6 +656,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         submittingRef.current = false;
         return;
       }
+      if (data) await tagRider(data as string);
       if (isWallet) await refreshProfile();
       if (data && !(await payRideByMobileMoney(data as string))) { submittingRef.current = false; return; }
       window.setTimeout(() => onNavigate('journey'), 1800);
@@ -687,6 +695,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           luggage_count: isMoto ? 0 : luggage,
         }).eq('id', data as string);
       }
+      if (data) await tagRider(data as string);
       if (isWallet) await refreshProfile();
       if (data && !(await payRideByMobileMoney(data as string))) { submittingRef.current = false; return; }
       window.setTimeout(() => onNavigate('journey'), 1800);
@@ -720,6 +729,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       }
       await refreshProfile();
     }
+    await tagRider(inserted.id);
     if (!(await payRideByMobileMoney(inserted.id))) { submittingRef.current = false; return; }
     window.setTimeout(() => onNavigate('journey'), 1800);
   };
@@ -766,8 +776,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
 
   const revealRide = isDaily ? routeReady : true;
   const revealPayment = stage === 'payment' || stage === 'ready';
-  const canSubmit = stage === 'ready' && (!isDaily || (Boolean(selectedQuote) && !quotesExpired)) && specialReady;
-  const canOpenPayment = routeReady && rideStepDone;
+  const canSubmit = stage === 'ready' && (!isDaily || (Boolean(selectedQuote) && !quotesExpired)) && specialReady && riderOk(rider);
+  const canOpenPayment = routeReady && rideStepDone && riderOk(rider);
 
   const pickService = (key: ServiceKey) => {
     if (key === 'coride') { onNavigate('coride'); return; }
@@ -999,6 +1009,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
               />
             )}
             {isDelivery && <div className="space-y-3"><textarea value={packageDesc} onChange={(e) => setPackageDesc(e.target.value)} placeholder="What are you sending? Size, weight, contents..." rows={2} className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" /><div className="grid grid-cols-2 gap-2"><button onClick={() => setDeliveryVehicle('moto')} className={`rounded-xl border p-3 text-left ${deliveryVehicle === 'moto' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><Bike size={18} className="text-[#047857]" /><p className="mt-1 text-xs font-semibold">Moto delivery</p><p className="text-[10px] text-[#94A3B8]">Small packages</p></button><button onClick={() => setDeliveryVehicle('car')} className={`rounded-xl border p-3 text-left ${deliveryVehicle === 'car' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><CarFront size={18} className="text-[#047857]" /><p className="mt-1 text-xs font-semibold">Car delivery</p><p className="text-[10px] text-[#94A3B8]">Larger items</p></button></div></div>}
+            {!isDelivery && <div className="mt-4"><RiderFields rider={rider} onChange={setRider} /></div>}
           </Card>
           )}
 
@@ -1014,6 +1025,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
               {scheduled && scheduledTime && <SummaryRow label="Pickup time" value={new Date(scheduledTime).toLocaleString()} />}
               {!isDelivery && <SummaryRow label="Passengers" value={String(passengers)} />}
               {!isDelivery && luggage > 0 && <SummaryRow label="Luggage" value={`${luggage} suitcase${luggage > 1 ? 's' : ''}`} />}
+              {rider.on && <SummaryRow label="Travelling" value={rider.name} />}
               <div className="mt-1 space-y-2 rounded-xl bg-[#F8FAFC] p-3.5">
                 {isDaily
                   ? <div className="flex items-center justify-between text-[11px] text-[#64748B]"><span>Distance & time</span><span className="font-semibold text-[#334155]">~{routeInfo?.estimatedDistanceKm ?? '—'} km · {routeInfo?.estimatedDurationMin ?? '—'} min</span></div>

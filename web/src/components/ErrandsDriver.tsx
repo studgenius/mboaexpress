@@ -17,7 +17,7 @@ const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] 
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
 const KIND_ICON: Record<ErrandKind, typeof ShoppingBasket> = { market: ShoppingBasket, essentials: Flame, moving: Truck, vendor: Store };
 
-export function DriverErrands() {
+export function DriverErrands({ onNavigate }: { onNavigate?: (v: string) => void }) {
   const { profile, refreshProfile } = useAuth();
   const [open, setOpen] = useState<Errand[]>([]);
   const [mine, setMine] = useState<Errand | null>(null);
@@ -69,6 +69,7 @@ export function DriverErrands() {
       {enabled && !profile?.is_online && <Card className="mb-5 flex items-center gap-3 border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm text-[#78350F]"><Navigation size={16} /> Go online (Requests page) so customers can follow you on the map.</Card>}
       {error && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-3 py-2 text-sm font-medium text-[#B91C1C]">{error}</p>}
 
+      {approved && enabled && onNavigate && <button onClick={() => onNavigate('shifts')} className="mb-5 flex w-full items-center justify-between gap-3 rounded-2xl bg-[#0F172A] px-5 py-4 text-left text-white"><span><span className="block text-sm font-semibold">Book a shift</span><span className="mt-0.5 block text-xs text-[#CBD5E1]">Deliveries first in your zone, with a guaranteed minimum</span></span><span aria-hidden="true" className="text-[#FACC15]">→</span></button>}
       {approved && enabled && <PushSwitch why="Get new deliveries near you even when your phone is locked or the app is closed." />}
       {approved && enabled && <CourierParcels busyWithErrand={Boolean(mine)} />}
       {mine ? <ActiveErrand id={mine.id} onChange={load} /> : enabled && (

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, SearchX, MapPin } from 'lucide-react';
 import { PushSwitch } from '@/components/CourierAlerts';
+import { SendToRider } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
@@ -375,6 +376,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               </div>
             </div>
           )}
+          {ride.rider_name && ride.rider_phone && ride.status !== 'in_progress' && <SendToRider name={ride.rider_name} phone={ride.rider_phone} pin={tripPin} driver={ride.driver_name ?? null} plate={driverProfile?.vehicle_plate ?? null} pickup={ride.pickup} />}
           {pinNeeded && tripPin && (
             <div className="rounded-2xl bg-[#0F172A] p-5 text-white shadow-card">
               <div className="flex items-center justify-between gap-3">
@@ -409,7 +411,6 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#F8FAFC] p-3 text-xs">
                 <div><span className="block text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">Vehicle</span><span className="mt-0.5 block font-semibold text-[#334155]">{driverProfile.vehicle_type ?? ride.vehicle_type}</span></div>
                 <div><span className="block text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">Plate</span><span className="mt-0.5 block font-semibold text-[#334155]">{driverProfile.vehicle_plate ?? '—'}</span></div>
-                <div><span className="block text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">Phone</span><span className="mt-0.5 block font-semibold text-[#334155]">{driverProfile.phone ?? '—'}</span></div>
                 <div><span className="block text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">Status</span><span className="mt-0.5 block font-semibold text-[#047857]">{driverProfile.is_online ? 'Online' : 'Offline'}</span></div>
               </div>
             )}

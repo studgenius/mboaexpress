@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles, Receipt } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
+import { AfterTrip, useTripPassenger } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
@@ -949,6 +950,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
 
   const [finished, setFinished] = useState<RideRequest | null>(null);
   const [cashBusy, setCashBusy] = useState(false);
+  const passenger = useTripPassenger(activeRide?.id);
   const [leaving, setLeaving] = useState(false);
   const lastRideId = useRef<string | null>(null);
 
@@ -1106,6 +1108,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               ) : (
                 <p className="rounded-xl bg-[#F8FAFC] p-3 text-sm text-[#475569]">Waiting for the passenger's {finished.payment_method} payment. This updates by itself.</p>
               )}
+              <AfterTrip key={finished.id} rideId={finished.id} cash={finishedCash} />
               <button onClick={() => setFinished(null)} className="w-full rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC]">Done</button>
             </div>
           </Card>
@@ -1128,6 +1131,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
             </div>
             <div className="p-5">
               <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} />
+              {passenger?.name && <p className="mt-3 text-sm font-semibold text-[#0F172A]">Passenger: {passenger.name}{passenger.rating != null ? ` · ${passenger.rating} ★` : ''}{passenger.for_someone && <span className="block text-xs font-normal text-[#64748B]">Booked by {passenger.booked_by}. Call button: {passenger.name}.</span>}</p>}
               <p className="mt-3 text-[11px] text-[#64748B]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}{activeRide.luggage_count ? ` · ${activeRide.luggage_count} bag${activeRide.luggage_count > 1 ? 's' : ''}` : ''}</p>
               {activeRide.flight_number && (
                 <button onClick={() => setShowFlight(true)} className="mt-3 flex w-full items-center justify-between rounded-xl bg-[#EFF6FF] px-3 py-2.5 text-left text-xs font-semibold text-[#1D4ED8] hover:bg-[#DBEAFE]">

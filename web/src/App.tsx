@@ -1,48 +1,137 @@
-import { useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, type ComponentType } from 'react';
 import { Menu, Bell, ChevronDown, LogOut, UserRound, Settings, X } from 'lucide-react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { CountryProvider, useCountry } from '@/lib/country-config';
 import { Sidebar, canOpen, pageTitle } from '@/components/Sidebar';
 import Login from '@/components/Login';
-import { CustomerHome, BookRide, FindCoRides, TripHistory } from '@/components/CustomerViews';
-import { ChannelBooking } from '@/components/ChannelBooking';
-import { WalletCenter } from '@/components/WalletViews';
-import { UbuntuCircle } from '@/components/UbuntuCircle';
 import { WeatherTrafficChip } from '@/components/WeatherTrafficChip';
-import { DriverHome, DriverEarnings, DriverHourlyRates, DriverExtensions, DriverMessages, DriverTripHistory, DriverRatings, DriverNavigation } from '@/components/DriverViews';
-import { OwnerHome, MyCoRides, CreateCoRide, OwnerBookings } from '@/components/OwnerViews';
-import { Profile, SafetyCenter, Support, SettingsView, Promotions, ComplaintsView, AiComplaintRouter } from '@/components/SharedViews';
-import { ActiveJourney, TopDrivers } from '@/components/JourneyViews';
-import { AdminHome, AdminDrivers, AdminPassengers, AdminTrips, AdminPricing, AdminComplaints, AdminVerification, AdminPromotions, AdminAnalytics } from '@/components/AdminViews';
-import { DeluxePage } from '@/components/DeluxeViews';
-import { AdminSurveys } from '@/components/Feedback';
-import { AdminCountries } from '@/components/AdminCountries';
-import { DriverWallet } from '@/components/DriverMoney';
-import { AdminDriverServices } from '@/components/AdminDriverServices';
-import { DriverAccident, AccidentPublic } from '@/components/AccidentReport';
-import { DriverFinances, StatementVerify } from '@/components/DriverFinances';
 import { MfaChallenge, useMfaGate } from '@/components/Mfa';
 import { ConsentGate, PhoneGate } from '@/components/Legal';
-import { CustomerErrands, PublicErrand, PublicReview } from '@/components/Errands';
-import { DriverErrands } from '@/components/ErrandsDriver';
-import { AdminErrands } from '@/components/AdminErrands';
-import { PartnerHub, PendingAccountType, Shops } from '@/components/Partners';
-import { AdminPartners } from '@/components/AdminPartners';
-import { SummaryPage } from '@/components/Summary';
 import { roleLabel } from '@/lib/roles';
 import { useBell } from '@/lib/notifications';
 import { ConnectivityBanner } from '@/components/ConnectivityBanner';
-import { TrackTrip } from '@/components/TrackTrip';
-import { DriverPlans } from '@/components/DriverPlans';
-import { DriverTips } from '@/components/DriverTips';
-import { SiemDashboard, AiSecurityScanner } from '@/components/SecurityViews';
-import DriverRegistration from '@/components/DriverRegistration';
-import ProviderOnboarding, { ProviderSafetyCenter, ProviderQuality } from '@/components/ProviderOnboarding';
+import { PageBoundary } from '@/components/PageBoundary';
 import { Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
-import { PublicParcel } from '@/components/Parcels';
 import { CourierAlerts } from '@/components/CourierAlerts';
 import { MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
+
+// Each page is downloaded when it is first opened, so the app starts fast on a
+// weak connection. After an update the old files are gone: reload once.
+function page<M, K extends keyof M>(load: () => Promise<M>, key: K) {
+  return lazy(() => load().then((m) => {
+    try { sessionStorage.removeItem('mbx:reload'); } catch { /* storage unavailable */ }
+    return { default: m[key] as unknown as ComponentType<any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  }).catch((e) => {
+    try { if (navigator.onLine && !sessionStorage.getItem('mbx:reload')) { sessionStorage.setItem('mbx:reload', '1'); window.location.reload(); } } catch { /* storage unavailable */ }
+    throw e;
+  }));
+}
+const files = {
+  Shifts: () => import('@/components/Shifts'),
+  AccidentReport: () => import('@/components/AccidentReport'),
+  AdminCountries: () => import('@/components/AdminCountries'),
+  AdminDriverServices: () => import('@/components/AdminDriverServices'),
+  AdminErrands: () => import('@/components/AdminErrands'),
+  AdminPartners: () => import('@/components/AdminPartners'),
+  AdminViews: () => import('@/components/AdminViews'),
+  ChannelBooking: () => import('@/components/ChannelBooking'),
+  CustomerViews: () => import('@/components/CustomerViews'),
+  DeluxeViews: () => import('@/components/DeluxeViews'),
+  DriverFinances: () => import('@/components/DriverFinances'),
+  DriverMoney: () => import('@/components/DriverMoney'),
+  DriverPlans: () => import('@/components/DriverPlans'),
+  DriverRegistration: () => import('@/components/DriverRegistration'),
+  DriverTips: () => import('@/components/DriverTips'),
+  DriverViews: () => import('@/components/DriverViews'),
+  Errands: () => import('@/components/Errands'),
+  ErrandsDriver: () => import('@/components/ErrandsDriver'),
+  Feedback: () => import('@/components/Feedback'),
+  JourneyViews: () => import('@/components/JourneyViews'),
+  OwnerViews: () => import('@/components/OwnerViews'),
+  Parcels: () => import('@/components/Parcels'),
+  Partners: () => import('@/components/Partners'),
+  ProviderOnboarding: () => import('@/components/ProviderOnboarding'),
+  SecurityViews: () => import('@/components/SecurityViews'),
+  SharedViews: () => import('@/components/SharedViews'),
+  Summary: () => import('@/components/Summary'),
+  TrackTrip: () => import('@/components/TrackTrip'),
+  UbuntuCircle: () => import('@/components/UbuntuCircle'),
+  WalletViews: () => import('@/components/WalletViews'),
+};
+const CustomerHome = page(files.CustomerViews, 'CustomerHome');
+const BookRide = page(files.CustomerViews, 'BookRide');
+const FindCoRides = page(files.CustomerViews, 'FindCoRides');
+const TripHistory = page(files.CustomerViews, 'TripHistory');
+const ChannelBooking = page(files.ChannelBooking, 'ChannelBooking');
+const WalletCenter = page(files.WalletViews, 'WalletCenter');
+const UbuntuCircle = page(files.UbuntuCircle, 'UbuntuCircle');
+const DriverHome = page(files.DriverViews, 'DriverHome');
+const DriverEarnings = page(files.DriverViews, 'DriverEarnings');
+const DriverHourlyRates = page(files.DriverViews, 'DriverHourlyRates');
+const DriverExtensions = page(files.DriverViews, 'DriverExtensions');
+const DriverMessages = page(files.DriverViews, 'DriverMessages');
+const DriverTripHistory = page(files.DriverViews, 'DriverTripHistory');
+const DriverRatings = page(files.DriverViews, 'DriverRatings');
+const DriverNavigation = page(files.DriverViews, 'DriverNavigation');
+const OwnerHome = page(files.OwnerViews, 'OwnerHome');
+const MyCoRides = page(files.OwnerViews, 'MyCoRides');
+const CreateCoRide = page(files.OwnerViews, 'CreateCoRide');
+const OwnerBookings = page(files.OwnerViews, 'OwnerBookings');
+const Profile = page(files.SharedViews, 'Profile');
+const SafetyCenter = page(files.SharedViews, 'SafetyCenter');
+const Support = page(files.SharedViews, 'Support');
+const SettingsView = page(files.SharedViews, 'SettingsView');
+const Promotions = page(files.SharedViews, 'Promotions');
+const ComplaintsView = page(files.SharedViews, 'ComplaintsView');
+const AiComplaintRouter = page(files.SharedViews, 'AiComplaintRouter');
+const ActiveJourney = page(files.JourneyViews, 'ActiveJourney');
+const TopDrivers = page(files.JourneyViews, 'TopDrivers');
+const AdminHome = page(files.AdminViews, 'AdminHome');
+const AdminDrivers = page(files.AdminViews, 'AdminDrivers');
+const AdminPassengers = page(files.AdminViews, 'AdminPassengers');
+const AdminTrips = page(files.AdminViews, 'AdminTrips');
+const AdminPricing = page(files.AdminViews, 'AdminPricing');
+const AdminComplaints = page(files.AdminViews, 'AdminComplaints');
+const AdminVerification = page(files.AdminViews, 'AdminVerification');
+const AdminPromotions = page(files.AdminViews, 'AdminPromotions');
+const AdminAnalytics = page(files.AdminViews, 'AdminAnalytics');
+const DeluxePage = page(files.DeluxeViews, 'DeluxePage');
+const AdminSurveys = page(files.Feedback, 'AdminSurveys');
+const AdminCountries = page(files.AdminCountries, 'AdminCountries');
+const DriverWallet = page(files.DriverMoney, 'DriverWallet');
+const AdminDriverServices = page(files.AdminDriverServices, 'AdminDriverServices');
+const DriverAccident = page(files.AccidentReport, 'DriverAccident');
+const AccidentPublic = page(files.AccidentReport, 'AccidentPublic');
+const DriverFinances = page(files.DriverFinances, 'DriverFinances');
+const StatementVerify = page(files.DriverFinances, 'StatementVerify');
+const CustomerErrands = page(files.Errands, 'CustomerErrands');
+const PublicErrand = page(files.Errands, 'PublicErrand');
+const PublicReview = page(files.Errands, 'PublicReview');
+const DriverErrands = page(files.ErrandsDriver, 'DriverErrands');
+const AdminErrands = page(files.AdminErrands, 'AdminErrands');
+const PartnerHub = page(files.Partners, 'PartnerHub');
+const PendingAccountType = page(files.Partners, 'PendingAccountType');
+const Shops = page(files.Partners, 'Shops');
+const AdminPartners = page(files.AdminPartners, 'AdminPartners');
+const SummaryPage = page(files.Summary, 'SummaryPage');
+const TrackTrip = page(files.TrackTrip, 'TrackTrip');
+const DriverPlans = page(files.DriverPlans, 'DriverPlans');
+const DriverTips = page(files.DriverTips, 'DriverTips');
+const SiemDashboard = page(files.SecurityViews, 'SiemDashboard');
+const AiSecurityScanner = page(files.SecurityViews, 'AiSecurityScanner');
+const DriverRegistration = page(files.DriverRegistration, 'default');
+const ProviderOnboarding = page(files.ProviderOnboarding, 'default');
+const ProviderSafetyCenter = page(files.ProviderOnboarding, 'ProviderSafetyCenter');
+const ProviderQuality = page(files.ProviderOnboarding, 'ProviderQuality');
+const PublicParcel = page(files.Parcels, 'PublicParcel');
+const CourierShifts = page(files.Shifts, 'CourierShifts');
+// Fetched quietly in the background: the pages people need when the network drops.
+const ESSENTIAL: Record<string, (() => Promise<unknown>)[]> = {
+  customer: [files.CustomerViews, files.JourneyViews, files.Errands],
+  driver: [files.DriverViews, files.ErrandsDriver],
+  partner: [files.Partners], owner: [files.OwnerViews], admin: [files.AdminViews],
+};
 
 function Dashboard() {
   const { profile, signOut } = useAuth();
@@ -72,6 +161,13 @@ function Dashboard() {
 
   const bell = useBell(profile);
 
+  const myRole = profile?.role;
+  useEffect(() => {
+    if (!myRole) return;
+    const t = window.setTimeout(() => { (ESSENTIAL[myRole] ?? []).forEach((load) => { load().catch(() => null); }); }, 4000);
+    return () => window.clearTimeout(t);
+  }, [myRole]);
+
   // Drivers share their position while online, on every page.
   const locationProblem = useShareDriverLocation(profile?.id, profile?.role === 'driver' && Boolean(profile?.is_online));
   if (!profile) return <Spinner />;
@@ -89,7 +185,8 @@ function Dashboard() {
       case 'coride': return <FindCoRides />;
       case 'deluxe': return <DeluxePage onNavigate={setActiveView} />;
       case 'errands': return <CustomerErrands />;
-      case 'derrands': return <DriverErrands />;
+      case 'derrands': return <DriverErrands onNavigate={setActiveView} />;
+      case 'shifts': return <CourierShifts onNavigate={setActiveView} />;
       case 'aerrands': return <AdminErrands />;
       case 'shops': return <Shops />;
       case 'partner': return <PartnerHub />;
@@ -218,7 +315,7 @@ function Dashboard() {
           {role === 'driver' && profile.is_online && locationProblem && (
             <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]">{locationProblem}</p>
           )}
-          {renderView()}
+          <PageBoundary key={view}><Suspense fallback={<Spinner />}>{renderView()}</Suspense></PageBoundary>
         </div>
       </main>
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
@@ -226,6 +323,9 @@ function Dashboard() {
     </div>
   );
 }
+
+/** Chosen at sign-up, applied after the first sign-in. */
+const chosenType = () => { try { return Boolean(window.localStorage.getItem('mbx_account_type')); } catch { return false; } };
 
 function AppInner() {
   const { user, loading, deviceBlocked } = useAuth();
@@ -237,10 +337,15 @@ function AppInner() {
   if (!user) return <Login />;
   // The password was right; accounts with two-step verification enter the code.
   if (mfa === 'challenge' && !mfaPassed) return <MfaChallenge onDone={() => setMfaPassed(true)} />;
-  return <><Dashboard /><PhoneGate /><ConsentGate /><PendingAccountType /></>;
+  return <><Dashboard /><PhoneGate /><ConsentGate />{chosenType() && <Suspense fallback={null}><PendingAccountType /></Suspense>}</>;
 }
 
+/** Links opened without signing in, then the app itself. */
 function App() {
+  return <PageBoundary><Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]"><Spinner /></div>}><Routes /></Suspense></PageBoundary>;
+}
+
+function Routes() {
   // Shared trip links (/?track=…) open without signing in.
   const params = new URLSearchParams(window.location.search);
   const trackToken = params.get('track');

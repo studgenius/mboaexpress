@@ -3104,4 +3104,121 @@ DO $$ DECLARE j jsonb := vehicle_models_to_check(50); BEGIN
   IF (SELECT bags || source FROM vehicle_models WHERE key = 'car:toyota hiace') <> '9ai' OR (SELECT bags || source FROM vehicle_models WHERE key = 'car:toyota yaris') <> '2rules' THEN PERFORM t_fail('AI answer saved wrong'); END IF;
 END $$;
 
+-- ---------------------------------------------------------------------------
+-- 53. Courier shifts, ride for someone else, passenger rating, change to wallet
+-- ---------------------------------------------------------------------------
+\echo '53 shifts and trust'
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('b5000001-0000-0000-0000-000000000001', 's1@t', '{"full_name":"Shift One","role":"driver"}'), ('b5000002-0000-0000-0000-000000000001', 's2@t', '{"full_name":"Shift Two","role":"driver"}'),
+  ('b5000003-0000-0000-0000-000000000001', 's3@t', '{"full_name":"Near Free","role":"driver"}'), ('b5000004-0000-0000-0000-000000000001', 'sc@t', '{"full_name":"Sara Client"}'), ('b5000009-0000-0000-0000-000000000001', 'sa@t', '{"full_name":"Shift Admin"}');
+UPDATE profiles SET is_online = false WHERE id::text NOT LIKE 'b5%';
+UPDATE profiles SET role = 'admin' WHERE id = 'b5000009-0000-0000-0000-000000000001';
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Moto', errands_enabled = true, is_online = true, wallet_balance = 0 WHERE id::text LIKE 'b5%' AND role = 'driver';
+INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES ('b5000001-0000-0000-0000-000000000001', 4.075, 9.70, now()), ('b5000002-0000-0000-0000-000000000001', 4.40, 9.70, now()), ('b5000003-0000-0000-0000-000000000001', 4.0505, 9.70, now())
+  ON CONFLICT (user_id) DO UPDATE SET latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude, updated_at = now();
+SELECT t_as('b5000001-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM admin_shifts(); PERFORM t_fail('courier reads the plan'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM 1 FROM shift_bookings; PERFORM t_fail('bookings table open'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM shift_sweep(); PERFORM t_fail('sweep open'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+SELECT t_as('b5000009-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ DECLARE d date := (now() AT TIME ZONE 'Africa/Douala')::date; BEGIN
+  IF admin_create_shifts('Akwa', 4.05, 9.70, 4, ARRAY[d + 1, d + 2], '18:00', '22:00', 1, 600) <> 2 THEN PERFORM t_fail('shifts not opened'); END IF;
+  PERFORM admin_create_shifts('Deido', 4.07, 9.71, 4, ARRAY[d + 1], '20:00', '23:30', 5, 0);
+  BEGIN PERFORM admin_create_shifts('X zone', 4.05, 9.70, 4, ARRAY[d + 1], '08:00', '10:00', 1, 99999); PERFORM t_fail('any guarantee accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_HIGH%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+CREATE OR REPLACE FUNCTION pg_temp.sh(z text, k int) RETURNS uuid LANGUAGE sql AS $$ SELECT id FROM courier_shifts WHERE zone = z ORDER BY starts_at OFFSET k LIMIT 1 $$;
+SELECT set_config('t.a', pg_temp.sh('Akwa', 0)::text, false), set_config('t.b', pg_temp.sh('Akwa', 1)::text, false), set_config('t.d', pg_temp.sh('Deido', 0)::text, false);
+SELECT t_as('b5000001-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM book_shift(current_setting('t.a')::uuid); PERFORM book_shift(current_setting('t.b')::uuid);
+  BEGIN PERFORM book_shift(current_setting('t.d')::uuid); PERFORM t_fail('overlapping shifts'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'OVERLAP%' THEN RAISE; END IF; END;
+  IF (cancel_shift_booking(current_setting('t.b')::uuid) ->> 'late')::boolean THEN PERFORM t_fail('early cancel counted late'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('b5000002-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM book_shift(current_setting('t.a')::uuid); PERFORM t_fail('more couriers than places'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'FULL%' THEN RAISE; END IF; END;
+  PERFORM book_shift(current_setting('t.d')::uuid);
+END $$;
+RESET ROLE;
+SELECT t_as('b5000004-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ BEGIN BEGIN PERFORM book_shift(current_setting('t.b')::uuid); PERFORM t_fail('customer booked a shift'); EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$;
+RESET ROLE;
+-- The shifts run now: One is in the zone, Two is far from his.
+UPDATE courier_shifts SET starts_at = now() - interval '5 minutes', ends_at = now() + interval '3 hours 55 minutes' WHERE id IN (current_setting('t.a')::uuid, current_setting('t.d')::uuid);
+SELECT shift_sweep(); SELECT shift_sweep();
+DO $$ BEGIN
+  IF (SELECT status || minutes_present FROM shift_bookings WHERE shift_id = current_setting('t.a')::uuid) <> 'active1' THEN PERFORM t_fail('shift not started once'); END IF;
+  IF (SELECT status FROM shift_bookings WHERE shift_id = current_setting('t.d')::uuid) <> 'booked' THEN PERFORM t_fail('started far from the zone'); END IF;
+END $$;
+-- An order in the zone: the courier on shift is asked with the first ones although further away.
+INSERT INTO errands (id, code, customer_id, kind, status, recipient_name, recipient_phone, address, lat, lng, market_lat, market_lng, estimate, delivery_fee, hold_amount, payment_method)
+VALUES ('b5a00001-0000-0000-0000-000000000001', 'E-SHIFT1', 'b5000004-0000-0000-0000-000000000001', 'essentials', 'searching', 'Sara', '237690000953', 'Akwa', 4.05, 9.70, 4.05, 9.70, 3000, 1000, 4000, 'cash');
+SET CONSTRAINTS ALL IMMEDIATE;
+UPDATE app_settings SET value = value || '{"near_couriers": 1}' WHERE key = 'dispatch';
+DO $$ BEGIN
+  DELETE FROM courier_offers WHERE errand_id = 'b5a00001-0000-0000-0000-000000000001'; UPDATE errand_dispatch SET wave = 0, last_run_at = NULL WHERE errand_id = 'b5a00001-0000-0000-0000-000000000001';
+  PERFORM dispatch_errand('b5a00001-0000-0000-0000-000000000001');
+  IF (SELECT string_agg(driver_id::text, ',') FROM courier_offers WHERE errand_id = 'b5a00001-0000-0000-0000-000000000001') <> 'b5000001-0000-0000-0000-000000000001' THEN PERFORM t_fail('courier on shift not asked first'); END IF;
+END $$;
+UPDATE app_settings SET value = value || '{"near_couriers": 5}' WHERE key = 'dispatch';
+-- End: 230 of 240 minutes present, 900 earned, 600 an hour guaranteed = 2400, so 1500 is added. Once.
+UPDATE errands SET status = 'delivered', driver_id = 'b5000001-0000-0000-0000-000000000001', delivered_at = now(), driver_earning = 900 WHERE id = 'b5a00001-0000-0000-0000-000000000001';
+UPDATE courier_shifts SET starts_at = now() - interval '4 hours', ends_at = now() - interval '1 second' WHERE id = current_setting('t.a')::uuid;
+UPDATE shift_bookings SET minutes_present = 230 WHERE shift_id = current_setting('t.a')::uuid;
+UPDATE courier_shifts SET starts_at = now() - interval '30 minutes' WHERE id = current_setting('t.d')::uuid;
+SELECT shift_sweep(); SELECT shift_sweep();
+DO $$ BEGIN
+  IF (SELECT status || '/' || jobs || '/' || earned || '/' || top_up FROM shift_bookings WHERE shift_id = current_setting('t.a')::uuid AND driver_id = 'b5000001-0000-0000-0000-000000000001') <> 'done/1/900/1500' THEN PERFORM t_fail('guarantee wrong'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = 'b5000001-0000-0000-0000-000000000001') <> 1500 THEN PERFORM t_fail('guarantee not paid once'); END IF;
+  IF (SELECT status FROM shift_bookings WHERE shift_id = current_setting('t.d')::uuid) <> 'missed' THEN PERFORM t_fail('no-show not recorded'); END IF;
+END $$;
+-- Absent half of the time: no guarantee, and the reason is given.
+UPDATE shift_bookings SET status = 'active', minutes_present = 100, top_up = NULL WHERE shift_id = current_setting('t.a')::uuid;
+SELECT shift_sweep();
+DO $$ BEGIN IF (SELECT top_up || why FROM shift_bookings WHERE shift_id = current_setting('t.a')::uuid AND driver_id = 'b5000001-0000-0000-0000-000000000001') NOT LIKE '0Online 42%' THEN PERFORM t_fail('guarantee paid to an absent courier'); END IF; END $$;
+
+-- A ride for someone else, change and rating.
+INSERT INTO ride_requests (id, user_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, payment_status, pickup_lat, pickup_lng, driver_id) VALUES
+  ('b5b00001-0000-0000-0000-000000000001', 'b5000004-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Moto', 'Cash', 1000, 'searching', 'moto', 'pay_on_arrival', 4.05, 9.7, NULL);
+SELECT t_as('b5000003-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ BEGIN BEGIN PERFORM set_ride_rider('b5b00001-0000-0000-0000-000000000001', 'Mama', '690000955'); PERFORM t_fail('stranger changed the traveller'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_LATE%' THEN RAISE; END IF; END; END $$;
+SELECT t_as('b5000004-0000-0000-0000-000000000001');
+SELECT set_ride_rider('b5b00001-0000-0000-0000-000000000001', 'Mama Rose', '690 00 09 55');
+SELECT t_as('b5000003-0000-0000-0000-000000000001');
+SELECT accept_ride('b5b00001-0000-0000-0000-000000000001');
+DO $$ BEGIN
+  IF call_context('b5b00001-0000-0000-0000-000000000001') ->> 'callee_phone' <> '+237690000955' OR trip_passenger('b5b00001-0000-0000-0000-000000000001') ->> 'name' <> 'Mama Rose' THEN PERFORM t_fail('driver not given the traveller'); END IF;
+  BEGIN PERFORM give_change('b5b00001-0000-0000-0000-000000000001', 500); PERFORM t_fail('change before the end'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CLOSED%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE phone LIKE '%690000955' AND body LIKE '%Code PIN%') THEN PERFORM t_fail('traveller got no PIN'); END IF; END $$;
+UPDATE ride_requests SET status = 'in_progress' WHERE id = 'b5b00001-0000-0000-0000-000000000001';
+UPDATE ride_requests SET status = 'completed' WHERE id = 'b5b00001-0000-0000-0000-000000000001';
+UPDATE profiles SET wallet_balance = 700 WHERE id = 'b5000003-0000-0000-0000-000000000001';
+UPDATE profiles SET wallet_balance = 0 WHERE id = 'b5000004-0000-0000-0000-000000000001';
+SELECT t_as('b5000003-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ DECLARE x uuid := 'b5b00001-0000-0000-0000-000000000001'; BEGIN
+  BEGIN PERFORM give_change(x, 900); PERFORM t_fail('change above the balance'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'BALANCE%' THEN RAISE; END IF; END;
+  PERFORM give_change(x, 500);
+  BEGIN PERFORM give_change(x, 100); PERFORM t_fail('change twice'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'DONE%' THEN RAISE; END IF; END;
+  PERFORM rate_passenger(x, 2, 'late');
+  IF trip_passenger(x) ->> 'rating' IS NOT NULL THEN PERFORM t_fail('average shown on one rating'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT string_agg(wallet_balance::text, ',' ORDER BY id) FROM profiles WHERE id IN ('b5000003-0000-0000-0000-000000000001', 'b5000004-0000-0000-0000-000000000001')) <> '200,500' THEN PERFORM t_fail('change amounts wrong'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

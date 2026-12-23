@@ -2,6 +2,7 @@
 // catalogue and the usual market prices (used to flag high prices).
 import { useCallback, useEffect, useState } from 'react';
 import { BellRing, Loader2, Plus, Save, Trash2, XCircle } from 'lucide-react';
+import { AdminShifts } from '@/components/Shifts';
 import { supabase } from '@/lib/supabase';
 import { Card, PageHeader, SectionHeader, StatCard } from '@/components/ui';
 import { ACTIVE, KIND_LABEL, STATUS_LABEL, rpc, xaf, type CatalogItem, type Errand } from '@/lib/errands';
@@ -26,16 +27,17 @@ const MOVING_LABELS: [string, string][] = [
 ];
 
 export function AdminErrands() {
-  const [tab, setTab] = useState<'errands' | 'parcels' | 'settings' | 'catalog' | 'prices'>('errands');
+  const [tab, setTab] = useState<'errands' | 'shifts' | 'parcels' | 'settings' | 'catalog' | 'prices'>('errands');
   return (
     <>
       <PageHeader title="Errands" subtitle="Market baskets, gas and water, gifts and moves: follow them, set the fees and keep the reference prices up to date." tone="lime" />
       <div role="tablist" className="mb-5 inline-flex flex-wrap gap-1 rounded-2xl bg-[#E2E8F0]/70 p-1">
-        {([['errands', 'Errands'], ['parcels', 'Diaspora parcels'], ['settings', 'Fees & settings'], ['catalog', 'Gas & water'], ['prices', 'Market prices']] as const).map(([k, l]) => (
+        {([['errands', 'Errands'], ['shifts', 'Courier shifts'], ['parcels', 'Diaspora parcels'], ['settings', 'Fees & settings'], ['catalog', 'Gas & water'], ['prices', 'Market prices']] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
         ))}
       </div>
       {tab === 'errands' && <><PushSwitch why="Be told on this phone when an order has waited 10 minutes without a courier." /><WaitingOrders /><ErrandsTable /></>}
+      {tab === 'shifts' && <AdminShifts />}
       {tab === 'parcels' && <AdminParcels />}
       {tab === 'settings' && <SettingsForm />}
       {tab === 'catalog' && <CatalogEditor />}
