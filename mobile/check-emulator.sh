@@ -18,6 +18,16 @@ adb shell am start -W -a android.intent.action.VIEW -d "https://mboaexpress.verc
 adb exec-out screencap -p > check/2-link.png
 adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1; adb pull /sdcard/ui2.xml check/ui2.xml >/dev/null 2>&1
 echo "--- link"; grep -oE 'text="[^"]+"' check/ui2.xml | head -8
+# Small copies in the log, so the screens can be looked at without a download.
+pip install -q pillow 2>/dev/null || pip install -q --break-system-packages pillow 2>/dev/null
+python3 - <<'PY' || true
+import base64, io
+from PIL import Image
+for n in ('1-start', '2-link'):
+    i = Image.open(f'check/{n}.png').convert('RGB'); i.thumbnail((420, 940)); b = io.BytesIO(); i.save(b, 'JPEG', quality=55)
+    t = base64.b64encode(b.getvalue()).decode()
+    print(f'IMG {n} ' + f'\nIMG {n} '.join(t[k:k+4000] for k in range(0, len(t), 4000)))
+PY
 adb logcat -d > check/log.txt
 grep -E "Capacitor|chromium|AndroidRuntime" check/log.txt | grep -iE "error|exception|fatal" | head -20
 if grep -q "FATAL EXCEPTION" check/log.txt && grep -A3 "FATAL EXCEPTION" check/log.txt | grep -q "$app"; then echo "::error::The app crashed"; exit 1; fi

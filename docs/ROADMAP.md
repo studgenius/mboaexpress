@@ -67,7 +67,54 @@ Rules: every text is translated by one paid native speaker and checked by a seco
 
 Before starting: two native speakers per language, and a budget for translation and recording.
 
-## 5. Later
+## 5. One app for every market
+
+Direction, 23 December 2026: the app must be able to meet the rules of Africa, the Caribbean, Europe, South America and the United States. Development goes first to **Africa and the Caribbean**. Nobody can certify an app for "every country": each one opens only when its own checklist is done (Admin > Countries), with its own database.
+
+### How: the strictest common rules everywhere, the rest per country
+
+| Everywhere, by default | Per country, in its record |
+|---|---|
+| Consent, access, correction, export, deletion, breach log (GDPR level) | Data authority, registration, where data may be stored |
+| Verified identity, licence, vehicle papers, insurance dates | List of papers, criminal record check, insurance amounts |
+| Price shown before booking, receipt | Fare ceilings, taxes, currency, invoice rules |
+| Reasons and a human review for blocks and refusals; how trips are offered explained to drivers | Driver status (independent or employee), minimum pay, hours |
+| SOS, trip sharing, PIN | Emergency numbers, police contact |
+
+### What each region adds (to confirm with a local lawyer before any launch)
+
+| Region | Main points found |
+|---|---|
+| Africa | See the country profiles in the rollout plan. |
+| Caribbean | Each island has its own transport authority. Jamaica treats app drivers as public passenger vehicles, which need a road licence, and is still writing its ride-hailing policy (2026). Barbados and Jamaica have data laws close to the GDPR, with limits on sending data abroad. Guadeloupe and Martinique follow French law: professional card and VTC register. |
+| Europe | GDPR. Platform Work Directive, to be in national law by 2 December 2026 (many countries are late): possible employee status, transparency of automated decisions, human review, declaring the work to the authorities. France checks platforms against the VTC register. |
+| South America | Brazil: a federal law of 2018 lets each city set its rules; bills on platform work are still in Congress. Each country separately. |
+| United States | State or city permit for the company, background and driving-record checks, and at least $1 million of liability cover during a trip. The cost of insurance makes it the last market, not the first. |
+
+### What must change in the app first
+
+1. **Money.** Amounts are written in FCFA in about 30 screens and in the database functions. They must follow the country (BBD, JMD, TTD, EUR, USD with cents). This is the largest job and blocks every country outside the CFA zone, the Caribbean included.
+2. **Phone numbers, addresses, legal texts** per country (today: +237 and Law No. 2024/017 by default).
+3. **Languages:** Spanish, Portuguese, Haitian Creole, Antillean Creole, next to section 4.
+4. **Papers per country** instead of the Cameroonian list.
+5. **Driver protections** of the European level, everywhere.
+
+### Buses and shared taxis (Caribbean, and useful in Africa)
+
+In the Caribbean many people travel by minibus or shared taxi on fixed routes: ZR vans in Barbados, maxi taxis in Trinidad, route taxis and coasters in Jamaica. They are not booked door to door, so this is a new service, not another car type.
+
+| Step | For the passenger | For the driver or owner |
+|---|---|---|
+| A. Lines | Lines, stops and fares on the map; next bus, live | "Start my line", position shared, "full" or "seats left" |
+| B. Pay | Pay the fare in the app: a QR code at boarding, or cash | Daily total and count of passengers |
+| C. Reserve | Book a seat at a stop, or a whole minibus for a group | See who waits at the next stops |
+| D. Operators | | Owners and associations manage vehicles, drivers and lines |
+
+Rules to respect: the route licence and the colour or number of the line stay with the operator; fares are the official ones, no busy-time increase; children and pensioners may travel free or at a reduced fare. The associations are partners, not competitors: the app brings them passengers. Existing co-rides (seats) and live positions give a base.
+
+Pilot proposed: one line on one island, step A only. Barbados is a candidate (fixed fare, English, compact island) but it already has bus-tracking apps and official real-time tracking of its public buses; Martinique or Guadeloupe share the language, the euro and French law with the founder's base. To be chosen with a local partner.
+
+## 6. Later
 
 * MboaExpress's own scooters for express delivery.
 * Corporate accounts: monthly invoice, limits per employee.
@@ -75,6 +122,8 @@ Before starting: two native speakers per language, and a budget for translation 
 * Prices shown in more currencies. Only the euro has a fixed rate with the CFA franc.
 
 ## Sources
+
+Markets: jamaica-gleaner.com and jamaicaobserver.com (2025-2026), our.today (March 2026), barbadostoday.bb (July 2025), chambers.com (Jamaica 2026), uwi.edu (Barbados), commission.europa.eu (2 December 2026), hrw.org (30 November 2026), ecologie.gouv.fr, kohenavocats.fr, naic.org (December 2025), insurancejournal.com (Brazil 2018), brasildefato.com.br (February 2026).
 
 Languages: Wikipedia (Languages of Cameroon), clearglobal.org, arXiv 2511.09690 (Omnilingual ASR).
 
