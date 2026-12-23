@@ -3,6 +3,7 @@
 // admins (people, money, safety signals).
 import { useEffect, useState } from 'react';
 import { Archive, ArchiveRestore, CheckCircle2, Circle, Download, Flag, Phone, RotateCcw, ShieldAlert, Star, XCircle } from 'lucide-react';
+import { TipPicker } from '@/components/TipPicker';
 import { supabase } from '@/lib/supabase';
 import { formatXaf, rideTypeLabel } from '@/lib/utils';
 import { haversineKm } from '@/lib/geo';
@@ -107,6 +108,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
           <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${st.cls}`}>{st.label}</span>
           <span className="font-display text-2xl font-bold">{formatXaf(ride.fare)}</span>
         </div>
+        {mode === 'passenger' && ride.status === 'completed' && ride.driver_id && <TipPicker rideId={ride.id} driverName={driverName ?? 'your driver'} />}
         {mode !== 'passenger' && ride.status === 'completed' && x && (
           <div className="overflow-hidden rounded-2xl ring-1 ring-[#D1FAE5]">
             <div className="bg-gradient-to-br from-[#047857] to-[#065F46] p-4 text-white">

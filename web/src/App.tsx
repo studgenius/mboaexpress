@@ -140,6 +140,8 @@ const ProviderSafetyCenter = page(files.ProviderOnboarding, 'ProviderSafetyCente
 const ProviderQuality = page(files.ProviderOnboarding, 'ProviderQuality');
 const PublicParcel = page(files.Parcels, 'PublicParcel');
 const CourierShifts = page(files.Shifts, 'CourierShifts');
+// Without a connection it simply does not open; the page must not fail.
+const FeedbackPrompt = lazy(() => import('@/components/EndOfTrip').then((m) => ({ default: m.FeedbackPrompt as ComponentType<any> })).catch(() => ({ default: (() => null) as ComponentType<any> }))); // eslint-disable-line @typescript-eslint/no-explicit-any
 const StartGuide = page(files.StartGuide, 'StartGuide');
 const PayForPublic = page(files.FamilyRide, 'PayForPublic');
 const PayFor = page(files.FamilyRide, 'PayFor');
@@ -356,6 +358,7 @@ function Dashboard() {
         </div>
       </main>
       {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}
+      {role === 'customer' && !payFor && <Suspense fallback={null}><FeedbackPrompt userId={profile.id} hold={['book', 'errands', 'safety'].includes(view)} onBookAgain={() => { setActiveView('book'); window.scrollTo({ top: 0 }); }} /></Suspense>}
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
       <MessageAlert unread={unreadMessages} hidden={view === 'messages'} onOpen={() => { setActiveView('messages'); window.scrollTo({ top: 0 }); }} />
       <MobileTabBar unread={unreadMessages} role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />

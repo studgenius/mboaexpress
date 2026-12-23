@@ -10,7 +10,7 @@ import { RouteLine } from '@/components/RouteStops';
 import { setBookIntent, setRouteIntent, type ServiceKey } from '@/components/ServicePicker';
 import { useSavedPlaces } from '@/lib/use-saved-places';
 import { useMembership } from '@/lib/premium';
-import { FinishTripModal } from '@/components/JourneyViews';
+import { FinishTripModal } from '@/components/EndOfTrip';
 import type { RideRequest } from '@/lib/types';
 
 export function NoCurrentRide({ onNavigate }: { onNavigate: (view: string) => void }) {

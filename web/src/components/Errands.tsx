@@ -537,7 +537,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
         <div className="mt-4"><RateCourier courier={driverName ?? 'your courier'} onSend={async (r, c) => { await rpc('rate_errand', { p_errand: e.id, p_rating: r, p_comment: c || null }); }} /></div>
       )}
       {e.driver_id && (e.status === 'delivering' || (e.status === 'delivered' && e.delivered_at && Date.now() - new Date(e.delivered_at).getTime() < 24 * 3600_000)) && (
-        <div className="mt-4"><TipPicker errandId={e.id} fare={e.charged_amount ?? (e.goods_total ?? e.estimate) + e.delivery_fee + e.service_fee} driverName={driverName ?? 'your driver'} /></div>
+        <div className="mt-4"><TipPicker errandId={e.id} driverName={driverName ?? 'your driver'} /></div>
       )}
       {e.vendor_status === 'returned' && <p className="mt-4 rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-sm text-[#334155]">No courier could collect this order in time, so the shop puts the items back on the shelves. The full amount is back in your wallet.</p>}
       {e.cancel_reason && e.vendor_status !== 'returned' && <p className="mt-4 text-xs text-[#64748B]">Cancelled: {e.cancel_reason}</p>}

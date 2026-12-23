@@ -19,7 +19,7 @@ import { useAssignedDriver } from '@/lib/live-map';
 import { haversineKm } from '@/lib/geo';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { NoCurrentRide } from '@/components/NoCurrentRide';
-import { TipPicker } from '@/components/TipPicker';
+import { FEEDBACK_CHECK, FEEDBACK_DONE, FinishTripModal } from '@/components/EndOfTrip';
 import { dropOffline, saveOffline, type OfflineTrip } from '@/lib/offline';
 
 type JourneyPhase = 'searching' | 'accepted' | 'arriving' | 'in_progress' | 'completed' | 'cancelled';
@@ -118,10 +118,6 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const [ride, setRide] = useState<RideRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [phase, setPhase] = useState<JourneyPhase>('searching');
-  const [showReview, setShowReview] = useState(false);
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewComment, setReviewComment] = useState('');
-  const [reviewMsg, setReviewMsg] = useState('');
   const [extensionHours, setExtensionHours] = useState(1);
   const [extensionMsg, setExtensionMsg] = useState('');
   const [extensionBusy, setExtensionBusy] = useState(false);
@@ -191,21 +187,15 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     setApproachStart((s) => (s && s.ride === ride.id && s.km >= km ? s : { ride: ride.id, km }));
   }, [ride?.id, ride?.status, ride?.pickup_lat, ride?.pickup_lng, driverVehicle?.lat, driverVehicle?.lng]);
 
-  const [tipHidden, setTipHidden] = useState(false);
-
-  // When the trip ends (by the driver or automatically on arrival): payment, then review. Once per ride.
-  const [showFinish, setShowFinish] = useState(false);
+  // The end of the trip (payment, rating, tip) opens by itself on every page: see EndOfTrip.tsx.
+  const finished = ride?.status === 'completed' ? ride.id : null;
+  useEffect(() => { if (finished) window.dispatchEvent(new Event(FEEDBACK_CHECK)); }, [finished]);
   useEffect(() => {
-    if (!ride || ride.status !== 'completed' || !ride.driver_id) return;
-    const key = `mboa.finish.${ride.id}`;
-    try { if (sessionStorage.getItem(key)) return; } catch { /* storage unavailable */ }
-    if (ride.completed_at && Date.now() - new Date(ride.completed_at).getTime() > 6 * 3600_000) return;
-    supabase.from('ride_reviews').select('id').eq('ride_id', ride.id).limit(1).then(({ data }) => {
-      if (data && data.length > 0) return;
-      try { sessionStorage.setItem(key, '1'); } catch { /* storage unavailable */ }
-      setShowFinish(true);
-    });
-  }, [ride?.id, ride?.status, ride?.driver_id, ride?.completed_at]);
+    const onDone = (e: Event) => { if ((e as CustomEvent).detail === finished) { dismissRide(finished!); setRide(null); } };
+    window.addEventListener(FEEDBACK_DONE, onDone);
+    return () => window.removeEventListener(FEEDBACK_DONE, onDone);
+  }, [finished]);
+  const [showFinish, setShowFinish] = useState(false);
 
   // Trip PIN: shown to the passenger until the driver starts the trip with it.
   const [tripPin, setTripPin] = useState<string | null>(null);
@@ -252,22 +242,6 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     setRide((after as RideRequest | null) ?? { ...ride, status: 'cancelled' });
     void refreshProfile();
     setPhase('cancelled');
-  };
-
-  const submitReview = async () => {
-    if (!ride) return;
-    setReviewMsg('');
-    const { error } = await supabase.from('ride_reviews').insert({
-      ride_id: ride.id,
-      driver_id: ride.driver_id,
-      driver_name: ride.driver_name ?? 'Driver',
-      reviewer_name: profile?.full_name?.split(' ')[0] ?? 'Passenger',
-      rating: reviewRating,
-      comment: reviewComment || null,
-    });
-    if (error) { setReviewMsg('Could not submit review'); return; }
-    setReviewMsg('Thank you for your review!');
-    window.setTimeout(() => { setShowReview(false); setReviewMsg(''); }, 1500);
   };
 
   const requestExtension = async () => {
@@ -384,12 +358,6 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 <div className="mt-2 flex justify-between text-[10px] text-[#94A3B8]">
                   <span>Pickup</span><span>{middleLabel}{phase === 'in_progress' || phase === 'accepted' ? ` · ${Math.round(progress)}%` : ''}</span><span>Destination</span>
                 </div>
-                {phase === 'in_progress' && remainKm != null && remainKm < 1.2 && !tipHidden && ride.driver_id && (
-                  <div className="relative mt-4">
-                    <TipPicker rideId={ride.id} fare={ride.fare} driverName={driverName} />
-                    <button onClick={() => setTipHidden(true)} className="absolute right-3 top-3 text-[11px] font-semibold text-[#94A3B8] hover:text-[#475569]">Not now</button>
-                  </div>
-                )}
                 {phase === 'arriving' && (
                   <div className="mt-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3.5" role="status" aria-live="polite">
                     <p className="text-sm font-semibold text-[#065F46]">{ride.driver_name?.split(' ')[0] ?? 'Your driver'} is waiting at the pickup{ride.arrived_at ? ` since ${new Date(ride.arrived_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}.</p>
@@ -498,29 +466,16 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               {extensionMsg && <p className="mt-3 text-[11px] text-[#475569]">{extensionMsg}</p>}
             </Card>
           )}
-          {phase === 'completed' && !showReview && (
+          {phase === 'completed' && (
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => setShowReview(true)} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white hover:bg-[#1E293B]">
-                <MessageSquare size={17} /> Rate your driver
+              <button onClick={() => setShowFinish(true)} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white hover:bg-[#1E293B]">
+                <Star size={17} /> Rate and tip
               </button>
               <button onClick={dismiss} className="rounded-xl border border-[#E2E8F0] py-3.5 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC]">Done</button>
             </div>
           )}
         </div>
       </div>
-
-      {showReview && (
-        <ReviewModal
-          driverName={driverName}
-          rating={reviewRating}
-          setRating={setReviewRating}
-          comment={reviewComment}
-          setComment={setReviewComment}
-          msg={reviewMsg}
-          onSubmit={submitReview}
-          onClose={() => setShowReview(false)}
-        />
-      )}
 
       {showFinish && (
         <FinishTripModal ride={ride} driverName={driverName} onClose={dismiss} onBookAgain={() => { dismiss(); onNavigate?.('book'); }} />
@@ -530,40 +485,6 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
         <MessageModal kind="ride" id={ride.id} onClose={() => setShowMessages(false)} />
       )}
     </>
-  );
-}
-
-function ReviewModal({ driverName, rating, setRating, comment, setComment, msg, onSubmit, onClose }: {
-  driverName: string; rating: number; setRating: (n: number) => void; comment: string; setComment: (s: string) => void; msg: string; onSubmit: () => void; onClose: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-5">
-      <div className="w-full max-w-lg rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">
-        <div className="mb-6 flex items-start justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#047857]">Rate your ride</p>
-            <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">How was your trip with {driverName}?</h2>
-          </div>
-          <button onClick={onClose} className="rounded-full bg-[#F1F5F9] p-2 text-[#475569] hover:bg-[#E2E8F0]"><X size={18} /></button>
-        </div>
-        <div className="mb-5 flex justify-center gap-2">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} onClick={() => setRating(n)} className="transition hover:scale-110">
-              <Star size={36} className={n <= rating ? 'text-[#F59E0B]' : 'text-[#E2E8F0]'} fill={n <= rating ? 'currentColor' : 'none'} />
-            </button>
-          ))}
-        </div>
-        <textarea
-          value={comment} onChange={(e) => setComment(e.target.value)}
-          placeholder="Leave a comment (optional)..."
-          rows={3}
-          className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm outline-none transition focus:border-[#047857]"
-        />
-        <button onClick={onSubmit} className="mt-4 w-full rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white hover:bg-[#1E293B]">
-          {msg || 'Submit review'}
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -673,128 +594,3 @@ export function TopDrivers() {
   );
 }
 
-/** End of trip: pay (if still due), then rate. Follows the ride live, so a cash
- *  confirmation by the driver or a mobile-money success shows at once. */
-export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startAt = 'pay' }: { ride: RideRequest; driverName: string; onClose: () => void; onBookAgain: () => void; startAt?: 'pay' | 'review' }) {
-  const { user, profile } = useAuth();
-  const [step, setStep] = useState<'pay' | 'review' | 'done'>(startAt);
-  const [paid, setPaid] = useState(ride.payment_status === 'paid');
-  const [phone, setPhone] = useState(profile?.phone ?? '');
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState('');
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState('');
-  const [showTip, setShowTip] = useState(false);
-  const first = driverName.split(' ')[0];
-  const operator = operatorFor(ride.payment_method ?? '');
-  const isCash = /cash/i.test(ride.payment_method ?? '');
-  useEffect(() => { if (ride.payment_status === 'paid') setPaid(true); }, [ride.payment_status]);
-
-  const payNow = async () => {
-    if (!operator) return;
-    setBusy(true); setNote('');
-    try {
-      const started = await startMobilePayment({ purpose: 'ride', operator, phone, ride_id: ride.id });
-      if (started.action?.type === 'redirect') { window.location.assign(started.action.url); return; }
-      setNote(started.action?.type === 'approve_on_phone' && started.action.ussdCode ? `Approve on your phone (or dial ${started.action.ussdCode}).` : 'Approve the payment on your phone.');
-      const state = started.state === 'success' ? 'success' : await waitForPayment(started.reference);
-      if (state === 'success') { setPaid(true); setNote(''); } else setNote(state === 'failed' ? 'The payment did not go through. Try again or pay in cash.' : 'Still waiting for the payment. You can continue; it will update by itself.');
-    } catch (e) {
-      setNote((e as Error).message || 'Could not start the payment.');
-    }
-    setBusy(false);
-  };
-
-  const submit = async () => {
-    setBusy(true); setNote('');
-    const { error } = await supabase.from('ride_reviews').insert({
-      ride_id: ride.id, driver_id: ride.driver_id, driver_name: ride.driver_name ?? 'Driver',
-      reviewer_name: profile?.full_name?.split(' ')[0] ?? 'Passenger', rating, comment: comment.trim() || null,
-    });
-    setBusy(false);
-    if (error) { setNote('Could not save your review.'); return; }
-    setStep('done');
-  };
-
-  return (
-    <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="Trip completed">
-      <div className="w-full max-w-md overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        <div className="relative bg-gradient-to-br from-[#047857] to-[#065F46] px-6 pb-5 pt-6 text-white">
-          <button onClick={onClose} className="absolute right-4 top-4 rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="Close"><X size={16} /></button>
-          <CheckCircle2 size={28} className="text-[#FACC15]" />
-          <h2 className="mt-2 font-display text-2xl font-semibold">You have arrived</h2>
-          <p className="mt-0.5 text-sm text-[#D1FAE5]">{ride.destination.split(',')[0]} · {formatXaf(ride.fare)}</p>
-          <div className="mt-4 flex gap-1.5" aria-hidden="true">
-            {(['pay', 'review', 'done'] as const).map((s, i) => <span key={s} className={`h-1 flex-1 rounded-full ${i <= ['pay', 'review', 'done'].indexOf(step) ? 'bg-[#FACC15]' : 'bg-white/25'}`} />)}
-          </div>
-        </div>
-
-        <div className="p-6">
-          {step === 'pay' && (
-            <>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#047857]">1 · Payment</p>
-              {paid ? (
-                <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[#F0FDF4] p-4 ring-1 ring-[#BBF7D0]">
-                  <CheckCircle2 size={22} className="shrink-0 text-[#047857]" />
-                  <p className="text-sm font-semibold text-[#065F46]">{formatXaf(ride.fare)} paid{isCash ? ` in cash, confirmed by ${first}` : ` with ${ride.payment_method}`}.</p>
-                </div>
-              ) : isCash ? (
-                <div className="mt-3 rounded-2xl bg-[#FFFBEB] p-4 ring-1 ring-[#FDE68A]">
-                  <p className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><Banknote size={18} className="text-[#B45309]" /> Please pay {formatXaf(ride.fare)} in cash to {first}.</p>
-                  <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#854D0E]"><Loader2 size={12} className="animate-spin" /> Waiting for {first} to confirm the cash.</p>
-                </div>
-              ) : operator ? (
-                <div className="mt-3 space-y-3">
-                  <p className="flex items-center gap-2 text-sm font-semibold"><Smartphone size={18} className="text-[#B45309]" /> Pay {formatXaf(ride.fare)} with {ride.payment_method}</p>
-                  <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="Mobile money number" className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" />
-                  <button onClick={payNow} disabled={busy || phone.replace(/\D/g, '').length < 9} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={16} className="animate-spin" /> : <Wallet size={16} />} Pay now</button>
-                </div>
-              ) : (
-                <p className="mt-3 rounded-2xl bg-[#F8FAFC] p-4 text-sm text-[#334155]">Payment: {ride.payment_method}. {ride.payment_status === 'pending' ? 'Waiting for confirmation.' : ''}</p>
-              )}
-              {note && <p role="status" className="mt-3 text-xs text-[#475569]">{note}</p>}
-              <button onClick={() => { setNote(''); setStep('review'); }} className="mt-5 w-full rounded-xl bg-[#047857] py-3.5 text-sm font-semibold text-white hover:bg-[#065F46]">
-                {paid ? 'Continue' : isCash ? "I've paid · continue" : 'Continue'}
-              </button>
-            </>
-          )}
-
-          {step === 'review' && (
-            <>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#047857]">2 · Rate {first}</p>
-              <div className="my-4 flex justify-center gap-2">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button key={n} onClick={() => setRating(n)} className="transition hover:scale-110" aria-label={`${n} star${n > 1 ? 's' : ''}`}>
-                    <Star size={36} className={n <= rating ? 'text-[#F59E0B]' : 'text-[#E2E8F0]'} fill={n <= rating ? 'currentColor' : 'none'} />
-                  </button>
-                ))}
-              </div>
-              <textarea value={comment} onChange={(e) => setComment(e.target.value.slice(0, 500))} rows={3} placeholder={rating <= 2 ? 'What went wrong? (optional, helps us act)' : 'What went well? (optional)'} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm outline-none focus:border-[#047857]" />
-              {rating >= 4 || showTip ? (
-                <div className="mt-4"><TipPicker rideId={ride.id} fare={ride.fare} driverName={driverName} rating={rating} variant="inline" /></div>
-              ) : rating === 3 ? (
-                <button onClick={() => setShowTip(true)} className="mt-3 text-xs font-semibold text-[#047857] hover:underline">Add a tip anyway</button>
-              ) : null}
-              {note && <p className="mt-2 text-xs text-[#DC2626]">{note}</p>}
-              <div className="mt-4 grid grid-cols-[1fr_2fr] gap-2">
-                <button onClick={onClose} className="rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#475569]">Later</button>
-                <button onClick={submit} disabled={busy} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 size={16} className="animate-spin" />} Send review</button>
-              </div>
-            </>
-          )}
-
-          {step === 'done' && (
-            <div className="text-center">
-              <p className="font-display text-xl font-semibold">Thank you!</p>
-              <p className="mt-1 text-sm text-[#64748B]">Your review helps keep MboaExpress safe and reliable.</p>
-              <div className="mt-5 grid grid-cols-2 gap-2">
-                <button onClick={onClose} className="rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#475569]">Close</button>
-                <button onClick={onBookAgain} className="rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white">Book another ride</button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}

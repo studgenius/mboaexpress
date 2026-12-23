@@ -3768,4 +3768,46 @@ DO $$ DECLARE ch text; BEGIN
 END $$;
 UPDATE country_cities SET status = 'planned' WHERE name = 'Kribi';
 
+-- ===========================================================================
+\echo '61. End of trip: one honest review, tip choices, reminder, notifications'
+-- ===========================================================================
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('b9000001-0000-0000-0000-000000000001', 'fb.p@t.test', '{"full_name":"Fanny Ze"}'), ('b9000002-0000-0000-0000-000000000001', 'fb.d@t.test', '{"full_name":"Denis Mbo"}');
+UPDATE profiles SET role = 'driver' WHERE id = 'b9000002-0000-0000-0000-000000000001';
+UPDATE profiles SET wallet_balance = 5000 WHERE id = 'b9000001-0000-0000-0000-000000000001';
+SELECT t_as('');
+SET session_replication_role = replica;
+INSERT INTO ride_requests (id, pickup, destination, vehicle_type, service_type, fare, payment_method, payment_status, user_id, driver_id, status, completed_at) VALUES
+  ('b9e00001-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Car', 'standard', 2500, 'Cash', 'paid', 'b9000001-0000-0000-0000-000000000001', 'b9000002-0000-0000-0000-000000000001', 'completed', now()),
+  ('b9e00002-0000-0000-0000-000000000001', 'Akwa', 'Kribi', 'Car', 'intercity', 40000, 'Cash', 'paid', 'b9000001-0000-0000-0000-000000000001', 'b9000002-0000-0000-0000-000000000001', 'completed', now() - interval '20 days'),
+  ('b9e00003-0000-0000-0000-000000000001', 'Akwa', 'Kribi', 'Car', 'intercity', 40000, 'Cash', 'paid', 'b9000001-0000-0000-0000-000000000001', 'b9000002-0000-0000-0000-000000000001', 'accepted', NULL);
+SET session_replication_role = origin;
+SELECT t_as('b9000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE o jsonb; BEGIN
+  IF pending_feedback() IS NOT NULL THEN PERFORM t_fail('asked for a rating during another trip'); END IF;
+  BEGIN INSERT INTO ride_reviews (ride_id, rating) VALUES ('b9e00003-0000-0000-0000-000000000001', 1); PERFORM t_fail('trip rated before its end'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TRIP_NOT_FINISHED%' THEN RAISE; END IF; END;
+  BEGIN INSERT INTO ride_reviews (ride_id, rating) VALUES ('b9e00002-0000-0000-0000-000000000001', 1); PERFORM t_fail('old trip rated'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_LATE%' THEN RAISE; END IF; END;
+  o := tip_options('b9e00001-0000-0000-0000-000000000001');
+  IF o -> 'amounts' <> '[200, 500, 1000]' OR (o ->> 'max')::int <> 1250 OR NOT (o ->> 'open')::boolean THEN PERFORM t_fail('usual tips: ' || o); END IF;
+  o := tip_options('b9e00002-0000-0000-0000-000000000001');
+  IF o -> 'amounts' <> '[2000, 4000, 6000]' OR (o ->> 'open')::boolean THEN PERFORM t_fail('long trip tips: ' || o); END IF;
+END $$;
+RESET ROLE; SELECT t_as(''); SET session_replication_role = replica;
+UPDATE ride_requests SET status = 'cancelled' WHERE id = 'b9e00003-0000-0000-0000-000000000001'; SET session_replication_role = origin;
+SELECT t_as('b9000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  IF pending_feedback() ->> 'id' <> 'b9e00001-0000-0000-0000-000000000001' THEN PERFORM t_fail('finished trip not proposed'); END IF;
+  -- a review about someone else's driver, under another name, is corrected
+  INSERT INTO ride_reviews (ride_id, driver_id, driver_name, reviewer_name, rating) VALUES ('b9e00001-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000d', 'X', 'Y', 4);
+  IF NOT EXISTS (SELECT 1 FROM ride_reviews WHERE ride_id = 'b9e00001-0000-0000-0000-000000000001' AND driver_id = 'b9000002-0000-0000-0000-000000000001' AND driver_name = 'Denis' AND reviewer_name = 'Fanny') THEN PERFORM t_fail('review about the wrong driver'); END IF;
+  BEGIN INSERT INTO ride_reviews (ride_id, rating) VALUES ('b9e00001-0000-0000-0000-000000000001', 1); PERFORM t_fail('second review'); EXCEPTION WHEN unique_violation THEN NULL; END;
+  IF pending_feedback() IS NOT NULL THEN PERFORM t_fail('asked again after the rating'); END IF;
+  BEGIN PERFORM add_tip('b9e00001-0000-0000-0000-000000000001', 1300, 'wallet'); PERFORM t_fail('tip above the limit'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM add_tip('b9e00001-0000-0000-0000-000000000001', 350, 'wallet');
+  IF tip_options('b9e00001-0000-0000-0000-000000000001') -> 'given' ->> 'amount' <> '350' THEN PERFORM t_fail('own amount not kept'); END IF;
+END $$;
+SELECT t_as('b9000002-0000-0000-0000-000000000001');
+DO $$ BEGIN BEGIN PERFORM tip_options('b9e00001-0000-0000-0000-000000000001'); PERFORM t_fail('driver reads the tip choices'); EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'
