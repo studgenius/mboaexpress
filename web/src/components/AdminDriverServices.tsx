@@ -98,7 +98,7 @@ function Insurers() {
     setDraft(null); setMsg(''); load();
   };
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <Card className="p-0">
         <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-3"><p className="text-sm font-semibold">Insurers</p><button onClick={() => setDraft({ name: '', country_code: 'CM', aliases: [], claims_phone: '', claims_email: '', website: '', verified_at: null, is_active: true })} className="flex items-center gap-1 rounded-lg bg-[#0F172A] px-2.5 py-1.5 text-xs font-semibold text-white"><Plus size={13} /> Add</button></div>
         {rows.length === 0 ? <div className="p-6"><EmptyState icon={<ShieldCheck size={20} />} title="No insurers yet" subtitle="Add each insurer's claims phone and email so drivers can send accident reports in one tap." /></div> : (

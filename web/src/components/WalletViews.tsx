@@ -56,7 +56,7 @@ function describeMethod(name: string, phone: string | null | undefined): MethodC
   };
   if (n.includes('wallet')) return {
     name, tagline: 'Prepaid balance', gradient: 'from-[#065F46] via-[#047857] to-[#0F172A]', ink: 'text-white', chip: 'Cash-free rides', icon: <Wallet size={18} />,
-    steps: ['Top up with mobile money or a card', 'Pick “Wallet” when you book', 'The fare is taken only when the trip is completed'],
+    steps: ['Top up with mobile money or a card', 'Pick “Wallet” when you book', 'The fare is taken when you book, and given back in full if the ride is cancelled'],
     facts: [{ label: 'Refunds', value: 'Back to your wallet instantly' }, { label: 'Tips', value: 'Send tips in one tap' }], topUp: true,
   };
   if (n.includes('cash')) return {
@@ -172,7 +172,7 @@ export function WalletCenter() {
     <>
       <PageHeader title="Wallet & payments" subtitle="Top up your MboaExpress Wallet, manage how you pay, and follow every transaction." />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           {/* Balance hero */}
           <Card className="overflow-hidden p-0">

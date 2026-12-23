@@ -152,7 +152,7 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
   const maps = (lat: number | null, lng: number | null, text: string) => (lat != null && lng != null ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(text)}`);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.3fr_1fr]">
       <Card className="p-5">
         <SectionHeader title={`${KIND_LABEL[e.kind]} · ${e.code}`} subtitle={DRIVER_STATUS_LABEL[e.status]} />
         {e.kind === 'market' && e.status === 'accepted' && (

@@ -224,7 +224,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
       )}
       <div className="mx-auto max-w-5xl space-y-5">
         {vcase && (vcase.status === 'in_progress' || vcase.status === 'approved' || vcase.status === 'rejected') ? (
-          <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.4fr_1fr]">
             <Card className="p-6"><VerificationTracker vcase={vcase} steps={vSteps} /></Card>
             <div className="space-y-4">
               <Card className="p-5">
@@ -585,7 +585,7 @@ export function ProviderQuality() {
   return (
     <>
       <PageHeader title="Quality score" subtitle="Calculated live from your trips, ratings, documents, training and safety. Here is exactly how, and how to raise it." />
-      <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1fr_1.4fr]">
         <Card className="flex flex-col items-center p-6 text-center">
           <div className="relative flex h-36 w-36 items-center justify-center rounded-full" style={{ background: ring }}>
             <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-white"><span className="font-display text-4xl font-bold">{q.score}</span><span className="text-[11px] text-[#64748B]">out of 100</span></div>

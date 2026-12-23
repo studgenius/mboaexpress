@@ -235,7 +235,7 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
   const low = Boolean(quote && pay === 'wallet' && quote.wallet_balance < need);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.35fr_1fr]">
       <div className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-3">
           {(['market', 'essentials', 'moving'] as const).map((k) => {

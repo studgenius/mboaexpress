@@ -79,7 +79,7 @@ export function DriverAccident({ onNavigate }: { onNavigate: (view: string) => v
       {created ? (
         <SharePanel created={created} ctx={ctx} onDone={() => { setCreated(null); onNavigate('psafety'); }} />
       ) : ctx && (
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <div className="space-y-5">
             <Card className="p-5">
               <p className="mb-3 text-sm font-semibold">First, make it safe</p>

@@ -11,6 +11,7 @@ import { LegalSettingsCard, LegalTeamCard, OfficesCard } from '@/components/Publ
 import { useState, useEffect, useCallback } from 'react';
 import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users, UserRound, Wallet, ShieldAlert, Car, MessageSquare, MessageSquareText, Plus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { language, setLanguage } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { PrivacyControls } from '@/components/PrivacyControls';
 import { EmailSummariesSetting } from '@/components/Summary';
@@ -275,7 +276,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
         ))}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <Card className="p-5 sm:p-6">
           <div className="mb-4 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={20} /></div>
@@ -391,7 +392,7 @@ export function Support() {
   return (
     <>
       <PageHeader title="Help & support" subtitle={isDriver ? 'Answers for drivers: verification, earnings, trips and safety, plus emergency numbers and our team.' : isBusiness ? 'Answers for partner businesses: orders, payouts, products and rules, plus a chat with our team.' : 'Answers to common safety questions, emergency numbers, and a chat with our team.'} />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
           <SectionHeader title={isDriver ? 'Driver questions' : isBusiness ? 'Partner questions' : 'Safety on public transport'} subtitle={isDriver ? 'Verification, earnings, trips, ratings and safety' : isBusiness ? 'Orders, payouts, products and rules' : 'Rides, moto-taxis and co-rides'} />
           <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">
@@ -729,12 +730,12 @@ export function SettingsView() {
   const { profile, refreshProfile } = useAuth();
   const [prefs, setPrefs] = useState<NotificationPreference | null>(null);
   const [languages, setLanguages] = useState<AppLanguage[]>([]);
-  const [selectedLang, setSelectedLang] = useState(profile?.language ?? 'en');
+  const [selectedLang, setSelectedLang] = useState<string>(language());
   const [langMsg, setLangMsg] = useState('');
   const [legal, setLegal] = useState<LegalDoc | null>(null);
 
   useEffect(() => {
-    supabase.from('app_languages').select('*').eq('is_active', true).order('name').then(({ data }) => {
+    supabase.from('app_languages').select('*').eq('is_active', true).in('code', ['fr', 'en']).order('name').then(({ data }) => {
       setLanguages((data as AppLanguage[]) ?? []);
     });
     if (profile) {
@@ -745,10 +746,12 @@ export function SettingsView() {
   }, [profile]);
 
   const togglePref = async (key: keyof NotificationPreference) => {
-    if (!prefs) return;
-    const newValue = !prefs[key];
-    setPrefs({ ...prefs, [key]: newValue });
-    await supabase.from('notification_preferences').update({ [key]: newValue, updated_at: new Date().toISOString() }).eq('id', prefs.id);
+    if (!profile) return;
+    const newValue = !(prefs?.[key] ?? true);
+    setPrefs({ ...(prefs ?? {}), [key]: newValue } as NotificationPreference);
+    // The first change creates the row.
+    const { data } = await supabase.from('notification_preferences').upsert({ user_id: profile.id, [key]: newValue, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).select('*').maybeSingle();
+    if (data) setPrefs(data as NotificationPreference);
   };
 
   const saveLanguage = async () => {
@@ -758,7 +761,7 @@ export function SettingsView() {
     await supabase.from('user_languages').upsert({ user_id: profile?.id, language_code: selectedLang }, { onConflict: 'user_id' });
     setLangMsg('Language saved.');
     refreshProfile();
-    window.setTimeout(() => setLangMsg(''), 3000);
+    window.setTimeout(() => setLanguage(selectedLang === 'fr' ? 'fr' : 'en'), 600);
   };
 
   const isProvider = profile?.role === 'driver' || profile?.role === 'owner';
@@ -803,8 +806,8 @@ export function SettingsView() {
             {prefItems.filter((i) => !i.providerOnly || isProvider).map((item) => (
               <div key={item.key} className="flex items-center justify-between px-5 py-4 sm:px-6">
                 <div><p className="text-sm font-semibold">{item.label}</p><p className="mt-0.5 text-xs text-[#64748B]">{item.desc}</p></div>
-                <button onClick={() => togglePref(item.key)} aria-pressed={Boolean(prefs?.[item.key])} aria-label={item.label} className={`relative h-6 w-11 shrink-0 rounded-full transition ${prefs?.[item.key] ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`}>
-                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${prefs?.[item.key] ? 'left-[22px]' : 'left-0.5'}`} />
+                <button onClick={() => togglePref(item.key)} aria-pressed={Boolean(prefs?.[item.key] ?? true)} aria-label={item.label} className={`relative h-6 w-11 shrink-0 rounded-full transition ${(prefs?.[item.key] ?? true) ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`}>
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${(prefs?.[item.key] ?? true) ? 'left-[22px]' : 'left-0.5'}`} />
                 </button>
               </div>
             ))}
@@ -988,7 +991,7 @@ export function AiComplaintRouter() {
       </div>
       {msg && <p role="status" className="mb-4 rounded-xl bg-[#ECFDF5] px-4 py-3 text-sm font-semibold text-[#047857]">{msg}</p>}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         {/* Queue */}
         <Card className="overflow-hidden">
           <div className="space-y-3 border-b border-[#F1F5F9] p-3">

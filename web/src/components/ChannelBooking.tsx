@@ -70,7 +70,7 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
     <>
       <PageHeader title="Book by WhatsApp, SMS, USSD or phone" subtitle="No app or no data? Book with a message, a short code or a call. Same prices, same verified drivers, same trip PIN." />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Card className="flex h-[600px] flex-col overflow-hidden p-0">
           <div className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25d366]"><MessageCircle size={20} /></div>

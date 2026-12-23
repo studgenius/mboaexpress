@@ -59,7 +59,7 @@ export function NoCurrentRide({ onNavigate }: { onNavigate: (view: string) => vo
   return (
     <>
       <PageHeader title="Current ride" subtitle="No trip in progress. Your next one is a tap away." />
-      <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-5">
           <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#123326] to-[#047857] p-6 text-white shadow-card sm:p-7">
             <div className="pointer-events-none absolute -right-16 -top-20 h-60 w-60 rounded-full bg-[#FACC15]/15 blur-3xl" aria-hidden="true" />

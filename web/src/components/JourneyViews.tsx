@@ -280,7 +280,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     <>
       <PageHeader title="Active ride" subtitle="Track your driver's journey in real time." />
       {['searching', 'accepted'].includes(ride.status) && <PushSwitch why="We tell you when a driver accepts and when they are at your door, even with the app closed." />}
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card className="overflow-hidden">
           <div className="relative isolate h-[400px] overflow-hidden">
             <LiveMap

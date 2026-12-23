@@ -10,6 +10,8 @@ import { ConsentGate, PhoneGate } from '@/components/Legal';
 import { roleLabel } from '@/lib/roles';
 import { useBell } from '@/lib/notifications';
 import { ConnectivityBanner } from '@/components/ConnectivityBanner';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { chosenLanguage, setLanguage } from '@/i18n';
 import { PageBoundary } from '@/components/PageBoundary';
 import { Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
@@ -161,6 +163,10 @@ function Dashboard() {
 
   const bell = useBell(profile);
 
+  // French chosen on another phone: use it here too.
+  const saved = profile?.language;
+  useEffect(() => { if (saved === 'fr' && !chosenLanguage()) setLanguage('fr'); }, [saved]);
+
   const myRole = profile?.role;
   useEffect(() => {
     if (!myRole) return;
@@ -302,6 +308,7 @@ function Dashboard() {
                   </div>
                   <div className="p-2">
                     <button onClick={() => { setActiveView('profile'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><UserRound size={16} /> Profile</button>
+                    <div className="px-3 py-2"><LanguageSwitch userId={profile.id} /></div>
                     <button onClick={() => { setActiveView('settings'); setDropdownOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#334155] hover:bg-[#F8FAFC]"><Settings size={16} /> Settings</button>
                     <div className="my-1 h-px bg-[#F1F5F9]" />
                     <button onClick={signOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"><LogOut size={16} /> Sign out</button>

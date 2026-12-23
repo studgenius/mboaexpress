@@ -721,3 +721,10 @@ Migration `20261224090000_dispatch.sql`, settings in `app_settings.dispatch`.
 - `give_change`: the driver keeps the cash and the change moves from their wallet to the passenger's, once per cash trip, within 3 hours.
 - `passenger_ratings`: averages are shown only from 5 ratings; "I felt unsafe" alerts the Security Center.
 - Pages are downloaded on first opening (`App.tsx`, `page()`); the essential ones are fetched in the background so they still open during a network cut.
+
+## French and English
+
+- `web/src/i18n`: `jsx-runtime.ts` stands in for `react/jsx-runtime` (alias in `vite.config.ts`) and translates the text of screen elements; `fr.ts` holds the French, keyed by the English text, with `{0}` for values. A missing text stays in English; nothing breaks.
+- To add or correct a text, edit `fr.ts` only. When an English text changes in a page, change its key too. `translate="no"` on an element leaves its text alone.
+- Chosen on the sign-in page, in the account menu or in Settings; kept on the device and in `profiles.language`. The French terms and privacy policy must be checked by the lawyer before launch.
+- Not translated yet: driver onboarding, accident report, partner application and the team's pages.

@@ -72,7 +72,7 @@ export function UbuntuCircle() {
     <>
       <PageHeader title="Ubuntu Circle" subtitle="Ubuntu: I am because we are. Your circle of trusted people. They can follow your rides and are the first to be alerted if you ever need help." />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
           <Card className="p-0">
             <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-4">

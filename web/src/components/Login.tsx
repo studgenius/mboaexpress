@@ -6,6 +6,7 @@ import { useAuth, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/auth';
 import { Logo, LogoMark } from '@/components/Logo';
 import { useCountry } from '@/lib/country-config';
 import type { UserRole } from '@/lib/types';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { supabase } from '@/lib/supabase';
 
 // Administrator accounts are granted by an existing admin, never chosen at
@@ -90,6 +91,7 @@ export default function Login() {
 
         <div className="relative flex items-center justify-between">
           <Logo size={50} mode="loop" tone="dark" textClassName="text-[26px] lg:text-3xl" />
+          <LanguageSwitch short />
         </div>
 
         <div className="relative mt-8 hidden max-w-xl lg:mt-0 lg:block">

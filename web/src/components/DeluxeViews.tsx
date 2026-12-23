@@ -248,7 +248,7 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
   const label = 'mb-1.5 block text-xs font-semibold text-[#334155]';
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div className="space-y-5">
         <Card className="space-y-4 p-5 sm:p-6">
           <h3 className="font-display text-base font-semibold">Occasion</h3>

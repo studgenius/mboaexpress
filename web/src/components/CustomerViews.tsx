@@ -837,7 +837,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         ))}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
         <div className="order-1 space-y-4">
           <div className="xl:sticky xl:top-24">
             <BookingMap pickup={pickup} destination={destination} stage={stage} distanceKm={tripCoords ? routeInfo?.estimatedDistanceKm : undefined} durationMin={tripCoords ? routeInfo?.estimatedDurationMin : undefined} detecting={detecting} onUseCurrentLocation={detectLocation} pickupCoords={mapPickup} destinationCoords={tripCoords?.destination ?? null} vehicles={nearby} />
@@ -1125,7 +1125,7 @@ function NearbyAvailability({ vehicles, loading, hasPickup }: { vehicles: MapVeh
       {loading ? (
         <p className="mt-3 flex items-center gap-2 text-xs text-[#64748B]"><Loader2 size={14} className="animate-spin" /> Looking for drivers…</p>
       ) : vehicles.length === 0 ? (
-        <p className="mt-3 rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#B45309]">No drivers online nearby right now. You can still book: we keep looking for 3 minutes.</p>
+        <p className="mt-3 rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#B45309]">No drivers online nearby right now. You can still book: we keep looking for 20 minutes.</p>
       ) : (
         <div className="mt-3 space-y-2">
           {rows.map((r) => (

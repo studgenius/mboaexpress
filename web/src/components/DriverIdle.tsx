@@ -66,7 +66,7 @@ export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void })
   return (
     <>
       <PageHeader title="Current trip" subtitle="No trip in progress. Here is what is waiting and how your day is going." />
-      <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-5">
           <section className={`relative overflow-hidden rounded-3xl p-6 text-white shadow-card sm:p-7 ${!active ? 'bg-gradient-to-br from-[#7F1D1D] to-[#0F172A]' : online ? 'bg-gradient-to-br from-[#0F172A] via-[#123326] to-[#047857]' : 'bg-gradient-to-br from-[#0F172A] to-[#334155]'}`}>
             <div className="pointer-events-none absolute -right-16 -top-20 h-60 w-60 rounded-full bg-[#FACC15]/15 blur-3xl" aria-hidden="true" />

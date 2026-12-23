@@ -184,7 +184,7 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
         ))}
       </ol>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5">
           {section(1, 'Your business', 'What you sell and how customers will find you', (
             <>
@@ -324,7 +324,7 @@ function ContractOffer({ contractId, vendor, onChange }: { contractId: string; v
   };
   const tab = (m: 'approve' | 'decline', label: string) => <button onClick={() => setMode(m)} aria-pressed={mode === m} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${mode === m ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{label}</button>;
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-[#475569]">Read the whole offer before answering. {doc.offer_expires_at && !expired ? `It is valid until ${new Date(doc.offer_expires_at).toLocaleDateString()}.` : ''}</p>
@@ -651,7 +651,7 @@ function VendorMoney({ vendor, onChange }: { vendor: Vendor; onChange: () => voi
   };
   const month = ledger.filter((l) => l.kind === 'order' && new Date(l.created_at).getMonth() === new Date().getMonth()).reduce((s, l) => s + l.amount, 0);
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1fr_1.2fr]">
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <StatCard label="Balance" value={xaf(vendor.balance)} tone="emerald" icon={<Banknote size={18} />} />
@@ -795,7 +795,7 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
           {!vendor.is_open && <p className="mt-1 text-xs font-semibold text-[#B45309]">Closed right now: you can look, but ordering opens when the shop does.</p>}
         </div>
       </Card>
-      <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-5">
           {sections.map(([section, list]) => (
             <Card key={section} className="p-4">

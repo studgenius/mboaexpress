@@ -52,7 +52,7 @@ export function DriverWallet() {
   return (
     <>
       <PageHeader title="Wallet" subtitle="Digital fares and wallet tips land here after each trip. Cash stays with you. Withdraw to mobile money any time." />
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           {/* Balance hero */}
           <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#0F172A] p-6 text-white shadow-[0_20px_50px_-20px_rgba(4,120,87,0.6)]">

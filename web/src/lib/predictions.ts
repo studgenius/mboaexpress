@@ -6,8 +6,8 @@ export interface Traffic { level: TrafficLevel; label: string; delayMin: number;
 
 /** Usual traffic in Cameroon's cities by hour and day (a rule, not a live feed). */
 export function usualTraffic(now: Date = new Date()): Traffic {
-  const local = new Date(now.toLocaleString('en-US', { timeZone: 'Africa/Douala' }));
-  const h = local.getHours(), sunday = local.getDay() === 0, weekend = sunday || local.getDay() === 6;
+  const local = new Date(now.getTime() + 3_600_000); // Cameroon is UTC+1 all year
+  const h = local.getUTCHours(), day = local.getUTCDay(), sunday = day === 0, weekend = sunday || day === 6;
   const rush = !weekend && ((h >= 7 && h < 10) || (h >= 16 && h < 20));
   const level: TrafficLevel = rush ? 'heavy' : h >= 22 || h < 6 || (sunday && h < 12) ? 'light' : 'moderate';
   return level === 'heavy' ? { level, label: 'Usually busy now', delayMin: 15, hint: 'Rush hour in the big cities. Allow about 15 min more.' }

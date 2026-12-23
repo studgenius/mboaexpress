@@ -669,7 +669,7 @@ export function DriverMessages() {
   return (
     <>
       <PageHeader title="Messages" subtitle="Chat with customers on your accepted rides." />
-      <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[320px_1fr]">
         <Card className="max-h-[70vh] overflow-y-auto">
           <SectionHeader title="Active rides" subtitle="Tap to open chat" />
           {rides.length === 0 ? (
