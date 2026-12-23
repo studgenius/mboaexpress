@@ -25,6 +25,7 @@ export function CallButton({ rideId, disabled, label = 'Call', className = '' }:
     setBusy(true); setNote('');
     const { data, error } = await supabase.functions.invoke('call-bridge', { body: { ride_id: rideId } });
     setBusy(false);
+    window.dispatchEvent(new Event('mbx-messages')); // the waiting countdown notes the call
     if (error) { setNote(await functionError(error)); return; }
     const res = data as { mode: 'direct' | 'bridge'; phone?: string; name?: string; note?: string };
     if (res.mode === 'bridge') { setNote(`We're calling your phone now to connect you with ${res.name || 'them'}.`); return; }

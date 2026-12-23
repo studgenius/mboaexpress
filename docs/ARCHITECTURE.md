@@ -757,3 +757,19 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
   push notification names the sender, never the content.
 - Ready-made messages (`QUICK` in `web/src/lib/messages.ts`) are stored in
   English and shown in each reader's language.
+
+## Waiting and missed rides
+
+- Settings: `app_settings.no_show` (Rules & licences page, `admin_set_no_show`).
+  Free waiting: moto 5, car 10, intercity / private driver / Deluxe 15, airport
+  pickup 45 minutes. The clock starts at arrival, never before the booked time
+  or the landing (`wait_start`). `trip_wait()` feeds the countdown.
+- `passenger_no_show` needs the time to be over, a call (`call_sessions`) or a
+  message since arrival, and the driver near the pickup. A driver cannot cancel
+  a ride directly (`guard_driver_cancel`).
+- Fee, **off by default**: after the full refund, `no_show_settle` takes it from
+  the wallet and gives all of it to the driver. Cash: no fee, but after
+  `cash_limit` missed rides `guard_cash_after_no_shows` refuses cash for 30 days.
+  `admin_waive_no_show` refunds the passenger; the driver keeps the money.
+- `admin_complaint_chat` opens a trip chat only for an open complaint of someone
+  on that trip, and writes it in the security log.

@@ -3102,6 +3102,8 @@ RESET ROLE;
 UPDATE ride_requests SET arrived_at = now() - interval '11 minutes' WHERE id = 'b1000003-0000-0000-0000-000000000001';
 SELECT t_as('b0300001-0000-0000-0000-000000000001');
 SET ROLE authenticated;
+DO $$ BEGIN BEGIN PERFORM passenger_no_show('b1000003-0000-0000-0000-000000000001'); PERFORM t_fail('left without calling'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CONTACT_FIRST%' THEN RAISE; END IF; END; END $$;
+SELECT send_trip_message('ride', 'b1000003-0000-0000-0000-000000000001', 'Where are you?');
 SELECT passenger_no_show('b1000003-0000-0000-0000-000000000001');
 SELECT accept_ride('b1000004-0000-0000-0000-000000000001'), driver_arrived('b1000004-0000-0000-0000-000000000001');
 RESET ROLE;
@@ -3666,5 +3668,67 @@ DELETE FROM ride_messages WHERE ride_id = 'b7d00001-0000-0000-0000-000000000001'
 SELECT t_as('00000000-0000-0000-0000-00000000000d'); SET ROLE authenticated;
 DO $$ BEGIN BEGIN PERFORM send_trip_message('ride', 'b7d00001-0000-0000-0000-000000000001', 'hello'); PERFORM t_fail('wrote to somebody without the app'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CHAT_CLOSED%' THEN RAISE; END IF; END; END $$;
 RESET ROLE;
+
+\echo '59. waiting, no-show fee, cash after no-shows, chat read only for a complaint'
+RESET ROLE;
+DO $$ BEGIN IF (SELECT (value ->> 'enabled')::boolean FROM app_settings WHERE key = 'no_show') THEN PERFORM t_fail('fee on by default'); END IF; END $$;
+UPDATE app_settings SET value = value || jsonb_build_object('enabled', true, 'enabled_at', now() - interval '1 hour') WHERE key = 'no_show';
+UPDATE profiles SET wallet_balance = 10000 WHERE id = 'b7000002-0000-0000-0000-000000000001';
+SELECT set_config('t.drv', coalesce(wallet_balance, 0)::text, false) FROM profiles WHERE id = 'b7000001-0000-0000-0000-000000000001';
+UPDATE ride_requests SET status = 'completed' WHERE driver_id = 'b7000001-0000-0000-0000-000000000001' AND status IN ('accepted', 'arrived', 'in_progress');
+INSERT INTO ride_requests (id, user_id, driver_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, payment_status, arrived_at) VALUES
+  ('b7e00001-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'b7000001-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Car', 'MboaExpress Wallet', 4000, 'arrived', 'standard', 'pending', now() - interval '6 minutes'),
+  ('b7e00002-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'b7000001-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Moto', 'Cash', 1000, 'arrived', 'moto', 'pay_on_arrival', now() - interval '6 minutes'),
+  ('b7e00003-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'b7000001-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Car', 'Cash', 2500, 'arrived', 'standard', 'pay_on_arrival', now() - interval '2 minutes');
+SELECT wallet_charge_ride('b7000002-0000-0000-0000-000000000001', 'b7e00001-0000-0000-0000-000000000001', 4000, 'Ride');
+SELECT t_as('b7000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE w jsonb := trip_wait('b7e00001-0000-0000-0000-000000000001'); BEGIN
+  IF (w ->> 'fee')::int <> 1000 OR (w ->> 'minutes')::int <> 10 OR (w ->> 'contacted')::boolean THEN PERFORM t_fail('countdown: ' || w::text); END IF;
+  BEGIN UPDATE ride_requests SET status = 'cancelled', cancellation_reason = 'Passenger did not come' WHERE id = 'b7e00001-0000-0000-0000-000000000001'; PERFORM t_fail('driver skipped the waiting'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM send_trip_message('ride', 'b7e00001-0000-0000-0000-000000000001', 'Where are you?'), send_trip_message('ride', 'b7e00002-0000-0000-0000-000000000001', 'Where are you?');
+  BEGIN PERFORM passenger_no_show('b7e00001-0000-0000-0000-000000000001'); PERFORM t_fail('left after 6 minutes'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_EARLY%' THEN RAISE; END IF; END;
+  PERFORM passenger_no_show('b7e00002-0000-0000-0000-000000000001');
+  BEGIN PERFORM admin_waive_no_show('b7e00002-0000-0000-0000-000000000001', 'for me'); PERFORM t_fail('driver waives'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+DO $$ BEGIN IF (SELECT kind || prepaid || fee FROM no_shows WHERE ride_id = 'b7e00002-0000-0000-0000-000000000001') <> 'no_showfalse0' THEN PERFORM t_fail('cash no-show'); END IF; END $$;
+UPDATE ride_requests SET arrived_at = now() - interval '11 minutes' WHERE id = 'b7e00001-0000-0000-0000-000000000001';
+SELECT wait_sweep(), wait_sweep();
+DO $$ BEGIN IF (SELECT count(*) FROM ride_messages WHERE ride_id = 'b7e00001-0000-0000-0000-000000000001' AND body LIKE '%have to leave%') <> 1 THEN PERFORM t_fail('warning not sent once'); END IF; END $$;
+SELECT t_as('b7000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+SELECT passenger_no_show('b7e00001-0000-0000-0000-000000000001');
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT wallet_balance FROM profiles WHERE id = 'b7000002-0000-0000-0000-000000000001') <> 9000 THEN PERFORM t_fail('passenger pays exactly the fee'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = 'b7000001-0000-0000-0000-000000000001') <> current_setting('t.drv')::int + 1000 THEN PERFORM t_fail('driver receives the whole fee'); END IF;
+END $$;
+-- Free cancellation in the first minutes; two no-shows: no more cash.
+SELECT t_as('b7000002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+SELECT cancel_ride('b7e00003-0000-0000-0000-000000000001', 'changed');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM no_shows WHERE ride_id = 'b7e00003-0000-0000-0000-000000000001') THEN PERFORM t_fail('early cancellation punished'); END IF;
+  IF (no_show_rules() ->> 'cash_blocked_until') IS NULL THEN PERFORM t_fail('cash still allowed'); END IF;
+  BEGIN INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, payment_method, user_id) VALUES ('Akwa', 'Deido', 'Car', 'standard', 2000, 'Cash', auth.uid()); PERFORM t_fail('cash ride after two no-shows'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'PREPAY_ONLY%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+INSERT INTO complaints (id, user_id, user_name, ride_id, subject, description) VALUES ('b7e0000c-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'P', 'b7e00001-0000-0000-0000-000000000001', 'Fee', 'I was there');
+DO $$ DECLARE a uuid; BEGIN SELECT id INTO a FROM profiles WHERE role = 'admin' AND NOT EXISTS (SELECT 1 FROM auth.mfa_factors f WHERE f.user_id = profiles.id AND f.status = 'verified') LIMIT 1; PERFORM set_config('t.adm', a::text, false); END $$;
+SELECT t_as('b7000002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN BEGIN PERFORM admin_complaint_chat('b7e0000c-0000-0000-0000-000000000001'); PERFORM t_fail('passenger uses the team function'); EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$;
+RESET ROLE; SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+DO $$ BEGIN
+  IF jsonb_array_length(admin_complaint_chat('b7e0000c-0000-0000-0000-000000000001') -> 'messages') < 1 THEN PERFORM t_fail('team cannot read the chat'); END IF;
+  IF EXISTS (SELECT 1 FROM ride_messages WHERE ride_id = 'b7e00001-0000-0000-0000-000000000001') THEN PERFORM t_fail('team reads chats without a complaint'); END IF;
+  PERFORM admin_waive_no_show('b7e00001-0000-0000-0000-000000000001', 'driver at the wrong gate');
+  BEGIN PERFORM admin_waive_no_show('b7e00001-0000-0000-0000-000000000001', 'again'); PERFORM t_fail('refunded twice'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOTHING%' THEN RAISE; END IF; END;
+  UPDATE complaints SET status = 'closed' WHERE id = 'b7e0000c-0000-0000-0000-000000000001';
+  BEGIN PERFORM admin_complaint_chat('b7e0000c-0000-0000-0000-000000000001'); PERFORM t_fail('chat read after the complaint is closed'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CLOSED%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT wallet_balance FROM profiles WHERE id = 'b7000002-0000-0000-0000-000000000001') <> 10000 OR cash_blocked_until('b7000002-0000-0000-0000-000000000001') IS NOT NULL THEN PERFORM t_fail('fee not given back'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE description = 'Trip chat opened for a complaint') THEN PERFORM t_fail('chat access not recorded'); END IF;
+END $$;
+UPDATE app_settings SET value = value || '{"enabled": false}' WHERE key = 'no_show';
 
 \echo 'ALL SECURITY TESTS PASSED'

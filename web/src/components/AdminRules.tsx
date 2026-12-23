@@ -1,8 +1,9 @@
 // Team: what the law asks of MboaExpress. Our licences, the papers of drivers,
 // the driver tax to pay every month, and which border posts are open.
 import { useCallback, useEffect, useState } from 'react';
-import { BadgeCheck, Download, FileCheck2, Landmark, Loader2, MapPin } from 'lucide-react';
+import { Clock, BadgeCheck, Download, FileCheck2, Landmark, Loader2, MapPin } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { NoShowRules } from '@/components/NoShowRules';
 import { job } from '@/lib/jobs';
 import { formatXaf } from '@/lib/utils';
 import { taxPercent } from '@/lib/finance';
@@ -172,6 +173,10 @@ export function AdminRules() {
             </div>
           )}
           {r.months.length === 0 ? <p className="mt-4 text-sm text-[#64748B]">The first ride completed from now on starts the first month.</p> : <ul className="mt-2 divide-y divide-[#F1F5F9]">{r.months.map((m) => <MonthRow key={`${m.month}-${m.paid_on}`} m={m} run={run} />)}</ul>}
+        </Card>
+        <Card className="p-5 xl:col-span-2">
+          {title(Clock, 'Waiting at the pickup and missed rides', 'The driver and the passenger see the same countdown. The driver must call or write before leaving.')}
+          <NoShowRules run={run} />
         </Card>
         <Card className="p-5 xl:col-span-2">
           {title(MapPin, 'Border posts', 'Passengers can book the ride to a post only if it was confirmed open in the last 30 days.')}

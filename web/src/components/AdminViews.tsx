@@ -1,3 +1,4 @@
+import { ComplaintChat } from '@/components/ComplaintChat';
 import { useState, useEffect } from 'react';
 import { Map, Users, CarFront, TrendingUp, DollarSign, Star, ShieldCheck, AlertTriangle, CheckCircle2, X, BarChart3, Tag, Navigation, Bike, Plane, Route, Package, Briefcase, Clock, Crown } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -214,6 +215,7 @@ export function AdminComplaints() {
               </div>
               <p className="mt-3 text-xs text-[#475569]">{c.description}</p>
               {c.admin_response && <div className="mt-3 rounded-lg bg-[#F8FAFC] p-2.5 text-[11px] text-[#334155]"><strong>Admin response:</strong> {c.admin_response}</div>}
+              {c.ride_id && ['open', 'investigating'].includes(c.status) && <ComplaintChat complaintId={c.id} rideId={c.ride_id} />}
               {c.status === 'open' && (
                 <>
                   <textarea value={response[c.id] ?? ''} onChange={(e) => setResponse((prev) => ({ ...prev, [c.id]: e.target.value }))} placeholder="Add a response..." rows={2} className="mt-3 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-sm outline-none focus:border-[#047857]" />

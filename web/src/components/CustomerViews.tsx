@@ -16,6 +16,7 @@ import type { CoRideMatch } from '@/lib/journey-ai';
 import type { RideRequest, CoRide, VehicleType, ServiceType, TripType, Airport, JourneyAssessment } from '@/lib/types';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { SpecialTripPanel, cleanFlightNumber, type SpecialMode, type IntercityKind, type SpecialQuote, type SpecialInfo } from '@/components/SpecialTripPanel';
+import { feeFor, loadNoShow, type NoShow } from '@/components/NoShowRules';
 import { BookingMap } from '@/components/BookingMap';
 import { useSavedPlaces } from '@/lib/use-saved-places';
 import { getEligibleRides, type EligibleRide } from '@/lib/services';
@@ -680,6 +681,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         const m = error.message || '';
         if (m.includes('QUOTE_EXPIRED') || m.includes('QUOTE_ALREADY_USED') || m.includes('QUOTE_MISMATCH')) { setStatus('The price was refreshed. Please confirm again.'); setShowPayment(false); setSpecialRefresh((n) => n + 1); }
         else if (m.includes('INSUFFICIENT_WALLET_BALANCE')) setStatus('Your wallet balance is too low. Top up or pick another payment method.');
+        else if (m.includes('PREPAY_ONLY')) setStatus('Cash is not possible after several missed rides. Pay with your wallet or a card.');
         else if (m.includes('ACCOUNT_RESTRICTED')) setStatus('Your account is under a security review. Please contact support.');
         else if (m.includes('INVALID_FLIGHT_NUMBER')) setStatus('Check the flight number (e.g. AF946).');
         else if (m.includes('TIME_REQUIRED') || m.includes('INVALID_TIME')) setStatus('Choose a valid date and time.');
@@ -714,6 +716,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         const m = error.message || '';
         if (m.includes('QUOTE_EXPIRED')) { setStatus(''); setShowPayment(false); fetchQuotes(); }
         else if (m.includes('INSUFFICIENT_WALLET_BALANCE')) { setStatus('Your wallet balance is too low. Top up or pick another payment method.'); }
+        else if (m.includes('PREPAY_ONLY')) { setStatus('Cash is not possible after several missed rides. Pay with your wallet or a card.'); }
         else if (m.includes('ACCOUNT_RESTRICTED')) { setStatus('Your account is under a security review. Please contact support.'); }
         else { setStatus(m.includes('QUOTE_ALREADY_USED') ? 'This ride was already booked' : m.includes('TOO_MANY_PASSENGERS') ? 'Too many passengers for this ride' : 'Could not send request'); }
         submittingRef.current = false;
@@ -788,10 +791,13 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   // Card and mobile money are offered only where a payment service is connected.
   const [connected, setConnected] = useState<MobileOperator[] | null>(null);
   useEffect(() => { void connectedMethods().then(setConnected); }, []);
-  const usable = useCallback((method: string) => { const op = operatorFor(method); return !op || !connected || connected.includes(op); }, [connected]);
+  const [waitRules, setWaitRules] = useState<NoShow | null>(null);
+  useEffect(() => { void loadNoShow().then(setWaitRules); }, []);
+  const noCash = Boolean(waitRules?.cash_blocked_until);
+  const usable = useCallback((method: string) => { if (noCash && /cash/i.test(method)) return false; const op = operatorFor(method); return !op || !connected || connected.includes(op); }, [connected, noCash]);
   useEffect(() => {
-    if (!usable(payment)) setPayment((profile?.wallet_balance ?? 0) > 0 && (profile?.wallet_balance ?? 0) >= fare ? 'MboaExpress Wallet' : 'Cash');
-  }, [usable, payment, fare, profile?.wallet_balance]);
+    if (!usable(payment)) setPayment((profile?.wallet_balance ?? 0) > 0 && (profile?.wallet_balance ?? 0) >= fare || noCash ? 'MboaExpress Wallet' : 'Cash');
+  }, [usable, payment, fare, profile?.wallet_balance, noCash]);
   const isCash = /cash/i.test(payment);
   const isWallet = /wallet/i.test(payment);
   const walletBalance = profile?.wallet_balance ?? 0;
@@ -1087,6 +1093,11 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2"><span className="text-xs font-semibold text-[#0F172A]">Total {isDaily ? 'fixed fare' : 'estimate'}</span><span className="font-display text-lg font-semibold text-[#0F172A]">{formatCurrency(fare)}</span></div>
               </div>
             </div>
+            {waitRules && !isDelivery && (() => {
+              const min = isAirport && specialMode === 'airport' && airportDirection === 'pickup' ? waitRules.airport_min : isAirport && specialMode === 'intercity' || isPrivateDriver || selectedRideId === 'private_driver' ? waitRules.long_min : isMoto || vehicle === 'Moto' ? waitRules.moto_min : waitRules.city_min;
+              const fee = feeFor(waitRules, fare);
+              return <p className="mt-3 flex items-start gap-2 text-xs text-[#64748B]"><Clock size={14} className="mt-px shrink-0 text-[#047857]" /><span><span>{`Your driver waits ${min} minutes for free at the pickup.`}</span>{fee > 0 && <> <span>{`If you do not come and the ride is paid, ${formatXaf(fee)} is kept for the driver.`}</span></>}</span></p>;
+            })()}
             <button onClick={() => setShowPayment(true)} disabled={!canOpenPayment} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-60">
               <Smartphone size={16} /> Choose payment · {formatCurrency(fare)}
             </button>
@@ -1118,7 +1129,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-white' : 'bg-[#F8FAFC]'}`}><span className={`h-3 w-3 rounded-full ${paymentDotColor(method)}`} /></span>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-[#0F172A]">{method}</p>
-                        <p className="text-[10px] text-[#94A3B8]">{ok ? paymentHint(method) : 'Not available yet'}</p>
+                        <p className="text-[10px] text-[#94A3B8]">{ok ? paymentHint(method) : noCash && /cash/i.test(method) ? 'Not after several missed rides: pay in advance' : 'Not available yet'}</p>
                       </div>
                       <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-[#047857] bg-[#047857]' : 'border-[#CBD5E1]'}`}>{selected && <Check size={12} className="text-white" strokeWidth={3} />}</span>
                     </button>

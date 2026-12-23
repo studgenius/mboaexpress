@@ -6,7 +6,9 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { connectedMethods, operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
 import { CallButton, ShareTripButton } from '@/components/TripActions';
+import { pollMs } from '@/lib/connectivity';
 import { MessageModal } from '@/components/MessageThread';
+import { WaitClock, loadWait } from '@/components/WaitClock';
 import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner, NumberStepper } from '@/components/ui';
 import { DriverFace } from '@/components/DriverFace';
@@ -130,14 +132,18 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelError, setCancelError] = useState('');
   const searchTickRef = useRef<number | null>(null);
+  const shownRide = useRef<string | null>(null);
 
   useEffect(() => {
     const loadLatest = () => supabase.from('ride_requests').select('*').eq('user_id', user?.id).order('created_at', { ascending: false }).limit(1).then(({ data }) => {
-      const found = (data as RideRequest[])?.[0] ?? null;
+      if (!data) { setLoading(false); return; } // no connection: keep what is on the screen
+      const found = (data as RideRequest[])[0] ?? null;
       // A finished ride stays on screen only until it is dismissed, or 15 minutes after it ended.
       const ended = found && ['completed', 'cancelled'].includes(found.status);
       const endedAt = new Date(found?.completed_at ?? found?.created_at ?? 0).getTime();
-      const latest = ended && (rideDismissed(found.id) || Date.now() - endedAt > 15 * 60_000) ? null : found;
+      // One that ends while the passenger is looking is always shown.
+      const latest = ended && (rideDismissed(found.id) || (shownRide.current !== found.id && Date.now() - endedAt > 15 * 60_000)) ? null : found;
+      shownRide.current = latest?.id ?? null;
       setRide(latest);
       if (latest) setPhase(statusToPhase(latest.status));
       setLoading(false);
@@ -146,7 +152,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     const channel = supabase.channel('active-ride').on('postgres_changes', { event: '*', schema: 'public', table: 'ride_requests', filter: `user_id=eq.${user?.id}` }, loadLatest).subscribe();
     const onFocus = () => loadLatest();
     window.addEventListener('focus', onFocus);
-    return () => { supabase.removeChannel(channel); window.removeEventListener('focus', onFocus); };
+    // A weak connection can drop the live line: ask again regularly.
+    const poll = window.setInterval(() => { if (document.visibilityState === 'visible') void loadLatest(); }, pollMs(8000));
+    return () => { supabase.removeChannel(channel); window.removeEventListener('focus', onFocus); window.clearInterval(poll); };
   }, [user]);
 
   // Mobile-money rides: ask the server (which asks the provider) until the
@@ -232,6 +240,10 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
 
   const cancelRide = async (reason: string) => {
     if (!ride) return;
+    if (ride.status === 'arrived') {
+      const w = await loadWait(ride.id);
+      if (w && w.fee > 0 && Date.now() > new Date(w.cancel_free_until).getTime() && !window.confirm(`Your driver has been waiting. Cancelling now costs ${formatXaf(w.fee)}. Cancel anyway?`)) return;
+    }
     setCancelBusy(true); setCancelError('');
     const { error } = await supabase.rpc('cancel_ride', { p_ride_id: ride.id, p_reason: reason });
     setCancelBusy(false);
@@ -285,6 +297,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             <h2 className="mt-4 font-display text-xl font-semibold text-[#0F172A]">Ride cancelled</h2>
             <div className="mt-1.5 max-w-full"><RouteLine pickup={ride.pickup} destination={ride.destination} muted /></div>
             <p className="mt-3 text-xs text-[#94A3B8]">{ride.cancellation_reason === 'No driver was available' ? 'No driver was available this time.' : ride.cancellation_reason === 'Passenger did not come' ? 'Your driver waited at the pickup, then had to leave.' : 'You can book another ride whenever you are ready.'}{ride.payment_status === 'refunded' ? ` ${formatXaf(ride.fare)} is back in your wallet.` : ''}</p>
+            <MissedRideFee rideId={ride.id} />
             <div className="mt-6 flex gap-2">
               <button onClick={dismiss} className="rounded-xl border border-[#E2E8F0] px-5 py-3 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC]">Close</button>
               <button onClick={() => { dismiss(); onNavigate?.('book'); }} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B]"><RefreshCw size={16} /> Book another ride</button>
@@ -381,6 +394,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                   <div className="mt-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3.5" role="status" aria-live="polite">
                     <p className="text-sm font-semibold text-[#065F46]">{ride.driver_name?.split(' ')[0] ?? 'Your driver'} is waiting at the pickup{ride.arrived_at ? ` since ${new Date(ride.arrived_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}.</p>
                     <p className="mt-0.5 text-xs text-[#047857]">Check the plate{driverProfile?.vehicle_plate ? ` ${driverProfile.vehicle_plate}` : ''} before you get in, then give your trip PIN.</p>
+                    <WaitClock rideId={ride.id} role="passenger" />
                   </div>
                 )}
                 {phase === 'completed' && (
@@ -551,6 +565,13 @@ function ReviewModal({ driverName, rating, setRating, comment, setComment, msg, 
       </div>
     </div>
   );
+}
+
+/** After a missed ride: what was kept, and what to do if it is wrong. */
+function MissedRideFee({ rideId }: { rideId: string }) {
+  const [fee, setFee] = useState(0);
+  useEffect(() => { void supabase.from('no_shows').select('fee, waived_at').eq('ride_id', rideId).maybeSingle().then(({ data }) => { const x = data as { fee: number; waived_at: string | null } | null; setFee(x && !x.waived_at ? x.fee : 0); }); }, [rideId]);
+  return fee > 0 ? <p className="mt-3 rounded-xl bg-[#FFFBEB] px-4 py-3 text-xs text-[#854D0E]">{`Then ${formatXaf(fee)} of it went to the driver for the wait. Not right? Send a complaint.`}</p> : null;
 }
 
 export function TopDrivers() {

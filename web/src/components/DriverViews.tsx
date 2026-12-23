@@ -17,6 +17,7 @@ import { FlightPopup } from '@/components/FlightPopup';
 import { DeluxeDetails } from '@/components/DeluxeViews';
 import { CallButton } from '@/components/TripActions';
 import { MessageButton } from '@/components/MessageThread';
+import { WaitClock } from '@/components/WaitClock';
 import { PushSwitch } from '@/components/CourierAlerts';
 import { job, plainError } from '@/lib/jobs';
 import { DriverIdle } from '@/components/DriverIdle';
@@ -1059,6 +1060,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               )}
               {pinMsg && <p role="status" className={`mt-3 rounded-xl px-3 py-2 text-xs font-semibold ${pinMsg.tone === 'ok' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{pinMsg.text}</p>}
 
+              {!started && arrived && <WaitClock rideId={activeRide.id} role="driver" onNoShow={noShow} busy={busy} />}
               <div className="mt-4 grid grid-cols-2 gap-3"><CallButton rideId={activeRide.id} label="Call passenger" /><MessageButton kind="ride" id={activeRide.id} label="Message" /></div>
               {started && <p className="mt-3 text-[11px] text-[#64748B]">The trip completes by itself when you reach the drop-off. You can also complete it here.</p>}
               <div className="mt-3 grid grid-cols-2 gap-3">
@@ -1081,7 +1083,6 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               ) : (
                 <div className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-1">
                   <button onClick={() => setLeaving(true)} className="min-h-[44px] text-xs font-semibold text-[#B91C1C]">I can't do this trip</button>
-                  {arrived && <button onClick={noShow} disabled={busy} className="min-h-[44px] text-xs font-semibold text-[#475569] disabled:opacity-50">The passenger did not come</button>}
                 </div>
               ))}
             </div>

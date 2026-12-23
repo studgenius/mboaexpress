@@ -2,7 +2,7 @@
 // again, report, archive), drivers (earning, commission, statement) and
 // admins (people, money, safety signals).
 import { useEffect, useState } from 'react';
-import { Archive, ArchiveRestore, CheckCircle2, Circle, Download, Flag, MessageSquare, Phone, RotateCcw, ShieldAlert, Star, XCircle } from 'lucide-react';
+import { Archive, ArchiveRestore, CheckCircle2, Circle, Download, Flag, Phone, RotateCcw, ShieldAlert, Star, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatXaf, rideTypeLabel } from '@/lib/utils';
 import { haversineKm } from '@/lib/geo';
@@ -17,7 +17,7 @@ interface Extra {
   driver: { full_name: string | null; vehicle_type: string | null; vehicle_plate: string | null; phone: string | null } | null;
   passenger: { full_name: string | null; phone: string | null } | null;
   tip: number; review: { rating: number; comment: string | null } | null; earning: number | null;
-  messages: number; complaints: number; pinLocked: boolean; receipt: TripReceipt | null; taxId: string | null;
+  complaints: number; pinLocked: boolean; receipt: TripReceipt | null; taxId: string | null;
 }
 
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : null);
@@ -38,13 +38,12 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
     setX(null);
     if (!ride) return;
     (async () => {
-      const [drv, pax, tip, rev, earn, msgs, comps, pin, rc, me] = await Promise.all([
+      const [drv, pax, tip, rev, earn, comps, pin, rc, me] = await Promise.all([
         ride.driver_id ? supabase.from('profiles').select('full_name, vehicle_type, vehicle_plate, phone').eq('id', ride.driver_id).maybeSingle() : Promise.resolve({ data: null }),
         mode !== 'passenger' && ride.user_id ? supabase.from('profiles').select(mode === 'admin' ? 'full_name, phone' : 'full_name').eq('id', ride.user_id).maybeSingle() : Promise.resolve({ data: null }),
         supabase.from('ride_tips').select('amount, status').eq('ride_id', ride.id).maybeSingle(),
         supabase.from('ride_reviews').select('rating, comment').eq('ride_id', ride.id).maybeSingle(),
         mode !== 'passenger' ? supabase.from('driver_earnings').select('amount').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
-        mode === 'admin' ? supabase.from('ride_messages').select('id', { count: 'exact', head: true }).eq('ride_id', ride.id) : Promise.resolve({ count: 0 }),
         mode === 'admin' ? supabase.from('complaints').select('id', { count: 'exact', head: true }).eq('ride_id', ride.id) : Promise.resolve({ count: 0 }),
         mode === 'admin' ? supabase.from('ride_pins').select('locked_until').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
         mode !== 'passenger' && ride.status === 'completed' ? supabase.from('trip_receipts').select('*').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
@@ -55,7 +54,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
         driver: (drv.data as Extra['driver']) ?? null, passenger: (pax.data as Extra['passenger']) ?? null,
         tip: t && t.status !== 'pledged' ? t.amount : 0, review: (rev.data as Extra['review']) ?? null,
         earning: (earn.data as { amount: number } | null)?.amount ?? null,
-        messages: (msgs as { count: number | null }).count ?? 0, complaints: (comps as { count: number | null }).count ?? 0,
+        complaints: (comps as { count: number | null }).count ?? 0,
         pinLocked: Boolean((pin.data as { locked_until: string | null } | null)?.locked_until),
         receipt: (rc.data as TripReceipt | null) ?? null, taxId: (me.data as { tax_id: string | null } | null)?.tax_id ?? null,
       });
@@ -177,7 +176,6 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
               {x.passenger?.phone && <a href={`tel:${x.passenger.phone}`} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold hover:bg-[#F8FAFC]"><Phone size={13} /> Call passenger</a>}
             </div>
             <div className="flex flex-wrap gap-1.5 text-[11px]">
-              <span className="flex items-center gap-1 rounded-full bg-[#F8FAFC] px-2.5 py-1 ring-1 ring-[#E2E8F0]"><MessageSquare size={11} /> {x.messages} messages</span>
               <span className={`flex items-center gap-1 rounded-full px-2.5 py-1 ring-1 ${x.complaints ? 'bg-[#FFF7ED] text-[#C2410C] ring-[#FED7AA]' : 'bg-[#F8FAFC] ring-[#E2E8F0]'}`}><Flag size={11} /> {x.complaints} complaints</span>
               {x.pinLocked && <span className="flex items-center gap-1 rounded-full bg-[#FEF2F2] px-2.5 py-1 text-[#B91C1C] ring-1 ring-[#FECACA]"><ShieldAlert size={11} /> PIN locked out</span>}
             </div>
