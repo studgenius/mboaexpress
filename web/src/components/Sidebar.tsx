@@ -1,5 +1,5 @@
 import { Logo } from '@/components/Logo';
-import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock } from 'lucide-react';
+import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/roles';
@@ -26,6 +26,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'deluxe', label: 'Deluxe', icon: Crown },
         { id: 'errands', label: 'Errands', icon: ShoppingBasket },
         { id: 'shops', label: 'Shops', icon: Store },
+        { id: 'parcels', label: 'Parcels from abroad', icon: Package },
         { id: 'channels', label: 'WhatsApp / SMS', icon: MessageSquare },
         { id: 'journey', label: 'Current ride', icon: Route },
         { id: 'history', label: 'Trip history', icon: Clock3 },

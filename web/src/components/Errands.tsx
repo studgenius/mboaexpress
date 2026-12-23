@@ -22,7 +22,6 @@ import {
   useErrandDriver, useErrandPhoto, videoFrames, xaf,
   type CatalogItem, type DraftItem, type Errand, type ErrandItem, type ErrandKind, type ErrandStatus, type HouseholdCycle, type MovingEstimate, type Quote,
 } from '@/lib/errands';
-import { MyParcels, SendParcel } from '@/components/Parcels';
 import { shareOrCopy } from '@/lib/clipboard';
 import { OrderTracker, RateCourier } from '@/components/OrderTracker';
 
@@ -63,8 +62,6 @@ export function CustomerErrands() {
   return (
     <>
       <PageHeader title="Errands" subtitle="Market shopping, gas and water, gifts for family, and moving: handled by verified drivers, paid from your wallet." tone="lime" />
-      <MyParcels />
-      <SendParcel />
       {due.map((c) => (
         <Card key={c.kind} className="mb-4 flex flex-wrap items-center gap-3 border-[#FDE68A] bg-[#FFFBEB] p-4">
           <Bell size={18} className="text-[#B45309]" />

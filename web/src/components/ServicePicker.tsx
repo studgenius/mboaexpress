@@ -17,10 +17,10 @@ export const SERVICE_GROUPS: { title: string; items: ServiceItem[] }[] = [
     ],
   },
   {
-    title: 'Trips & parcels',
+    title: 'Trips & delivery',
     items: [
       { key: 'airport', label: 'Airport & intercity', sub: 'Flights, long distance', Icon: Plane },
-      { key: 'delivery', label: 'Delivery', sub: 'Send a package', Icon: Package },
+      { key: 'delivery', label: 'Delivery', sub: 'Inside Cameroon', Icon: Package },
     ],
   },
 ];

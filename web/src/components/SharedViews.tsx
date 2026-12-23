@@ -8,7 +8,7 @@ import { dataSaverChoice, setDataSaverChoice } from '@/lib/connectivity';
 import { approxArea, installId } from '@/lib/device';
 import { DonutChart } from '@/components/Charts';
 import { LegalSettingsCard, LegalTeamCard, OfficesCard } from '@/components/PublicOffices';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Siren, MapPin, Loader2, X, Tag, Bell, Globe, Lock, Building2, Cpu, FileText, ChevronRight, Users, UserRound, Wallet, ShieldAlert, Car, MessageSquare, MessageSquareText, Plus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { language, setLanguage } from '@/i18n';
@@ -386,6 +386,35 @@ const SAFETY_FAQS: { q: string; a: string }[] = [
   { q: 'How do I report a safety problem after the trip?', a: 'Use Complaints and choose a safety category. Describe what happened, when and where. For a crime, also report it to the police or gendarmerie.' },
 ];
 
+export const PARCEL_FAQS: { q: string; a: string }[] = [
+  { q: "What are parcels from abroad?", a: "A way for family abroad to send you a parcel. The sender books in the app and drops it at the depot of a partner freight forwarder. The forwarder ships it and handles customs. Then an MboaExpress courier brings it to your door, or you collect it at the depot in Cameroon." },
+  { q: "How do I send a parcel to Cameroon?", a: "Open Parcels from abroad and press Book a parcel. Choose the forwarder, describe the contents and give the name and phone of the person receiving. Then take the parcel to the depot shown, with the reference written on it." },
+  { q: "What does a parcel cost, and who pays?", a: "There are three parts. The sender pays the freight to the forwarder at drop-off, by weight. The delivery and service fee in Cameroon is shown before booking: the sender can pay it at once, or leave it to the person receiving. Customs duties, if any, are paid by the person receiving." },
+  { q: "How long does a parcel take?", a: "By air, about a week. By sea, 4 to 8 weeks. These are estimates: the forwarder’s departure days and customs can add time. Both of you can follow each step with the tracking link." },
+  { q: "Who handles customs?", a: "The forwarder and its licensed customs broker. MboaExpress does not clear goods. When the parcel reaches Douala, the duties, if any, appear in the app before you pay. Declare the true contents and value: a false declaration can block the parcel." },
+  { q: "What can I not send?", a: "Weapons, drugs, currency, medicines without a prescription and dangerous goods such as aerosols, loose lithium batteries and flammable products. The forwarder checks the parcel at drop-off and can refuse it. Ask the forwarder first if you are not sure." },
+  { q: "How do I receive my parcel safely?", a: "You get a 4-digit code in the app. Look at the parcel first, then give the code to the courier at your door or at the depot counter. Never send the code by message: whoever has it can collect the parcel." },
+  { q: "Can I cancel a parcel I booked?", a: "Yes, until the forwarder has received it. The fees you paid in the app go back to your wallet. After that, contact the forwarder." },
+  { q: "My parcel is late, held or damaged. What do I do?", a: "Open the parcel in the app: if it is held, the reason is shown. If it is damaged, take photos before you give the code. Then send us a complaint with the parcel reference. We contact the forwarder with you." },
+];
+
+function FaqList({ list, firstOpen = false }: { list: { q: string; a: string }[]; firstOpen?: boolean }) {
+  const [open, setOpen] = useState<number | null>(firstOpen ? 0 : null);
+  return (
+    <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">
+      {list.map((f, i) => (
+        <div key={f.q}>
+          <button onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left sm:px-6">
+            <span className="text-sm font-semibold text-[#0F172A]">{f.q}</span>
+            <ChevronRight size={16} className={`shrink-0 text-[#94A3B8] transition-transform ${open === i ? 'rotate-90' : ''}`} />
+          </button>
+          {open === i && <p className="px-5 pb-4 text-sm leading-relaxed text-[#475569] sm:px-6">{f.a}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Support() {
   const { country } = useCountry();
   const { profile } = useAuth();
@@ -393,7 +422,9 @@ export function Support() {
   const isBusiness = profile?.role === 'partner';
   const faqs = isDriver ? DRIVER_FAQS : isBusiness ? PARTNER_FAQS : SAFETY_FAQS;
   const emergency = contactsFor(country.code, country.emergency, country.name);
-  const [open, setOpen] = useState<number | null>(0);
+  const parcelRef = useRef<HTMLDivElement | null>(null);
+  const [toParcels] = useState(() => { try { const v = sessionStorage.getItem('mbx:faq') === 'parcels'; sessionStorage.removeItem('mbx:faq'); return v; } catch { return false; } });
+  useEffect(() => { if (!toParcels) return; const t = window.setTimeout(() => parcelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); return () => window.clearTimeout(t); }, [toParcels]);
   // A business sees the offices for its kind of business (e.g. the Order of pharmacists for a pharmacy).
   const [category, setCategory] = useState<string | null>(null);
   useEffect(() => {
@@ -403,22 +434,22 @@ export function Support() {
   }, [isBusiness, profile?.id]);
   return (
     <>
-      <PageHeader title="Help & support" subtitle={isDriver ? 'Answers for drivers: verification, earnings, trips and safety, plus emergency numbers and our team.' : isBusiness ? 'Answers for partner businesses: orders, payouts, products and rules, plus a chat with our team.' : 'Answers to common safety questions, emergency numbers, and a chat with our team.'} />
+      <PageHeader title="Help & support" subtitle={isDriver ? 'Answers for drivers: verification, earnings, trips and safety, plus emergency numbers and our team.' : isBusiness ? 'Answers for partner businesses: orders, payouts, products and rules, plus a chat with our team.' : 'Answers about safety and parcels, emergency numbers, and a chat with our team.'} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="space-y-5">
         <Card>
           <SectionHeader title={isDriver ? 'Driver questions' : isBusiness ? 'Partner questions' : 'Safety on public transport'} subtitle={isDriver ? 'Verification, earnings, trips, ratings and safety' : isBusiness ? 'Orders, payouts, products and rules' : 'Rides, moto-taxis and co-rides'} />
-          <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">
-            {faqs.map((f, i) => (
-              <div key={f.q}>
-                <button onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left sm:px-6">
-                  <span className="text-sm font-semibold text-[#0F172A]">{f.q}</span>
-                  <ChevronRight size={16} className={`shrink-0 text-[#94A3B8] transition-transform ${open === i ? 'rotate-90' : ''}`} />
-                </button>
-                {open === i && <p className="px-5 pb-4 text-sm leading-relaxed text-[#475569] sm:px-6">{f.a}</p>}
-              </div>
-            ))}
-          </div>
+          <FaqList list={faqs} firstOpen={!toParcels} />
         </Card>
+        {!isDriver && !isBusiness && (
+          <div ref={parcelRef} className="scroll-mt-24">
+            <Card>
+              <SectionHeader title="Parcels from abroad" subtitle="Sending, prices, customs and delivery" />
+              <FaqList list={PARCEL_FAQS} firstOpen={toParcels} />
+            </Card>
+          </div>
+        )}
+        </div>
 
         <div className="space-y-5">
           {isBusiness ? (
@@ -461,7 +492,7 @@ export function Support() {
               <p className="mt-3 text-[11px] text-[#94A3B8]">We do not list phone numbers we have not confirmed. Our team can give you the right contact in the chat.</p>
             </Card>
           )}
-          <SupportBot faqs={faqs} isDriver={isDriver} />
+          <SupportBot faqs={isDriver || isBusiness ? faqs : [...faqs, ...PARCEL_FAQS]} isDriver={isDriver} />
           {!isBusiness && <SurveyCard compact />}
         </div>
       </div>

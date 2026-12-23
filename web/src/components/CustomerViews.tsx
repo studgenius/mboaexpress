@@ -154,6 +154,11 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Shops</span><span className="block text-[11px] text-[#64748B]">Bakeries, restaurants, supermarkets near you</span></span>
           <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
         </button>
+        <button onClick={() => onNavigate('parcels')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1] sm:col-span-2">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]"><Package size={20} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Parcels from abroad</span><span className="block text-[11px] text-[#64748B]">Send to Cameroon, or follow what family sent you</span></span>
+          <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
+        </button>
       </div>
 
       {/* Deluxe: only for premium members */}

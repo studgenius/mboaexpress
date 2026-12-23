@@ -1,0 +1,40 @@
+// Parcels from abroad: a page of its own. Family abroad sends through a partner
+// freight forwarder, the recipient follows it and gets it with a code.
+import { ChevronRight, CircleHelp, KeyRound, PackageCheck, Plane, Warehouse } from 'lucide-react';
+import { Card, PageHeader, SectionHeader } from '@/components/ui';
+import { MyParcels, SendParcel } from '@/components/Parcels';
+
+const STEPS = [
+  { icon: Warehouse, title: 'Book and drop off', text: 'The sender books here, then takes the parcel to the forwarder’s depot abroad.' },
+  { icon: Plane, title: 'The forwarder ships it', text: 'By air or by sea. The forwarder also handles customs in Cameroon.' },
+  { icon: PackageCheck, title: 'Pay what is due', text: 'Duties, if any, are shown in the app when the parcel reaches Douala.' },
+  { icon: KeyRound, title: 'Receive it with a code', text: 'At the door or at the depot. Give the 4-digit code only once you see the parcel.' },
+];
+
+export function ParcelsPage({ onNavigate }: { onNavigate: (v: string) => void }) {
+  const questions = () => { try { sessionStorage.setItem('mbx:faq', 'parcels'); } catch { /* storage unavailable */ } onNavigate('support'); };
+  return (
+    <>
+      <PageHeader title="Parcels from abroad" subtitle="Family abroad sends a parcel with a trusted freight forwarder. We bring it to your door in Cameroon." tone="sky" />
+      <div className="mx-auto max-w-3xl">
+        <MyParcels />
+        <SendParcel />
+        <Card className="mb-5 p-5">
+          <SectionHeader title="How it works" />
+          <ol className="space-y-4">{STEPS.map((s, i) => (
+            <li key={s.title} className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]"><s.icon size={18} /></span>
+              <span className="min-w-0"><span className="block text-sm font-semibold"><span translate="no">{i + 1}. </span><span>{s.title}</span></span><span className="block text-xs leading-relaxed text-[#64748B]">{s.text}</span></span>
+            </li>
+          ))}</ol>
+        </Card>
+        <button onClick={questions} className="mb-5 flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-5 py-3.5 text-left transition hover:bg-[#F8FAFC]">
+          <CircleHelp size={18} className="text-[#1D4ED8]" />
+          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Questions about parcels</span><span className="block text-xs text-[#64748B]">Prices, customs, forbidden goods, delays</span></span>
+          <ChevronRight size={18} className="text-[#94A3B8]" />
+        </button>
+        <p className="text-center text-xs text-[#64748B]">To send a package inside Cameroon, use Delivery on the home page.</p>
+      </div>
+    </>
+  );
+}

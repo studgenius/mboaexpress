@@ -54,6 +54,7 @@ const files = {
   Feedback: () => import('@/components/Feedback'),
   JourneyViews: () => import('@/components/JourneyViews'),
   OwnerViews: () => import('@/components/OwnerViews'),
+  ParcelsPage: () => import('@/components/ParcelsPage'),
   Parcels: () => import('@/components/Parcels'),
   Partners: () => import('@/components/Partners'),
   ProviderOnboarding: () => import('@/components/ProviderOnboarding'),
@@ -108,6 +109,7 @@ const AdminSurveys = page(files.Feedback, 'AdminSurveys');
 const AdminCountries = page(files.AdminCountries, 'AdminCountries');
 const DriverWallet = page(files.DriverMoney, 'DriverWallet');
 const AdminDriverServices = page(files.AdminDriverServices, 'AdminDriverServices');
+const ParcelsPage = page(files.ParcelsPage, 'ParcelsPage');
 const AdminRules = page(files.AdminRules, 'AdminRules');
 const BordersPage = page(files.Borders, 'BordersPage');
 const DriverAccident = page(files.AccidentReport, 'DriverAccident');
@@ -208,6 +210,7 @@ function Dashboard() {
       case 'start': return <StartGuide key={role} onNavigate={setActiveView} />;
       case 'book': return <BookRide onNavigate={setActiveView} />;
       case 'journey': return <ActiveJourney onNavigate={setActiveView} />;
+      case 'parcels': return <ParcelsPage onNavigate={setActiveView} />;
       case 'borders': return <BordersPage onNavigate={setActiveView} />;
       case 'topdrivers': return <TopDrivers />;
       case 'coride': return <FindCoRides />;
