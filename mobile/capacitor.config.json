@@ -1,0 +1,9 @@
+{
+  "appId": "cm.mboaexpress.test",
+  "appName": "MboaExpress Test",
+  "webDir": "../web/dist",
+  "backgroundColor": "#FFFFFFFF",
+  "server": { "androidScheme": "https", "hostname": "mboaexpress.vercel.app" },
+  "android": { "useLegacyBridge": true, "webContentsDebuggingEnabled": false },
+  "plugins": { "SystemBars": { "style": "LIGHT" } }
+}

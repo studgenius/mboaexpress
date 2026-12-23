@@ -2,9 +2,11 @@
 // nearby vehicles are approximate (about 100 m) and anonymous; the exact
 // position is only available for the driver assigned to your own trip.
 import { useEffect, useRef, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { supabase, SUPABASE_KEY } from '@/lib/supabase';
 import type { LatLng } from '@/lib/geo';
 import { isDataSaver } from '@/lib/connectivity';
+import { translate } from '@/i18n';
+import { isNative, nativePost, startNativeLocation } from '@/lib/native';
 
 export type VehicleKind = 'car' | 'moto';
 
@@ -65,6 +67,32 @@ export function useAssignedDriver(rideId: string | null | undefined, active: boo
   return vehicle;
 }
 
+// The driver is told, and agrees, before the position is used with the app closed.
+const CHOICE = 'mbx:background-location';
+const CHOSEN = 'mbx:background-location-chosen';
+type Choice = 'yes' | 'no' | null;
+const readChoice = (): Choice => { try { return localStorage.getItem(CHOICE) as Choice; } catch { return null; } };
+export function chooseBackgroundLocation(c: 'yes' | 'no') {
+  try { localStorage.setItem(CHOICE, c); } catch { /* storage unavailable */ }
+  window.dispatchEvent(new CustomEvent(CHOSEN, { detail: c }));
+}
+export function useBackgroundLocationChoice(): Choice {
+  const [c, setC] = useState<Choice>(readChoice);
+  useEffect(() => { const on = (e: Event) => setC((e as CustomEvent).detail as Choice); window.addEventListener(CHOSEN, on); return () => window.removeEventListener(CHOSEN, on); }, []);
+  return c;
+}
+
+async function sendPosition(row: Record<string, unknown>) {
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    const status = await nativePost(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/user_locations?on_conflict=user_id`, {
+      apikey: SUPABASE_KEY, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal',
+    }, row);
+    if (status >= 400) console.warn('position not saved', status);
+  } catch (e) { console.warn('position not sent', e); }
+}
+
 /**
  * Shares the driver's GPS position while online (at most every 10 s).
  * Positions outside the service area are ignored.
@@ -72,8 +100,22 @@ export function useAssignedDriver(rideId: string | null | undefined, active: boo
 export function useShareDriverLocation(userId: string | undefined, online: boolean): string | null {
   const [problem, setProblem] = useState<string | null>(null);
   const lastSent = useRef(0);
+  const agreed = useBackgroundLocationChoice() === 'yes';
+  // Store app: the position also goes out with the screen off, while online.
   useEffect(() => {
-    if (!userId || !online || !('geolocation' in navigator)) return;
+    if (!userId || !online || !isNative() || !agreed) return;
+    setProblem(null);
+    return startNativeLocation(translate('You are online'), translate('Your position is shared with your customers. Go offline to stop.'), (fix) => {
+      const point = { lat: fix.latitude, lng: fix.longitude };
+      if (!inServiceArea(point)) { setProblem('Your position is outside Cameroon, so it is not shared. Ride requests still arrive as normal.'); return; }
+      if (Date.now() - lastSent.current < (isDataSaver() ? 20_000 : 10_000)) return;
+      lastSent.current = Date.now();
+      setProblem(null);
+      void sendPosition({ user_id: userId, latitude: point.lat, longitude: point.lng, heading: Number.isFinite(fix.bearing ?? NaN) ? fix.bearing : null, updated_at: new Date().toISOString() });
+    }, () => setProblem('Location is off: customers cannot see where you are.'));
+  }, [userId, online, agreed]);
+  useEffect(() => {
+    if (!userId || !online || (isNative() && agreed) || !('geolocation' in navigator)) return;
     const watch = navigator.geolocation.watchPosition(
       async (pos) => {
         const point = { lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -98,7 +140,7 @@ export function useShareDriverLocation(userId: string | undefined, online: boole
       { enableHighAccuracy: true, maximumAge: 5_000, timeout: 20_000 },
     );
     return () => navigator.geolocation.clearWatch(watch);
-  }, [userId, online]);
+  }, [userId, online, agreed]);
   return problem;
 }
 

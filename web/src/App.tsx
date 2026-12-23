@@ -17,6 +17,8 @@ import { PageBoundary } from '@/components/PageBoundary';
 import { Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
 import { CourierAlerts } from '@/components/CourierAlerts';
+import { BackgroundLocationNotice } from '@/components/BackgroundLocationNotice';
+import { NATIVE_BACK } from '@/lib/native';
 import { MessageAlert } from '@/components/MessageAlert';
 import { useUnreadMessages } from '@/lib/messages';
 import { MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
@@ -164,6 +166,12 @@ function Dashboard() {
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
   }, []);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Android's back button: close the menu, then go to the home page.
+  useEffect(() => {
+    const onBack = (e: Event) => { if (menuOpen) { e.preventDefault(); setMenuOpen(false); } else if (activeView !== 'home') { e.preventDefault(); setActiveView('home'); window.scrollTo({ top: 0 }); } };
+    window.addEventListener(NATIVE_BACK, onBack);
+    return () => window.removeEventListener(NATIVE_BACK, onBack);
+  }, [menuOpen, activeView]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
@@ -359,6 +367,7 @@ function Dashboard() {
       </main>
       {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}
       {role === 'customer' && !payFor && <Suspense fallback={null}><FeedbackPrompt userId={profile.id} hold={['book', 'errands', 'safety'].includes(view)} onBookAgain={() => { setActiveView('book'); window.scrollTo({ top: 0 }); }} /></Suspense>}
+      {role === 'driver' && <BackgroundLocationNotice online={Boolean(profile.is_online)} />}
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
       <MessageAlert unread={unreadMessages} hidden={view === 'messages'} onOpen={() => { setActiveView('messages'); window.scrollTo({ top: 0 }); }} />
       <MobileTabBar unread={unreadMessages} role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />

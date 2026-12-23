@@ -3285,5 +3285,11 @@ const fr: Record<string, string> = {
   "Rate and tip": "Noter et pourboire",
   "2 · Rate {0}": "2 · Noter {0}",
   "Rate {0}": "Noter {0}",
+  "Your position is shared with your customers. Go offline to stop.": "Votre position est partagée avec vos clients. Passez hors ligne pour arrêter.",
+  "Your position while you are online": "Votre position quand vous êtes en ligne",
+  "MboaExpress collects your location to send you nearby trips and show customers where you are, even when the app is closed or not in use.": "MboaExpress collecte votre position pour vous envoyer les courses proches et montrer aux clients où vous êtes, même lorsque l’application est fermée ou n’est pas utilisée.",
+  "It stops as soon as you go offline. A notification stays visible while it is on.": "La collecte s’arrête dès que vous passez hors ligne. Une notification reste visible tant qu’elle est active.",
+  "Agree and continue": "Accepter et continuer",
+  "Only while the app is open": "Seulement quand l’application est ouverte",
 };
 export default fr;

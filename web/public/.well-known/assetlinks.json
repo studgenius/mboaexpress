@@ -1,0 +1,4 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": { "namespace": "android_app", "package_name": "cm.mboaexpress.test", "sha256_cert_fingerprints": ["DD:47:12:FA:91:6C:FF:7B:EA:22:2C:58:3C:93:93:8A:78:E1:0C:C6:56:A3:27:D0:29:28:A3:EB:C2:B3:7F:D1"] }
+}]

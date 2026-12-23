@@ -3,9 +3,9 @@ import { createClient } from '@supabase/supabase-js';
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 // Supabase's Connect window names the public key either "anon" or
 // "publishable" depending on the project; accept both.
-const key = (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) as string | undefined;
+export const SUPABASE_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) as string | undefined;
 
-if (!url || !key) {
+if (!url || !SUPABASE_KEY) {
   // Show a readable message instead of a blank page.
   const message =
     'MboaExpress is not configured: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (on your computer: in web/.env.local, then restart "npm run dev"; online: in Vercel › Settings › Environment Variables, then Redeploy).';
@@ -13,4 +13,4 @@ if (!url || !key) {
   throw new Error(message);
 }
 
-export const supabase = createClient(url, key);
+export const supabase = createClient(url, SUPABASE_KEY);
