@@ -1,9 +1,10 @@
 import { Logo } from '@/components/Logo';
-import { Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package } from 'lucide-react';
+import { BusFront, Navigation, LayoutDashboard, Map, Users, Bike, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/roles';
 import { useAuth } from '@/lib/auth';
+import { useBusAccess } from '@/lib/bus';
 import { SteeringWheel } from '@/components/icons';
 import type { UserRole } from '@/lib/types';
 
@@ -97,6 +98,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
       secondary: [
         { id: 'apricing', label: 'Pricing', icon: Tag },
         { id: 'arules', label: 'Rules & licences', icon: Landmark },
+        { id: 'abuses', label: 'Bus lines', icon: BusFront },
         { id: 'acountries', label: 'Countries & rollout', icon: Globe2 },
         { id: 'adriverservices', label: 'Payouts & training', icon: Banknote },
         { id: 'aerrands', label: 'Errands', icon: ShoppingBasket },
@@ -126,13 +128,13 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
 // Pages a role may open: its menu, the account menu, and pages linked from
 // inside its own screens. Anything else falls back to the home page.
 const LINKED_PAGES: Record<UserRole, string[]> = {
-  customer: ['circle', 'topdrivers', 'application'],
-  driver: ['circle'],
+  customer: ['circle', 'topdrivers', 'application', 'buses'],
+  driver: ['circle', 'mybus'],
   owner: ['circle'],
   admin: [],
   partner: [],
 };
-const ACCOUNT_PAGES: Record<string, string> = { profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', start: 'My file', topdrivers: 'Top drivers' };
+const ACCOUNT_PAGES: Record<string, string> = { buses: 'Buses', mybus: 'My bus line', profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', start: 'My file', topdrivers: 'Top drivers' };
 
 export function canOpen(role: UserRole, view: string): boolean {
   const { primary, secondary } = getNavItems(role);
@@ -148,7 +150,11 @@ export function pageTitle(role: UserRole, view: string): string {
 export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuOpen, onSignOut }: { unread?: number; activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
   const { profile } = useAuth();
   const role = profile?.role ?? 'customer';
-  const { primary, secondary } = getNavItems(role);
+  const nav = getNavItems(role);
+  const { secondary } = nav;
+  // Buses only where there are lines, and for the drivers who run one.
+  const buses = useBusAccess(role, profile?.id);
+  const primary = !buses ? nav.primary : role === 'driver' ? [nav.primary[0], { id: 'mybus', label: 'My bus line', icon: BusFront }, ...nav.primary.slice(1)] : [...nav.primary.slice(0, 2), { id: 'buses', label: 'Buses', icon: BusFront }, ...nav.primary.slice(2)];
   const roleLabel = ROLE_LABEL[role] ?? 'Passenger';
   const [moreOpen, setMoreOpen] = useState(false);
   // Anyone who runs a partner shop (whatever their account type) gets "My shop".

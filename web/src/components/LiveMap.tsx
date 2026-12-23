@@ -38,9 +38,17 @@ const MOTO_SVG = (body: string) => `
   <circle cx="8" cy="15.5" r="3.6" fill="#FACC15" stroke="#ffffff" stroke-width="1"/>
 </svg>`;
 
+const BUS_SVG = (body: string) => `
+<svg viewBox="0 0 24 44" width="22" height="40" aria-hidden="true">
+  <rect x="2" y="1" width="20" height="42" rx="4.5" fill="${body}" stroke="#ffffff" stroke-width="1.6"/>
+  <rect x="5" y="4" width="14" height="6" rx="2" fill="#BAE6FD"/>
+  <rect x="6" y="14" width="12" height="4" rx="1.5" fill="#ffffff" opacity=".85"/><rect x="6" y="21" width="12" height="4" rx="1.5" fill="#ffffff" opacity=".85"/><rect x="6" y="28" width="12" height="4" rx="1.5" fill="#ffffff" opacity=".85"/>
+  <rect x="6" y="37" width="12" height="3" rx="1.5" fill="#BAE6FD" opacity=".8"/>
+</svg>`;
+
 function vehicleIcon(v: MapVehicle): L.DivIcon {
   const body = v.assigned ? '#047857' : '#0F172A';
-  const svg = v.kind === 'moto' ? MOTO_SVG(body) : CAR_SVG(body);
+  const svg = v.kind === 'bus' ? BUS_SVG(v.full ? '#B91C1C' : v.demo ? '#7C3AED' : '#1D4ED8') : v.kind === 'moto' ? MOTO_SVG(body) : CAR_SVG(body);
   const ring = v.assigned ? '<span class="mbx-pulse"></span>' : '';
   return L.divIcon({
     className: 'mbx-vehicle',
@@ -78,10 +86,23 @@ interface LiveMapProps {
   pickup?: LatLng | null;
   destination?: LatLng | null;
   vehicles?: MapVehicle[];
+  /** A bus line: its stops in order, joined by a line. */
+  stops?: Array<LatLng & { name: string }>;
+  chosenStop?: number | null;
+  onStop?: (index: number) => void;
+  /** Tap on the map (team: place a stop). */
+  onPick?: (p: LatLng) => void;
   className?: string;
 }
 
-export function LiveMap({ pickup, destination, vehicles = [], className = '' }: LiveMapProps) {
+const stopIcon = (n: number, on: boolean) => L.divIcon({
+  className: 'mbx-stop',
+  html: `<span style="display:flex;align-items:center;justify-content:center;width:${on ? 26 : 18}px;height:${on ? 26 : 18}px;margin:${on ? 5 : 9}px;border-radius:99px;border:3px solid ${on ? '#F97316' : '#1D4ED8'};background:#fff;color:#0F172A;font:700 ${on ? 11 : 9}px/1 system-ui;box-shadow:0 1px 4px rgba(15,23,42,.35)">${n}</span>`,
+  iconSize: [36, 36],
+  iconAnchor: [18, 18],
+});
+
+export function LiveMap({ pickup, destination, vehicles = [], stops, chosenStop = null, onStop, onPick, className = '' }: LiveMapProps) {
   const el = useRef<HTMLDivElement | null>(null);
   const map = useRef<L.Map | null>(null);
   const layers = useRef<{ route: L.LayerGroup; vehicles: L.LayerGroup } | null>(null);
@@ -123,15 +144,47 @@ export function LiveMap({ pickup, destination, vehicles = [], className = '' }: 
     else if (b) m.setView([b.lat, b.lng], 15);
   }, [pLat, pLng, dLat, dLng]);
 
+  // Bus line and its stops. Numbers and lines are ours; names go in as text only.
+  const taps = useRef({ onStop, onPick });
+  taps.current = { onStop, onPick };
+  const path = stops?.map((s) => `${s.lat},${s.lng},${s.name}`).join('|');
+  const fitted = useRef(false);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !stops) return;
+    const g = L.layerGroup().addTo(m);
+    const pts = stops.map((s): L.LatLngTuple => [s.lat, s.lng]);
+    L.polyline(pts, { color: '#ffffff', weight: 8, opacity: 0.9, lineJoin: 'round' }).addTo(g);
+    L.polyline(pts, { color: '#1D4ED8', weight: 4, opacity: 0.9, lineJoin: 'round' }).addTo(g);
+    stops.forEach((s, i) => {
+      L.marker([s.lat, s.lng], { icon: stopIcon(i + 1, i === chosenStop), title: s.name, alt: s.name, zIndexOffset: i === chosenStop ? 500 : 0 })
+        .on('click', () => taps.current.onStop?.(i)).addTo(g);
+    });
+    // The view follows the line, not every tap or move of a stop.
+    if (!fitted.current && pts.length > 0) {
+      fitted.current = true;
+      if (pts.length === 1) m.setView(pts[0], 11); else m.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 15 });
+    }
+    return () => { g.remove(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, chosenStop]);
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const pick = (e: L.LeafletMouseEvent) => taps.current.onPick?.({ lat: e.latlng.lat, lng: e.latlng.lng });
+    m.on('click', pick);
+    return () => { m.off('click', pick); };
+  }, []);
+
   // Vehicles. The assigned driver is kept in view with the pickup.
-  const key = vehicles.map((v) => `${v.lat},${v.lng},${v.heading},${v.kind},${v.assigned ? 1 : 0}`).join('|');
+  const key = vehicles.map((v) => `${v.lat},${v.lng},${v.heading},${v.kind},${v.assigned ? 1 : 0},${v.full ? 1 : 0}`).join('|');
   useEffect(() => {
     const m = map.current;
     const g = layers.current?.vehicles;
     if (!m || !g) return;
     g.clearLayers();
     for (const v of vehicles) {
-      L.marker([v.lat, v.lng], { icon: vehicleIcon(v), keyboard: false, zIndexOffset: v.assigned ? 1000 : 0, interactive: false }).addTo(g);
+      L.marker([v.lat, v.lng], { icon: vehicleIcon(v), keyboard: false, zIndexOffset: v.assigned || v.kind === 'bus' ? 1000 : 0, interactive: false }).addTo(g);
     }
     const assigned = vehicles.find((v) => v.assigned);
     if (assigned && pLat != null && pLng != null) {
@@ -140,5 +193,5 @@ export function LiveMap({ pickup, destination, vehicles = [], className = '' }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  return <div ref={el} className={`mbx-map h-full w-full ${className}`} role="img" aria-label="Map of your trip" />;
+  return <div ref={el} className={`mbx-map h-full w-full ${className}`} role={stops ? 'region' : 'img'} aria-label={stops ? 'Map of the bus line' : 'Map of your trip'} />;
 }

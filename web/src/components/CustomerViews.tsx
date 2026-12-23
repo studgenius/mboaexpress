@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown, Crown, Archive, Download, ShoppingBasket, Store } from 'lucide-react';
+import { BusFront, Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown, Crown, Archive, Download, ShoppingBasket, Store } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { GroupFit } from '@/components/VehicleSpace';
@@ -8,6 +8,7 @@ import { euros, isAbroad, showTripTime, toTripInput, tripIso, tripTime } from '@
 import { NO_RIDER, RiderFields, riderOk, type Rider } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
+import { useBusAccess } from '@/lib/bus';
 import { currency, toMajor } from '@/lib/money';
 import { useCountry } from '@/lib/country-config';
 import { formatXaf, formatRelative, timeUntil } from '@/lib/utils';
@@ -116,6 +117,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there';
   const abroad = isAbroad();
   const { active: deluxeMember } = useMembership();
+  const buses = useBusAccess('customer', profile?.id);
 
   const openService = (key: ServiceKey) => {
     if (key === 'coride') { onNavigate('coride'); return; }
@@ -156,6 +158,13 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Shops</span><span className="block text-[11px] text-[#64748B]">Bakeries, restaurants, supermarkets near you</span></span>
           <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
         </button>
+        {buses && (
+          <button onClick={() => onNavigate('buses')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1] sm:col-span-2">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] text-white"><BusFront size={20} /></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Buses</span><span className="block text-[11px] text-[#64748B]">Lines, fares and buses on the road now</span></span>
+            <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
+          </button>
+        )}
         <button onClick={() => onNavigate('parcels')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1] sm:col-span-2">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]"><Package size={20} /></span>
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Parcels from abroad</span><span className="block text-[11px] text-[#64748B]">Send to Cameroon, or follow what family sent you</span></span>

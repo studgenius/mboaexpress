@@ -117,6 +117,13 @@ Rules to respect: the route licence and the colour or number of the line stay wi
 * **Grenada:** private minibuses on numbered routes, zones 1 to 9 and Carriacou, with a sticker colour per zone. A new official schedule applies from 1 January 2027: +EC$1 on 32 routes and +EC$0.50 on 14; school uniform fares unchanged. Contacts: Grenada Transport Commission, National Bus Association. Fares differ per route and on Sundays and holidays, so the fare belongs to the line and the day.
 * **Barbados:** Transport Board buses, yellow minibuses and ZR vans, one fare of Bds$3.50. Apps already show buses there, and the Transport Board has its own tracking. Contact: Transport Authority.
 
+**Step A is in the test site** (`supabase/migrations/20270105090000_bus_lines.sql`):
+
+* Passengers: "Buses" (lines, stops, fares, live buses, estimated wait, nearest stop; the last list opens without internet). Drivers allowed on a line: "My bus line" (start, seats left, turn round, end). Team: "Bus lines" (stops on the map, fares, drivers, a test bus for demonstrations, test project only).
+* Passengers never see who drives. Only the last position is kept, erased at the end of the run; runs are deleted after 90 days.
+* 12 main Grenada lines are entered with the fares published before the rise. They stop showing after 31 December 2026, until the team enters the official 2027 fares. Stop positions are approximate.
+* Still to get from the bus association: the official 2027 list, exact stops, the remaining lines (Carriacou included), school fares, and a few pilot drivers.
+
 Proposed pilot: one zone in Grenada, step A, with the bus association. Others are working on bus apps there too, so an early agreement matters.
 
 ## 6. Later

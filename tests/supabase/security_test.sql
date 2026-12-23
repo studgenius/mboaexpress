@@ -3836,4 +3836,60 @@ END $$;
 RESET ROLE;
 ROLLBACK;
 
+-- ===========================================================================
+\echo '63. Bus lines: team only edits, authorised drivers, no names, position erased'
+-- ===========================================================================
+SELECT t_as('');
+UPDATE profiles SET provider_status = 'active' WHERE id = 'b9000002-0000-0000-0000-000000000001';
+INSERT INTO app_settings (key, value) VALUES ('demo_wallet_topups', 'false') ON CONFLICT (key) DO UPDATE SET value = 'false';
+SELECT t_as('b9000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE f text; BEGIN
+  IF bus_network(true) <> '[]' THEN PERFORM t_fail('lines of a closed country shown'); END IF;
+  FOREACH f IN ARRAY ARRAY['SELECT * FROM bus_runs', 'SELECT * FROM bus_drivers', 'SELECT * FROM bus_lines', 'SELECT bus_sweep()', 'SELECT admin_save_bus_line(''{}'')', 'SELECT admin_bus_demo(gen_random_uuid(), true)', 'SELECT admin_bus_team(gen_random_uuid())', 'SELECT admin_find_bus_driver(''den'')'] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('passenger ran ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $$;
+RESET ROLE;
+SELECT set_config('t.line', (SELECT id::text FROM bus_lines WHERE name LIKE 'Marian%'), false);
+SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+DO $$ BEGIN
+  IF jsonb_array_length(bus_network(true)) <> 12 THEN PERFORM t_fail('team cannot see the lines'); END IF;
+  BEGIN PERFORM admin_bus_demo(current_setting('t.line')::uuid, true); PERFORM t_fail('invented bus in a real project'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TEST_PROJECT%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_set_bus_driver(current_setting('t.line')::uuid, 'b9000001-0000-0000-0000-000000000001', true); PERFORM t_fail('passenger made bus driver'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE; UPDATE app_settings SET value = 'true' WHERE key = 'demo_wallet_topups';
+SELECT t_as('b9000002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN BEGIN PERFORM bus_start(current_setting('t.line')::uuid, 0); PERFORM t_fail('driver without permission starts a line'); EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$;
+RESET ROLE; SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+SELECT admin_set_bus_driver(current_setting('t.line')::uuid, 'b9000002-0000-0000-0000-000000000001', true);
+SELECT t_as('b9000002-0000-0000-0000-000000000001');
+DO $$ BEGIN
+  PERFORM bus_start(current_setting('t.line')::uuid, 0);
+  BEGIN PERFORM bus_ping(48.85, 2.35, NULL); PERFORM t_fail('bus of Grenada in Paris'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'FAR_FROM_LINE%' THEN RAISE; END IF; END;
+  PERFORM bus_ping(12.046, -61.739, 90); PERFORM bus_update('full');
+END $$;
+SELECT t_as('b9000001-0000-0000-0000-000000000001');
+DO $$ DECLARE b jsonb := live_buses(); BEGIN
+  IF jsonb_array_length(b) <> 1 OR b -> 0 ->> 'seats' <> 'full' OR b::text ~* 'driver|denis|b9000002' THEN PERFORM t_fail('live bus: ' || b); END IF;
+END $$;
+SELECT t_as('b9000002-0000-0000-0000-000000000001');
+SELECT bus_stop();
+RESET ROLE;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM bus_runs WHERE lat IS NOT NULL) THEN PERFORM t_fail('position kept after the run'); END IF;
+END $$;
+SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+SELECT admin_bus_demo(current_setting('t.line')::uuid, true);
+RESET ROLE;
+DO $$ DECLARE b jsonb; i int; BEGIN
+  FOR i IN 0..13 LOOP
+    UPDATE bus_runs SET started_at = now() - make_interval(secs => i * 30 + 1) WHERE demo;
+    b := live_buses();
+    IF jsonb_array_length(b) <> 1 OR NOT (b -> 0 ->> 'demo')::boolean OR (b -> 0 ->> 'direction')::int <> (CASE WHEN (i * 30 / 60) % 6 < 3 THEN 0 ELSE 1 END) THEN PERFORM t_fail('test bus at ' || i || ': ' || b); END IF;
+  END LOOP;
+  UPDATE bus_runs SET started_at = now() - interval '3 hours' WHERE demo; PERFORM bus_sweep();
+  IF live_buses() <> '[]' THEN PERFORM t_fail('test bus still running'); END IF;
+END $$;
+UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
+
 \echo 'ALL SECURITY TESTS PASSED'

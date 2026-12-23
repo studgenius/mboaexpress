@@ -8,13 +8,16 @@ import { isDataSaver } from '@/lib/connectivity';
 import { translate } from '@/i18n';
 import { isNative, nativePost, startNativeLocation } from '@/lib/native';
 
-export type VehicleKind = 'car' | 'moto';
+export type VehicleKind = 'car' | 'moto' | 'bus';
 
 export interface MapVehicle extends LatLng {
   kind: VehicleKind;
   heading?: number | null;
   distanceKm?: number;
   assigned?: boolean;
+  /** Buses: no seat left; a test bus moving by itself. */
+  full?: boolean;
+  demo?: boolean;
 }
 
 export const DOUALA_CENTER: LatLng = { lat: 4.0511, lng: 9.7679 };

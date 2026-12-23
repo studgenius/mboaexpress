@@ -31,24 +31,26 @@ export function setCurrency(code: string): boolean {
   return true;
 }
 
-const unit = () => 10 ** now.decimals;
+const unit = (cur: Currency) => 10 ** cur.decimals;
+/** Bus lines belong to a country of their own: their fares carry its currency. */
+export const currencyOf = (code?: string) => (code ? CURRENCIES[code] : undefined) ?? now;
 /** 2500 → 25 where the currency has cents, 2500 for the CFA franc. */
-export const toMajor = (minor: number) => minor / unit();
+export const toMajor = (minor: number, cur = now) => minor / unit(cur);
 /** "25.50" or "25,50" → 2550; "2 500" → 2500 for the CFA franc. Empty or not a number: null. */
-export function parseMoney(text: string): number | null {
+export function parseMoney(text: string, cur = now): number | null {
   const s = text.replace(/[\s\u202f\u00a0]/g, '');
-  if (now.decimals === 0) { const d = s.replace(/\D/g, ''); return d === '' ? null : Number(d); }
+  if (cur.decimals === 0) { const d = s.replace(/\D/g, ''); return d === '' ? null : Number(d); }
   const m = /^(\d*)(?:[.,](\d{0,2})\d*)?$/.exec(s.replace(/[^\d.,]/g, ''));
   if (!m || (m[1] === '' && !m[2])) return null;
   return Number(m[1] || 0) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
 }
 /** The amount alone: "2 500" or "25.00". */
-export const formatAmount = (minor: number) => toMajor(Math.round(minor || 0))
-  .toLocaleString(now.locale, { minimumFractionDigits: now.decimals, maximumFractionDigits: now.decimals }).replace(/\s/g, '\u202f');
+export const formatAmount = (minor: number, cur = now) => toMajor(Math.round(minor || 0), cur)
+  .toLocaleString(cur.locale, { minimumFractionDigits: cur.decimals, maximumFractionDigits: cur.decimals }).replace(/\s/g, '\u202f');
 /** With the currency: "2 500 FCFA" or "Bds$25.00". */
-export function formatMoney(minor: number | null | undefined): string {
-  const v = Math.round(minor ?? 0), a = formatAmount(Math.abs(v)), sign = v < 0 ? '-' : '';
-  return now.first ? `${sign}${now.symbol}${a}` : `${sign}${a} ${now.symbol}`;
+export function formatMoney(minor: number | null | undefined, cur = now): string {
+  const v = Math.round(minor ?? 0), a = formatAmount(Math.abs(v), cur), sign = v < 0 ? '-' : '';
+  return cur.first ? `${sign}${cur.symbol}${a}` : `${sign}${a} ${cur.symbol}`;
 }
 /** Short, for charts: "12k Bds$", from the smallest unit. */
 export function formatShort(minor: number): string {

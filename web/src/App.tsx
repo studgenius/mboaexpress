@@ -16,6 +16,7 @@ import { chosenLanguage, setLanguage } from '@/i18n';
 import { PageBoundary } from '@/components/PageBoundary';
 import { Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
+import { useShareBusPosition } from '@/lib/bus';
 import { CourierAlerts } from '@/components/CourierAlerts';
 import { BackgroundLocationNotice } from '@/components/BackgroundLocationNotice';
 import { NATIVE_BACK } from '@/lib/native';
@@ -60,6 +61,9 @@ const files = {
   JourneyViews: () => import('@/components/JourneyViews'),
   OwnerViews: () => import('@/components/OwnerViews'),
   ParcelsPage: () => import('@/components/ParcelsPage'),
+  BusesPage: () => import('@/components/BusesPage'),
+  DriverBus: () => import('@/components/DriverBus'),
+  AdminBuses: () => import('@/components/AdminBuses'),
   Parcels: () => import('@/components/Parcels'),
   Partners: () => import('@/components/Partners'),
   ProviderOnboarding: () => import('@/components/ProviderOnboarding'),
@@ -115,6 +119,9 @@ const AdminCountries = page(files.AdminCountries, 'AdminCountries');
 const DriverWallet = page(files.DriverMoney, 'DriverWallet');
 const AdminDriverServices = page(files.AdminDriverServices, 'AdminDriverServices');
 const ParcelsPage = page(files.ParcelsPage, 'ParcelsPage');
+const BusesPage = page(files.BusesPage, 'BusesPage');
+const DriverBus = page(files.DriverBus, 'DriverBus');
+const AdminBuses = page(files.AdminBuses, 'AdminBuses');
 const AdminRules = page(files.AdminRules, 'AdminRules');
 const BordersPage = page(files.Borders, 'BordersPage');
 const DriverAccident = page(files.AccidentReport, 'DriverAccident');
@@ -212,6 +219,7 @@ function Dashboard() {
 
   // Drivers share their position while online, on every page.
   const locationProblem = useShareDriverLocation(profile?.id, profile?.role === 'driver' && Boolean(profile?.is_online));
+  const onTheBus = useShareBusPosition(profile?.id, profile?.role === 'driver', Boolean(profile?.is_online));
   if (!profile) return <Spinner />;
 
   const role = profile.role;
@@ -225,6 +233,9 @@ function Dashboard() {
       case 'book': return <BookRide onNavigate={setActiveView} />;
       case 'journey': return <ActiveJourney onNavigate={setActiveView} />;
       case 'parcels': return <ParcelsPage onNavigate={setActiveView} />;
+      case 'buses': return <BusesPage />;
+      case 'mybus': return <DriverBus />;
+      case 'abuses': return <AdminBuses />;
       case 'borders': return <BordersPage onNavigate={setActiveView} />;
       case 'topdrivers': return <TopDrivers />;
       case 'coride': return <FindCoRides />;
@@ -367,7 +378,7 @@ function Dashboard() {
       </main>
       {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}
       {role === 'customer' && !payFor && <Suspense fallback={null}><FeedbackPrompt userId={profile.id} hold={['book', 'errands', 'safety'].includes(view)} onBookAgain={() => { setActiveView('book'); window.scrollTo({ top: 0 }); }} /></Suspense>}
-      {role === 'driver' && <BackgroundLocationNotice online={Boolean(profile.is_online)} />}
+      {role === 'driver' && <BackgroundLocationNotice online={Boolean(profile.is_online) || onTheBus} />}
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
       <MessageAlert unread={unreadMessages} hidden={view === 'messages'} onOpen={() => { setActiveView('messages'); window.scrollTo({ top: 0 }); }} />
       <MobileTabBar unread={unreadMessages} role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />
