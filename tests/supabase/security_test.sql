@@ -1267,6 +1267,7 @@ DO $$ DECLARE b jsonb; s jsonb; q jsonb; rid uuid; BEGIN
   BEGIN PERFORM channel_book('sms', '237699999999', 'moto', 'A', 4.05, 9.70, 'B', 4.09, 9.74); PERFORM t_fail('unknown number booked'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'UNKNOWN_NUMBER%' THEN RAISE; END IF; END;
   s := channel_ride_status('237690112233');
   IF NOT (s ->> 'active')::boolean OR s ->> 'pin' IS NOT NULL THEN PERFORM t_fail('channel status wrong'); END IF;
+  PERFORM channel_save_session('whatsapp', '237690112233', '{}');
   UPDATE ride_requests SET status = 'accepted', driver_id = '00000000-0000-0000-0000-00000000000d' WHERE id = rid;
   IF channel_ride_status('237690112233') ->> 'pin' !~ '^\d{4}$' THEN PERFORM t_fail('channel status has no PIN once accepted'); END IF;
   IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE ride_id = rid AND channel = 'whatsapp' AND body LIKE '%PIN%') THEN PERFORM t_fail('no status message queued'); END IF;
@@ -3730,5 +3731,41 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM siem_events WHERE description = 'Trip chat opened for a complaint') THEN PERFORM t_fail('chat access not recorded'); END IF;
 END $$;
 UPDATE app_settings SET value = value || '{"enabled": false}' WHERE key = 'no_show';
+
+-- ===========================================================================
+\echo '60. Cities, country database, call-back requests and message routing'
+-- ===========================================================================
+SELECT t_as('b7000002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE n int; BEGIN
+  SELECT count(*) INTO n FROM country_cities; IF n <> 0 THEN PERFORM t_fail('customer reads the city plans'); END IF;
+  BEGIN INSERT INTO country_cities (country_code, name) VALUES ('CM', 'Hack'); PERFORM t_fail('customer adds a city'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM country_database_setup('GA'); PERFORM t_fail('customer sets up a database'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM channel_call_back('sms', '1'); PERFORM t_fail('customer calls a server function'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF NOT EXISTS (SELECT 1 FROM city_centres('CM') WHERE name = 'Douala') OR EXISTS (SELECT 1 FROM city_centres('GA')) THEN PERFORM t_fail('city centres'); END IF;
+END $$;
+RESET ROLE; SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN UPDATE country_cities SET status = 'open' WHERE name = 'Libreville'; PERFORM t_fail('city opened in a closed country'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'COUNTRY_CLOSED%' THEN RAISE; END IF; END;
+  UPDATE country_cities SET status = 'pilot', notes = 'x' WHERE name = 'Kribi' AND country_code = 'CM';
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT (SELECT 'Kribi' = ANY (cities) AND 'Douala' = ANY (cities) AND NOT 'Garoua' = ANY (cities) FROM countries WHERE code = 'CM') THEN PERFORM t_fail('city list not in step'); END IF;
+  BEGIN PERFORM country_database_setup('GA'); PERFORM t_fail('a used database was reset'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'DATABASE_NOT_EMPTY%' THEN RAISE; END IF; END;
+END $$;
+UPDATE profiles SET phone = '+237699000660', language = 'en' WHERE id = 'b7000002-0000-0000-0000-000000000001';
+DO $$ DECLARE ch text; BEGIN
+  PERFORM channel_call_back('whatsapp', '237699000660'); PERFORM channel_call_back('whatsapp', '237699000660');
+  IF (SELECT count(*) FROM complaints WHERE user_id = 'b7000002-0000-0000-0000-000000000001' AND subject = 'Call me back') <> 1 THEN PERFORM t_fail('call-back request'); END IF;
+  IF channel_call_back('voice', '237600000001') THEN PERFORM t_fail('call back to an unknown number promised'); END IF;
+  PERFORM channel_set_language('237699000660', 'fr');
+  IF (SELECT language FROM profiles WHERE id = 'b7000002-0000-0000-0000-000000000001') <> 'fr' THEN PERFORM t_fail('language'); END IF;
+  INSERT INTO channel_outbox (channel, phone, body) VALUES ('whatsapp', '237699000660', 'a') RETURNING channel INTO ch;
+  IF ch <> 'sms' THEN PERFORM t_fail('WhatsApp used after 24 hours'); END IF;
+  PERFORM channel_save_session('whatsapp', '237699000660', '{}');
+  INSERT INTO channel_outbox (channel, phone, body) VALUES ('whatsapp', '237699000660', 'b') RETURNING channel INTO ch;
+  IF ch <> 'whatsapp' THEN PERFORM t_fail('WhatsApp not used within 24 hours'); END IF;
+END $$;
+UPDATE country_cities SET status = 'planned' WHERE name = 'Kribi';
 
 \echo 'ALL SECURITY TESTS PASSED'

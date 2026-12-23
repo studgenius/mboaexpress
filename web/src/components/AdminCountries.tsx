@@ -133,7 +133,7 @@ function AddCountry({ onClose, onAdded }: { onClose: () => void; onAdded: (code:
 }
 
 function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: () => void; onChanged: () => void }) {
-  const [tab, setTab] = useState<'checklist' | 'settings' | 'channels' | 'status'>('checklist');
+  const [tab, setTab] = useState<'checklist' | 'cities' | 'settings' | 'channels' | 'status'>('checklist');
   const [c, setC] = useState<Country | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -172,7 +172,7 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
     setBusy(true);
     const { error } = await supabase.from('countries').update({
       name: c.name, dial_code: c.dial_code, currency_code: c.currency_code, currency_symbol: c.currency_symbol, currency_locale: c.currency_locale,
-      payment_methods: c.payment_methods, languages: c.languages, primary_language: c.primary_language, timezone: c.timezone, cities: c.cities,
+      payment_methods: c.payment_methods, languages: c.languages, primary_language: c.primary_language, timezone: c.timezone,
       regulator: c.regulator, data_law: c.data_law, launch_notes: c.launch_notes,
       data_authority: c.data_authority || null, data_transfer_rule: c.data_transfer_rule || null, data_authority_decision: c.data_authority_decision || null,
       data_hosting: c.data_hosting || null, database_ref: c.database_ref || null, rollout_wave: c.rollout_wave ?? null, target_launch: c.target_launch || null, flag_emoji: c.flag_emoji,
@@ -205,8 +205,8 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
       footer={tab === 'settings' || tab === 'channels' ? <button onClick={saveSettings} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Save</button> : undefined}>
       {!c ? <Spinner /> : (
         <>
-          <div className="mb-4 flex rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
-            {([['checklist', 'Checklist'], ['settings', 'Settings'], ['channels', 'Channels & safety'], ['status', 'Launch']] as const).map(([k, l]) => (
+          <div className="mb-4 flex overflow-x-auto rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
+            {([['checklist', 'Checklist'], ['cities', 'Cities'], ['settings', 'Settings'], ['channels', 'Channels & safety'], ['status', 'Launch']] as const).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-lg px-2 py-1.5 ${tab === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
             ))}
           </div>
@@ -240,6 +240,8 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
             </div>
           )}
 
+          {tab === 'cities' && <CountryCities code={code} open={c.launch_status === 'pilot' || c.launch_status === 'live'} onChanged={onChanged} />}
+
           {tab === 'settings' && (
             <div className="grid grid-cols-2 gap-3">
               <label className="col-span-2"><span className={lab}>Name</span><input className={field} value={c.name} onChange={(e) => set({ name: e.target.value })} /></label>
@@ -249,7 +251,6 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
               <label><span className={lab}>Currency symbol</span><input className={field} value={c.currency_symbol} onChange={(e) => set({ currency_symbol: e.target.value })} /></label>
               <label><span className={lab}>Number format (locale)</span><input className={field} value={c.currency_locale} onChange={(e) => set({ currency_locale: e.target.value })} placeholder="fr-FR" /></label>
               <label><span className={lab}>Time zone</span><input className={field} value={c.timezone} onChange={(e) => set({ timezone: e.target.value })} /></label>
-              <label className="col-span-2"><span className={lab}>Launch cities (comma-separated)</span><input className={field} value={c.cities.join(', ')} onChange={(e) => set({ cities: list(e.target.value) })} placeholder="Abidjan, Bouaké" /></label>
               <label className="col-span-2"><span className={lab}>Payment methods (comma-separated, as shown to users)</span><input className={field} value={c.payment_methods.join(', ')} onChange={(e) => set({ payment_methods: list(e.target.value) })} placeholder="Orange Money, MTN MoMo, Wave, Cash" /></label>
               <label><span className={lab}>Languages</span><input className={field} value={c.languages.join(', ')} onChange={(e) => set({ languages: list(e.target.value) })} placeholder="fr, en" /></label>
               <label><span className={lab}>Main language</span><input className={field} value={c.primary_language} onChange={(e) => set({ primary_language: e.target.value })} /></label>
@@ -325,5 +326,95 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
         </>
       )}
     </Drawer>
+  );
+}
+
+type CityStatus = 'planned' | 'preparing' | 'pilot' | 'open' | 'paused';
+interface City { id: string; name: string; region: string | null; latitude: number | null; longitude: number | null; wave: number; status: CityStatus; target_date: string | null; opened_on: string | null; notes: string | null; updated_at: string }
+const CITY_STATUS: Record<CityStatus, { label: string; chip: string }> = { planned: STATUS.planned, preparing: STATUS.preparing, pilot: STATUS.pilot, open: { label: 'Open', chip: STATUS.live.chip }, paused: STATUS.paused };
+
+/** The cities of a country: which come first, which are open, and what the team knows about each. */
+function CountryCities({ code, open: countryOpen, onChanged }: { code: string; open: boolean; onChanged: () => void }) {
+  const [cities, setCities] = useState<City[] | null>(null);
+  const [edit, setEdit] = useState<Partial<City> | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const { data, error: e } = await supabase.from('country_cities').select('*').eq('country_code', code).order('wave').order('name');
+    if (e) setError('Could not load the cities.');
+    setCities((data as City[]) ?? []);
+  }, [code]);
+  useEffect(() => { load(); }, [load]);
+
+  const save = async () => {
+    if (!edit || (edit.name ?? '').trim().length < 2) { setError('Enter the name of the city.'); return; }
+    setBusy(true); setError('');
+    const row = {
+      name: edit.name!.trim(), region: edit.region?.trim() || null, latitude: edit.latitude ?? null, longitude: edit.longitude ?? null,
+      wave: edit.wave ?? 2, status: edit.status ?? 'planned', target_date: edit.target_date || null, notes: edit.notes?.trim() || null,
+    };
+    const { error: e } = edit.id ? await supabase.from('country_cities').update(row).eq('id', edit.id) : await supabase.from('country_cities').insert({ ...row, country_code: code });
+    setBusy(false);
+    if (e) {
+      setError(e.message.includes('COUNTRY_CLOSED') ? 'Open the country first (Launch), then its cities.' : e.message.includes('CITY_NEEDS_POSITION') ? 'Add the latitude and longitude before opening the city.' : e.message.includes('duplicate') ? 'This city is already in the list.' : 'Could not save the city.');
+      return;
+    }
+    setEdit(null); load(); onChanged();
+  };
+  const remove = async () => {
+    if (!edit?.id) return;
+    setBusy(true);
+    const { error: e } = await supabase.from('country_cities').delete().eq('id', edit.id);
+    setBusy(false);
+    if (e) { setError('Could not remove the city.'); return; }
+    setEdit(null); load(); onChanged();
+  };
+  const num = (v: string) => (v.trim() === '' || Number.isNaN(Number(v)) ? null : Number(v));
+
+  if (cities === null) return <Spinner />;
+  const form = edit && (
+    <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[#A7F3D0] bg-[#F8FAFC] p-3">
+      <label><span className={lab}>City</span><input className={field} value={edit.name ?? ''} maxLength={80} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
+      <label><span className={lab}>Region</span><input className={field} value={edit.region ?? ''} maxLength={80} onChange={(e) => setEdit({ ...edit, region: e.target.value })} /></label>
+      <label><span className={lab}>Latitude</span><input type="number" step="any" className={field} defaultValue={edit.latitude ?? ''} onChange={(e) => setEdit({ ...edit, latitude: num(e.target.value) })} /></label>
+      <label><span className={lab}>Longitude</span><input type="number" step="any" className={field} defaultValue={edit.longitude ?? ''} onChange={(e) => setEdit({ ...edit, longitude: num(e.target.value) })} /></label>
+      <label><span className={lab}>Status</span><select className={field} value={edit.status ?? 'planned'} onChange={(e) => setEdit({ ...edit, status: e.target.value as CityStatus })}>
+        {(Object.keys(CITY_STATUS) as CityStatus[]).map((k) => <option key={k} value={k} disabled={!countryOpen && (k === 'pilot' || k === 'open')}>{CITY_STATUS[k].label}</option>)}
+      </select></label>
+      <label><span className={lab}>Wave</span><input type="number" min={1} max={9} className={field} value={edit.wave ?? 2} onChange={(e) => setEdit({ ...edit, wave: Math.min(9, Math.max(1, Number(e.target.value) || 1)) })} /></label>
+      <label className="col-span-2"><span className={lab}>Target date</span><input type="date" className={field} value={edit.target_date ?? ''} onChange={(e) => setEdit({ ...edit, target_date: e.target.value })} /></label>
+      <label className="col-span-2"><span className={lab}>Notes (team only)</span><textarea rows={3} maxLength={1000} className={field} value={edit.notes ?? ''} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} placeholder="Town hall contact, taxi unions, pickup points, languages spoken…" /></label>
+      <div className="col-span-2 flex items-center gap-2">
+        <button onClick={save} disabled={busy} className="rounded-xl bg-[#047857] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">Save the city</button>
+        <button onClick={() => { setEdit(null); setError(''); }} className="rounded-xl px-3 py-2 text-xs font-semibold text-[#475569]">Cancel</button>
+        {edit.id && edit.status !== 'pilot' && edit.status !== 'open' && <button onClick={remove} disabled={busy} className="ml-auto flex items-center gap-1 text-xs font-semibold text-[#B91C1C]"><Trash2 size={13} /> Remove</button>}
+      </div>
+    </div>
+  );
+  return (
+    <div className="space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[11px] text-[#64748B]">Wave 1 opens first. A city opens only once its country is a pilot or live.</p>
+        <button onClick={() => { setError(''); setEdit({ wave: 2, status: 'planned' }); }} className="flex shrink-0 items-center gap-1 rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white"><Plus size={12} /> Add a city</button>
+      </div>
+      {error && <p role="alert" className="rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#B91C1C]">{error}</p>}
+      {edit && !edit.id && form}
+      {cities.length === 0 && !edit && <EmptyState icon={<MapPin size={22} />} title="No cities yet" subtitle="Add the launch city first." />}
+      <ul className="space-y-2">
+        {cities.map((v) => (
+          <li key={v.id}>
+            {edit?.id === v.id ? form : (
+              <button onClick={() => { setError(''); setEdit(v); }} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] px-3 py-2.5 text-left hover:border-[#A7F3D0]">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-[#0F172A]" translate="no">{v.name}</span>
+                  <span className="block truncate text-[11px] text-[#64748B]"><span>Wave {v.wave}</span>{v.region ? <span translate="no"> · {v.region}</span> : null}{v.latitude === null ? <span> · position missing</span> : null}</span>
+                </span>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${CITY_STATUS[v.status].chip}`}>{CITY_STATUS[v.status].label}</span>
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

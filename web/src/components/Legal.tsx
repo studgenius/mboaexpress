@@ -74,6 +74,30 @@ export function LegalModal({ doc: initial, onClose }: { doc: LegalDoc; onClose: 
   );
 }
 
+/** Public pages: /terms, /privacy and /delete-account (asked for by the app stores and sent by WhatsApp). */
+export function LegalPage({ page }: { page: LegalDoc | 'delete' }) {
+  const title = page === 'terms' ? 'Terms of use' : page === 'privacy' ? 'Privacy policy' : 'Delete my account';
+  return (
+    <main className="mx-auto min-h-screen max-w-2xl bg-white px-5 py-8">
+      <a href="/" className="text-sm font-semibold text-[#047857]" translate="no">MboaExpress</a>
+      <h1 className="mb-5 mt-3 font-display text-2xl font-semibold text-[#0F172A]">{title}</h1>
+      {page !== 'delete' ? <LegalContent doc={page} /> : (
+        <div className="space-y-4 text-sm leading-relaxed text-[#475569]">
+          <ol className="list-decimal space-y-2 pl-5">
+            <li>Sign in to MboaExpress.</li>
+            <li>Open Settings.</li>
+            <li>Under Privacy & your data, press Delete my account and confirm.</li>
+          </ol>
+          <p>Your data is deleted or anonymised after 7 days; until then you can cancel. Payment and accounting records are kept for 10 years, because the law requires it.</p>
+          <p>You cannot sign in any more? Write to our team on WhatsApp or call us from the number of your account.</p>
+          <a href="/" className="inline-flex min-h-[44px] items-center rounded-xl bg-[#0F172A] px-6 font-semibold text-white">Sign in</a>
+        </div>
+      )}
+      <nav className="mt-8 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#F1F5F9] pt-4 text-xs font-semibold text-[#047857]"><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a><a href="/delete-account">Delete my account</a></nav>
+    </main>
+  );
+}
+
 /** Signed-in users who have not accepted the current version are asked once. */
 export function ConsentGate() {
   const { user } = useAuth();

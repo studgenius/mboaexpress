@@ -43,7 +43,31 @@ For each pair of countries, the team records in `countries`: open or closed bord
 
 Data: sending trip data to another country is a transfer under Law No. 2024/017 and follows the rule recorded for each country in Countries & rollout.
 
-## 4. Later
+## 4. Traditional languages
+
+Goal: people who do not read French or English can book, stay safe and be understood. Cameroon has about 260 languages, so the choice follows where the app opens and who can check the translation.
+
+| Order | Language | Where it helps |
+|---|---|---|
+| 1 | Cameroon Pidgin | North-West, South-West, Douala |
+| 1 | Duala | Douala and the coast |
+| 2 | Ewondo | Yaoundé, Centre, South |
+| 2 | Fulfulde | Garoua, Maroua, Ngaoundéré |
+| 3 | Basaa, Ghomala', Bulu | Edéa, Bafoussam, Ebolowa |
+| With each country | Wolof (Senegal), then Dioula, Baoulé (Côte d'Ivoire), Fang (Gabon), Lingala, Kituba (Congo) | To confirm with local speakers |
+
+Steps:
+
+1. **Words first.** About 60 short texts: home, booking, trip status, PIN, SOS, payment. Terms of use, privacy and consent stay in French and English, because those are the texts that bind.
+2. **Voice.** The same texts recorded by native speakers, with a "listen" button and on the phone line. Many speakers do not read their language, so voice matters more than text.
+3. **WhatsApp and phone.** Choose the language once; replies follow it.
+4. **Understanding speech.** Test open speech recognition (Meta's Omnilingual ASR lists Ewondo, Bulu, Basaa, Duala and Cameroon Pidgin) on real recordings. Used only if it understands addresses well enough, always with a confirmation before booking.
+
+Rules: every text is translated by one paid native speaker and checked by a second; no machine translation for safety messages; recordings of customers are used only with their consent (Law No. 2024/017). Languages of each city are noted in Admin > Countries > Cities.
+
+Before starting: two native speakers per language, and a budget for translation and recording.
+
+## 5. Later
 
 * MboaExpress's own scooters for express delivery.
 * Corporate accounts: monthly invoice, limits per employee.
@@ -51,5 +75,7 @@ Data: sending trip data to another country is a transfer under Law No. 2024/017 
 * Prices shown in more currencies. Only the euro has a fixed rate with the CFA franc.
 
 ## Sources
+
+Languages: Wikipedia (Languages of Cameroon), clearglobal.org, arXiv 2511.09690 (Omnilingual ASR).
 
 Decree and sanctions: journalducameroun.com and cameroon-tribune.cm (May 2026), ecomatin.net. Fares: cameroun24.net and cameroon-tribune.cm (February 2024). Tax: ecomatin.net (correction), blog.avocats.deloitte.fr, lefisk.cm. Pink card: atlas-mag.net, gabonreview.com. Conventions: logistiqueconseil.org, UN fellowship paper on Cameroon. Border posts: ecowas.int, financialafrik.com, koaci.com. Travel advice: diplomatie.gouv.fr, voyage.gc.ca.

@@ -6,7 +6,7 @@ import { Sidebar, canOpen, pageTitle } from '@/components/Sidebar';
 import Login from '@/components/Login';
 import { WeatherTrafficChip } from '@/components/WeatherTrafficChip';
 import { MfaChallenge, useMfaGate } from '@/components/Mfa';
-import { ConsentGate, PhoneGate } from '@/components/Legal';
+import { ConsentGate, LegalPage, PhoneGate } from '@/components/Legal';
 import { roleLabel } from '@/lib/roles';
 import { useBell } from '@/lib/notifications';
 import { ConnectivityBanner } from '@/components/ConnectivityBanner';
@@ -388,6 +388,8 @@ function Routes() {
   const [paying, setPaying] = useState(false);
   // Shared trip links (/?track=…) open without signing in.
   const params = new URLSearchParams(window.location.search);
+  const legal = ({ '/terms': 'terms', '/privacy': 'privacy', '/delete-account': 'delete' } as const)[window.location.pathname.replace(/\/+$/, '') as '/terms'];
+  if (legal) return <LegalPage page={legal} />;
   const trackToken = params.get('track');
   if (trackToken) return <TrackTrip token={trackToken} />;
   // Accident reports shared with an insurer or the police (no sign-in).

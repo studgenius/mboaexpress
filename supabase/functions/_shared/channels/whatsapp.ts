@@ -8,6 +8,7 @@
 
 import type { Env, FetchLike } from '../payments/types.ts';
 import { verifyHmacHex } from '../payments/crypto.ts';
+import { fetchWatiMedia, sendWati, usesWati } from './wati.ts';
 
 export interface WaMedia { id: string; mime: string; caption?: string }
 export interface WaMessage { id: string; from: string; text?: string; location?: { lat: number; lng: number; name?: string }; audio?: WaMedia; image?: WaMedia }
@@ -51,6 +52,7 @@ export function parseMessages(body: unknown): WaMessage[] {
 }
 
 export async function sendWhatsApp(env: Env, to: string, text: string, doFetch: FetchLike = fetch): Promise<{ ok: boolean; error?: string }> {
+  if (usesWati(env)) return await sendWati(env, to, text, doFetch);
   const token = env('WHATSAPP_TOKEN'), phoneId = env('WHATSAPP_PHONE_NUMBER_ID');
   if (!token || !phoneId) { console.log(`[whatsapp:log] to ${to.slice(0, 6)}•••• : ${text}`); return { ok: true }; }
   const res = await doFetch(`https://graph.facebook.com/${env('WHATSAPP_API_VERSION') || 'v21.0'}/${phoneId}/messages`, {
@@ -65,6 +67,7 @@ export async function sendWhatsApp(env: Env, to: string, text: string, doFetch: 
 
 /** Downloads a voice note or photo the customer sent (two calls: media URL, then the file). */
 export async function fetchMedia(env: Env, mediaId: string, doFetch: FetchLike = fetch, maxBytes = 10 * 1024 * 1024): Promise<{ bytes: Uint8Array; mime: string } | null> {
+  if (usesWati(env)) return await fetchWatiMedia(env, mediaId, doFetch, maxBytes);
   const token = env('WHATSAPP_TOKEN');
   if (!token) return null;
   const meta = await doFetch(`https://graph.facebook.com/${env('WHATSAPP_API_VERSION') || 'v21.0'}/${encodeURIComponent(mediaId)}`, { headers: { Authorization: `Bearer ${token}` } });

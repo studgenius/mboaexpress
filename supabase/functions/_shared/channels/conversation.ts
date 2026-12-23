@@ -38,13 +38,18 @@ export interface Backend {
   book(service: 'moto' | 'standard', from: Place, to: Place): Promise<{ fare: number; pin: string | null }>;
   status(): Promise<Status | null>;
   cancel(): Promise<{ cancelled: boolean }>;
-  register(name: string): Promise<void>;
+  register(name: string, lang: Lang): Promise<void>;
+  /** Asks the team to call this person; missing in tests and previews. */
+  callBack?(): Promise<boolean>;
+  termsUrl?: string;
   errands?: ErrandBackend;
 }
 export interface State {
   step?: 'reg_name' | 'reg_terms' | 'pickup' | 'pickup_pick' | 'dest' | 'dest_pick' | 'service'
     | 'e_list' | 'e_cat' | 'e_addr' | 'e_addr_pick' | 'e_pay' | 'e_confirm';
   lang?: Lang;
+  /** A person of the team has taken over (shared inbox only). */
+  human?: boolean;
   name?: string;
   pickup?: Place;
   dest?: Place;
@@ -56,12 +61,12 @@ export interface State {
 export interface Input { text?: string; location?: { lat: number; lng: number; name?: string }; items?: ErrandItem[] }
 export interface Reply { text: string; end?: boolean; state: State }
 
-export const TERMS_URL = 'https://mboaexpress.cm/terms';
+export const TERMS_URL = 'https://mboaexpress.vercel.app/terms';
 
 const T = {
   en: {
     welcome: 'Welcome to MboaExpress! To book rides by message, reply with your full name.',
-    terms: (n: string) => `Thanks ${n}. Reply YES to accept our terms of use and privacy policy (${TERMS_URL}). Your data is protected under Law No. 2024/017.`,
+    terms: (n: string, url = TERMS_URL) => `Thanks ${n}. Reply YES to accept our terms of use and privacy policy (${url}). Your data is protected under Law No. 2024/017.`,
     termsAgain: 'Please reply YES to accept the terms, or STOP to leave.',
     registered: (n: string) => `Your account is ready, ${n}.`,
     menu: 'Reply:\n1 Book a ride\n2 My trip\n3 Cancel my trip\n4 Errands: market, gas, water\n5 My errand\n0 Help',
@@ -78,8 +83,8 @@ const T = {
       : `Your last trip (${s.pickup.split(',')[0]} → ${s.destination.split(',')[0]}) is ${STATUS_EN[s.status] ?? s.status}. Reply 1 to book again.`,
     cancelled: 'Your trip is cancelled.',
     nothingToCancel: 'There is no trip to cancel.',
-    help: 'MboaExpress books moto and car rides in Douala and Yaoundé.\nEmergency: police 117, gendarmerie 113.\nHelp: reply "agent" to have our team call you back.',
-    agent: 'Our team will contact you on this number.',
+    help: (cities: string) => `MboaExpress books moto and car rides${cities ? ` in ${cities}` : ''}.\nEmergency: police 117, gendarmerie 113.\nHelp: reply "agent" to have our team call you back.`,
+    agent: 'Our team has your request and will contact you on this number. Reply MENU to go back.',
     activeRide: 'You already have a trip in progress. Reply 2 to follow it or 3 to cancel it.',
     intercity: 'For trips between cities, please book in the app or call us.',
     restricted: 'Your account cannot book right now. Please contact support.',
@@ -105,7 +110,7 @@ const T = {
   },
   fr: {
     welcome: 'Bienvenue chez MboaExpress ! Pour réserver par message, répondez avec votre nom complet.',
-    terms: (n: string) => `Merci ${n}. Répondez OUI pour accepter nos conditions d'utilisation et notre politique de confidentialité (${TERMS_URL}). Vos données sont protégées par la loi n° 2024/017.`,
+    terms: (n: string, url = TERMS_URL) => `Merci ${n}. Répondez OUI pour accepter nos conditions d'utilisation et notre politique de confidentialité (${url}). Vos données sont protégées par la loi n° 2024/017.`,
     termsAgain: 'Répondez OUI pour accepter les conditions, ou STOP pour quitter.',
     registered: (n: string) => `Votre compte est prêt, ${n}.`,
     menu: 'Répondez :\n1 Réserver une course\n2 Ma course\n3 Annuler ma course\n4 Courses : marché, gaz, eau\n5 Ma commande\n0 Aide',
@@ -122,8 +127,8 @@ const T = {
       : `Votre dernière course (${s.pickup.split(',')[0]} → ${s.destination.split(',')[0]}) est ${STATUS_FR[s.status] ?? s.status}. Répondez 1 pour réserver.`,
     cancelled: 'Votre course est annulée.',
     nothingToCancel: "Il n'y a pas de course à annuler.",
-    help: 'MboaExpress réserve des motos et voitures à Douala et Yaoundé.\nUrgence : police 117, gendarmerie 113.\nAide : répondez « agent » pour être rappelé par notre équipe.',
-    agent: 'Notre équipe vous contactera sur ce numéro.',
+    help: (cities: string) => `MboaExpress réserve des motos et voitures${cities ? ` : ${cities}` : ''}.\nUrgence : police 117, gendarmerie 113.\nAide : répondez « agent » pour être rappelé par notre équipe.`,
+    agent: 'Notre équipe a reçu votre demande et vous contactera sur ce numéro. Répondez MENU pour revenir.',
     activeRide: 'Vous avez déjà une course en cours. Répondez 2 pour la suivre ou 3 pour l’annuler.',
     intercity: "Pour un trajet entre deux villes, réservez dans l'application ou appelez-nous.",
     restricted: 'Votre compte ne peut pas réserver pour le moment. Contactez le support.',
@@ -174,7 +179,7 @@ export function parseOneLiner(text: string): { from: string; to: string; service
 
 const choicesText = (list: Place[]) => list.map((p, i) => `${i + 1} ${p.name}`).join('\n');
 
-export async function converse(opts: { channel: Channel; registered: boolean; name?: string | null; state: State; input: Input; backend: Backend }): Promise<Reply> {
+export async function converse(opts: { channel: Channel; registered: boolean; name?: string | null; state: State; input: Input; backend: Backend; inbox?: boolean; cities?: string | null }): Promise<Reply> {
   const { channel, backend } = opts;
   const state: State = { ...opts.state };
   const text = (opts.input.text ?? '').trim();
@@ -195,11 +200,11 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
     if (!opts.registered) {
       if (state.step === 'reg_name' && text.length >= 2 && !/^\d+$/.test(text)) {
         const name = text.replace(/\s+/g, ' ').slice(0, 60);
-        return reply(L.terms(name.split(' ')[0]), { lang: state.lang, step: 'reg_terms', name });
+        return reply(L.terms(name.split(' ')[0], backend.termsUrl), { lang: state.lang, step: 'reg_terms', name });
       }
       if (state.step === 'reg_terms' && state.name) {
         if (/^(yes|oui|ok|1|y|o)$/.test(n)) {
-          await backend.register(state.name);
+          await backend.register(state.name, state.lang);
           return home(L.registered(state.name.split(' ')[0]));
         }
         return reply(L.termsAgain);
@@ -209,8 +214,11 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
 
     // --- Commands that work from anywhere -------------------------------------
     if (/^(menu|hi|hello|hey|bonjour|bonsoir|salut)$/.test(n) || (n === '' && !opts.input.location && !opts.input.items?.length && !state.step)) return home();
-    if ((!state.step && n === '0') || /^(help|aide)$/.test(n)) return reply(L.help, { lang: state.lang });
-    if (/^(agent|human|humain|conseiller)$/.test(n)) return reply(L.agent, { lang: state.lang }, isUssd);
+    if ((!state.step && n === '0') || /^(help|aide)$/.test(n)) return reply(L.help(opts.cities ?? ''), { lang: state.lang });
+    if (/^(agent|human|humain|conseiller)$/.test(n)) {
+      await backend.callBack?.();
+      return reply(L.agent, { lang: state.lang, ...(opts.inbox ? { human: true } : {}) }, isUssd);
+    }
     // In the menu, 2 and 3 mean "my trip" and "cancel"; the words work anywhere.
     if ((!state.step && n === '2') || /^(status|statut|my trip|ma course)$/.test(n)) {
       const s = await backend.status();
@@ -400,7 +408,7 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
 }
 
 // --- Phone calls (keypad only) ------------------------------------------------
-export interface VoiceBackend { status(): Promise<Status | null>; cancel(): Promise<{ cancelled: boolean }>; rebook(): Promise<{ fare: number; pin: string | null; pickup: string; destination: string } | null> }
+export interface VoiceBackend { callBack?(): Promise<boolean>; status(): Promise<Status | null>; cancel(): Promise<{ cancelled: boolean }>; rebook(): Promise<{ fare: number; pin: string | null; pickup: string; destination: string } | null> }
 export type VoiceAction = { say: string; getDigits?: boolean; dial?: string; hangup?: boolean };
 
 const digitsSpaced = (s: string) => s.split('').join(' ');
@@ -425,7 +433,8 @@ export async function voiceMenu(digits: string | undefined, registered: boolean,
         return { say: r.cancelled ? 'Your trip is cancelled.' : 'There is no trip to cancel.', hangup: true };
       }
       case '0':
-        return agentNumber ? { say: 'Connecting you to our team.', dial: agentNumber } : { say: 'Our team will call you back on this number.', hangup: true };
+        if (agentNumber) return { say: 'Connecting you to our team.', dial: agentNumber };
+        return { say: (await b.callBack?.()) ? 'Our team will call you back on this number.' : 'Our team cannot take your call now. Please send us a WhatsApp or SMS message with your name.', hangup: true };
       case '9':
         return { say: 'In an emergency, call the police on 1 1 7, or the gendarmerie on 1 1 3.', hangup: true };
       default:

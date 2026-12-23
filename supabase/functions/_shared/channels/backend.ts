@@ -8,9 +8,9 @@ import { sendWhatsApp } from './whatsapp.ts';
 import { converse, type Backend, type Channel, type ErrandBackend, type ErrandItem, type Place, type State, type Status, type VoiceBackend } from './conversation.ts';
 import { parseList } from '../errands/ai.ts';
 
-const PRIVACY_NOTICE_VERSION = '2026-12'; // keep in step with web/src/lib/auth.tsx
+const PRIVACY_NOTICE_VERSION = '2026-12-6'; // keep in step with web/src/lib/auth.tsx
 
-export interface Session { state: State; user_id: string | null; name: string | null }
+export interface Session { state: State; user_id: string | null; name: string | null; cities?: string | null }
 
 export function channelData(env: Env, channel: Channel, phone: string, doFetch: FetchLike = fetch) {
   const db = database(env, doFetch);
@@ -46,7 +46,9 @@ export function channelData(env: Env, channel: Channel, phone: string, doFetch: 
     status: async () => (await rpc('channel_ride_status', { p_phone: phone })) as Status | null,
     cancel: async () => (await rpc('channel_cancel', { p_phone: phone })) as { cancelled: boolean },
     rebook: async () => (await rpc('channel_rebook', { p_phone: phone, p_channel: channel })) as { fare: number; pin: string | null; pickup: string; destination: string } | null,
-    register: async (name) => { await registerUser(env, phone, name, doFetch); },
+    register: async (name, lang) => { await registerUser(env, phone, name, doFetch); await rpc('channel_set_language', { p_phone: phone, p_lang: lang }).catch(() => null); },
+    callBack: async () => (await rpc('channel_call_back', { p_channel: channel, p_phone: phone })) === true,
+    termsUrl: `${(env('PUBLIC_APP_URL') || 'https://mboaexpress.vercel.app').replace(/\/+$/, '')}/terms`,
     errands: errandBackend(),
   };
   return backend;
@@ -90,7 +92,13 @@ export async function flushOutbox(env: Env, doFetch: FetchLike = fetch, limit = 
   const rows = (await db.rpcService('channel_outbox_take', { p_limit: limit })) as { id: number; channel: string; phone: string; body: string }[];
   let sent = 0, failed = 0;
   for (const r of rows ?? []) {
-    const result = r.channel === 'whatsapp' ? await sendWhatsApp(env, r.phone, r.body, doFetch) : await sendSms(env, `+${r.phone.replace(/\D/g, '')}`, r.body, doFetch);
+    let result: { ok: boolean; error?: string } = r.channel === 'whatsapp' ? await sendWhatsApp(env, r.phone, r.body, doFetch) : await sendSms(env, `+${r.phone.replace(/\D/g, '')}`, r.body, doFetch);
+    // WhatsApp refuses free text a day after the customer's last message: a
+    // PIN must still arrive, so it goes by SMS when a provider is connected.
+    if (!result.ok && r.channel === 'whatsapp' && /orange|twilio|africastalking|\bat\b/i.test(env('SMS_PROVIDER') ?? '')) {
+      const sms = await sendSms(env, `+${r.phone.replace(/\D/g, '')}`, r.body, doFetch);
+      if (sms.ok) result = { ok: true };
+    }
     if (result.ok) sent++; else failed++;
     await db.rpcService('channel_outbox_done', { p_id: r.id, p_ok: result.ok, p_error: result.ok ? null : (result as { error?: string }).error ?? 'failed' });
   }
@@ -98,12 +106,14 @@ export async function flushOutbox(env: Env, doFetch: FetchLike = fetch, limit = 
 }
 
 /** One message in, one reply out, with the conversation state kept between messages. */
-export async function handleMessage(env: Env, channel: Channel, phone: string, input: { text?: string; location?: { lat: number; lng: number; name?: string }; items?: ErrandItem[] }, opts: { messageId?: string; reset?: boolean; doFetch?: FetchLike } = {}) {
+export async function handleMessage(env: Env, channel: Channel, phone: string, input: { text?: string; location?: { lat: number; lng: number; name?: string }; items?: ErrandItem[] }, opts: { messageId?: string; inbox?: boolean; reset?: boolean; doFetch?: FetchLike } = {}) {
   const data = channelData(env, channel, phone, opts.doFetch);
   const session = await data.session();
   const state = (opts.reset ? {} : session.state ?? {}) as State & { lastId?: string };
   if (opts.messageId && state.lastId === opts.messageId) return null; // operator retry: already answered
-  const reply = await converse({ channel, registered: Boolean(session.user_id), name: session.name, state, input, backend: data });
+  // A person of the team is answering in the shared inbox: the robot keeps quiet.
+  if (opts.inbox && state.human && !/^(menu|robot|bot)$/i.test((input.text ?? '').trim())) { await data.save({ ...state, ...(opts.messageId ? { lastId: opts.messageId } : {}) } as State); return null; }
+  const reply = await converse({ channel, registered: Boolean(session.user_id), name: session.name, state, input, backend: data, inbox: opts.inbox, cities: session.cities });
   await data.save({ ...(reply.end ? { lang: reply.state.lang } : reply.state), ...(opts.messageId ? { lastId: opts.messageId } : {}) } as State);
   return reply;
 }

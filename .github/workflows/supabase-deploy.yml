@@ -10,6 +10,12 @@
 #                          (reset it there if you do not have it)
 # Without these secrets the workflow does nothing.
 #
+# One database per country (docs/COUNTRY_DATABASES.md): the same code goes to
+# every country that has its own two secrets, for example for Gabon
+#   SUPABASE_PROJECT_ID_GA and SUPABASE_DB_PASSWORD_GA
+# A country without them is skipped. The first deployment prepares the empty
+# database for that country; the country stays closed until its checklist is done.
+#
 # It never runs the test seeds (testers.sql, parcels-sample.sql...) and never
 # sets function secrets: those stay manual. Run it by hand from
 # Actions > Deploy Supabase > Run workflow.
@@ -29,11 +35,18 @@ concurrency:
 
 jobs:
   deploy:
+    name: ${{ matrix.country == 'main' && 'deploy' || format('deploy {0}', matrix.country) }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        country: [main, GA, CI, SN, CG]
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+      SUPABASE_DB_PASSWORD: ${{ secrets[matrix.country == 'main' && 'SUPABASE_DB_PASSWORD' || format('SUPABASE_DB_PASSWORD_{0}', matrix.country)] }}
+      PROJECT_ID: ${{ secrets[matrix.country == 'main' && 'SUPABASE_PROJECT_ID' || format('SUPABASE_PROJECT_ID_{0}', matrix.country)] }}
+      COUNTRY: ${{ matrix.country }}
     steps:
       - name: Check the secrets
         id: check
@@ -127,6 +140,12 @@ jobs:
           INSERT INTO public.internal_config (key, value) VALUES ('functions_url', :'url') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
           SELECT public.ensure_timers() AS timers;
           SQL
+          # A country's own database: prepare it once, while it is empty.
+          if [ "$COUNTRY" != "main" ]; then
+            PGPASSWORD="$SUPABASE_DB_PASSWORD" psql "host=$POOLER_HOST port=5432 user=$POOLER_USER dbname=postgres sslmode=require" -v ON_ERROR_STOP=1 -v c="$COUNTRY" <<'SQL'
+          SELECT public.country_database_setup(:'c') AS country_database;
+          SQL
+          fi
           # Make the API (PostgREST) pick up new tables and functions at once.
           PGPASSWORD="$SUPABASE_DB_PASSWORD" psql "host=$POOLER_HOST port=5432 user=$POOLER_USER dbname=postgres sslmode=require" \
             -c "NOTIFY pgrst, 'reload schema';" || echo "::warning::Could not ask the API to reload its schema."

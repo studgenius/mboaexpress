@@ -117,6 +117,18 @@ const CITY_CENTRES: Record<string, LatLng> = Object.fromEntries(([
 ] as [string, number, number][]).map(([n, lat, lng]) => [norm(n), { lat, lng }]));
 const cityCentre = (address: string): LatLng | null => CITY_CENTRES[norm(address.replace(/,\s*(cameroon|cameroun)\s*$/i, ''))] ?? null;
 
+/** Outside Cameroon: the cities the team entered in Countries & rollout. */
+const centres = new Map<string, Promise<Map<string, LatLng>>>();
+async function countryCentre(address: string, country: string): Promise<LatLng | null> {
+  if (!centres.has(country)) {
+    centres.set(country, Promise.resolve(supabase.rpc('city_centres', { p_country: country })).then(({ data, error }) => {
+      if (error) centres.delete(country);
+      return new Map(((data ?? []) as { name: string; lat: number; lng: number }[]).map((c) => [norm(c.name), { lat: c.lat, lng: c.lng }]));
+    }));
+  }
+  return (await centres.get(country)!).get(norm(address.split(',')[0])) ?? null;
+}
+
 export async function geocodeAddress(address: string, countryCode = 'CM'): Promise<LatLng | null> {
   const key = norm(address);
   if (!key) return null;
@@ -124,7 +136,7 @@ export async function geocodeAddress(address: string, countryCode = 'CM'): Promi
   if (exact) return exact;
   if (cache.has(key)) return cache.get(key) ?? null;
 
-  const coords = (await fromLandmarks(address)) ?? (await fromGoogle(address, countryCode)) ?? (countryCode === 'CM' ? cityCentre(address) : null);
+  const coords = (await fromLandmarks(address)) ?? (await fromGoogle(address, countryCode)) ?? (countryCode === 'CM' ? cityCentre(address) : await countryCentre(address, countryCode));
   cache.set(key, coords);
   return coords;
 }
