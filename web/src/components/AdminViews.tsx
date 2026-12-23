@@ -55,13 +55,13 @@ export function AdminHome() {
   return (
     <>
       <PageHeader title="Admin Dashboard" subtitle="Platform overview and live operations." />
-      <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-3 grid grid-cols-2 gap-3 sm:mb-4 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Total trips" tone="emerald" value={stats.trips} sub="all time" icon={<Navigation size={17} />} />
         <StatCard label="Approved drivers" tone="sky" value={stats.drivers} sub={`${stats.online} online now`} icon={<CarFront size={17} />} />
         <StatCard label="Passengers" tone="violet" value={stats.passengers} sub={`${stats.businesses} business account${stats.businesses === 1 ? '' : 's'}`} icon={<Users size={17} />} />
         <StatCard label="Trip fares" tone="amber" value={formatXaf(stats.revenue)} sub="completed trips" icon={<TrendingUp size={17} />} />
       </div>
-      <div className="mb-7 grid gap-4 sm:grid-cols-3">
+      <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard label="Errands in progress" tone="emerald" value={stats.errands} sub="baskets, gas & water, moves, shop orders" icon={<Package size={17} />} />
         <StatCard label="Live shops" tone="violet" value={stats.shops} sub="partner businesses" icon={<Briefcase size={17} />} />
         <StatCard label="Open complaints" tone="rose" value={stats.complaints} sub="waiting for the team" icon={<AlertTriangle size={17} />} />
@@ -105,6 +105,7 @@ export function AdminHome() {
 }
 
 // Drivers and passengers live in AdminPeople.
+import { WaitingRides } from '@/components/VehicleSpace';
 export { AdminDrivers, AdminPassengers } from '@/components/AdminPeople';
 
 export function AdminTrips() {
@@ -128,6 +129,7 @@ export function AdminTrips() {
   return (
     <>
       <PageHeader title="All trips" subtitle="Every booking across all service types. Tap a trip for its full journey." />
+      <WaitingRides />
       <div className="mb-3 flex flex-wrap gap-2">
         {([['all', 'All statuses'], ['active', 'In progress'], ['completed', 'Completed'], ['cancelled', 'Cancelled']] as const).map(([k, t]) => (
           <button key={k} onClick={() => setStatus(k)} className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${status === k ? 'bg-[#0F172A] text-white' : 'bg-white text-[#475569] ring-1 ring-[#E2E8F0]'}`}>{t}</button>

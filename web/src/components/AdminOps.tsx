@@ -104,10 +104,10 @@ export function AdminPricing() {
             <div className="grid grid-cols-2 gap-3">
               <label className="col-span-2"><span className={lab}>Name shown to passengers</span><input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value.slice(0, 40) })} placeholder="Women only" className={field} /></label>
               <label className="col-span-2"><span className={lab}>Key {draft.id && '(fixed)'}</span><input value={draft.service_type} disabled={Boolean(draft.id)} onChange={(e) => setDraft({ ...draft, service_type: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 31) })} placeholder="women_only" className={`${field} font-mono disabled:opacity-60`} /><span className="mt-1 block text-[10px] text-[#94A3B8]">A key starting with “moto” is served by motorbikes; others by cars.</span></label>
-              <label><span className={lab}>Base fare (XAF)</span><input type="number" value={draft.base_fare} onChange={(e) => num('base_fare', e.target.value)} className={field} /></label>
-              <label><span className={lab}>Per km (XAF)</span><input type="number" value={draft.per_km_rate} onChange={(e) => num('per_km_rate', e.target.value)} className={field} /></label>
-              <label><span className={lab}>Per minute (XAF)</span><input type="number" value={draft.per_minute_rate} onChange={(e) => num('per_minute_rate', e.target.value)} className={field} /></label>
-              <label><span className={lab}>Minimum fare (XAF)</span><input type="number" value={draft.min_fare} onChange={(e) => num('min_fare', e.target.value)} className={field} /></label>
+              <label><span className={lab}>Base fare (FCFA)</span><input type="number" value={draft.base_fare} onChange={(e) => num('base_fare', e.target.value)} className={field} /></label>
+              <label><span className={lab}>Per km (FCFA)</span><input type="number" value={draft.per_km_rate} onChange={(e) => num('per_km_rate', e.target.value)} className={field} /></label>
+              <label><span className={lab}>Per minute (FCFA)</span><input type="number" value={draft.per_minute_rate} onChange={(e) => num('per_minute_rate', e.target.value)} className={field} /></label>
+              <label><span className={lab}>Minimum fare (FCFA)</span><input type="number" value={draft.min_fare} onChange={(e) => num('min_fare', e.target.value)} className={field} /></label>
               <label><span className={lab}>Max passengers</span><input type="number" min={1} max={20} value={draft.max_passengers} onChange={(e) => num('max_passengers', e.target.value)} className={field} /></label>
               <label><span className={lab}>Commission (%)</span><input type="number" min={0} max={50} value={draft.commission_rate} onChange={(e) => num('commission_rate', e.target.value)} className={field} /></label>
             </div>
@@ -226,7 +226,7 @@ export function AdminPromotions() {
       <PageHeader title="Promotions" subtitle="Codes passengers enter at checkout. Design, schedule and follow their use." action={
         <button onClick={() => setOpen(true)} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#1E293B]"><Tag size={16} /> New promotion</button>
       } />
-      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+      <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-4">
         <Card className="p-5"><p className="text-xs text-[#64748B]">Live now</p><p className="mt-1 font-display text-3xl font-bold">{live.length}</p></Card>
         <Card className="p-5"><p className="text-xs text-[#64748B]">Total redemptions</p><p className="mt-1 font-display text-3xl font-bold">{redemptions}</p></Card>
         <Card className="p-5"><p className="text-xs text-[#64748B]">Ending within 7 days</p><p className="mt-1 font-display text-3xl font-bold">{soon}</p></Card>

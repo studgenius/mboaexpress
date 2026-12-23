@@ -221,7 +221,7 @@ function Dashboard() {
           {renderView()}
         </div>
       </main>
-      <CourierAlerts onOpen={() => { setActiveView('derrands'); window.scrollTo({ top: 0 }); }} />
+      <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
       <MobileTabBar role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />
     </div>
   );

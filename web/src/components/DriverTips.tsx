@@ -131,7 +131,7 @@ export function DriverTips({ onNavigate }: { onNavigate: (v: string) => void }) 
           )}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <input value={goalName} onChange={(e) => setGoalName(e.target.value.slice(0, 40))} placeholder="Goal" className="rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-xs outline-none" />
-            <input value={goalAmount} onChange={(e) => setGoalAmount(e.target.value.replace(/\D/g, '').slice(0, 7))} inputMode="numeric" placeholder="Amount XAF" className="rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-xs outline-none" />
+            <input value={goalAmount} onChange={(e) => setGoalAmount(e.target.value.replace(/\D/g, '').slice(0, 7))} inputMode="numeric" placeholder="Amount FCFA" className="rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-xs outline-none" />
             <input value={move} onChange={(e) => setMove(e.target.value.replace(/\D/g, '').slice(0, 7))} inputMode="numeric" placeholder={`e.g. ${Math.max(500, s.last_30)}`} className="col-span-2 rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-xs outline-none" />
           </div>
           <div className="mt-2 grid flex-1 grid-cols-2 items-end gap-2">

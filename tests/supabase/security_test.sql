@@ -2985,4 +2985,123 @@ DO $$ DECLARE r jsonb; k text := (SELECT value FROM internal_config WHERE key = 
   IF EXISTS (SELECT 1 FROM channel_outbox_take(200) WHERE body = 'new') THEN PERFORM t_fail('text taken twice'); END IF;
 END $$;
 
+-- ---------------------------------------------------------------------------
+-- 52. Rides find the right vehicle; paid rides are always refunded
+-- ---------------------------------------------------------------------------
+\echo '52 ride dispatch'
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('b0100001-0000-0000-0000-000000000001', 'r1@t', '{"full_name":"Rita Rider"}'),
+  ('b0200001-0000-0000-0000-000000000001', 'c1@t', '{"full_name":"Small Car","role":"driver"}'),
+  ('b0300001-0000-0000-0000-000000000001', 'c2@t', '{"full_name":"Van Man","role":"driver"}'),
+  ('b0400001-0000-0000-0000-000000000001', 'c3@t', '{"full_name":"Moto Man","role":"driver"}'),
+  ('b0500001-0000-0000-0000-000000000001', 'c4@t', '{"full_name":"Far Van","role":"driver"}');
+UPDATE profiles SET is_online = false WHERE id::text NOT LIKE 'b0%';
+UPDATE profiles SET wallet_balance = 10000 WHERE id = 'b0100001-0000-0000-0000-000000000001';
+UPDATE profiles SET provider_status = 'active', is_online = true, vehicle_type = CASE WHEN full_name = 'Moto Man' THEN 'Moto' ELSE 'Car' END WHERE id::text LIKE 'b0%' AND role = 'driver';
+INSERT INTO provider_vehicles (provider_id, vehicle_type, make, model, registration_number) VALUES
+  ('b0200001-0000-0000-0000-000000000001', 'Car', 'Toyota', 'Yaris LT 123 AB', 'LT 123 AB'),
+  ('b0300001-0000-0000-0000-000000000001', 'Car', 'Toyota', 'Hiace', 'LT 124 AB'),
+  ('b0500001-0000-0000-0000-000000000001', 'Car', 'Toyota', 'Hiace', 'LT 125 AB');
+INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES
+  ('b0200001-0000-0000-0000-000000000001', 4.051, 9.70, now()), ('b0300001-0000-0000-0000-000000000001', 4.055, 9.70, now()),
+  ('b0400001-0000-0000-0000-000000000001', 4.051, 9.70, now()), ('b0500001-0000-0000-0000-000000000001', 4.12, 9.70, now())
+  ON CONFLICT (user_id) DO UPDATE SET latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude, updated_at = now();
+CREATE OR REPLACE FUNCTION pg_temp.off(j uuid) RETURNS text LANGUAGE sql AS $$
+  SELECT coalesce(string_agg(split_part(p.full_name, ' ', 1), ',' ORDER BY p.full_name), '') FROM job_offers o JOIN profiles p ON p.id = o.driver_id WHERE o.job_id = j AND o.declined_at IS NULL $$;
+DO $$ BEGIN
+  IF (SELECT label FROM vehicle_models m JOIN vehicle_space s ON s.model_key = m.key WHERE driver_id = 'b0200001-0000-0000-0000-000000000001') <> 'toyota yaris' THEN PERFORM t_fail('plate kept in the model name'); END IF;
+END $$;
+SELECT t_as('b0100001-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  INSERT INTO ride_requests (id, pickup, destination, vehicle_type, payment_method, fare, service_type, luggage_count, passenger_count) VALUES ('b1000001-0000-0000-0000-000000000001', 'Akwa, Douala', 'Bonapriso, Douala', 'Car', 'MboaExpress Wallet', 3000, 'standard', 5, 2);
+  PERFORM wallet_pay(3000, 'x', 'b1000001-0000-0000-0000-000000000001');
+  BEGIN INSERT INTO ride_requests (pickup, destination, vehicle_type, payment_method, fare, service_type, luggage_count) VALUES ('A', 'B', 'Moto', 'Cash', 500, 'moto', 1); PERFORM t_fail('moto with luggage'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOTO_NOT%' THEN RAISE; END IF; END;
+  IF (cars_for_group(5, 2) ->> 'fits')::boolean IS NOT TRUE OR (cars_for_group(11, 2) ->> 'fits')::boolean THEN PERFORM t_fail('group check wrong'); END IF;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM job_offers) THEN PERFORM t_fail('passenger sees offers'); END IF; END $$;
+RESET ROLE;
+DO $$ BEGIN
+  -- The pickup point comes a moment later: nobody is alerted before.
+  IF pg_temp.off('b1000001-0000-0000-0000-000000000001') <> '' THEN PERFORM t_fail('alerted without a pickup'); END IF;
+END $$;
+SELECT t_as('b0100001-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+UPDATE ride_requests SET pickup_lat = 4.05, pickup_lng = 9.70, destination_lat = 4.03, destination_lng = 9.69 WHERE id = 'b1000001-0000-0000-0000-000000000001';
+RESET ROLE;
+DO $$ BEGIN IF pg_temp.off('b1000001-0000-0000-0000-000000000001') <> 'Van' THEN PERFORM t_fail('wrong vehicles alerted: ' || pg_temp.off('b1000001-0000-0000-0000-000000000001')); END IF; END $$;
+-- The small car nearby neither sees it nor can take it.
+SELECT t_as('b0200001-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE id = 'b1000001-0000-0000-0000-000000000001') OR jsonb_array_length(my_job_offers()) <> 0 THEN PERFORM t_fail('small car sees a 5 bag ride'); END IF;
+  BEGIN PERFORM accept_ride('b1000001-0000-0000-0000-000000000001'); PERFORM t_fail('small car took a 5 bag ride'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_SUITABLE%' THEN RAISE; END IF; END;
+  BEGIN PERFORM set_my_vehicle_space(4, 9); PERFORM t_fail('any luggage figure accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_MANY%' THEN RAISE; END IF; END;
+  PERFORM set_my_vehicle_space(3, 1);
+  IF (my_vehicle_space() ->> 'bags')::int <> 1 THEN PERFORM t_fail('own space not saved'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('b0300001-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ DECLARE x uuid := 'b1000001-0000-0000-0000-000000000001'; o jsonb := my_job_offers(); BEGIN
+  IF jsonb_array_length(o) <> 1 OR (o -> 0 ->> 'luggage')::int <> 5 OR o::text LIKE '%Rita%' THEN PERFORM t_fail('ride offer wrong ' || o); END IF;
+  PERFORM accept_ride(x);
+  BEGIN PERFORM passenger_no_show(x); PERFORM t_fail('no-show before arrival'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_ARRIVED%' THEN RAISE; END IF; END;
+  PERFORM release_ride(x, 'flat tyre');
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT status || coalesce(driver_name, '-') FROM ride_requests WHERE id = 'b1000001-0000-0000-0000-000000000001') <> 'searching-' THEN PERFORM t_fail('ride not given back'); END IF;
+  IF pg_temp.off('b1000001-0000-0000-0000-000000000001') <> 'Far' THEN PERFORM t_fail('others not asked: ' || pg_temp.off('b1000001-0000-0000-0000-000000000001')); END IF;
+  IF EXISTS (SELECT 1 FROM ride_pins WHERE ride_id = 'b1000001-0000-0000-0000-000000000001') THEN PERFORM t_fail('old PIN kept'); END IF;
+  -- Nobody comes: cancelled and refunded once, not from the booking time but from the release.
+  UPDATE ride_requests SET created_at = now() - interval '2 hours' WHERE id = 'b1000001-0000-0000-0000-000000000001';
+  PERFORM resilience_sweep();
+  IF (SELECT status FROM ride_requests WHERE id = 'b1000001-0000-0000-0000-000000000001') <> 'searching' THEN PERFORM t_fail('cancelled right after a release'); END IF;
+  UPDATE job_dispatch SET from_at = now() - interval '30 minutes' WHERE job_id = 'b1000001-0000-0000-0000-000000000001';
+  PERFORM resilience_sweep();
+  IF (SELECT status || payment_status FROM ride_requests WHERE id = 'b1000001-0000-0000-0000-000000000001') <> 'cancelledrefunded' THEN PERFORM t_fail('no refund when no driver came'); END IF;
+  PERFORM wallet_refund_ride('b0100001-0000-0000-0000-000000000001', 'b1000001-0000-0000-0000-000000000001');
+  IF (SELECT wallet_balance FROM profiles WHERE id = 'b0100001-0000-0000-0000-000000000001') <> 10000 THEN PERFORM t_fail('refund wrong'); END IF;
+END $$;
+-- Mobile money confirmed after the cancellation; cancelling at the pickup; no-show.
+INSERT INTO ride_requests (id, user_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, payment_status, pickup_lat, pickup_lng) VALUES
+  ('b1000002-0000-0000-0000-000000000001', 'b0100001-0000-0000-0000-000000000001', 'A', 'B', 'Car', 'MTN MoMo', 2000, 'cancelled', 'standard', 'pending', 4.05, 9.7),
+  ('b1000003-0000-0000-0000-000000000001', 'b0100001-0000-0000-0000-000000000001', 'A', 'B', 'Car', 'Cash', 2000, 'searching', 'standard', 'pay_on_arrival', 4.05, 9.7),
+  ('b1000004-0000-0000-0000-000000000001', 'b0100001-0000-0000-0000-000000000001', 'A', 'B', 'Car', 'Cash', 2000, 'searching', 'standard', 'pay_on_arrival', 4.05, 9.7);
+INSERT INTO payment_attempts (reference, user_id, purpose, ride_id, amount, operator, phone, status) VALUES ('T52', 'b0100001-0000-0000-0000-000000000001', 'ride', 'b1000002-0000-0000-0000-000000000001', 2000, 'mtn', '237670000000', 'pending');
+SELECT settle_payment('T52', true, 2000);
+UPDATE user_locations SET latitude = 4.05, updated_at = now() WHERE user_id = 'b0300001-0000-0000-0000-000000000001';
+DO $$ BEGIN IF (SELECT wallet_balance FROM profiles WHERE id = 'b0100001-0000-0000-0000-000000000001') <> 12000 THEN PERFORM t_fail('late mobile money not refunded'); END IF; END $$;
+SELECT t_as('b0300001-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM accept_ride('b1000003-0000-0000-0000-000000000001');
+  BEGIN PERFORM accept_ride('b1000004-0000-0000-0000-000000000001'); PERFORM t_fail('two rides at once'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'BUSY%' THEN RAISE; END IF; END;
+  PERFORM driver_arrived('b1000003-0000-0000-0000-000000000001');
+  BEGIN PERFORM passenger_no_show('b1000003-0000-0000-0000-000000000001'); PERFORM t_fail('no-show at once'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_EARLY%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+UPDATE ride_requests SET arrived_at = now() - interval '11 minutes' WHERE id = 'b1000003-0000-0000-0000-000000000001';
+SELECT t_as('b0300001-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+SELECT passenger_no_show('b1000003-0000-0000-0000-000000000001');
+SELECT accept_ride('b1000004-0000-0000-0000-000000000001'), driver_arrived('b1000004-0000-0000-0000-000000000001');
+RESET ROLE;
+SELECT t_as('b0100001-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+SELECT cancel_ride('b1000004-0000-0000-0000-000000000001', 'too long');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE id IN ('b1000003-0000-0000-0000-000000000001', 'b1000004-0000-0000-0000-000000000001') AND status <> 'cancelled') THEN PERFORM t_fail('not cancelled'); END IF;
+  BEGIN PERFORM admin_vehicle_models(); PERFORM t_fail('passenger reads vehicle models'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM vehicle_models_save('[]'); PERFORM t_fail('passenger saves vehicle models'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+-- The AI check: names only, unsure answers do not change anything, the team decides last.
+DO $$ DECLARE j jsonb := vehicle_models_to_check(50); BEGIN
+  IF j::text ~ '(LT|lt) ?12' OR j::text LIKE '%b0200001%' OR j::text NOT LIKE '%toyota hiace%' THEN PERFORM t_fail('AI list wrong ' || j); END IF;
+  PERFORM vehicle_models_save('[{"key":"car:toyota hiace","seats":8,"bags":9,"confidence":0.9},{"key":"car:toyota yaris","seats":4,"bags":9,"confidence":0.3},{"key":"car:toyota hiace","seats":99,"bags":99,"confidence":1}]');
+  IF (SELECT bags || source FROM vehicle_models WHERE key = 'car:toyota hiace') <> '9ai' OR (SELECT bags || source FROM vehicle_models WHERE key = 'car:toyota yaris') <> '2rules' THEN PERFORM t_fail('AI answer saved wrong'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

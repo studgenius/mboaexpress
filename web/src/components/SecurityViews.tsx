@@ -127,7 +127,7 @@ const GROUP_STYLE: Record<string, { icon: typeof Shield; on: string; off: string
 };
 
 const meta = (type: string) => EVENT_META[type] ?? { label: type.replace(/_/g, ' '), icon: Shield, group: 'Attacks' };
-const xaf = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} XAF`;
+const xaf = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
 const scoreTone = (s: number) => (s >= 90 ? '#047857' : s >= 70 ? '#B45309' : s >= 50 ? '#C2410C' : '#B91C1C');
 const scoreWord = (s: number) => (s >= 90 ? 'Good' : s >= 70 ? 'Fair' : s >= 50 ? 'Weak' : 'At risk');
 

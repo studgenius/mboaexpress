@@ -8,7 +8,8 @@ const INTERCITY_KEYWORDS = [
 
 const CITY_PREFIXES = ['carrefour', 'quartier', 'marché', 'round', 'place', 'avenue', 'rue', 'bastos', 'akwa', 'bonanjo', 'bonapriso', 'mvan', 'mokolo', 'ndogpassi', 'cite verte', 'omnisport', 'briqueterie'];
 
-export function assessJourney(pickup: string, destination: string, passengers: number): JourneyAssessment | null {
+/** `known`: the real distance once both places are located; without it, a typical one. */
+export function assessJourney(pickup: string, destination: string, passengers: number, known?: { distanceKm: number; durationMin: number; isIntercity: boolean } | null): JourneyAssessment | null {
   if (!destination || !destination.trim()) return null;
 
   const p = pickup.toLowerCase().trim();
@@ -42,12 +43,9 @@ export function assessJourney(pickup: string, destination: string, passengers: n
     confidence = 0.55;
   }
 
-  const estimatedDistanceKm = isIntercity
-    ? Math.round(80 + Math.random() * 200)
-    : Math.round(3 + Math.random() * 15);
-  const estimatedDurationMin = isIntercity
-    ? Math.round(estimatedDistanceKm / 60 * 60)
-    : Math.round(estimatedDistanceKm / 25 * 60);
+  if (known) { isIntercity = known.isIntercity; confidence = 0.95; }
+  const estimatedDistanceKm = known?.distanceKm ?? (isIntercity ? 200 : 8);
+  const estimatedDurationMin = known?.durationMin ?? (isIntercity ? 200 : 20);
 
   const recommendedTripType: TripType = isIntercity
     ? (estimatedDistanceKm > 300 ? 'multi_day' : 'one_way')
@@ -76,7 +74,7 @@ export function assessJourney(pickup: string, destination: string, passengers: n
       ? `Detected intercity journey (${confidence > 0.85 ? 'high' : 'moderate'} confidence — "${pickup}" → "${destination}" suggests cross-city travel)`
       : `Detected intra-city journey (${confidence > 0.8 ? 'high' : 'moderate'} confidence — both points appear within the same urban area)`
   );
-  aiReasoning.push(`Estimated ${estimatedDistanceKm} km, ~${estimatedDurationMin} min travel time`);
+  if (known) aiReasoning.push(`About ${estimatedDistanceKm} km, ~${estimatedDurationMin} min travel time`);
   aiReasoning.push(
     recommendedTripType === 'multi_day' ? 'Distance suggests a multi-day booking for driver safety' :
     recommendedTripType === 'full_day' ? 'Duration suggests a full-day booking for best value' :

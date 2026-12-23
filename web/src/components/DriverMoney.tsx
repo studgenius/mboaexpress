@@ -68,7 +68,7 @@ export function DriverWallet() {
             </div>
             <div className="relative mt-6 flex flex-wrap gap-2">
               <button onClick={() => setWithdraw(true)} disabled={Boolean(open) || s.balance < 1000} className="flex items-center gap-2 rounded-xl bg-[#FACC15] px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#EAB308] disabled:opacity-50"><Send size={15} /> Withdraw to mobile money</button>
-              {s.balance < 1000 && !open && <span className="self-center text-[11px] text-[#D1FAE5]">Minimum withdrawal 1 000 XAF</span>}
+              {s.balance < 1000 && !open && <span className="self-center text-[11px] text-[#D1FAE5]">Minimum withdrawal 1 000 FCFA</span>}
             </div>
           </div>
 
@@ -155,7 +155,7 @@ function WithdrawDrawer({ balance, defaultPhone, onClose, onDone }: { balance: n
     setBusy(false);
     if (error) {
       const m = error.message;
-      setMsg(m.includes('MIN_PAYOUT') ? 'The minimum is 1 000 XAF.' : m.includes('INSUFFICIENT') ? 'That is more than your balance.' : m.includes('ALREADY') ? 'A payout is already being processed.' : m.includes('INVALID_PHONE') ? 'Check the mobile money number.' : m.includes('HOLD') ? 'Your account is on hold: contact support.' : 'Could not request the payout.');
+      setMsg(m.includes('MIN_PAYOUT') ? 'The minimum is 1 000 FCFA.' : m.includes('INSUFFICIENT') ? 'That is more than your balance.' : m.includes('ALREADY') ? 'A payout is already being processed.' : m.includes('INVALID_PHONE') ? 'Check the mobile money number.' : m.includes('HOLD') ? 'Your account is on hold: contact support.' : 'Could not request the payout.');
       return;
     }
     onDone();

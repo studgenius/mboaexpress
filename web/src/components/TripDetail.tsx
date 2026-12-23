@@ -127,7 +127,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
                   ))}
                 </ul>
                 {x.receipt.estimated && <p className="mt-2 text-[10px] text-[#94A3B8]">Distance and time worked out from the map for this trip.</p>}
-                <p className="mt-2 text-[10px] text-[#94A3B8]">Tax withheld by MboaExpress: 0 XAF. You declare this income.</p>
+                <p className="mt-2 text-[10px] text-[#94A3B8]">Tax withheld by MboaExpress: 0 FCFA. You declare this income.</p>
               </div>
             ) : <p className="bg-white p-4 text-[11px] text-[#64748B]">Fare {formatXaf(ride.fare)} · commission {formatXaf(x.earning != null ? Math.max(0, ride.fare - x.earning) : 0)}{x.tip ? ` · tip ${formatXaf(x.tip)}` : ''}</p>}
           </div>

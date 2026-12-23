@@ -53,4 +53,8 @@ jobs:
           select 'emails' as check, status, count(*) from email_outbox group by 2;
           select 'links point to' as check, key, value ->> 'app_url' as value from app_settings where value ? 'app_url';
           select 'parcels setting' as check, coalesce((select value::text from app_settings where key = 'parcels'), 'missing') as value;
+          \echo '--- vehicle models by source, ride and parcel alerts, cancelled rides still unpaid back'
+          SELECT source, count(*) AS models, count(checked_at) AS checked, max(tries) AS tries FROM vehicle_models GROUP BY 1;
+          SELECT kind, count(*) AS offers FROM job_offers GROUP BY 1;
+          SELECT count(*) AS cancelled_paid FROM ride_requests WHERE status = 'cancelled' AND payment_status = 'paid';
           SQL

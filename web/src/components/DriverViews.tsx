@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles, Receipt } from 'lucide-react';
-import { buildJourneyInsights, estimateDistanceKm, type VehicleClass } from '@/lib/predictions';
+import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
@@ -13,10 +13,12 @@ import { useTestDrive, TEST_DRIVE_AVAILABLE } from '@/lib/live-map';
 import { FlightPopup } from '@/components/FlightPopup';
 import { DeluxeDetails } from '@/components/DeluxeViews';
 import { CallButton } from '@/components/TripActions';
+import { PushSwitch } from '@/components/CourierAlerts';
+import { job, plainError } from '@/lib/jobs';
 import { DriverIdle } from '@/components/DriverIdle';
 import { Drawer, DetailRow } from '@/components/Drawer';
 import { printDriverReceipt } from '@/lib/receipt';
-import { haversineKm } from '@/lib/geo';
+import { estimateTrip, haversineKm } from '@/lib/geo';
 import { TripDetail, tripStatus } from '@/components/TripDetail';
 import { LineChart } from '@/components/Charts';
 import { KIND_LABEL } from '@/lib/errands';
@@ -49,6 +51,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
   const { profile, refreshProfile } = useAuth();
   const [online, setOnline] = useState(profile?.is_online ?? false);
   const [todayEarnings, setTodayEarnings] = useState(0);
+  const [byHour, setByHour] = useState<number[]>([]);
   const [tripsToday, setTripsToday] = useState(0);
   const [pending, setPending] = useState<RideRequest[]>([]);
   const [airportRegionMap, setAirportRegionMap] = useState<Record<string, string>>({});
@@ -61,11 +64,15 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
     if (!profile) return;
     const start = new Date(); start.setHours(0, 0, 0, 0);
     Promise.all([
-      supabase.from('driver_earnings').select('amount').eq('driver_id', profile.id).gte('created_at', start.toISOString()),
-      supabase.from('errands').select('driver_earning').eq('driver_id', profile.id).eq('status', 'delivered').gte('delivered_at', start.toISOString()),
+      supabase.from('driver_earnings').select('amount, created_at').eq('driver_id', profile.id).gte('created_at', start.toISOString()),
+      supabase.from('errands').select('driver_earning, delivered_at').eq('driver_id', profile.id).eq('status', 'delivered').gte('delivered_at', start.toISOString()),
     ]).then(([{ data }, { data: er }]) => {
-      const trips = (data ?? []) as { amount: number }[];
-      const errands = (er ?? []) as { driver_earning: number | null }[];
+      const trips = (data ?? []) as { amount: number; created_at: string }[];
+      const errands = (er ?? []) as { driver_earning: number | null; delivered_at: string }[];
+      const hours = Array.from({ length: 12 }, () => 0); // two hours each
+      trips.forEach((x) => { hours[Math.floor(new Date(x.created_at).getHours() / 2)] += x.amount; });
+      errands.forEach((x) => { hours[Math.floor(new Date(x.delivered_at).getHours() / 2)] += x.driver_earning ?? 0; });
+      setByHour(hours);
       setTodayEarnings(trips.reduce((s, e) => s + e.amount, 0) + errands.reduce((s, e) => s + (e.driver_earning ?? 0), 0));
       setTripsToday(trips.length + errands.length);
     });
@@ -143,13 +150,15 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
           </div>
         </div>
       )}
-      <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {profile?.provider_status && ['active', 'approved'].includes(profile.provider_status) && <PushSwitch why="Hear about rides near you even when your phone is locked or the app is closed." />}
+      <div className="flex flex-col">
+      <div className="order-2 mt-5 grid sm:order-1 sm:mb-6 sm:mt-0 grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Earnings today" tone="emerald" value={formatXaf(todayEarnings)} sub="after commission" icon={<TrendingUp size={17} />} />
         <StatCard label="Jobs today" tone="sky" value={tripsToday} sub="trips and errands completed" icon={<Navigation size={17} />} />
         <StatCard label="Rating" tone="amber" value={profile?.rating ? profile.rating.toFixed(1) : '—'} sub={`${profile?.total_trips ?? 0} trips in total`} icon={<Star size={17} />} />
         <StatCard label="Status" tone={online ? 'emerald' : 'slate'} value={online ? 'Online' : 'Offline'} sub={online ? 'Receiving requests' : 'Go online to receive requests'} icon={<Power size={17} />} />
       </div>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="order-1 grid gap-5 sm:order-2 lg:grid-cols-2">
         <Card>
           <SectionHeader title="Incoming requests" subtitle={online ? `${profile?.vehicle_type ? `${profile.vehicle_type} requests near you` : 'Requests'} · updates live` : 'Go online to receive requests'} action={pending.length > 0 ? <span className="rounded-full bg-[#FFF7ED] px-2 py-1 text-[10px] font-bold text-[#C2410C]">{pending.length}</span> : undefined} />
           {!online ? (
@@ -165,12 +174,19 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
         <Card className="p-5">
           <h3 className="font-display text-base font-semibold">Today's earnings</h3>
           <p className="mt-0.5 text-xs text-[#64748B]">Track your income in real time.</p>
-          <div className="mt-5 flex h-36 items-end gap-2">
-            {[32, 46, 38, 55, 68, 48, 76, 64, 89, 70, 82, 94].map((h, i) => <div key={i} className="flex-1 rounded-t-sm bg-[#A7F3D0] transition hover:bg-[#047857]" style={{ height: `${h}%` }} />)}
-          </div>
-          <div className="mt-3 flex justify-between text-[10px] text-[#94A3B8]"><span>6AM</span><span>9AM</span><span>12PM</span><span>3PM</span><span>6PM</span></div>
+          {todayEarnings === 0 ? (
+            <p className="mt-5 rounded-xl bg-[#F8FAFC] p-4 text-sm text-[#475569]">Nothing yet today. Your first trip or delivery appears here.</p>
+          ) : (
+            <>
+              <div className="mt-5 flex h-32 items-end gap-1.5" role="img" aria-label={`Earnings by time of day, ${formatXaf(todayEarnings)} in total`}>
+                {byHour.map((v, i) => <div key={i} title={`${i * 2}:00 to ${i * 2 + 2}:00: ${formatXaf(v)}`} className={`flex-1 rounded-t ${v > 0 ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`} style={{ height: v > 0 ? `${Math.max(8, (v / Math.max(...byHour)) * 100)}%` : 3 }} />)}
+              </div>
+              <div className="mt-2 flex justify-between text-[11px] text-[#64748B]"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+            </>
+          )}
           <button onClick={() => onNavigate('earnings')} className="mt-5 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">View full earnings →</button>
         </Card>
+      </div>
       </div>
     </>
   );
@@ -204,31 +220,29 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
     setBusy(true); setBlockReason('');
     const blocked = await checkEligibility();
     if (blocked) { setBlockReason(blocked); setBusy(false); return; }
-    // Only succeeds if the ride is still open (another driver may have taken
-    // it): the database returns the row only when this driver got it.
-    const { data: claimed, error } = await supabase.from('ride_requests')
-      .update({ status: 'accepted', driver_id: profile?.id, driver_name: profile?.full_name })
-      .eq('id', req.id).eq('status', 'searching').is('driver_id', null)
-      .select('id').maybeSingle();
+    // The database checks the ride is still open, the vehicle fits and you are free.
+    const { error } = await supabase.rpc('accept_ride', { p_ride: req.id });
     setBusy(false);
-    if (error || !claimed) { setOutcome('taken'); return; }
+    if (error?.message.startsWith('TAKEN')) { setOutcome('taken'); return; }
+    if (error) { setBlockReason(plainError(error.message)); return; }
     // Earnings are recorded when the trip is completed, not on accept.
     setOutcome('accepted');
     window.setTimeout(onAccept, 800);
   };
   return (
     <div className="px-5 py-4 sm:px-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">
             {req.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}
           </div>
           <div>
             <RouteLine pickup={req.pickup} destination={req.destination} />
             <p className="mt-0.5 text-[11px] text-[#64748B]">{req.payment_method} · {formatRelative(req.created_at)} · {rideTypeLabel(req.vehicle_type, req.service_type)}</p>
-            {(req.flight_number || req.luggage_count || req.scheduled_time) && (
+            {(req.flight_number || req.luggage_count || req.scheduled_time || (req.passenger_count ?? 1) > 1) && (
               <p className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-semibold">
                 {req.flight_number && <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[#1D4ED8]">✈ {req.flight_number}</span>}
+                {(req.passenger_count ?? 1) > 1 && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.passenger_count} passengers</span>}
                 {req.luggage_count ? <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.luggage_count} bag{req.luggage_count > 1 ? 's' : ''}</span> : null}
                 {req.scheduled_time && <span className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[#B45309]">{new Date(req.scheduled_time).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
               </p>
@@ -237,9 +251,9 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
             {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-[#047857]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ')}</span></p>}
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-semibold">{formatXaf(req.fare)}</span>
-          <button onClick={accept} disabled={busy || outcome !== null} className="rounded-lg bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60">{busy ? '...' : outcome === 'accepted' ? 'Accepted ✓' : outcome === 'taken' ? 'Taken' : 'Accept'}</button>
+        <div className="flex shrink-0 items-center justify-between gap-3">
+          <span className="font-display text-lg font-bold">{formatXaf(req.fare)}</span>
+          <button onClick={accept} disabled={busy || outcome !== null} className="min-w-[120px] rounded-xl bg-[#047857] px-5 py-3 text-sm font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60">{busy ? '...' : outcome === 'accepted' ? 'Accepted ✓' : outcome === 'taken' ? 'Taken' : 'Accept'}</button>
         </div>
       </div>
       {blockReason && <div className="mt-3 flex items-start gap-2 rounded-lg bg-[#FFF7ED] px-3 py-2 text-[11px] font-semibold text-[#C2410C]"><ShieldCheck size={14} className="mt-0.5 shrink-0" />{blockReason}</div>}
@@ -467,7 +481,7 @@ export function DriverHourlyRates() {
           </div>
           <div className="space-y-4">
             <div>
-              <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">BASE HOURLY RATE (XAF)</span>
+              <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">BASE HOURLY RATE (FCFA)</span>
               <input type="number" min={500} step={100} value={baseRate} onChange={(e) => setBaseRate(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]" />
             </div>
             <div className="grid grid-cols-3 gap-3">
@@ -566,7 +580,7 @@ export function DriverExtensions() {
   return (
     <>
       <PageHeader title="Extension requests" subtitle="Passengers on hourly bookings can ask for more time. You decide." />
-      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+      <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-4">
         <Card className="p-5"><p className="text-xs text-[#64748B]">Waiting for you</p><p className="mt-1 font-display text-3xl font-bold">{pending.length}</p><p className="text-[11px] text-[#94A3B8]">Answer quickly: the passenger is waiting</p></Card>
         <Card className="p-5"><p className="text-xs text-[#64748B]">Extra hours accepted</p><p className="mt-1 font-display text-3xl font-bold">{acceptedHours} h</p><p className="text-[11px] text-[#94A3B8]">{hourly ? `≈ ${formatXaf(acceptedHours * hourly)} at your hourly rate` : 'Set your hourly rate to see the value'}</p></Card>
         <Card className="p-5"><p className="text-xs font-semibold text-[#0F172A]">Before you accept</p><ul className="mt-1.5 space-y-1 text-[11px] text-[#64748B]"><li>• Bookings are capped at 12 hours a day.</li><li>• Extra time is paid at the booking's hourly rate.</li><li>• Decline if you are tired or have another trip.</li></ul></Card>
@@ -935,12 +949,15 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
 
   const [finished, setFinished] = useState<RideRequest | null>(null);
   const [cashBusy, setCashBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const lastRideId = useRef<string | null>(null);
 
   const load = useCallback(() => {
     if (!profile) return;
-    supabase.from('ride_requests').select('*').eq('driver_id', profile.id).in('status', ['accepted', 'arrived', 'in_progress']).order('created_at', { ascending: false }).limit(1).maybeSingle().then(async ({ data }) => {
-      const ride = (data as RideRequest) ?? null;
+    supabase.from('ride_requests').select('*').eq('driver_id', profile.id).in('status', ['accepted', 'arrived', 'in_progress']).order('created_at', { ascending: false }).limit(20).then(async ({ data }) => {
+      // The trip under way first, then the soonest one (some are booked for later).
+      const rank = (r: RideRequest) => (r.status === 'in_progress' ? 0 : r.status === 'arrived' ? 1 : new Date(r.scheduled_time ?? r.created_at).getTime());
+      const ride = ((data as RideRequest[]) ?? []).sort((x, y) => rank(x) - rank(y))[0] ?? null;
       // The trip just ended (by you, or automatically at the drop-off): show the summary.
       if (!ride && lastRideId.current) {
         const { data: ended } = await supabase.from('ride_requests').select('*').eq('id', lastRideId.current).maybeSingle();
@@ -1040,6 +1057,21 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
     load();
   };
 
+  const giveBack = async (reason: string) => {
+    if (!activeRide) return;
+    setBusy(true); setPinMsg(null);
+    try { await job('release_ride', { p_ride: activeRide.id, p_reason: reason }); lastRideId.current = null; setLeaving(false); load(); }
+    catch (e) { setPinMsg({ tone: 'error', text: e instanceof Error ? e.message : String(e) }); }
+    finally { setBusy(false); }
+  };
+  const noShow = async () => {
+    if (!activeRide) return;
+    setBusy(true); setPinMsg(null);
+    try { await job('passenger_no_show', { p_ride: activeRide.id }); lastRideId.current = null; load(); }
+    catch (e) { setPinMsg({ tone: 'error', text: e instanceof Error ? e.message : String(e) }); }
+    finally { setBusy(false); }
+  };
+
   const confirmCash = async () => {
     if (!finished) return;
     setCashBusy(true);
@@ -1107,18 +1139,16 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               <div className="mt-4">
                 {(() => {
                   const st = activeRide.service_type ?? 'standard';
-                  const isIntercity = st.includes('intercity') || st === 'airport';
                   const vehicle: VehicleClass = st.startsWith('moto') || activeRide.vehicle_type === 'Moto' ? 'moto' : st.includes('shared') || st === 'coride' ? 'shared' : 'car';
-                  const distanceKm = estimateDistanceKm(activeRide.pickup, activeRide.destination, isIntercity);
-                  const durationMin = Math.round((distanceKm / (isIntercity ? 60 : 25)) * 60);
-                  const insights = buildJourneyInsights({ pickup: activeRide.pickup, destination: activeRide.destination, distanceKm, durationMin, isIntercity, vehicle, seed: activeRide.destination });
+                  if (!pickupPoint || !destPoint) return null;
+                  const insights = buildJourneyInsights({ ...estimateTrip(pickupPoint, destPoint), vehicle });
                   return <JourneyInsightsPanel insights={insights} audience="driver" />;
                 })()}
               </div>
 
               {!started && !arrived && (
                 <button onClick={imHere} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#047857]/40 py-2.5 text-sm font-semibold text-[#047857] hover:bg-[#F0FDF4]">
-                  <MapPin size={16} /> I've arrived (ask the passenger for the PIN)
+                  <MapPin size={16} /> I've arrived
                 </button>
               )}
               {!started && !arrived && <p className="mt-2 text-[11px] text-[#64748B]">This happens on its own when you reach the pickup. The PIN can only be entered once you have arrived.</p>}
@@ -1158,6 +1188,21 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                   <CheckCircle2 size={16} /> Complete trip
                 </button>
               </div>
+              {!started && (leaving ? (
+                <div className="mt-4 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                  <p className="text-sm font-semibold">Why can't you do this trip?</p>
+                  <p className="mt-0.5 text-xs text-[#64748B]">We ask another driver at once and tell the passenger.</p>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {['Breakdown', 'Too far or traffic', 'Luggage does not fit', 'Another reason'].map((r) => <button key={r} disabled={busy} onClick={() => giveBack(r)} className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-xs font-semibold text-[#334155] disabled:opacity-50">{r}</button>)}
+                  </div>
+                  <button onClick={() => setLeaving(false)} className="mt-2 w-full py-2 text-xs font-semibold text-[#047857]">Keep the trip</button>
+                </div>
+              ) : (
+                <div className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-1">
+                  <button onClick={() => setLeaving(true)} className="min-h-[44px] text-xs font-semibold text-[#B91C1C]">I can't do this trip</button>
+                  {arrived && <button onClick={noShow} disabled={busy} className="min-h-[44px] text-xs font-semibold text-[#475569] disabled:opacity-50">The passenger did not come</button>}
+                </div>
+              ))}
             </div>
           </Card>
         </div>

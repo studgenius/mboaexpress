@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, SearchX, MapPin } from 'lucide-react';
+import { PushSwitch } from '@/components/CourierAlerts';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
@@ -73,7 +74,7 @@ function PaymentStatusChip({ status }: { status?: string | null }) {
 }
 
 export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => void }) {
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const [ride, setRide] = useState<RideRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [phase, setPhase] = useState<JourneyPhase>('searching');
@@ -197,7 +198,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     const { error } = await supabase.rpc('cancel_ride', { p_ride_id: ride.id, p_reason: reason });
     setCancelBusy(false);
     if (error) { setCancelError('Could not cancel your ride. Please try again.'); return; }
-    setRide({ ...ride, status: 'cancelled' });
+    const { data: after } = await supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle();
+    setRide((after as RideRequest | null) ?? { ...ride, status: 'cancelled' });
+    void refreshProfile();
     setPhase('cancelled');
   };
 
@@ -243,7 +246,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FEF2F2] text-[#DC2626]"><Ban size={26} /></div>
             <h2 className="mt-4 font-display text-xl font-semibold text-[#0F172A]">Ride cancelled</h2>
             <div className="mt-1.5 max-w-full"><RouteLine pickup={ride.pickup} destination={ride.destination} muted /></div>
-            <p className="mt-3 text-xs text-[#94A3B8]">This ride has been cancelled. You can book another ride whenever you're ready.</p>
+            <p className="mt-3 text-xs text-[#94A3B8]">{ride.cancellation_reason === 'No driver was available' ? 'No driver was available this time.' : ride.cancellation_reason === 'Passenger did not come' ? 'Your driver waited at the pickup, then had to leave.' : 'You can book another ride whenever you are ready.'}{ride.payment_status === 'refunded' ? ` ${formatXaf(ride.fare)} is back in your wallet.` : ''}</p>
             <div className="mt-6 flex gap-2">
               <button onClick={dismiss} className="rounded-xl border border-[#E2E8F0] px-5 py-3 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC]">Close</button>
               <button onClick={() => { dismiss(); onNavigate?.('book'); }} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B]"><RefreshCw size={16} /> Book another ride</button>
@@ -275,6 +278,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   return (
     <>
       <PageHeader title="Active ride" subtitle="Track your driver's journey in real time." />
+      {['searching', 'accepted'].includes(ride.status) && <PushSwitch why="We tell you when a driver accepts and when they are at your door, even with the app closed." />}
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card className="overflow-hidden">
           <div className="relative isolate h-[400px] overflow-hidden">
@@ -311,8 +315,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <div className="flex items-start gap-3 rounded-xl border border-[#f0d8a8] bg-[#FFFBEB] p-3.5" role="status" aria-live="polite">
                 <SearchX size={18} className="mt-0.5 shrink-0 text-[#B45309]" />
                 <div>
-                  <p className="text-sm font-semibold text-[#8a6d1f]">No drivers available nearby</p>
-                  <p className="mt-0.5 text-xs text-[#a07f2a]">We couldn't reach a driver right now. You can keep looking, or cancel and try a different option.</p>
+                  <p className="text-sm font-semibold text-[#8a6d1f]">Still looking for your driver</p>
+                  <p className="mt-0.5 text-xs text-[#a07f2a]">No one nearby has accepted yet, so we are asking drivers further away. You can close the app: we tell you when one accepts. After 20 minutes the request is cancelled and anything you paid goes back to your wallet.</p>
                 </div>
               </div>
             ) : (
@@ -420,6 +424,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <RouteStops pickup={ride.pickup} destination={ride.destination} className="pb-1" />
               <div className="flex items-center justify-between"><span className="text-[#64748B]">Fare</span><span className="font-semibold">{formatXaf(ride.fare)}</span></div>
               <div className="flex items-center justify-between"><span className="text-[#64748B]">Payment</span><span className="flex items-center gap-2 font-semibold">{ride.payment_method}<PaymentStatusChip status={ride.payment_status} /></span></div>
+              {Boolean(ride.luggage_count) && <div className="flex items-center justify-between"><span className="text-[#64748B]">Luggage</span><span className="font-semibold">{ride.luggage_count} suitcase{ride.luggage_count === 1 ? '' : 's'}</span></div>}
               <div className="flex items-center justify-between"><span className="text-[#64748B]">Booked</span><span className="font-semibold">{formatRelative(ride.created_at)}</span></div>
             </div>
             <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#FEF9C3] p-3 text-[11px] text-[#854D0E]">

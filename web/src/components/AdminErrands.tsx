@@ -97,7 +97,7 @@ function ErrandsTable() {
   };
   return (
     <>
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatCard label="In progress" value={String(rows.filter((r) => ACTIVE.includes(r.status)).length)} />
         <StatCard label="Waiting for a shopper" value={String(rows.filter((r) => r.status === 'searching').length)} tone="amber" />
         <StatCard label="Commission (shown)" value={xaf(delivered.reduce((s, r) => s + (r.commission ?? 0), 0))} tone="emerald" />

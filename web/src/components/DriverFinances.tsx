@@ -105,7 +105,7 @@ export function DriverFinances() {
             <StatCard label="Total income" tone="violet" icon={<Wallet size={17} />} value={formatXaf(totalIncome(f))} sub={`earnings + ${formatXaf(f.tips + (f.errand_tips ?? 0))} tips, to declare`} />
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <Card className="p-5">
               <div className="flex items-baseline justify-between"><p className="text-sm font-semibold">Net earnings by month</p><p className="text-[11px] text-[#94A3B8]">{label}</p></div>
               {f.monthly.length === 0 ? <p className="mt-4 text-sm text-[#64748B]">No trips or errands in this period.</p> : (
@@ -184,7 +184,7 @@ export function DriverFinances() {
             ))}
           </ul>
           {open.estimated && <p className="mt-3 text-[11px] text-[#94A3B8]">Distance and time worked out from the map for this trip.</p>}
-          <p className="mt-4 rounded-xl bg-[#F8FAFC] p-3 text-[11px] text-[#475569]">Prices: base {formatXaf(open.base_fare)}, {open.per_km_rate} XAF/km{open.per_minute_rate ? `, ${open.per_minute_rate} XAF/min` : ''}, minimum {formatXaf(open.min_fare)}. Tax withheld by MboaExpress: 0 XAF.</p>
+          <p className="mt-4 rounded-xl bg-[#F8FAFC] p-3 text-[11px] text-[#475569]">Prices: base {formatXaf(open.base_fare)}, {open.per_km_rate} FCFA/km{open.per_minute_rate ? `, ${open.per_minute_rate} FCFA/min` : ''}, minimum {formatXaf(open.min_fare)}. Tax withheld by MboaExpress: 0 FCFA.</p>
         </Drawer>
       )}
     </>

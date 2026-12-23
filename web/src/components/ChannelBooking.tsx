@@ -38,7 +38,7 @@ export function ChannelBooking({ onNavigate }: { onNavigate: (view: string) => v
     setBusy(false);
     const r = data as { text?: string; error?: string } | null;
     if (err || !r?.text) {
-      let message = r?.error ?? 'The booking assistant is unavailable. Start the functions (MboaExpress: Start functions) and try again.';
+      let message = r?.error ?? 'The booking assistant is not answering. Check your connection and try again in a minute.';
       try { const ctx = (err as { context?: Response } | null)?.context; const p = ctx ? await ctx.json() : null; if (p?.error) message = p.error; } catch { /* keep */ }
       setError(message);
       return;

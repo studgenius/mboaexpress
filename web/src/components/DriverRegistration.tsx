@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, BadgeCheck, Bot, CalendarDays, CheckCircle2, Download, FileCheck2, ImagePlus, Loader2, Lock, LockKeyhole, ShieldCheck, Upload, X } from 'lucide-react';
+import { MyVehicleSpace } from '@/components/VehicleSpace';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { Card, PageHeader, Spinner } from '@/components/ui';
@@ -167,6 +168,7 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
             </div>
           </div>
 
+          <MyVehicleSpace />
           <Card className="p-6">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Lock size={16} className="text-[#64748B]" /> Vehicle on file</h2>
             <dl className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -257,6 +259,7 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
         </Card>
 
         <button onClick={submit} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#047857] py-4 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(8,174,122,.2)] transition hover:bg-[#065F46] disabled:opacity-60">{busy ? <><Loader2 size={17} className="animate-spin" /> Saving and checking…</> : <><CheckCircle2 size={17} /> Save and submit for verification</>}</button>
+        <MyVehicleSpace />
         {message && <Message message={message} onNavigate={onNavigate} />}
       </div>
     </>

@@ -696,3 +696,13 @@ Migration `20261224090000_dispatch.sql`, settings in `app_settings.dispatch`.
 - Alerts: `courier_offers` (card with sound, `CourierAlerts.tsx`) and `push_outbox` (Web Push, `push-send`). Offers never contain the customer's name or phone.
 
 **Calls from the database.** `call_function(name)` posts to our Edge Functions with a random key in `internal_config` (readable by the server only); the address is written there by the deploy workflow. The timer `mboa-send` replaces the job typed by hand in the dashboard. `ensure_timers()` creates every timer and runs at each deploy: add new timers there.
+
+## Rides: the right vehicle, then the nearest driver
+
+- **Refunds.** `refund_cancelled_ride` gives a paid ride's money back to the wallet on any cancellation (passenger, no driver, no-show, team, mobile money confirmed late). `wallet_refund_ride` never pays twice.
+- **Vehicle space.** `vehicle_models` holds passengers and suitcases per model; `vehicle_space` links each driver and keeps their own figures. First answer: `vehicle_space_rule` (name patterns, careful when unknown). Then `vehicle-space` asks Claude about new models every 10 minutes: model names only, never a driver, plate or photo; an answer under 0.6 confidence changes nothing and stays "To check" for the team. The team's figure always wins. Without `ANTHROPIC_API_KEY` the rules work alone.
+- **Matching** is a database rule (`driver_takes`, `job_driver_ok`), not an AI decision: vehicle type, room for passengers and luggage, approval, Deluxe, service, airport region. It decides who sees, is alerted about and can accept a ride.
+- **Moto and luggage.** Never together, on any passenger trip (`check_ride_vehicle_rules`); the booking page greys the moto out and says why.
+- **Alerts.** `job_dispatch` / `job_offers` do for rides and parcels what `errand_dispatch` / `courier_offers` do for orders (same `dispatch` settings; no bonus). The trigger is deferred to the end of the booking so luggage and pickup are known. Rides booked ahead alert drivers 90 minutes before.
+- **Steps.** `accept_ride`, `release_ride` (driver cannot come: the others are asked at once), `passenger_no_show` (10 minutes after arrival, `dispatch.no_show_min`), `cancel_ride` (until the trip starts). `one_job_at_a_time` stops a second job.
+- **Estimates shown to people** (`lib/predictions.ts`) are distance, time, usual traffic by hour and CO2. No live weather or traffic source is connected, so none is claimed.

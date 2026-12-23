@@ -1,4 +1,4 @@
-export const formatXaf = (value: number) => `${value.toLocaleString('en-US')} XAF`;
+export const formatXaf = (value: number) => `${Math.round(value).toLocaleString('fr-FR').replace(/\s/g, '\u202f')} FCFA`;
 
 export const formatTime = (iso: string) => {
   const d = new Date(iso);

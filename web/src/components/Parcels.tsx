@@ -387,14 +387,14 @@ export function CourierParcels({ busyWithErrand }: { busyWithErrand: boolean }) 
       <SectionHeader title="Parcels to deliver" subtitle="From partner forwarders' depots to the recipient's door. Paid on delivery with the recipient's code." />
       <div className="space-y-2">
         {jobs.map((j) => (
-          <div key={j.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E2E8F0] p-3">
+          <div key={j.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 rounded-2xl border border-[#E2E8F0] p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#6D28D9]"><Package size={18} /></span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">{j.ref} · {j.weight_kg} kg{j.pieces > 1 ? ` · ${j.pieces} pieces` : ''}</p>
               <p className="truncate text-xs text-[#64748B]">{j.forwarder} ({j.depot}) → {j.area}{j.distance_km != null ? ` · ${j.distance_km} km` : ''}</p>
             </div>
             <span className="text-sm font-semibold text-[#047857]">{xaf(j.earning)}</span>
-            <button disabled={Boolean(busy) || busyWithErrand} title={busyWithErrand ? 'Finish your current errand first' : ''} onClick={() => act(j.id, () => rpc('accept_parcel', { p_shipment: j.id }))} className={primary}>{busy === j.id ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />} Accept</button>
+            <button disabled={Boolean(busy) || busyWithErrand} title={busyWithErrand ? 'Finish your current errand first' : ''} onClick={() => act(j.id, () => rpc('accept_parcel', { p_shipment: j.id }))} className={`${primary} col-span-3 sm:col-span-1`}>{busy === j.id ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />} Accept</button>
           </div>
         ))}
       </div>

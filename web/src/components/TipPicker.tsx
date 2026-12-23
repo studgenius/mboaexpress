@@ -72,7 +72,7 @@ export function TipPicker({ rideId, errandId, fare, driverName, rating, variant 
       <div className="mt-3 grid grid-cols-4 gap-2">
         {options.map((o) => (
           <button key={o} onClick={() => { setAmount(amount === o && !custom ? null : o); setCustom(''); }} aria-pressed={amount === o && !custom} className={`rounded-xl border py-2 text-xs font-semibold transition ${amount === o && !custom ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] bg-white text-[#334155] hover:border-[#CBD5E1]'}`}>
-            {formatXaf(o).replace(' XAF', '')}<span className="block text-[9px] font-normal opacity-70">{o === round50(fare * 0.1) ? '10%' : 'XAF'}</span>
+            {formatXaf(o).replace(' FCFA', '')}<span className="block text-[9px] font-normal opacity-70">{o === round50(fare * 0.1) ? '10%' : 'FCFA'}</span>
           </button>
         ))}
       </div>

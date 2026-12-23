@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown, Crown, Archive, Download, ShoppingBasket, Store } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
+import { GroupFit } from '@/components/VehicleSpace';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country-config';
@@ -68,7 +69,7 @@ function AiJourneyPanel({ assessment, onApply, formatCurrency }: { assessment: J
     <div className="mb-4 overflow-hidden rounded-2xl border border-[#EFF6FF] bg-gradient-to-br from-[#EFF6FF] to-[#EFF6FF]">
       <div className="flex items-center gap-2.5 bg-[#EFF6FF] px-4 py-2.5">
         <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2563EB] text-white"><Sparkles size={15} /></div>
-        <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">AI Journey Assessment</p>
+        <p className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">Trip check</p>
         <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#2563EB]">{Math.round(assessment.confidence * 100)}% confidence</span>
       </div>
       <div className="p-4">
@@ -278,7 +279,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const isDaily = category === 'daily';
   const isPrivateDriver = category === 'private_driver';
   const isAirport = category === 'airport';
-  // Airport: a moto takes no luggage and one passenger.
+  // A moto takes no suitcase and one passenger, on every kind of trip.
   const airportMotoAllowed = luggage === 0 && passengers <= 1 && specialMode === 'airport';
   useEffect(() => {
     if (isAirport && !airportMotoAllowed && vehicle === 'Moto') setVehicle('Car');
@@ -293,14 +294,14 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const isPrivateDriverCity = isPrivateDriver && privateScope === 'city';
   const isPrivateDriverIntercity = isPrivateDriver && privateScope === 'intercity';
 
+  const [tripCoords, setTripCoords] = useState<{ pickup: LatLng; destination: LatLng } | null>(null);
   const aiAssessment = useMemo(() => {
     if (!isPrivateDriver || !destination.trim()) return null;
-    return assessJourney(pickup, destination, passengers);
-  }, [isPrivateDriver, pickup, destination, passengers]);
+    return assessJourney(pickup, destination, passengers, tripCoords && estimateTrip(tripCoords.pickup, tripCoords.destination));
+  }, [isPrivateDriver, pickup, destination, passengers, tripCoords]);
 
   // Real coordinates for pickup/destination (GPS fix, landmark, or Google
   // geocoding). Quotes are priced server-side from these (quote_trip).
-  const [tripCoords, setTripCoords] = useState<{ pickup: LatLng; destination: LatLng } | null>(null);
   // Airport transfers: the airport side comes from the airports table, the
   // other side is geocoded. Intercity uses tripCoords like a normal ride.
   const [airportOtherCoords, setAirportOtherCoords] = useState<LatLng | null>(null);
@@ -384,17 +385,15 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   }, [baseRouteInfo, tripCoords]);
 
   const journeyInsights = useMemo(() => {
-    if (!isDaily || !routeInfo) return null;
+    if (!isDaily || !routeInfo || !tripCoords) return null;
     const vehicle: VehicleClass = selectedRideId === 'moto' ? 'moto' : selectedRideId === 'coride' ? 'shared' : 'car';
     return buildJourneyInsights({
-      pickup, destination,
       distanceKm: routeInfo.estimatedDistanceKm,
       durationMin: routeInfo.estimatedDurationMin,
       isIntercity: routeInfo.isIntercity,
       vehicle,
-      seed: country.name,
     });
-  }, [isDaily, routeInfo, selectedRideId, pickup, destination, country.name]);
+  }, [isDaily, routeInfo, tripCoords, selectedRideId]);
 
   const eligibleRides = useMemo(
     () => (isDaily && pickup.trim() && destination.trim()
@@ -582,7 +581,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const selectRide = (ride: EligibleRide) => {
     setSelectedRideId(ride.id);
     setRideChosen(true);
-    if (ride.id === 'moto') { setVehicle('Moto'); setPassengers(1); }
+    if (ride.id === 'moto') { setVehicle('Moto'); setPassengers(1); setLuggage(0); }
     else { setVehicle('Car'); setMotoPro(false); setHelmetConfirmed(false); if (ride.id === 'coride' && passengers > 2) setPassengers(2); }
     if (ride.id === 'private_driver') setPrivateScope(routeInfo?.isIntercity ? 'intercity' : 'city');
   };
@@ -685,6 +684,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         await supabase.from('ride_requests').update({
           pickup_lat: tripCoords.pickup.lat, pickup_lng: tripCoords.pickup.lng,
           destination_lat: tripCoords.destination.lat, destination_lng: tripCoords.destination.lng,
+          luggage_count: isMoto ? 0 : luggage,
         }).eq('id', data as string);
       }
       if (isWallet) await refreshProfile();
@@ -712,6 +712,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       const { error: payError } = await supabase.rpc('wallet_pay', { p_amount: fare, p_description: `Ride: ${finalPickup} → ${finalDestination}`, p_ride_id: inserted.id });
       if (payError) {
         const short = /insufficient/i.test(payError.message || '');
+        // Not paid: do not leave the request open for drivers.
+        await supabase.rpc('cancel_ride', { p_ride_id: inserted.id, p_reason: 'payment_failed' });
         setStatus(short ? 'Your wallet balance is too low. Top up or pick another payment method.' : 'Could not charge your wallet');
         submittingRef.current = false;
         return;
@@ -798,7 +800,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       <PageHeader title={isAirport ? (specialMode === 'intercity' ? 'Intercity trip' : 'Airport transfer') : isDelivery ? 'Send a package' : scheduled ? 'Schedule a ride' : 'Book a ride'} subtitle="Set your route, pick a ride, pay. Your fare is fixed before you confirm." />
 
       {/* One compact switch instead of repeating the home-screen tiles. */}
-      <div role="tablist" aria-label="Service" className="mb-4 inline-flex w-full max-w-xl rounded-2xl border border-[#E2E8F0] bg-white p-1 shadow-card sm:w-auto">
+      <div role="tablist" aria-label="Service" className="mb-4 flex w-full max-w-xl rounded-2xl border border-[#E2E8F0] bg-white p-1 shadow-card sm:w-auto">
         {([
           { key: 'ride', label: 'Ride', icon: <CarFront size={16} /> },
           { key: 'airport', label: 'Airport & intercity', icon: <Plane size={16} /> },
@@ -806,7 +808,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         ] as const).map((t) => {
           const on = (t.key === 'ride' && isDaily) || (t.key === 'airport' && isAirport) || (t.key === 'delivery' && isDelivery);
           return (
-            <button key={t.key} role="tab" aria-selected={on} onClick={() => pickService(t.key)} className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-semibold transition sm:flex-none sm:px-4 ${on ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'}`}>
+            <button key={t.key} role="tab" aria-selected={on} onClick={() => pickService(t.key)} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-2 py-2.5 text-center text-xs font-semibold leading-tight transition sm:whitespace-nowrap sm:px-4 ${on ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'}`}>
               <span className={on ? 'text-[#FACC15]' : 'text-[#047857]'}>{t.icon}</span>{t.label}
             </button>
           );
@@ -828,7 +830,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
         <div className="order-1 space-y-4">
           <div className="xl:sticky xl:top-24">
-            <BookingMap pickup={pickup} destination={destination} stage={stage} distanceKm={routeInfo?.estimatedDistanceKm} durationMin={routeInfo?.estimatedDurationMin} detecting={detecting} onUseCurrentLocation={detectLocation} pickupCoords={mapPickup} destinationCoords={tripCoords?.destination ?? null} vehicles={nearby} />
+            <BookingMap pickup={pickup} destination={destination} stage={stage} distanceKm={tripCoords ? routeInfo?.estimatedDistanceKm : undefined} durationMin={tripCoords ? routeInfo?.estimatedDurationMin : undefined} detecting={detecting} onUseCurrentLocation={detectLocation} pickupCoords={mapPickup} destinationCoords={tripCoords?.destination ?? null} vehicles={nearby} />
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <NearbyAvailability vehicles={nearby} loading={nearbyLoading} hasPickup={Boolean(mapPickup)} />
               <BookAgain routes={recentRoutes} onPick={(r) => { selectCategory('daily'); setPickup(r.pickup); setDestination(r.destination); }} />
@@ -925,7 +927,6 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             <SectionHeader step={2} title="Choose your ride" />
             {isDaily && (
               <div className="space-y-3">
-                {routeInfo && <p className="text-[11px] font-semibold text-[#64748B]">~{routeInfo.estimatedDistanceKm} km · about {routeInfo.estimatedDurationMin} min</p>}
                 {journeyInsights && <JourneyInsightsPanel insights={journeyInsights} audience="customer" />}
                 {quotesError && (
                   <div className="flex items-center justify-between rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[11px] text-[#DC2626]"><span>{quotesError}</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0F172A] px-2.5 py-1 text-[10px] font-semibold text-white">Retry</button></div>
@@ -933,19 +934,19 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 {!quotesError && quotesExpiresAt && (quotesExpired
                   ? <div className="flex items-center justify-between rounded-xl border border-[#f0d8a8] bg-[#FFFBEB] px-3.5 py-2.5 text-[11px] text-[#8a6d1f]"><span>Your fares have expired.</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0F172A] px-2.5 py-1 text-[10px] font-semibold text-white">Refresh fares</button></div>
                   : <p className="text-[10px] text-[#94A3B8]">Live fares from MboaExpress · valid for {Math.max(0, Math.ceil((quotesExpiresAt - nowTick) / 1000))}s</p>)}
-                <div className="max-h-[360px] space-y-2.5 overflow-y-auto pr-1 no-scrollbar">
+                <div className="space-y-2.5">
                 {eligibleRides.map((option) => {
                   const active = selectedRideId === option.id;
                   const Icon = RIDE_ICONS[option.iconName];
                   const q = quotes[option.serviceType];
                   const priced = Boolean(q);
-                  return <button key={option.id} onClick={() => selectRide(option)} disabled={!priced} className={`relative flex w-full items-center gap-3.5 rounded-2xl border-2 p-4 text-left transition ${active ? 'border-[#047857] bg-[#ECFDF5] shadow-[0_6px_20px_rgba(13,119,112,0.12)]' : 'border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'} ${!priced ? 'cursor-not-allowed opacity-60' : ''}`}>
+                  return <button key={option.id} onClick={() => selectRide(option)} disabled={!priced || (option.id === 'moto' && luggage > 0)} className={`relative flex w-full items-center gap-3 rounded-2xl border-2 p-3.5 text-left transition sm:p-4 ${active ? 'border-[#047857] bg-[#ECFDF5] shadow-[0_6px_20px_rgba(13,119,112,0.12)]' : 'border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'} ${!priced || (option.id === 'moto' && luggage > 0) ? 'cursor-not-allowed opacity-60' : ''}`}>
                     <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${active ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#047857]'}`}><Icon size={21} /></div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2"><p className="text-sm font-semibold text-[#0F172A]">{option.label}</p>{option.badge && <span className="rounded-full bg-[#FFF7ED] px-2 py-0.5 text-[9px] font-bold text-[#C2410C]">{option.badge}</span>}</div>
-                      <p className="mt-0.5 text-[11px] text-[#64748B]">{option.description}</p>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><p className="text-sm font-semibold text-[#0F172A]">{option.label}</p>{option.badge && <span className="whitespace-nowrap rounded-full bg-[#FFF7ED] px-2 py-0.5 text-[9px] font-bold text-[#C2410C]">{option.badge}</span>}</div>
+                      <p className="mt-0.5 text-[11px] text-[#64748B]">{option.id === 'moto' && luggage > 0 ? 'Not possible with luggage' : option.description}</p>
                       <div className="mt-1.5 flex items-center gap-2.5 text-[10px] font-semibold">
-                        <span className="flex items-center gap-1 text-[#5a9a72]"><span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" /> {option.etaText}</span>
+                        
                         <span className="flex items-center gap-1 text-[#64748B]"><Users size={11} /> {option.capacity} {option.capacity === 1 ? 'seat' : 'seats'}</span>
                       </div>
                     </div>
@@ -968,6 +969,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 )}
                 {isMoto && <div className="rounded-xl border border-[#E2E8F0] bg-[#FFF7ED] px-4 py-3"><div className="flex items-center justify-between"><div className="flex items-center gap-2.5"><Shield size={16} className="text-[#2563EB]" /><div><p className="text-xs font-semibold">Moto Pro</p><p className="text-[10px] text-[#64748B]">Verified driver · helmets required for driver and passenger</p></div></div><button onClick={() => { const next = !motoPro; setMotoPro(next); if (!next) setHelmetConfirmed(false); }} className={`relative h-6 w-11 rounded-full ${motoPro ? 'bg-[#2563EB]' : 'bg-[#E2E8F0]'}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${motoPro ? 'left-[22px]' : 'left-0.5'}`} /></button></div>{motoPro && <button onClick={() => setHelmetConfirmed(!helmetConfirmed)} className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-left"><span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 ${helmetConfirmed ? 'border-[#2563EB] bg-[#2563EB]' : 'border-[#94A3B8]'}`}>{helmetConfirmed && <Check size={11} className="text-white" strokeWidth={3} />}</span><span className="text-[11px] font-medium text-[#334155]">I understand the driver will provide a helmet and I will wear one for the whole trip.</span></button>}</div>}
                 <div className="pt-2"><NumberStepper inline label="Passengers" icon={<Users size={16} />} value={passengers} min={1} max={maxPassengers} onChange={setPassengers} hint={isMoto ? 'A moto carries 1 passenger.' : selectedRideId === 'coride' ? 'Co-Ride: up to 2 seats.' : 'Up to 4 passengers. The fare is fixed by distance.'} /></div>
+                {!isMoto && selectedRideId !== 'coride' && <NumberStepper inline label="Luggage" icon={<Briefcase size={16} />} value={luggage} min={0} max={10} onChange={setLuggage} unit={(n) => (n === 0 ? 'None' : String(n))} hint="Suitcases for the boot. Hand bags do not count." />}
+                {!isMoto && <GroupFit luggage={luggage} passengers={passengers} />}
               </div>
             )}
             {isPrivateDriver && <div className="space-y-4">{aiAssessment && <AiJourneyPanel assessment={aiAssessment} onApply={applyAiRecommendation} formatCurrency={formatCurrency} />}<div className="flex gap-2"><button onClick={() => setDriverOption('driver_and_vehicle')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${driverOption === 'driver_and_vehicle' ? 'bg-[#F5F3FF] text-[#7C3AED]' : 'bg-[#F8FAFC] text-[#64748B]'}`}><CarFront size={14} className="mr-1 inline" />Driver + vehicle</button><button onClick={() => setDriverOption('driver_only')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${driverOption === 'driver_only' ? 'bg-[#F5F3FF] text-[#7C3AED]' : 'bg-[#F8FAFC] text-[#64748B]'}`}><UserRound size={14} className="mr-1 inline" />Driver only</button></div><div className="flex flex-wrap gap-2">{(isPrivateDriverCity ? CITY_TRIP_TYPES : INTERCITY_TRIP_TYPES).map((tt) => <button key={tt.id} onClick={() => { setTripType(tt.id); if (tt.id === 'hourly') setHours(1); if (tt.id === 'full_day') setHours(12); if (tt.id === 'multi_day') setHours(24); }} className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${tripType === tt.id ? 'border-[#7C3AED] bg-[#F5F3FF] text-[#7C3AED]' : 'border-[#E2E8F0] text-[#64748B]'}`}>{tt.icon}{tt.label}</button>)}</div>
@@ -988,7 +991,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 passengers={passengers} setPassengers={setPassengers}
                 luggage={luggage} setLuggage={setLuggage}
                 vehicle={vehicle} setVehicle={setVehicle}
-                motoAllowed={airportMotoAllowed && airportMotoQuoted}
+                motoReason={luggage > 0 ? 'No suitcases on a moto. Set luggage to None to choose it.' : passengers > 1 ? 'A moto carries one passenger.' : !airportMotoAllowed || (specialQuote && !airportMotoQuoted) ? 'Too far for a moto.' : null}
                 intercityKind={intercityKind} setIntercityKind={setIntercityKind}
                 info={specialInfo} quote={specialQuote} quotesLoading={specialLoading} quoteError={specialError}
                 formatCurrency={formatCurrency}
@@ -1010,6 +1013,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
               <SummaryRow label="Ride" value={vehicleLabel} />
               {scheduled && scheduledTime && <SummaryRow label="Pickup time" value={new Date(scheduledTime).toLocaleString()} />}
               {!isDelivery && <SummaryRow label="Passengers" value={String(passengers)} />}
+              {!isDelivery && luggage > 0 && <SummaryRow label="Luggage" value={`${luggage} suitcase${luggage > 1 ? 's' : ''}`} />}
               <div className="mt-1 space-y-2 rounded-xl bg-[#F8FAFC] p-3.5">
                 {isDaily
                   ? <div className="flex items-center justify-between text-[11px] text-[#64748B]"><span>Distance & time</span><span className="font-semibold text-[#334155]">~{routeInfo?.estimatedDistanceKm ?? '—'} km · {routeInfo?.estimatedDurationMin ?? '—'} min</span></div>
@@ -1353,7 +1357,7 @@ export function TripHistory({ onNavigate }: { onNavigate?: (view: string) => voi
   };
 
   const exportCsv = () => {
-    const rows = [['Date', 'From', 'To', 'Service', 'Driver', 'Fare (XAF)', 'Payment', 'Status', 'Trip no.'],
+    const rows = [['Date', 'From', 'To', 'Service', 'Driver', 'Fare (FCFA)', 'Payment', 'Status', 'Trip no.'],
       ...list.map((t) => [new Date(t.created_at).toISOString(), t.pickup, t.destination, t.service_type ?? 'standard', t.driver_name ?? '', String(t.fare), t.payment_method ?? '', t.status, t.id.slice(0, 8).toUpperCase()])];
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));

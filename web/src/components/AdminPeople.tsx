@@ -1,4 +1,5 @@
 // Admin: drivers (status, Deluxe, security watch) and passengers (contact card).
+import { VehicleModels } from '@/components/VehicleSpace';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Ban, CarFront, CheckCircle2, Crown, Mail, MessageCircle, Phone, PlayCircle, Search, ShieldAlert, Star, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -50,7 +51,8 @@ export function AdminDrivers() {
 
   return (
     <>
-      <PageHeader title="Drivers" subtitle="Status, security watch and Deluxe approval." />
+      <PageHeader title="Drivers" subtitle="Status, security watch, luggage room and Deluxe approval." />
+      <VehicleModels />
       {risks.length > 0 && (
         <Card className="mb-5 overflow-hidden">
           <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-3.5">

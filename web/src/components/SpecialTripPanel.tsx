@@ -1,6 +1,7 @@
 // Airport transfers and intercity trips: inputs, timing advice and the
 // server price. The booking page owns the state; this component only draws
 // it and reports changes.
+import { GroupFit } from '@/components/VehicleSpace';
 import { Briefcase, Bike, CalendarDays, CarFront, Clock, Plane, PlaneLanding, PlaneTakeoff, Route, Search, Sparkles, UserRound, Users } from 'lucide-react';
 import type { Airport } from '@/lib/types';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
@@ -64,7 +65,8 @@ interface Props {
   passengers: number; setPassengers: (n: number) => void;
   luggage: number; setLuggage: (n: number) => void;
   vehicle: string; setVehicle: (v: 'Car' | 'Moto') => void;
-  motoAllowed: boolean;
+  /** Why a moto cannot be chosen, or null when it can. */
+  motoReason: string | null;
   intercityKind: IntercityKind; setIntercityKind: (k: IntercityKind) => void;
   // price
   info: SpecialInfo | null; quote: SpecialQuote | null; quotesLoading: boolean; quoteError: string;
@@ -203,10 +205,11 @@ export function SpecialTripPanel(p: Props) {
           {p.mode === 'airport' && (
             <div className="flex gap-2">
               <button type="button" onClick={() => p.setVehicle('Car')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 p-3 text-xs font-semibold transition ${p.vehicle === 'Car' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><CarFront size={16} /> Car</button>
-              {p.motoAllowed && <button type="button" onClick={() => p.setVehicle('Moto')} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 p-3 text-xs font-semibold transition ${p.vehicle === 'Moto' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><Bike size={16} /> Moto</button>}
+              <button type="button" onClick={() => p.setVehicle('Moto')} disabled={Boolean(p.motoReason)} aria-describedby={p.motoReason ? 'moto-why' : undefined} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 p-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:border-dashed disabled:bg-[#F8FAFC] disabled:text-[#94A3B8] ${p.vehicle === 'Moto' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><Bike size={16} /> Moto</button>
             </div>
           )}
-          {p.mode === 'airport' && !p.motoAllowed && <p className="text-[11px] text-[#64748B]">Moto is not offered with luggage, more than one passenger, or long distances.</p>}
+          {p.mode === 'airport' && p.motoReason && <p id="moto-why" className="flex items-center gap-1.5 text-xs text-[#64748B]"><Bike size={14} className="shrink-0" /> {p.motoReason}</p>}
+          <GroupFit luggage={p.luggage} passengers={p.passengers} />
         </div>
       )}
 

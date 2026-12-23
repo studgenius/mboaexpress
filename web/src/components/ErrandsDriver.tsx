@@ -104,7 +104,7 @@ function OpenErrand({ e, busy, onAccept }: { e: Errand; busy: boolean; onAccept:
   useEffect(() => { supabase.from('errand_items').select('id', { count: 'exact', head: true }).eq('errand_id', e.id).then(({ count: c }) => setCount(c ?? 0)); }, [e.id]);
   const Icon = KIND_ICON[e.kind];
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E2E8F0] p-4">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-[#E2E8F0] p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
       <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Icon size={20} /></span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{KIND_LABEL[e.kind]}{e.kind !== 'moving' && count != null ? ` · ${count} item${count > 1 ? 's' : ''}` : ''}{e.kind === 'moving' ? ` · ${e.details.volume_m3} m³` : ''}</p>
@@ -113,7 +113,7 @@ function OpenErrand({ e, busy, onAccept }: { e: Errand; busy: boolean; onAccept:
         </p>
         <p className="mt-0.5 text-xs text-[#475569]">{e.kind === 'vendor' ? `Paid order · pick up at the shop${e.vendor_status === 'ready' ? ` (ready now${e.vendor_hold_until ? `, collect before ${clock(e.vendor_hold_until)}` : ''})` : ''} · ` : ''}{e.kind === 'market' ? `Goods ~${xaf(e.estimate)} (you advance, reimbursed) · ` : ''}Fee {xaf(e.delivery_fee)}{e.courier_bonus ? ` + ${xaf(e.courier_bonus)} bonus` : ''}{e.payment_method === 'cash' ? ` · collect ${xaf(e.estimate + e.delivery_fee + e.service_fee)} cash` : ''}</p>
       </div>
-      <button onClick={onAccept} disabled={busy} className={primary}>{busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />} Accept</button>
+      <button onClick={onAccept} disabled={busy} className={`${primary} col-span-2 sm:col-span-1`}>{busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />} Accept</button>
     </div>
   );
 }

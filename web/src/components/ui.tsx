@@ -139,7 +139,7 @@ export function StatCard({ label, value, sub, icon, tone = 'slate', progress, tr
         <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">{label}</p>
         {icon && <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${t.icon}`}>{icon}</span>}
       </div>
-      <p className={`relative mt-1 font-display text-[26px] font-bold leading-tight tracking-tight ${t.value}`}>{value}</p>
+      <p className={`relative mt-1 font-display text-[21px] font-bold leading-tight sm:text-[26px] tracking-tight ${t.value}`}>{value}</p>
       {progress != null && <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-[#F1F5F9]"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} /></div>}
       {(sub || trend) && (
         <p className="relative mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">

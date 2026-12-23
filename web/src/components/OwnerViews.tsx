@@ -35,7 +35,7 @@ export function OwnerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
       <PageHeader title={`Hello, ${profile?.full_name?.split(' ')[0] ?? 'Owner'}`} subtitle="Manage your co-riding services." action={
         <button onClick={() => onNavigate('create')} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(13,47,53,0.14)] transition hover:-translate-y-0.5 hover:bg-[#1E293B]"><Plus size={17} /> Create co-ride</button>
       } />
-      <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-7 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Active co-rides" tone="emerald" value={corides.filter((c) => c.status === 'open').length} sub="open for booking" icon={<CarFront size={17} />} />
         <StatCard label="Seats booked" tone="sky" value={totalSeats} sub="across your co-rides" icon={<Users size={17} />} />
         <StatCard label="Revenue" tone="amber" value={formatXaf(revenue)} sub="from booked seats" icon={<TrendingUp size={17} />} />
@@ -194,7 +194,7 @@ export function CreateCoRide() {
                 <NumberStepper compact label="Seats" value={seats} min={1} max={8} onChange={setSeats} />
               </div>
               <div>
-                <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">PRICE / SEAT (XAF)</span>
+                <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">PRICE / SEAT (FCFA)</span>
                 <input type="number" min={0} value={price} onChange={(e) => setPrice(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
               </div>
             </div>
