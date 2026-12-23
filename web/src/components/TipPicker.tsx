@@ -1,5 +1,7 @@
 // Tip for the driver: usual amounts (or a share of the price for long trips)
 // or your own, from the wallet or in cash. 100 % goes to the driver.
+import { formatAmount } from '@/lib/money';
+import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useState } from 'react';
 import { Banknote, CheckCircle2, Heart, Loader2, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -63,13 +65,13 @@ export function TipPicker({ rideId, errandId, driverName, onChoice }: TipTarget 
       <p className="mt-0.5 text-xs text-[#64748B]">{`Optional. All of it goes to ${first}. Amounts in FCFA.`}</p>
       <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${o.amounts.length + 1}, minmax(0, 1fr))` }}>
         {o.amounts.map((a) => (
-          <button key={a} type="button" onClick={() => { setAmount(!other && amount === a ? null : a); setOther(false); }} aria-pressed={!other && amount === a} className={chip(!other && amount === a)}>{formatXaf(a).replace(/\s*FCFA/, '')}</button>
+          <button key={a} type="button" onClick={() => { setAmount(!other && amount === a ? null : a); setOther(false); }} aria-pressed={!other && amount === a} className={chip(!other && amount === a)}>{formatAmount(a)}</button>
         ))}
         <button type="button" onClick={() => { setOther(!other); setAmount(null); }} aria-pressed={other} className={chip(other)}>Other</button>
       </div>
       {other && (
         <label className="mt-2 block">
-          <input autoFocus value={custom} onChange={(e) => setCustom(e.target.value.replace(/\D/g, '').slice(0, 5))} inputMode="numeric" placeholder="Your amount in FCFA" aria-label="Your tip in FCFA" aria-invalid={wrong}
+          <MoneyInput autoFocus value={custom} onValue={setCustom} placeholder="Your amount in FCFA" aria-label="Your tip in FCFA" aria-invalid={wrong}
             className={`w-full rounded-xl border bg-white px-3 py-3 text-base outline-none focus:border-[#047857] ${wrong ? 'border-[#DC2626]' : 'border-[#E2E8F0]'}`} />
           <span className={`mt-1 block text-xs ${wrong ? 'font-semibold text-[#B91C1C]' : 'text-[#64748B]'}`}>{`Between ${formatXaf(o.min)} and ${formatXaf(o.max)}`}</span>
         </label>

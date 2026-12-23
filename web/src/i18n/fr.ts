@@ -3291,5 +3291,8 @@ const fr: Record<string, string> = {
   "It stops as soon as you go offline. A notification stays visible while it is on.": "La collecte s’arrête dès que vous passez hors ligne. Une notification reste visible tant qu’elle est active.",
   "Agree and continue": "Accepter et continuer",
   "Only while the app is open": "Seulement quand l’application est ouverte",
+  "Fixed amount": "Montant fixe",
+  "This country uses another currency: open it in its own database.": "Ce pays utilise une autre monnaie : ouvrez-le dans sa propre base de données.",
+  "Online payment is not available in this country yet. Please pay in cash.": "Le paiement en ligne n’est pas encore disponible dans ce pays. Payez en espèces.",
 };
 export default fr;

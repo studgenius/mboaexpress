@@ -12,6 +12,7 @@
 // delivery place -> estimate and wallet hold -> YES. GAZ / EAU order from the
 // catalogue (cash allowed). OK approves the basket the shopper sent.
 
+import { moneyText } from '../money.ts';
 export type Channel = 'whatsapp' | 'sms' | 'ussd' | 'voice';
 export type Lang = 'en' | 'fr';
 
@@ -161,7 +162,7 @@ const STATUS_FR: Record<string, string> = { searching: 'recherche d’un chauffe
 const FR_HINT = /\b(bonjour|bonsoir|salut|je|veux|vers|réserver|reserver|voiture|aller|oui|merci|svp|stp|course|courses|annuler|gaz|eau|riz|huile|tas|commande)\b/i;
 export const detectLang = (text: string): Lang => (FR_HINT.test(text) ? 'fr' : 'en');
 
-const money = (n: number) => `${n.toLocaleString('fr-FR').replace(/ | /g, ' ')} FCFA`;
+const money = (n: number) => moneyText(n);
 const short = (p: Place) => p.name.split(',')[0];
 const norm = (s: string) => s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 

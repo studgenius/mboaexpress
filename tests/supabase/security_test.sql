@@ -1286,7 +1286,7 @@ DO $$ DECLARE r jsonb; BEGIN
   IF (SELECT count(*) FROM country_launch_tasks WHERE country_code = 'TD') < 10 THEN PERFORM t_fail('default checklist missing'); END IF;
   IF (SELECT is_active FROM countries WHERE code = 'TD') THEN PERFORM t_fail('planned country is active'); END IF;
   BEGIN UPDATE countries SET launch_status = 'live' WHERE code = 'TD'; PERFORM t_fail('status changed without the checklist'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-  BEGIN INSERT INTO countries (code, name, currency_code, launch_status) VALUES ('SN', 'Senegal', 'XOF', 'live'); PERFORM t_fail('country inserted as live'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO countries (code, name, currency_code, launch_status) VALUES ('SN', 'Senegal', 'XAF', 'live'); PERFORM t_fail('country inserted as live'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM admin_set_country_status('TD', 'pilot'); PERFORM t_fail('pilot with open checklist'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CHECKLIST_OPEN%' THEN RAISE; END IF; END;
   UPDATE country_launch_tasks SET done = true WHERE country_code = 'TD';
   IF EXISTS (SELECT 1 FROM country_launch_tasks WHERE country_code = 'TD' AND (done_at IS NULL OR done_by IS NULL)) THEN PERFORM t_fail('task not stamped'); END IF;
@@ -3809,5 +3809,31 @@ END $$;
 SELECT t_as('b9000002-0000-0000-0000-000000000001');
 DO $$ BEGIN BEGIN PERFORM tip_options('b9e00001-0000-0000-0000-000000000001'); PERFORM t_fail('driver reads the tip choices'); EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$;
 RESET ROLE;
+
+-- ===========================================================================
+\echo '62. Currencies: one per database, cents, messages, other currencies kept out'
+-- ===========================================================================
+DO $$ BEGIN
+  IF money_text(2500) <> '2 500 FCFA' OR localise_money('Tip: 2500 FCFA') <> 'Tip: 2500 FCFA' THEN PERFORM t_fail('CFA amounts changed'); END IF;
+  IF home_country() ->> 'code' <> 'CM' THEN PERFORM t_fail('home country'); END IF;
+  BEGIN UPDATE countries SET launch_status = 'pilot' WHERE code = 'BB'; PERFORM t_fail('Barbados opened in the CFA database'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'OTHER_CURRENCY%' THEN RAISE; END IF; END;
+END $$;
+BEGIN;
+INSERT INTO internal_config (key, value) VALUES ('home_country', 'BB') ON CONFLICT (key) DO UPDATE SET value = 'BB';
+DO $$ DECLARE t text; BEGIN
+  IF money_text(2550) <> 'Bds$25.50' OR money_text(-5) <> '-Bds$0.05' OR money_text(1234567) <> 'Bds$12,345.67' THEN PERFORM t_fail('cents: ' || money_text(-5)); END IF;
+  t := localise_money('Panier prêt : 5700 FCFA (+ 1 300 FCFA), FCFA');
+  IF t <> 'Panier prêt : Bds$57.00 (+ Bds$13.00), Bds$' THEN PERFORM t_fail(t); END IF;
+  INSERT INTO channel_outbox (channel, phone, body) VALUES ('sms', '12460000000', 'Fare 350 FCFA (cash)') RETURNING body INTO t;
+  IF t <> 'Fare Bds$3.50 (cash)' THEN PERFORM t_fail('message: ' || t); END IF;
+END $$;
+SELECT t_as('b9000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  IF home_country() -> 'money' ->> 'symbol' <> 'Bds$' THEN PERFORM t_fail('app cannot read the currency'); END IF;
+  BEGIN PERFORM start_payment('wallet_topup', 'mtn', '677000000', 2000); PERFORM t_fail('MTN used outside the CFA zone'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_OPERATOR%' THEN RAISE; END IF; END;
+  BEGIN UPDATE currencies SET decimals = 0; PERFORM t_fail('user changes a currency'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+ROLLBACK;
 
 \echo 'ALL SECURITY TESTS PASSED'

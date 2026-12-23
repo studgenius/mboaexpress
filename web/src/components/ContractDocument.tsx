@@ -2,6 +2,7 @@
 // key terms, the full agreement, electronic signatures and fingerprint.
 // Shown to the business (to approve or decline), kept after signing, and
 // previewed by admins. Printable / downloadable as PDF.
+import { formatMoney } from '@/lib/money';
 import { useEffect, useState } from 'react';
 import { Download, Loader2, BadgeCheck, Clock, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -41,7 +42,7 @@ const L = {
   },
 };
 
-const fcfa = (n?: number | null) => `${Math.round(n ?? 0).toLocaleString('fr-FR').replace(/[  ]/g, ' ')} FCFA`;
+const fcfa = formatMoney;
 const day = (iso: string | null | undefined, lang: 'fr' | 'en', time = false) => (iso ? new Date(iso).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', ...(time ? { hour: '2-digit', minute: '2-digit' } : {}) }) : '');
 
 /** The agreement text without its own title line (the document has a header). */

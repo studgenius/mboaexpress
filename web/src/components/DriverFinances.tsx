@@ -187,7 +187,7 @@ export function DriverFinances() {
             ))}
           </ul>
           {open.estimated && <p className="mt-3 text-[11px] text-[#94A3B8]">Distance and time worked out from the map for this trip.</p>}
-          <p className="mt-4 rounded-xl bg-[#F8FAFC] p-3 text-[11px] text-[#475569]">Prices: base {formatXaf(open.base_fare)}, {open.per_km_rate} FCFA/km{open.per_minute_rate ? `, ${open.per_minute_rate} FCFA/min` : ''}, minimum {formatXaf(open.min_fare)}. {open.tax_withheld ? null : 'No tax was withheld on this ride.'}</p>
+          <p className="mt-4 rounded-xl bg-[#F8FAFC] p-3 text-[11px] text-[#475569]">Prices: base {formatXaf(open.base_fare)}, {formatXaf(open.per_km_rate)}/km{open.per_minute_rate ? `, ${formatXaf(open.per_minute_rate)}/min` : ''}, minimum {formatXaf(open.min_fare)}. {open.tax_withheld ? null : 'No tax was withheld on this ride.'}</p>
         </Drawer>
       )}
     </>

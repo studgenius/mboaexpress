@@ -1,5 +1,6 @@
 // Courier shifts. Couriers book a slot, get deliveries first in that zone and,
 // when the team set one, a guaranteed minimum per hour. The team opens slots.
+import { formatAmount } from '@/lib/money';
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, CheckCircle2, Clock, MapPin, Plus, ShieldCheck, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -229,7 +230,7 @@ export function AdminShifts() {
               <div className="flex flex-wrap gap-2">{week.map((d) => <button key={d} aria-pressed={days.includes(d)} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])} className={`min-h-[44px] rounded-xl border px-3 text-sm font-semibold ${days.includes(d) ? 'border-[#047857] bg-[#ECFDF5] text-[#047857]' : 'border-[#E2E8F0] text-[#334155]'}`}>{dayName(d)}</button>)}
                 <button onClick={() => setDays(days.length === 7 ? [] : week)} className="min-h-[44px] px-3 text-sm font-semibold text-[#047857]">{days.length === 7 ? 'None' : 'All 7 days'}</button></div></div>
             <NumberStepper label="Couriers" icon={<Users size={16} />} value={places} min={1} max={50} onChange={setPlaces} />
-            <NumberStepper label="Guaranteed per hour (FCFA)" icon={<ShieldCheck size={16} />} value={guarantee} min={0} max={plan.max_guarantee} step={100} onChange={setGuarantee} unit={(n) => (n === 0 ? 'None' : String(n))} />
+            <NumberStepper label="Guaranteed per hour (FCFA)" icon={<ShieldCheck size={16} />} value={guarantee} min={0} max={plan.max_guarantee} step={100} onChange={setGuarantee} unit={(n) => (n === 0 ? 'None' : formatAmount(n))} />
           </div>
           <p className="mt-4 rounded-xl bg-[#F8FAFC] p-3 text-sm text-[#475569]">{days.length === 0 ? 'Choose the days.' : most > 0 ? `If no order came at all, MboaExpress would pay ${formatXaf(most)}. What couriers earn from deliveries is deducted.` : 'No guarantee: couriers only get deliveries first.'}</p>
           <button onClick={create} disabled={busy || days.length === 0} className="mt-4 w-full rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Opening…' : `Open ${days.length || ''} shift${days.length === 1 ? '' : 's'}`}</button>

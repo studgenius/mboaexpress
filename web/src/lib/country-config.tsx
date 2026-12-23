@@ -1,3 +1,4 @@
+import { formatMoney, setCurrency } from '@/lib/money';
 import { useState, useEffect, createContext, useContext, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 
@@ -75,7 +76,7 @@ const CountryContext = createContext<CountryContextValue>({
   country: DEFAULT_CONFIG,
   loading: true,
   setCountryCode: () => {},
-  formatCurrency: (v) => `${v.toLocaleString('en-US')} XAF`,
+  formatCurrency: formatMoney,
 });
 
 const STORAGE_KEY = 'njanga_country_code';
@@ -97,8 +98,12 @@ export function CountryProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY) || 'CM';
-    loadCountry(stored);
+    // The country this database belongs to says the currency and the country shown first.
+    void supabase.rpc('home_country').then(({ data }) => {
+      const home = data as { code: string; currency: string } | null;
+      if (home && setCurrency(home.currency)) { window.location.reload(); return; }
+      void loadCountry(localStorage.getItem(STORAGE_KEY) || home?.code || 'CM');
+    });
   }, []);
 
   const setCountryCode = (code: string) => {
@@ -106,13 +111,8 @@ export function CountryProvider({ children }: { children: ReactNode }) {
     loadCountry(code);
   };
 
-  const formatCurrency = (value: number) => {
-    const formatted = new Intl.NumberFormat(country.currency_locale, {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
-    return `${formatted} ${country.currency_symbol}`;
-  };
+  // One database, one currency: see lib/money.ts.
+  const formatCurrency = formatMoney;
 
   return (
     <CountryContext.Provider value={{ country, loading, setCountryCode, formatCurrency }}>

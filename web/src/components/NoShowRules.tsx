@@ -1,4 +1,5 @@
 // Team: how long drivers wait, and what a passenger who does not come pays.
+import { MoneyInput } from '@/components/MoneyInput';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { job } from '@/lib/jobs';
@@ -17,7 +18,7 @@ export function NoShowRules({ run }: { run: (fn: () => Promise<unknown>, ok: str
   const [n, setN] = useState<NoShow | null>(null);
   useEffect(() => { void loadNoShow().then(setN); }, []);
   if (!n) return null;
-  const input = ([k, t]: [Key, string]) => <label key={k} className="flex flex-col justify-end"><span className="mb-1 block text-xs font-semibold text-[#64748B]">{t}</span><input type="number" min={0} value={n[k]} onChange={(e) => setN({ ...n, [k]: Number(e.target.value) })} className={field} /></label>;
+  const input = ([k, t]: [Key, string]) => <label key={k} className="flex flex-col justify-end"><span className="mb-1 block text-xs font-semibold text-[#64748B]">{t}</span>{t.includes('(FCFA)') ? <MoneyInput value={n[k]} onValue={(v) => setN({ ...n, [k]: Number(v) })} className={field} /> : <input type="number" min={0} value={n[k]} onChange={(e) => setN({ ...n, [k]: Number(e.target.value) })} className={field} />}</label>;
   return (
     <div className="mt-4 space-y-5">
       <div><p className="mb-2 text-sm font-semibold">Free waiting time (minutes)</p><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{WAIT.map(input)}</div></div>

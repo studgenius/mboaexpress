@@ -1,3 +1,4 @@
+import { MoneyInput } from '@/components/MoneyInput';
 import { useState, useEffect } from 'react';
 import { Wallet, Plus, Smartphone, Banknote, ArrowDownLeft, ArrowUpRight, ShieldCheck, Loader2, X, Check, Phone, ChevronRight, CreditCard, RotateCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -320,7 +321,7 @@ function TopUpDrawer({ methods, initial, onClose, onDone, formatCurrency }: { me
                   <button key={a} onClick={() => { setAmount(a); setCustom(''); }} className={`rounded-xl border-2 px-3 py-2 text-sm font-semibold transition ${!custom && amount === a ? 'border-[#047857] bg-[#ECFDF5] text-[#0F172A]' : 'border-[#E2E8F0] text-[#334155] hover:border-[#CBD5E1]'}`}>{formatCurrency(a)}</button>
                 ))}
               </div>
-              <input value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Or enter another amount" className="mt-2 w-full rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
+              <MoneyInput value={custom} onValue={setCustom} placeholder="Or enter another amount" className="mt-2 w-full rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
             </div>
 
             <div>

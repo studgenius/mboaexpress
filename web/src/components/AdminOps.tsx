@@ -1,4 +1,6 @@
 // Admin: pricing & commissions, promotions, and the analytics dashboard.
+import { currency, formatShort } from '@/lib/money';
+import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, BarChart3, Bot, Calculator, CheckCircle2, Copy, Percent, Plus, RefreshCw, Sparkles, Tag, TrendingDown, TrendingUp, Wand2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -106,10 +108,10 @@ export function AdminPricing() {
             <div className="grid grid-cols-2 gap-3">
               <label className="col-span-2"><span className={lab}>Name shown to passengers</span><input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value.slice(0, 40) })} placeholder="Women only" className={field} /></label>
               <label className="col-span-2"><span className={lab}>Key {draft.id && '(fixed)'}</span><input value={draft.service_type} disabled={Boolean(draft.id)} onChange={(e) => setDraft({ ...draft, service_type: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 31) })} placeholder="women_only" className={`${field} font-mono disabled:opacity-60`} /><span className="mt-1 block text-[10px] text-[#94A3B8]">A key starting with “moto” is served by motorbikes; others by cars.</span></label>
-              <label><span className={lab}>Base fare (FCFA)</span><input type="number" value={draft.base_fare} onChange={(e) => num('base_fare', e.target.value)} className={field} /></label>
-              <label><span className={lab}>Per km (FCFA)</span><input type="number" value={draft.per_km_rate} onChange={(e) => num('per_km_rate', e.target.value)} className={field} /></label>
-              <label><span className={lab}>Per minute (FCFA)</span><input type="number" value={draft.per_minute_rate} onChange={(e) => num('per_minute_rate', e.target.value)} className={field} /></label>
-              <label><span className={lab}>Minimum fare (FCFA)</span><input type="number" value={draft.min_fare} onChange={(e) => num('min_fare', e.target.value)} className={field} /></label>
+              <label><span className={lab}>Base fare (FCFA)</span><MoneyInput value={draft.base_fare} onValue={(v) => num('base_fare', v)} className={field} /></label>
+              <label><span className={lab}>Per km (FCFA)</span><MoneyInput value={draft.per_km_rate} onValue={(v) => num('per_km_rate', v)} className={field} /></label>
+              <label><span className={lab}>Per minute (FCFA)</span><MoneyInput value={draft.per_minute_rate} onValue={(v) => num('per_minute_rate', v)} className={field} /></label>
+              <label><span className={lab}>Minimum fare (FCFA)</span><MoneyInput value={draft.min_fare} onValue={(v) => num('min_fare', v)} className={field} /></label>
               <label><span className={lab}>Max passengers</span><input type="number" min={1} max={20} value={draft.max_passengers} onChange={(e) => num('max_passengers', e.target.value)} className={field} /></label>
               <label><span className={lab}>Commission (%)</span><input type="number" min={0} max={50} value={draft.commission_rate} onChange={(e) => num('commission_rate', e.target.value)} className={field} /></label>
             </div>
@@ -253,8 +255,8 @@ export function AdminPromotions() {
             <label><span className={lab}>Service</span><select value={form.service_type} onChange={(e) => setForm({ ...form, service_type: e.target.value })} className={field}><option value="all">All services</option>{services.map((s) => <option key={s.id} value={s.service_type}>{s.label}</option>)}</select></label>
             <div className="col-span-2"><span className={lab}>Discount</span>
               <div className="flex gap-2">
-                <div className="flex rounded-xl border border-[#E2E8F0] p-1">{(['percentage', 'fixed'] as const).map((t) => <button key={t} onClick={() => setForm({ ...form, discount_type: t, discount_value: t === 'fixed' ? 500 : 15 })} className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${form.discount_type === t ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{t === 'percentage' ? <><Percent size={12} /> Percent</> : 'Fixed XAF'}</button>)}</div>
-                <input type="number" min={1} max={form.discount_type === 'percentage' ? 90 : 50000} value={form.discount_value} onChange={(e) => setForm({ ...form, discount_value: Math.max(0, Number(e.target.value) || 0) })} className={field} />
+                <div className="flex rounded-xl border border-[#E2E8F0] p-1">{(['percentage', 'fixed'] as const).map((t) => <button key={t} onClick={() => setForm({ ...form, discount_type: t, discount_value: t === 'fixed' ? 500 : 15 })} className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${form.discount_type === t ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{t === 'percentage' ? <><Percent size={12} /> Percent</> : 'Fixed amount'}</button>)}</div>
+                {form.discount_type === 'fixed' ? <MoneyInput value={form.discount_value} onValue={(v) => setForm({ ...form, discount_value: Number(v) })} className={field} /> : <input type="number" min={1} max={90} value={form.discount_value} onChange={(e) => setForm({ ...form, discount_value: Math.max(0, Number(e.target.value) || 0) })} className={field} />}
               </div>
             </div>
             <label><span className={lab}>Starts</span><input type="date" value={form.valid_from} onChange={(e) => setForm({ ...form, valid_from: e.target.value })} className={field} /></label>
@@ -283,7 +285,7 @@ interface Finance {
   topups: Record<string, number>;
 }
 
-const money = (v: number) => (Math.abs(v) >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : Math.abs(v) >= 10_000 ? `${Math.round(v / 1000)}k` : Math.round(v).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' '));
+const money = formatShort;
 const PAY_ORDER = ['Wallet', 'MTN MoMo', 'Orange Money', 'Cash', 'Card', 'Other'];
 
 /** Financial assessment: rings for each part-to-whole question, exact figures beside them. */
@@ -302,10 +304,10 @@ function FinancePanel({ days }: { days: number }) {
   const held = f.held.customer_wallets + f.held.driver_wallets + f.held.partner_balances + f.held.gifts_waiting;
   const tipsTotal = f.tips.rides_wallet + f.tips.rides_cash + f.tips.errands_wallet + f.tips.errands_cash;
   const kpis: [string, string, string][] = [
-    ['MboaExpress income', `${money(f.income.total)} FCFA`, 'commissions, fees, passes, Deluxe'],
-    ['Take rate', `${takeRate}%`, `of ${money(spend)} FCFA customer spending`],
-    ['Paid out', `${money(paidOut)} FCFA`, 'to drivers and partners'],
-    ['Held for others', `${money(held)} FCFA`, 'wallets, partner balances, gifts: not revenue'],
+    ['MboaExpress income', `${money(f.income.total)} ${currency().symbol}`, 'commissions, fees, passes, Deluxe'],
+    ['Take rate', `${takeRate}%`, `of ${money(spend)} ${currency().symbol} customer spending`],
+    ['Paid out', `${money(paidOut)} ${currency().symbol}`, 'to drivers and partners'],
+    ['Held for others', `${money(held)} ${currency().symbol}`, 'wallets, partner balances, gifts: not revenue'],
   ];
   const ring = (title: string, sub: string, el: React.ReactNode) => (
     <Card className="p-5"><p className="text-sm font-semibold">{title}</p><p className="mb-3 text-[11px] text-[#94A3B8]">{sub}</p>{el}</Card>
@@ -340,7 +342,7 @@ function FinancePanel({ days }: { days: number }) {
         ]} />)}
         {ring('How customers pay', 'Rides and errands', <DonutChart label="How customers pay" centerLabel="paid" format={money}
           slices={PAY_ORDER.map((m) => ({ key: m, label: m, value: f.payments[m] ?? 0 }))} />)}
-        {ring('Tips', `${f.tips.count} tips · ${money(tipsTotal)} FCFA, 100% to drivers and couriers`, <DonutChart label="Tips" centerLabel="tips" format={money} slices={[
+        {ring('Tips', `${f.tips.count} tips · ${money(tipsTotal)} ${currency().symbol}, 100% to drivers and couriers`, <DonutChart label="Tips" centerLabel="tips" format={money} slices={[
           { key: 'rw', label: 'Rides · wallet', value: f.tips.rides_wallet },
           { key: 'rc', label: 'Rides · cash', value: f.tips.rides_cash },
           { key: 'ew', label: 'Errands · wallet', value: f.tips.errands_wallet },

@@ -1,6 +1,7 @@
 // Admin: partner vendors. Review applications, have the assistant draft the
 // contract, edit and approve it (the vendor then accepts it in the app and goes
 // live), manage live shops and pay vendors out.
+import { MoneyInput } from '@/components/MoneyInput';
 import { PersonPapers } from '@/components/AdminPeopleFiles';
 import { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Save, Send, Store, Banknote, Star, CheckCircle2, XCircle, Building2 } from 'lucide-react';
@@ -253,7 +254,7 @@ function CompanySettings() {
         <label><span className={label}>Title</span><input value={s.company.signatory_title ?? ''} onChange={co('signatory_title')} placeholder="Directeur général" className={field} /></label>
         <label><span className={label}>City</span><input value={s.company.city ?? ''} onChange={co('city')} className={field} /></label>
         <label><span className={label}>Default commission %</span><input type="number" min={0} max={50} value={s.default_commission_pct} onChange={(e) => setS({ ...s, default_commission_pct: Number(e.target.value) })} className={field} /></label>
-        <label><span className={label}>Minimum payout</span><input type="number" min={0} value={s.min_payout} onChange={(e) => setS({ ...s, min_payout: Number(e.target.value) })} className={field} /></label>
+        <label><span className={label}>Minimum payout</span><MoneyInput value={s.min_payout} onValue={(v) => setS({ ...s, min_payout: Number(v) })} className={field} /></label>
         <label><span className={label}>Payouts</span><select value={s.payout_frequency} onChange={(e) => setS({ ...s, payout_frequency: e.target.value })} className={field}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
       </div>
       <button onClick={save} className={`${primary} mt-3`}><Save size={15} /> Save</button>

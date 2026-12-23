@@ -7,6 +7,7 @@
 // Emails go through Resend (RESEND_API_KEY, MAIL_FROM); MAIL_PROVIDER=log
 // prints them in the terminal for local development.
 
+import { loadCurrency } from '../_shared/money.ts';
 import { database, DbError } from '../_shared/payments/db.ts';
 import { corsHeaders, appUrl } from '../_shared/http/cors.ts';
 import { internalCall } from '../_shared/http/internal.ts';
@@ -18,6 +19,7 @@ const env = (name: string) => Deno.env.get(name);
 
 async function flushEmails(limit = 20) {
   const db = database(env);
+  await loadCurrency(db);
   if (!mailConfigured(env)) return { sent: 0, failed: 0, configured: false };
   const rows = (await db.rpcService('email_outbox_take', { p_limit: limit })) as (OutboxRow | ConfirmationRow)[];
   let sent = 0, failed = 0;

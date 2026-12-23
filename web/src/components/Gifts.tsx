@@ -3,6 +3,7 @@
 // from any country, so family abroad can send credit for rides, errands and
 // shop orders in Cameroon. The credit stays inside MboaExpress (it cannot be
 // withdrawn as cash), and a number that has no account yet gets it on sign-up.
+import { MoneyInput } from '@/components/MoneyInput';
 import { useEffect, useState } from 'react';
 import { Gift, Loader2, Check, CreditCard, Wallet, Smartphone, Globe2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -82,7 +83,7 @@ export function GiftCard({ onDone }: { onDone: () => void }) {
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {AMOUNTS.map((a) => <button key={a} onClick={() => setAmount(a)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${amount === a ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#334155]'}`}>{xaf(a)}</button>)}
-        <input value={amount || ''} onChange={(e) => setAmount(Number(e.target.value.replace(/\D/g, '')))} inputMode="numeric" aria-label="Other amount (FCFA)" className="w-28 rounded-full border border-[#E2E8F0] px-3 py-1.5 text-xs" />
+        <MoneyInput value={amount || ''} onValue={(v) => setAmount(Number(v))} aria-label="Other amount (FCFA)" className="w-28 rounded-full border border-[#E2E8F0] px-3 py-1.5 text-xs" />
       </div>
       <input value={message} onChange={(e) => setMessage(e.target.value.slice(0, 140))} placeholder="A short message (optional)" className={`${field} mt-3`} />
       <p className={`${label} mt-4`}>Pay with</p>

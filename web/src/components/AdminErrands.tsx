@@ -1,5 +1,6 @@
 // Admin › Errands: follow and cancel errands, set fees, keep the gas/water
 // catalogue and the usual market prices (used to flag high prices).
+import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useState } from 'react';
 import { BellRing, Loader2, Plus, Save, Trash2, XCircle } from 'lucide-react';
 import { AdminShifts } from '@/components/Shifts';
@@ -149,7 +150,7 @@ function SettingsForm() {
       <label className="mb-4 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={Boolean(s.enabled)} onChange={(e) => setS({ ...s, enabled: e.target.checked })} className="h-4 w-4 accent-[#047857]" /> Errands open to customers</label>
       <div className="grid gap-3 sm:grid-cols-2">
         {SETTING_LABELS.map(([k, l]) => (
-          <label key={k} className="text-xs font-semibold text-[#475569]">{l}<input type="number" min={0} value={Number(s[k] ?? 0)} onChange={(e) => setS({ ...s, [k]: Number(e.target.value) })} className={`${field} mt-1`} /></label>
+          <label key={k} className="text-xs font-semibold text-[#475569]">{l}{l.includes('(FCFA)') ? <MoneyInput value={Number(s[k] ?? 0)} onValue={(v) => setS({ ...s, [k]: Number(v) })} className={`${field} mt-1`} /> : <input type="number" min={0} value={Number(s[k] ?? 0)} onChange={(e) => setS({ ...s, [k]: Number(e.target.value) })} className={`${field} mt-1`} />}</label>
         ))}
         <label className="text-xs font-semibold text-[#475569] sm:col-span-2">Address of the app (for tracking links sent by SMS)<input value={String(s.app_url ?? '')} onChange={(e) => setS({ ...s, app_url: e.target.value })} placeholder="https://mboaexpress.vercel.app" className={`${field} mt-1`} /></label>
         <label className="flex items-center gap-2 text-xs font-semibold text-[#475569] sm:col-span-2"><input type="checkbox" checked={Array.isArray(s.cash_kinds) && (s.cash_kinds as string[]).includes('essentials')} onChange={(e) => setS({ ...s, cash_kinds: e.target.checked ? ['essentials'] : [] })} className="h-4 w-4 accent-[#047857]" /> Allow cash at delivery for gas and water</label>
@@ -157,7 +158,7 @@ function SettingsForm() {
       <h3 className="mb-2 mt-6 text-sm font-semibold">Moving prices</h3>
       <div className="grid gap-3 sm:grid-cols-3">
         {MOVING_LABELS.map(([k, l]) => (
-          <label key={k} className="text-xs font-semibold text-[#475569]">{l}<input type="number" min={0} value={Number(s.moving?.[k] ?? 0)} onChange={(e) => setS({ ...s, moving: { ...(s.moving ?? {}), [k]: Number(e.target.value) } })} className={`${field} mt-1`} /></label>
+          <label key={k} className="text-xs font-semibold text-[#475569]">{l}{l.includes('(FCFA)') ? <MoneyInput value={Number(s.moving?.[k] ?? 0)} onValue={(v) => setS({ ...s, moving: { ...(s.moving ?? {}), [k]: Number(v) } })} className={`${field} mt-1`} /> : <input type="number" min={0} value={Number(s.moving?.[k] ?? 0)} onChange={(e) => setS({ ...s, moving: { ...(s.moving ?? {}), [k]: Number(e.target.value) } })} className={`${field} mt-1`} />}</label>
         ))}
       </div>
       <div className="mt-5 flex items-center gap-3">
@@ -188,7 +189,7 @@ function CatalogEditor() {
             <select value={r.kind} onChange={(e) => set(r.id, { kind: e.target.value as CatalogItem['kind'] })} className={field}><option value="gas">Gas</option><option value="water">Water</option><option value="other">Other</option></select>
             <input value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} placeholder="Name" className={field} />
             <input value={r.unit} onChange={(e) => set(r.id, { unit: e.target.value })} placeholder="Unit" className={field} />
-            <input type="number" value={r.price} onChange={(e) => set(r.id, { price: Number(e.target.value) })} placeholder="Price" className={field} aria-label="Price (FCFA)" />
+            <MoneyInput value={r.price} onValue={(v) => set(r.id, { price: Number(v) })} placeholder="Price" className={field} aria-label="Price (FCFA)" />
             <input type="number" value={r.cycle_days} onChange={(e) => set(r.id, { cycle_days: Number(e.target.value) })} className={field} aria-label="Cycle (days)" title="Usual days between orders" />
             <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={r.is_active} onChange={(e) => set(r.id, { is_active: e.target.checked })} className="accent-[#047857]" /> On</label>
             <button onClick={() => save(r)} disabled={!r.name || r.price <= 0} className={ghost}><Save size={13} /></button>
@@ -225,7 +226,7 @@ function PricesEditor() {
           <div key={r.id} className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_90px_100px_100px_1fr_40px_40px]">
             <input value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} placeholder="Item" className={field} />
             <input value={r.unit} onChange={(e) => set(r.id, { unit: e.target.value })} placeholder="Unit" className={field} />
-            <input type="number" value={r.price} onChange={(e) => set(r.id, { price: Number(e.target.value) })} className={field} aria-label="Price per unit" />
+            <MoneyInput value={r.price} onValue={(v) => set(r.id, { price: Number(v) })} className={field} aria-label="Price per unit" />
             <input value={r.city} onChange={(e) => set(r.id, { city: e.target.value })} className={field} aria-label="City" />
             <input value={r.aliases.join(', ')} onChange={(e) => set(r.id, { aliases: e.target.value.split(',') })} placeholder="Other names, comma-separated" className={field} />
             <button onClick={() => save(r)} disabled={!r.name || r.price <= 0} className={ghost} aria-label="Save"><Save size={13} /></button>

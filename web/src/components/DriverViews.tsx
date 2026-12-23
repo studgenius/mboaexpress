@@ -1,3 +1,4 @@
+import { MoneyInput } from '@/components/MoneyInput';
 import { StartReminder } from '@/components/StartGuide';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles, Receipt } from 'lucide-react';
@@ -469,7 +470,7 @@ export function DriverHourlyRates() {
           <div className="space-y-4">
             <div>
               <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">BASE HOURLY RATE (FCFA)</span>
-              <input type="number" min={500} step={100} value={baseRate} onChange={(e) => setBaseRate(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]" />
+              <MoneyInput value={baseRate} onValue={(v) => setBaseRate(Number(v))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]" />
             </div>
             <div className="grid grid-cols-3 gap-3">
               <DiscountField label="2h discount" value={disc2} onChange={setDisc2} />

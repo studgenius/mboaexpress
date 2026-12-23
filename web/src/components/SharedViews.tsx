@@ -1,3 +1,4 @@
+import { currency, formatMoney, isCfa } from '@/lib/money';
 import { SupportBot, SurveyCard } from '@/components/Feedback';
 import { MfaSettings } from '@/components/Mfa';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
@@ -93,7 +94,7 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
             ) : (
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{tripCount ?? '—'}</p><p className="text-[11px] text-white/70">Trips</p></div>
-                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{Math.round(profile?.wallet_balance ?? 0).toLocaleString('fr-FR')} FCFA</p><p className="text-[11px] text-white/70">Wallet</p></div>
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{formatMoney(profile?.wallet_balance)}</p><p className="text-[11px] text-white/70">Wallet</p></div>
               </div>
             )}
           </div>
@@ -902,7 +903,7 @@ export function SettingsView() {
           {sectionTitle(<Tag size={20} />, 'Account', 'Fixed for your account')}
           <div className="divide-y divide-[#F1F5F9]">
             <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Account type</p><p className="text-xs text-[#64748B]">{roleLabel(profile?.role)}</p></div>
-            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Currency</p><p className="text-xs text-[#64748B]">FCFA (CFA franc)</p></div>
+            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Currency</p><p className="text-xs text-[#64748B]">{isCfa() ? 'FCFA (CFA franc)' : `${currency().symbol} (${currency().code})`}</p></div>
           </div>
         </Card>
       </div>

@@ -1,5 +1,6 @@
 // Small things around a trip: a ride booked for someone else, change sent to
 // the passenger's wallet, and the driver's rating of the passenger.
+import { MoneyInput } from '@/components/MoneyInput';
 import { useEffect, useState } from 'react';
 import { MessageCircle, Star, UserRound, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -87,7 +88,7 @@ export function AfterTrip({ rideId, cash }: { rideId: string; cash: boolean }) {
           <div className="rounded-xl bg-[#F8FAFC] p-4">
             <p className="text-sm font-semibold">Change for {name}</p>
             <p className="mt-0.5 text-xs text-[#64748B]">You keep the cash. The amount goes from your wallet to theirs.</p>
-            <div className="mt-3 flex gap-2"><input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 5))} inputMode="numeric" placeholder="Amount (FCFA)" aria-label="Change in FCFA" className={field} />
+            <div className="mt-3 flex gap-2"><MoneyInput value={amount} onValue={setAmount} placeholder="Amount (FCFA)" aria-label="Change in FCFA" className={field} />
               <button disabled={busy || Number(amount) < 25} onClick={() => run(() => job('give_change', { p_ride: rideId, p_amount: Number(amount) }), () => setSent(Number(amount)))} className="shrink-0 rounded-xl bg-[#047857] px-5 text-sm font-semibold text-white disabled:opacity-50">Send</button></div>
           </div>
         ))}

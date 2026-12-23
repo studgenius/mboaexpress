@@ -5,6 +5,7 @@
 //  - SummaryActions: "Summary page" (open / copy / share the link) and
 //    "Email it to me", for the customer's trip and errand screens.
 //  - EmailSummariesSetting: switch the automatic backup emails on or off.
+import { formatMoney } from '@/lib/money';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Copy, ExternalLink, Loader2, Mail, Printer, Share2, XCircle, ShoppingBasket, CarFront, Check } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -15,7 +16,7 @@ import { emailSummary, getSummaryLink, summaryTotal, type Summary, type SummaryK
 import { pollMs } from '@/lib/connectivity';
 import { shareOrCopy } from '@/lib/clipboard';
 
-const xaf = (n: number | null | undefined) => `${Math.round(n ?? 0).toLocaleString('fr-FR').replace(/[  ]/g, ' ')} FCFA`;
+const xaf = formatMoney;
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null);
 const pt = (lat?: number | null, lng?: number | null) => (lat != null && lng != null ? { lat, lng } : null);
 

@@ -48,7 +48,7 @@ export const DRIVER_STATUS_LABEL: Record<ErrandStatus, string> = {
   delivering: 'Delivering', delivered: 'Delivered', cancelled: 'Cancelled',
 };
 export const ACTIVE: ErrandStatus[] = ['searching', 'accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'];
-export const xaf = (n: number | null | undefined) => `${Math.round(n ?? 0).toLocaleString('fr-FR').replace(/ | /g, ' ')} FCFA`;
+export { formatMoney as xaf } from './money';
 
 /** Readable message for a database refusal ("INSUFFICIENT_WALLET_BALANCE: …"). */
 export function errandError(message: string | undefined): string {

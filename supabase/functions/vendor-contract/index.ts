@@ -3,6 +3,7 @@
 //   template) and saves it as a new draft version for the admin to review.
 // The database checks the caller is an admin (vendor_contract_context).
 
+import { loadCurrency } from '../_shared/money.ts';
 import { database, DbError } from '../_shared/payments/db.ts';
 import { corsHeaders } from '../_shared/http/cors.ts';
 import { draftContract, type ContractContext } from '../_shared/partners/contract.ts';
@@ -19,6 +20,7 @@ Deno.serve(async (request: Request) => {
   const body = await request.json().catch(() => ({}));
   if (typeof body.vendor_id !== 'string') return json({ error: 'vendor_id required' }, 400);
   const db = database(env);
+  await loadCurrency(db);
   try {
     const ctx = await db.rpcAsUser('vendor_contract_context', { p_vendor: body.vendor_id }, jwt) as ContractContext;
     const draft = await draftContract(env, ctx, typeof body.instructions === 'string' ? body.instructions : undefined);

@@ -39,7 +39,7 @@ Deno.serve(async (request: Request) => {
   const operator = body.operator as Operator;
 
   // 1. Validate and record the attempt in the database, as the user.
-  let started: { reference: string; amount: number; phone: string; demo: boolean };
+  let started: { reference: string; amount: number; phone: string; demo: boolean; currency?: string };
   try {
     started = await db.rpcAsUser('start_payment', {
       p_purpose: body.purpose,
@@ -55,6 +55,12 @@ Deno.serve(async (request: Request) => {
   }
 
   if (started.demo) return json({ reference: started.reference, state: 'success', demo: true });
+
+  // The connected providers collect CFA francs only: never send them cents of another currency.
+  if (started.currency && started.currency !== 'XAF') {
+    await db.rpcService('settle_payment', { p_reference: started.reference, p_success: false, p_amount: null, p_reason: 'NO_PROVIDER_AVAILABLE' }).catch(() => undefined);
+    return json({ error: 'Online payment is not available in this country yet. Please pay in cash.' }, 502);
+  }
 
   // 2. Ask a provider to collect, failing over in PAYMENT_PROVIDER_ORDER.
   const functionsUrl = `${(env('SUPABASE_URL') ?? '').replace(/\/$/, '')}/functions/v1`;

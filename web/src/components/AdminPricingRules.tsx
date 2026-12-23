@@ -1,5 +1,6 @@
 // Team: decisions of the authorities on fares, busy times under them, and the
 // loyalty tiers of drivers.
+import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useState } from 'react';
 import { Award, Landmark, Loader2, Plus, TrendingUp, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -66,8 +67,8 @@ export function AdminPricingRules() {
             <label><span className={lab}>In force from</span><input type="date" value={f.from} onChange={set('from')} className={field} /></label>
             <label><span className={lab}>Until (empty: no end)</span><input type="date" value={f.until} onChange={set('until')} className={field} /></label>
             <label><span className={lab}>Maximum increase at busy times (%)</span><input type="number" min={0} max={100} value={f.pct} onChange={set('pct')} className={field} /></label>
-            <label><span className={lab}>Highest fare in town by day, car (FCFA)</span><input type="number" min={0} value={f.day} onChange={set('day')} className={field} /></label>
-            <label><span className={lab}>Highest fare by night, 22:00 to 05:00 (FCFA)</span><input type="number" min={0} value={f.night} onChange={set('night')} className={field} /></label>
+            <label><span className={lab}>Highest fare in town by day, car (FCFA)</span><MoneyInput value={f.day} onValue={(v) => setF({ ...f, day: v })} className={field} /></label>
+            <label><span className={lab}>Highest fare by night, 22:00 to 05:00 (FCFA)</span><MoneyInput value={f.night} onValue={(v) => setF({ ...f, night: v })} className={field} /></label>
             <label><span className={lab}>Only for trips up to (km, empty: all town trips)</span><input type="number" min={1} value={f.km} onChange={set('km')} className={field} /></label>
             <p className="text-xs text-[#64748B] sm:col-span-2">Fill in only the limits written in the decision. A highest fare also applies outside busy times.</p>
             <button disabled={busy} onClick={() => run(() => job('admin_record_fare_cap', { p_authority: f.authority, p_reference: f.reference, p_decided_on: f.decided || null, p_valid_from: f.from || f.decided || null, p_valid_until: f.until || null, p_max_pct: num(f.pct), p_day: num(f.day), p_night: num(f.night), p_max_km: num(f.km) }), 'Decision recorded.')} className={`${dark} sm:col-span-2`}>{busy && <Loader2 size={15} className="animate-spin" />} Record the decision</button>

@@ -1,3 +1,4 @@
+import { MoneyInput } from '@/components/MoneyInput';
 import { useState, useEffect } from 'react';
 import { CarFront, Plus, Users, Clock3, CheckCircle2, X, TrendingUp, Star } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -198,7 +199,7 @@ export function CreateCoRide() {
               </div>
               <div>
                 <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">PRICE / SEAT (FCFA)</span>
-                <input type="number" min={0} value={price} onChange={(e) => setPrice(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
+                <MoneyInput value={price} onValue={(v) => setPrice(Number(v))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
               </div>
             </div>
             <div>

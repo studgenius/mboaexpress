@@ -19,7 +19,7 @@ const link = (token: string) => `${window.location.origin}/?payfor=${token}`;
 
 function ShareAsk({ token, amount }: { token: string; amount: number }) {
   const [copied, setCopied] = useState(false);
-  const text = `Bonjour, peux-tu payer ma course MboaExpress (${formatXaf(amount)}, environ ${(amount / 655.957).toFixed(2)} €) ? Par carte, depuis n'importe quel pays : ${link(token)}`;
+  const text = `Bonjour, peux-tu payer ma course MboaExpress (${formatXaf(amount)}, ${euros(amount)}) ? Par carte, depuis n'importe quel pays : ${link(token)}`;
   return (
     <div className="grid grid-cols-2 gap-2">
       <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#047857] text-sm font-semibold text-white"><MessageCircle size={16} /> WhatsApp</a>

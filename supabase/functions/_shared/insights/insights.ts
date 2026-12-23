@@ -2,6 +2,7 @@
 // reads the aggregated numbers (no personal data) and writes 3-5 findings
 // with a recommended action each. Without it, rules produce the same shape.
 
+import { moneyText } from '../money.ts';
 import type { Env, FetchLike } from '../payments/types.ts';
 
 export interface Insight { title: string; detail: string; action: string; tone: 'good' | 'watch' | 'risk' }
@@ -10,7 +11,7 @@ export interface InsightReport { insights: Insight[]; model: string }
 type Num = number | null | undefined;
 const n = (v: Num) => Number(v ?? 0);
 const pct = (a: number, b: number) => (b === 0 ? null : Math.round(((a - b) / b) * 100));
-const xaf = (v: number) => `${Math.round(v).toLocaleString('en-US')} XAF`;
+const xaf = (v: number) => moneyText(v, 'en-US').replace('FCFA', 'XAF');
 
 // deno-lint-ignore no-explicit-any
 export function rulesInsights(a: any): InsightReport {
@@ -48,7 +49,7 @@ export function rulesInsights(a: any): InsightReport {
   return { insights: out.slice(0, 5), model: 'rules' };
 }
 
-export const SYSTEM = `You are a business analyst for MboaExpress, a ride-hailing service in Douala, Cameroon (prices in XAF).
+export const SYSTEM = `You are a business analyst for MboaExpress, a ride-hailing service (prices in the currency given).
 You get aggregated metrics only. Write 3 to 5 findings that help the management decide what to do this week.
 Reply with JSON only: {"insights":[{"title":"short, with a number","detail":"one sentence with the evidence","action":"one concrete action","tone":"good|watch|risk"}]}
 Use only the numbers given. Do not invent figures.`;

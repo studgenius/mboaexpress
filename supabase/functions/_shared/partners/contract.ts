@@ -4,6 +4,7 @@
 // edits the text before approving it, and a lawyer should validate the model
 // before real use.
 
+import { moneyText } from '../money.ts';
 import type { Env, FetchLike } from '../payments/types.ts';
 
 export type Clause = 'commission_payouts' | 'quality_hygiene' | 'data_protection' | 'promotions';
@@ -83,7 +84,7 @@ export function contractArticles(c: ContractContext): Article[] {
       { title: 'Obligations of MboaExpress', paras: [`MboaExpress provides the App and its partner tools free of subscription; collects payment from Customers by MTN Mobile Money, Orange Money, wallet or card through licensed payment partners; has accepted Orders collected and delivered by its Couriers, who hand them over only against the Customer's delivery code; handles Customer support for delivery; and gives the Partner a statement of its Orders, share and payouts in the App at all times.`] },
       ...(has('commission_payouts') ? [{ title: 'Commission and payouts', paras: [
         `MboaExpress keeps a commission of **${t.commission_pct}%** of the value of the goods of each delivered Order. Delivery fees are paid by the Customer and kept by MboaExpress and its Couriers. No other fee is charged to the Partner without its written agreement.`,
-        `The Partner's share is credited to its balance in the App at delivery. Payouts are made to the Partner's mobile money account on a ${FREQ_EN[t.payout_frequency] ?? 'weekly'} basis, from ${t.min_payout} FCFA, after verification, with the transaction reference shown in the App.`,
+        `The Partner's share is credited to its balance in the App at delivery. Payouts are made to the Partner's mobile money account on a ${FREQ_EN[t.payout_frequency] ?? 'weekly'} basis, from ${moneyText(t.min_payout)}, after verification, with the transaction reference shown in the App.`,
         `Each party remains responsible for its own taxes and declarations.`,
       ] }] : []),
       ...(has('quality_hygiene') ? [{ title: 'Quality and hygiene', paras: [`The Partner complies with the hygiene and food-safety rules that apply to its activity, packs Orders so that they travel safely (sealed bags, hot and cold kept apart) and never sells products that are expired, counterfeit or prohibited. MboaExpress may suspend a product or the shop after repeated justified complaints, after informing the Partner.`] }] : []),
@@ -112,7 +113,7 @@ export function contractArticles(c: ContractContext): Article[] {
     { title: 'Obligations de MboaExpress', paras: [`MboaExpress met à disposition l'Application et ses outils partenaires sans abonnement ; encaisse les paiements des Clients par MTN Mobile Money, Orange Money, portefeuille ou carte auprès de prestataires de paiement agréés ; fait récupérer et livrer les Commandes acceptées par ses Livreurs, qui ne les remettent que contre le code de livraison du Client ; assure le service client pour la livraison ; et donne au Partenaire, à tout moment dans l'Application, le relevé de ses Commandes, de sa part et de ses versements.`] },
     ...(has('commission_payouts') ? [{ title: 'Commission et versements', paras: [
       `MboaExpress perçoit une commission de **${t.commission_pct} %** sur la valeur des articles de chaque Commande livrée. Les frais de livraison sont payés par le Client et reviennent à MboaExpress et à ses Livreurs. Aucun autre frais n'est facturé au Partenaire sans son accord écrit.`,
-      `La part du Partenaire est créditée sur son solde dans l'Application à la livraison. Les versements sont effectués sur son compte Mobile Money selon une fréquence ${FREQ_FR[t.payout_frequency] ?? 'hebdomadaire'}, à partir de ${t.min_payout} FCFA, après vérification, avec la référence de la transaction indiquée dans l'Application.`,
+      `La part du Partenaire est créditée sur son solde dans l'Application à la livraison. Les versements sont effectués sur son compte Mobile Money selon une fréquence ${FREQ_FR[t.payout_frequency] ?? 'hebdomadaire'}, à partir de ${moneyText(t.min_payout)}, après vérification, avec la référence de la transaction indiquée dans l'Application.`,
       `Chaque partie reste responsable de ses propres impôts et déclarations.`,
     ] }] : []),
     ...(has('quality_hygiene') ? [{ title: 'Qualité et hygiène', paras: [`Le Partenaire respecte les règles d'hygiène et de sécurité alimentaire applicables à son activité, emballe les Commandes pour un transport sûr (sacs fermés, chaud et froid séparés) et ne vend jamais de produits périmés, contrefaits ou interdits. MboaExpress peut suspendre un produit ou la boutique après des réclamations justifiées et répétées, après en avoir informé le Partenaire.`] }] : []),

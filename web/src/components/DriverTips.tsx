@@ -1,6 +1,8 @@
 // Tips & savings for drivers: what passengers gave, and smart ways to use it
 // (a pass that lowers commission, a savings goal, and a non-binding interest
 // register for a possible future driver ownership programme).
+import { formatAmount } from '@/lib/money';
+import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useState } from 'react';
 import { BadgePercent, Banknote, CheckCircle2, Coins, Heart, Info, Landmark, Loader2, Percent, PiggyBank, Sparkles, Target, Trophy, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -131,8 +133,8 @@ export function DriverTips({ onNavigate }: { onNavigate: (v: string) => void }) 
           )}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <input value={goalName} onChange={(e) => setGoalName(e.target.value.slice(0, 40))} placeholder="Goal" className="rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-xs outline-none" />
-            <input value={goalAmount} onChange={(e) => setGoalAmount(e.target.value.replace(/\D/g, '').slice(0, 7))} inputMode="numeric" placeholder="Amount FCFA" className="rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-xs outline-none" />
-            <input value={move} onChange={(e) => setMove(e.target.value.replace(/\D/g, '').slice(0, 7))} inputMode="numeric" placeholder={`e.g. ${Math.max(500, s.last_30)}`} className="col-span-2 rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-xs outline-none" />
+            <MoneyInput value={goalAmount} onValue={setGoalAmount} placeholder="Amount FCFA" className="rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-xs outline-none" />
+            <MoneyInput value={move} onValue={setMove} placeholder={`e.g. ${formatAmount(Math.max(500, s.last_30))}`} className="col-span-2 rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-xs outline-none" />
           </div>
           <div className="mt-2 grid flex-1 grid-cols-2 items-end gap-2">
             <button onClick={() => run('save', async () => supabase.rpc('move_savings', { p_amount: Number(move) || 0, p_to_savings: true, p_goal_name: goalName || null, p_goal_amount: Number(goalAmount) || null }), 'Saved. It stays apart from your wallet until you move it back.')} disabled={busy === 'save' || (!move && !goalName)} className="rounded-xl bg-[#1D4ED8] py-2.5 text-xs font-semibold text-white disabled:opacity-50">Save</button>
@@ -152,7 +154,7 @@ export function DriverTips({ onNavigate }: { onNavigate: (v: string) => void }) 
             {s.ownership ? (
               <p className="rounded-xl bg-[#F0FDF4] p-3 text-xs font-semibold text-[#065F46]">Interest registered{s.ownership.monthly_amount ? ` (${formatXaf(s.ownership.monthly_amount)} / month)` : ''}. We will contact you if a programme opens.</p>
             ) : (
-              <label className="block text-[11px] text-[#64748B]">Monthly amount you could consider<input value={monthly} onChange={(e) => setMonthly(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" className="mt-1 w-full rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-xs text-[#0F172A] outline-none" /></label>
+              <label className="block text-[11px] text-[#64748B]">Monthly amount you could consider<MoneyInput value={monthly} onValue={setMonthly} className="mt-1 w-full rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-xs text-[#0F172A] outline-none" /></label>
             )}
           </div>
           <button onClick={() => run('own', async () => supabase.rpc('set_ownership_interest', { p_interested: !s.ownership, p_monthly_amount: Number(monthly) || 0 }), s.ownership ? 'Interest withdrawn.' : 'Thank you. Your interest is registered (non-binding).')} disabled={busy === 'own'} className={`mt-3 rounded-xl py-2.5 text-xs font-semibold ${s.ownership ? 'border border-[#E2E8F0] text-[#334155]' : 'bg-[#0F172A] text-white'}`}>{s.ownership ? 'Withdraw my interest' : eligible ? 'Register my interest' : 'Register my interest anyway'}</button>

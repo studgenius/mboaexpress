@@ -3,6 +3,7 @@
 //    runs its shop (orders, products, settings, money).
 //  - Shops: customers browse live shops, fill a basket and order; delivery
 //    by MboaExpress drivers (the order then follows like an errand).
+import { MoneyInput } from '@/components/MoneyInput';
 import { StartReminder } from '@/components/StartGuide';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -534,7 +535,7 @@ function ProductsEditor({ vendor }: { vendor: Vendor }) {
             <button onClick={() => { setPhotoFor(r.id); fileRef.current?.click(); }} className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg bg-[#F1F5F9] text-[#94A3B8]" aria-label="Photo">{r.photo_path ? <img src={mediaUrl(r.photo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Camera size={16} />}</button>
             <input value={r.section} onChange={(e) => set(r.id, { section: e.target.value })} placeholder="Section" className={field} />
             <input value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} placeholder="Product" className={field} />
-            <input type="number" value={r.price || ''} onChange={(e) => set(r.id, { price: Number(e.target.value) })} placeholder="Price" className={field} aria-label="Price (FCFA)" />
+            <MoneyInput value={r.price || ''} onValue={(v) => set(r.id, { price: Number(v) })} placeholder="Price" className={field} aria-label="Price (FCFA)" />
             <input value={r.unit} onChange={(e) => set(r.id, { unit: e.target.value })} placeholder="Unit" className={field} />
             <div className="flex items-center gap-2">
               <label className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={r.is_available} onChange={(e) => set(r.id, { is_available: e.target.checked })} className="accent-[#047857]" /> Available</label>
@@ -578,7 +579,7 @@ function ShopSettings({ vendor, onChange }: { vendor: Vendor; onChange: () => vo
           <label className="block"><span className={label}>Phone for orders</span><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className={field} /></label>
           <div className="grid grid-cols-2 gap-3">
             <label><span className={label}>Preparation (min)</span><input type="number" min={5} max={180} value={f.prep_minutes} onChange={(e) => setF({ ...f, prep_minutes: Number(e.target.value) })} className={field} /></label>
-            <label><span className={label}>Minimum order (FCFA)</span><input type="number" min={0} value={f.min_order} onChange={(e) => setF({ ...f, min_order: Number(e.target.value) })} className={field} /></label>
+            <label><span className={label}>Minimum order (FCFA)</span><MoneyInput value={f.min_order} onValue={(v) => setF({ ...f, min_order: Number(v) })} className={field} /></label>
           </div>
           {vendor.category !== 'forwarder' && (
             <label className="block"><span className={label}>Keep a ready order for (min)</span><input type="number" min={15} max={240} value={hold} placeholder={usualHold ? String(usualHold) : ''} onChange={(e) => setHold(e.target.value)} className={field} />
@@ -663,7 +664,7 @@ function VendorMoney({ vendor, onChange }: { vendor: Vendor; onChange: () => voi
         <Card className="p-5">
           <SectionHeader title="Withdraw to mobile money" subtitle="Processed by MboaExpress, usually within a working day." />
           <div className="space-y-3">
-            <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="Amount (FCFA)" className={field} />
+            <MoneyInput value={amount} onValue={setAmount} placeholder="Amount (FCFA)" className={field} />
             <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">{(['mtn', 'orange'] as const).map((o) => <button key={o} onClick={() => setOperator(o)} className={`rounded-lg py-2 ${operator === o ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{o === 'mtn' ? 'MTN MoMo' : 'Orange Money'}</button>)}</div>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" className={field} />
           </div>

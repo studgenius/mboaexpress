@@ -41,7 +41,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        country: [main, GA, CI, SN, CG]
+        country: [main, GA, CI, SN, CG, GD, BB]
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets[matrix.country == 'main' && 'SUPABASE_DB_PASSWORD' || format('SUPABASE_DB_PASSWORD_{0}', matrix.country)] }}

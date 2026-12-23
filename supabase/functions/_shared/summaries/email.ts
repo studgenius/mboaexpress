@@ -1,6 +1,7 @@
 // Backup email of a trip or errand summary (French or English), built from
 // public_summary-shaped data. Pure functions: tested in tests/server.
 
+import { moneyText } from '../money.ts';
 import type { Env, FetchLike } from '../payments/types.ts';
 
 export interface SummaryItem { name: string; substitution?: string | null; qty: number; unit?: string | null; status: string; estimate?: number | null; price?: number | null }
@@ -22,7 +23,7 @@ export interface Mail { subject: string; text: string; html: string }
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 export const money = (n: number | null | undefined, lang: 'fr' | 'en') =>
-  `${Math.round(n ?? 0).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB').replace(/[  ]/g, ' ')} FCFA`;
+  moneyText(n, lang === 'fr' ? 'fr-FR' : 'en-GB');
 const day = (iso: string | null | undefined, lang: 'fr' | 'en', time = true) => (iso
   ? new Date(iso).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: 'Africa/Douala', day: 'numeric', month: 'short', year: 'numeric', ...(time ? { hour: '2-digit', minute: '2-digit' } : {}) })
   : '');

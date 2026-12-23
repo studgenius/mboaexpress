@@ -2,6 +2,7 @@
 // swapped just before it reaches the screen (see jsx-runtime.ts). English is
 // the source; src/i18n/fr.ts holds the translations and is downloaded only in
 // French. A text without a translation stays in English.
+import { isCfa, localiseMoney } from '../lib/money';
 export type Lang = 'en' | 'fr';
 const KEY = 'mbx:lang';
 
@@ -53,11 +54,12 @@ function lookup(text: string): string | null {
 }
 
 export function translate(text: string): string {
-  if (!dict || !/[A-Za-z]/.test(text)) return text;
+  if (!dict) return localiseMoney(text);
+  if (!/[A-Za-z]/.test(text)) return text;
   const known = cache.get(text);
   if (known !== undefined) return known;
   const core = clean(text), found = core ? lookup(core) : null;
-  const out = found === null ? text : `${/^\s/.test(text) ? ' ' : ''}${found}${/\s$/.test(text) ? ' ' : ''}`;
+  const out = localiseMoney(found === null ? text : `${/^\s/.test(text) ? ' ' : ''}${found}${/\s$/.test(text) ? ' ' : ''}`);
   if (cache.size > 6000) cache.clear();
   cache.set(text, out);
   return out;
@@ -65,14 +67,14 @@ export function translate(text: string): string {
 
 /** Texts directly under an element or a fragment. */
 export function translateChildren(kids: unknown): unknown {
-  if (!dict) return kids;
+  if (!dict && isCfa()) return kids;
   return typeof kids === 'string' ? translate(kids) : Array.isArray(kids) ? kids.map((k) => (typeof k === 'string' ? translate(k) : k)) : kids;
 }
 
 const LABELS = ['placeholder', 'title', 'alt', 'aria-label'] as const;
 /** Props of a screen element with its texts translated. */
 export function translateProps(tag: string, props: Record<string, unknown>): Record<string, unknown> {
-  if (!dict || props.translate === 'no' || tag === 'style' || tag === 'script') return props;
+  if ((!dict && isCfa()) || props.translate === 'no' || tag === 'style' || tag === 'script') return props;
   const out = { ...props };
   const kids = props.children;
   // An option without a value sends its text: keep the original one.

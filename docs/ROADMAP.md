@@ -93,7 +93,7 @@ Direction, 23 December 2026: the app must be able to meet the rules of Africa, t
 
 ### What must change in the app first
 
-1. **Money.** Amounts are written in FCFA in about 30 screens and in the database functions. They must follow the country (BBD, JMD, TTD, EUR, USD with cents). This is the largest job and blocks every country outside the CFA zone, the Caribbean included.
+1. **Money: done on 23 December 2026.** One currency per database, with cents where they exist (EC$, Bds$, TT$, euro, US$). See `COUNTRY_DATABASES.md`. Left: a card provider for the Caribbean, and real prices.
 2. **Phone numbers, addresses, legal texts** per country (today: +237 and Law No. 2024/017 by default).
 3. **Languages:** Spanish, Portuguese, Haitian Creole, Antillean Creole, next to section 4.
 4. **Papers per country** instead of the Cameroonian list.
@@ -112,7 +112,12 @@ In the Caribbean many people travel by minibus or shared taxi on fixed routes: Z
 
 Rules to respect: the route licence and the colour or number of the line stay with the operator; fares are the official ones, no busy-time increase; children and pensioners may travel free or at a reduced fare. The associations are partners, not competitors: the app brings them passengers. Existing co-rides (seats) and live positions give a base.
 
-Pilot proposed: one line on one island, step A only. Barbados is a candidate (fixed fare, English, compact island) but it already has bus-tracking apps and official real-time tracking of its public buses; Martinique or Guadeloupe share the language, the euro and French law with the founder's base. To be chosen with a local partner.
+**Countries chosen (23 December 2026): Grenada and Barbados.**
+
+* **Grenada:** private minibuses on numbered routes, zones 1 to 9 and Carriacou, with a sticker colour per zone. A new official schedule applies from 1 January 2027: +EC$1 on 32 routes and +EC$0.50 on 14; school uniform fares unchanged. Contacts: Grenada Transport Commission, National Bus Association. Fares differ per route and on Sundays and holidays, so the fare belongs to the line and the day.
+* **Barbados:** Transport Board buses, yellow minibuses and ZR vans, one fare of Bds$3.50. Apps already show buses there, and the Transport Board has its own tracking. Contact: Transport Authority.
+
+Proposed pilot: one zone in Grenada, step A, with the bus association. Others are working on bus apps there too, so an early agreement matters.
 
 ## 6. Later
 
@@ -123,7 +128,7 @@ Pilot proposed: one line on one island, step A only. Barbados is a candidate (fi
 
 ## Sources
 
-Markets: jamaica-gleaner.com and jamaicaobserver.com (2025-2026), our.today (March 2026), barbadostoday.bb (July 2025), chambers.com (Jamaica 2026), uwi.edu (Barbados), commission.europa.eu (2 December 2026), hrw.org (30 November 2026), ecologie.gouv.fr, kohenavocats.fr, naic.org (December 2025), insurancejournal.com (Brazil 2018), brasildefato.com.br (February 2026).
+Markets: jamaica-gleaner.com and jamaicaobserver.com (2025-2026), our.today (March 2026), nowgrenada.com (December 2026), grenadabus.com, wikigrenada.com, gov.bb, gov.uk and travel.gc.ca (emergency numbers), barbadostoday.bb (July 2025), chambers.com (Jamaica 2026), uwi.edu (Barbados), commission.europa.eu (2 December 2026), hrw.org (30 November 2026), ecologie.gouv.fr, kohenavocats.fr, naic.org (December 2025), insurancejournal.com (Brazil 2018), brasildefato.com.br (February 2026).
 
 Languages: Wikipedia (Languages of Cameroon), clearglobal.org, arXiv 2511.09690 (Omnilingual ASR).
 

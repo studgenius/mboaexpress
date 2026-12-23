@@ -1,5 +1,6 @@
 // Driver wallet: what is in the wallet (digital fares after commission,
 // wallet tips), cash kept, payouts to mobile money, and recent movements.
+import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Banknote, CheckCircle2, Clock, Coins, Loader2, Send, Smartphone, Wallet, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -167,7 +168,7 @@ function WithdrawDrawer({ balance, defaultPhone, onClose, onDone }: { balance: n
       <div className="space-y-5">
         <div>
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Amount</p>
-          <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 7))} inputMode="numeric" className="w-full rounded-xl border border-[#E2E8F0] px-3 py-3 font-display text-2xl font-bold outline-none focus:border-[#047857]" />
+          <MoneyInput value={amount} onValue={setAmount} className="w-full rounded-xl border border-[#E2E8F0] px-3 py-3 font-display text-2xl font-bold outline-none focus:border-[#047857]" />
           <div className="mt-2 flex gap-2">{[0.25, 0.5, 1].map((f) => <button key={f} onClick={() => setAmount(String(Math.floor((balance * f) / 500) * 500))} className="rounded-lg bg-[#F1F5F9] px-3 py-1.5 text-xs font-semibold text-[#334155]">{f === 1 ? 'All' : `${f * 100}%`}</button>)}</div>
         </div>
         <div>

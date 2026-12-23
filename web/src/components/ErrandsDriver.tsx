@@ -1,5 +1,6 @@
 // Errands for drivers: switch the service on, take an open errand, shop with
 // photos and prices for the customer's OK, then deliver against the code.
+import { MoneyInput } from '@/components/MoneyInput';
 import { useEffect, useRef, useState } from 'react';
 import { Store, Camera, CheckCircle2, Clock, KeyRound, Loader2, MapPin, PackageCheck, ShoppingBasket, Truck, Flame, Wallet, Banknote, XCircle } from 'lucide-react';
 import { MessageButton } from '@/components/MessageThread';
@@ -282,7 +283,7 @@ function ShopLine({ errandId, item: i, onDone }: { errandId: string; item: Erran
           <p className="text-[11px] text-[#64748B]">Estimate {xaf(i.est_price)}{i.ref_price ? ` · usual ${xaf(i.ref_price)}` : ''}{i.note ? ` · ${i.note}` : ''}</p>
           {i.status === 'unavailable' ? <p className="mt-1 text-xs font-semibold text-[#64748B]">Marked unavailable</p> : (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <input value={price} onChange={(ev) => setPrice(ev.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="Price (FCFA)" className="w-28 rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-sm" />
+              <MoneyInput value={price} onValue={setPrice} placeholder="Price (FCFA)" className="w-28 rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-sm" />
               {mode === 'substituted' && <input value={sub} onChange={(ev) => setSub(ev.target.value)} placeholder="What you found instead" className="min-w-0 flex-1 rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-sm" />}
               <button disabled={busy || !(Number(price) > 0) || (mode === 'substituted' && !sub.trim())} onClick={() => save(mode)} className={ghost}>{done ? 'Update' : mode === 'substituted' ? 'Save replacement' : 'Found'}</button>
             </div>

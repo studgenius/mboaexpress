@@ -1,5 +1,7 @@
 // Team: what the law asks of MboaExpress. Our licences, the papers of drivers,
 // the driver tax to pay every month, and which border posts are open.
+import { currency, toMajor } from '@/lib/money';
+import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useState } from 'react';
 import { Clock, BadgeCheck, Download, FileCheck2, Landmark, Loader2, MapPin } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -68,7 +70,7 @@ function MonthRow({ m, run }: { m: Month; run: Run }) {
   const toggle = () => { setOpen(!open); if (!open && !rows) void load(); };
   const csv = () => {
     const q = (v: unknown) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : /^[=+@-]/.test(s) ? `'${s}` : s; };
-    const text = `\uFEFF${['Nom', 'NIU', 'Courses', 'Montant des courses XAF', 'Impot retenu XAF', 'Attestation'].join(';')}\n${(rows ?? []).map((r) => [r.name, r.tax_id, r.rides, r.fares, r.tax, r.attestation].map(q).join(';')).join('\n')}\n`;
+    const text = `\uFEFF${['Nom', 'NIU', 'Courses', `Montant des courses ${currency().code}`, `Impot retenu ${currency().code}`, 'Attestation'].join(';')}\n${(rows ?? []).map((r) => [r.name, r.tax_id, r.rides, toMajor(r.fares), toMajor(r.tax), r.attestation].map(q).join(';')).join('\n')}\n`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })); a.download = `mboaexpress-impot-chauffeurs-${m.month.slice(0, 7)}.csv`; a.click();
     window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   };
@@ -95,7 +97,7 @@ function MonthRow({ m, run }: { m: Month; run: Run }) {
           )}
           {finished && (
             <div className="grid gap-3 sm:grid-cols-3">
-              <label><span className={lab}>Amount paid (FCFA)</span><input type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={field} /></label>
+              <label><span className={lab}>Amount paid (FCFA)</span><MoneyInput value={f.amount} onValue={(v) => setF({ ...f, amount: v })} className={field} /></label>
               <label><span className={lab}>Paid on</span><input type="date" max={today()} value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} className={field} /></label>
               <label><span className={lab}>Tax receipt number</span><input value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} className={field} /></label>
               <button onClick={() => run(() => job('admin_record_tax_payment', { p_month: m.month, p_amount: Number(f.amount), p_paid_on: f.on || null, p_reference: f.ref }), 'Payment recorded.')} className={`${dark} sm:col-span-3`}>Record the payment</button>

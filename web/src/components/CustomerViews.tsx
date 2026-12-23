@@ -8,6 +8,7 @@ import { euros, isAbroad, showTripTime, toTripInput, tripIso, tripTime } from '@
 import { NO_RIDER, RiderFields, riderOk, type Rider } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
+import { currency, toMajor } from '@/lib/money';
 import { useCountry } from '@/lib/country-config';
 import { formatXaf, formatRelative, timeUntil } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner, NumberStepper } from '@/components/ui';
@@ -1449,8 +1450,8 @@ export function TripHistory({ onNavigate }: { onNavigate?: (view: string) => voi
   };
 
   const exportCsv = () => {
-    const rows = [['Date', 'From', 'To', 'Service', 'Driver', 'Fare (FCFA)', 'Payment', 'Status', 'Trip no.'],
-      ...list.map((t) => [new Date(t.created_at).toISOString(), t.pickup, t.destination, t.service_type ?? 'standard', t.driver_name ?? '', String(t.fare), t.payment_method ?? '', t.status, t.id.slice(0, 8).toUpperCase()])];
+    const rows = [['Date', 'From', 'To', 'Service', 'Driver', `Fare (${currency().code})`, 'Payment', 'Status', 'Trip no.'],
+      ...list.map((t) => [new Date(t.created_at).toISOString(), t.pickup, t.destination, t.service_type ?? 'standard', t.driver_name ?? '', String(toMajor(t.fare)), t.payment_method ?? '', t.status, t.id.slice(0, 8).toUpperCase()])];
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a'); a.href = url; a.download = `mboaexpress-${tab === 'archive' ? 'archive' : 'trips'}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();

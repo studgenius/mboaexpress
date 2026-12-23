@@ -1,6 +1,7 @@
 // Printable trip receipt (opens a page; the browser's Save as PDF downloads it).
+import { formatMoney } from './money';
 const esc = (v: unknown) => String(v ?? '—').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c] as string));
-const xaf = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} XAF`;
+const xaf = formatMoney;
 
 export interface ReceiptData {
   id: string; date: string; pickup: string; destination: string; service: string; distanceKm: number | null; durationMin: number | null;

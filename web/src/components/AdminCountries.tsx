@@ -189,7 +189,7 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
     setBusy(false);
     if (error) {
       const m = error.message;
-      flash(false, m.includes('CHECKLIST_OPEN') ? `Finish the required checklist first (${m.split(':')[1]?.trim() ?? ''}).` : m.includes('DEFAULT_COUNTRY') ? 'The default country cannot be paused.' : 'Could not change the status.');
+      flash(false, m.includes('CHECKLIST_OPEN') ? `Finish the required checklist first (${m.split(':')[1]?.trim() ?? ''}).` : m.includes('OTHER_CURRENCY') ? 'This country uses another currency: open it in its own database.' : m.includes('DEFAULT_COUNTRY') ? 'The default country cannot be paused.' : 'Could not change the status.');
       return;
     }
     setReason(''); flash(true, `Moved to ${STATUS[to].label}.`); load(); onChanged();

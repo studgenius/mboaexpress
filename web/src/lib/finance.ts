@@ -2,6 +2,8 @@
 // receipts and statements (Save as PDF), and CSV for an accountant.
 // No app imports, so it is unit-tested in tests/server/finance.test.ts.
 
+import { currency, formatMoney, toMajor } from './money';
+
 export interface TripReceipt {
   ride_id: string; receipt_no: string; issued_at: string; service_type: string | null; payment_method: string | null;
   distance_km: number | null; duration_min: number | null; base_fare: number; per_km_rate: number; per_minute_rate: number; min_fare: number;
@@ -12,7 +14,8 @@ export interface TripReceipt {
 export interface Line { label: string; detail?: string; amount: number; kind: 'add' | 'sub' | 'total' | 'grand' }
 
 const n = (v: unknown) => Number(v ?? 0);
-export const xaf = (v: number) => `${Math.round(v).toLocaleString('fr-FR').replace(/ | /g, ' ')} XAF`;
+/** Accounts name the currency by its code (XAF); elsewhere its sign is enough. */
+export const xaf = (v: number) => formatMoney(v).replace('FCFA', currency().code);
 
 const pctOf = (a: number, b: number) => (b > 0 ? Math.round((1000 * a) / b) / 10 : 0);
 
@@ -22,8 +25,8 @@ export function breakdownLines(r: TripReceipt, tip = 0): Line[] {
   const rebuilt = n(r.distance_amount) + n(r.time_amount) + n(r.base_fare) > 0;
   if (rebuilt) {
     lines.push({ label: 'Base fare', amount: n(r.base_fare), kind: 'add' });
-    lines.push({ label: 'Distance', detail: `${n(r.distance_km).toFixed(1)} km × ${n(r.per_km_rate)} XAF`, amount: n(r.distance_amount), kind: 'add' });
-    if (n(r.time_amount) || n(r.per_minute_rate)) lines.push({ label: 'Time', detail: `${Math.round(n(r.duration_min))} min × ${n(r.per_minute_rate)} XAF`, amount: n(r.time_amount), kind: 'add' });
+    lines.push({ label: 'Distance', detail: `${n(r.distance_km).toFixed(1)} km × ${xaf(n(r.per_km_rate))}`, amount: n(r.distance_amount), kind: 'add' });
+    if (n(r.time_amount) || n(r.per_minute_rate)) lines.push({ label: 'Time', detail: `${Math.round(n(r.duration_min))} min × ${xaf(n(r.per_minute_rate))}`, amount: n(r.time_amount), kind: 'add' });
     if (n(r.minimum_topup)) lines.push({ label: 'Minimum fare top-up', detail: `minimum ${xaf(n(r.min_fare))}`, amount: n(r.minimum_topup), kind: 'add' });
     if (n(r.busy_amount)) lines.push({ label: 'Busy time', detail: `+${Math.round(n(r.busy_pct))}%`, amount: n(r.busy_amount), kind: 'add' });
     if (n(r.adjustment)) lines.push({ label: n(r.adjustment) < 0 ? 'Discount, official fare limit, shared seat or rounding' : 'Other charges (waiting, hourly, rounding)', amount: n(r.adjustment), kind: n(r.adjustment) < 0 ? 'sub' : 'add' });
@@ -61,8 +64,8 @@ export function printTripReceipt(r: TripReceipt, x: { pickup: string; destinatio
 <tr><td>From</td><td class="r">${esc(x.pickup)}</td></tr><tr><td>To</td><td class="r">${esc(x.destination)}</td></tr><tr><td>Payment</td><td class="r">${esc(r.payment_method)}</td></tr></table>
 <h2>How the amount was calculated</h2><table>${rows}</table>
 ${r.estimated ? '<p class="muted">Distance and time worked out from the map (not recorded with the booking).</p>' : ''}
-<div class="box">${n(r.tax_withheld) ? `Tax withheld by MboaExpress / Impôt retenu par MboaExpress : <b>${esc(xaf(n(r.tax_withheld)))}</b> (${TAX_LAW}).` : 'Tax withheld by MboaExpress: <b>0 XAF</b>. This income is declared by the driver.'}</div>
-<p class="foot">MboaExpress, Douala, Cameroon. Keep this receipt with your accounts. Figures in CFA francs (XAF).</p>
+<div class="box">${n(r.tax_withheld) ? `Tax withheld by MboaExpress / Impôt retenu par MboaExpress : <b>${esc(xaf(n(r.tax_withheld)))}</b> (${TAX_LAW}).` : 'Tax withheld by MboaExpress: <b>${esc(xaf(0))}</b>. This income is declared by the driver.'}</div>
+<p class="foot">MboaExpress, Douala, Cameroon. Keep this receipt with your accounts. Figures in ${currency().code}.</p>
 <script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
 }
 
@@ -108,14 +111,14 @@ ${t && f.tax_withheld ? `<table>${row('Courses soumises à la retenue', 'Fares s
 <h2>4. Par mois / By month</h2><table><tr><th>Mois</th><th class="r">Courses</th><th class="r">Montant</th><th class="r">Commission</th><th class="r">Impôt</th><th class="r">Net courses</th><th class="r">Net livraisons</th></tr>
 ${f.monthly.map((m) => `<tr><td>${esc(month(m.month))}</td><td class="r">${m.trips}</td><td class="r">${esc(xaf(m.gross))}</td><td class="r">${esc(xaf(m.commission))}</td><td class="r">${esc(xaf(m.tax ?? 0))}</td><td class="r">${esc(xaf(m.net))}</td><td class="r">${esc(xaf(m.errand_net ?? 0))}</td></tr>`).join('')}</table>
 ${verify ? `<div class="box">Code de vérification <b>${esc(verify.code)}</b>. L’administration fiscale peut vérifier ces montants : ${esc(verify.link)}</div>` : '<div class="box">Créez un relevé vérifiable dans l’application pour ajouter un code de vérification.</div>'}
-<p class="foot">Montants issus des enregistrements MboaExpress, en francs CFA (XAF). Ce relevé ne remplace pas l’attestation de retenue à la source, délivrée par le système informatique de l’administration fiscale. This statement does not replace the official withholding attestation.</p>
+<p class="foot">Montants issus des enregistrements MboaExpress, en ${currency().code}. Ce relevé ne remplace pas l’attestation de retenue à la source, délivrée par le système informatique de l’administration fiscale. This statement does not replace the official withholding attestation.</p>
 <script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
 }
 
 /** One line per trip, for an accountant (opens in Excel, French or English). */
 export function receiptsCsv(rows: (TripReceipt & { tip?: number; pickup?: string; destination?: string })[]): string {
-  const head = ['Receipt', 'Date', 'From', 'To', 'Payment', 'Distance km', 'Fare XAF', 'Commission %', 'Commission XAF', 'Tax withheld XAF', 'Net earning XAF', 'Tip XAF', 'Total income XAF'];
+  const head = ['Receipt', 'Date', 'From', 'To', 'Payment', 'Distance km', 'Fare XAF', 'Commission %', 'Commission XAF', 'Tax withheld XAF', 'Net earning XAF', 'Tip XAF', 'Total income XAF'].map((h) => h.replace('XAF', currency().code));
   const q = (v: unknown) => { const s = String(v ?? ''); return /[;"\n,]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const lines = rows.map((r) => [r.receipt_no, new Date(r.issued_at).toISOString().slice(0, 10), r.pickup ?? '', r.destination ?? '', r.payment_method ?? '', r.distance_km ?? '', r.fare, r.commission_pct, r.commission, r.tax_withheld ?? 0, r.driver_earning, r.tip ?? 0, r.driver_earning + (r.tip ?? 0)].map(q).join(';'));
+  const lines = rows.map((r) => [r.receipt_no, new Date(r.issued_at).toISOString().slice(0, 10), r.pickup ?? '', r.destination ?? '', r.payment_method ?? '', r.distance_km ?? '', toMajor(r.fare), r.commission_pct, toMajor(r.commission), toMajor(r.tax_withheld ?? 0), toMajor(r.driver_earning), toMajor(r.tip ?? 0), toMajor(r.driver_earning + (r.tip ?? 0))].map(q).join(';'));
   return `﻿${head.join(';')}\n${lines.join('\n')}\n`;
 }

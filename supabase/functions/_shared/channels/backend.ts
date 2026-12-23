@@ -1,6 +1,7 @@
 // Database side of the channel conversations (service role only), plus
 // account creation for new numbers and the outbox sender.
 
+import { useCurrency } from '../money.ts';
 import type { Env, FetchLike } from '../payments/types.ts';
 import { database } from '../payments/db.ts';
 import { sendSms } from '../sms/sms.ts';
@@ -10,7 +11,7 @@ import { parseList } from '../errands/ai.ts';
 
 const PRIVACY_NOTICE_VERSION = '2026-12-6'; // keep in step with web/src/lib/auth.tsx
 
-export interface Session { state: State; user_id: string | null; name: string | null; cities?: string | null }
+export interface Session { state: State; user_id: string | null; name: string | null; cities?: string | null; currency?: unknown }
 
 export function channelData(env: Env, channel: Channel, phone: string, doFetch: FetchLike = fetch) {
   const db = database(env, doFetch);
@@ -109,6 +110,7 @@ export async function flushOutbox(env: Env, doFetch: FetchLike = fetch, limit = 
 export async function handleMessage(env: Env, channel: Channel, phone: string, input: { text?: string; location?: { lat: number; lng: number; name?: string }; items?: ErrandItem[] }, opts: { messageId?: string; inbox?: boolean; reset?: boolean; doFetch?: FetchLike } = {}) {
   const data = channelData(env, channel, phone, opts.doFetch);
   const session = await data.session();
+  useCurrency(session.currency);
   const state = (opts.reset ? {} : session.state ?? {}) as State & { lastId?: string };
   if (opts.messageId && state.lastId === opts.messageId) return null; // operator retry: already answered
   // A person of the team is answering in the shared inbox: the robot keeps quiet.

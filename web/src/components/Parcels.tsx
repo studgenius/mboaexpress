@@ -2,6 +2,8 @@
 // arrived at their Douala depot; the recipient pays and follows them; an
 // MboaExpress courier delivers with a 4-digit code, or the recipient collects
 // at the depot with that code. All changes go through server functions.
+import { localiseMoney, parseMoney, toMajor } from '@/lib/money';
+import { MoneyInput } from '@/components/MoneyInput';
 import { useEffect, useMemo, useState } from 'react';
 import { Package, Loader2, Plus, CheckCircle2, KeyRound, MapPin, Truck, PauseCircle, PlayCircle, Undo2, Banknote, Upload, Phone, Navigation, Copy, Share2, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -131,8 +133,8 @@ function RegisterParcel({ vendor, onDone }: { vendor: Vendor; onDone: (text: str
         <label className="sm:col-span-2"><span className={label}>Contents *</span><input value={f.description} onChange={set('description')} placeholder="e.g. clothes, shoes, school books" className={field} /></label>
         <label><span className={label}>Weight (kg) *</span><input value={f.weight_kg} onChange={set('weight_kg')} inputMode="decimal" className={field} /></label>
         <label><span className={label}>Pieces</span><input value={f.pieces} onChange={set('pieces')} inputMode="numeric" className={field} /></label>
-        <label><span className={label}>Declared value (FCFA)</span><input value={f.declared_value} onChange={set('declared_value')} inputMode="numeric" className={field} /></label>
-        <label><span className={label}>Duties to collect (FCFA)</span><input value={f.duties_amount} onChange={set('duties_amount')} inputMode="numeric" placeholder="0 if none or already paid" className={field} /></label>
+        <label><span className={label}>Declared value (FCFA)</span><MoneyInput value={f.declared_value} onValue={(v) => setF({ ...f, declared_value: v })} className={field} /></label>
+        <label><span className={label}>Duties to collect (FCFA)</span><MoneyInput value={f.duties_amount} onValue={(v) => setF({ ...f, duties_amount: v })} placeholder="0 if none or already paid" className={field} /></label>
         <label><span className={label}>Your reference (air waybill…)</span><input value={f.forwarder_ref} onChange={set('forwarder_ref')} className={field} /></label>
         <label><span className={label}>Delivery</span>
           <select value={f.delivery_mode} onChange={set('delivery_mode')} className={field}><option value="home">Home delivery by MboaExpress</option><option value="pickup">Pick-up at our depot</option></select>
@@ -151,6 +153,8 @@ function RegisterParcel({ vendor, onDone }: { vendor: Vendor; onDone: (text: str
   );
 }
 
+/** An amount asked in a small window: the smallest unit, or null when cancelled. */
+const askMoney = (question: string, start: number) => { const v = window.prompt(localiseMoney(question), String(toMajor(start))); return v === null ? null : String(parseMoney(v) ?? 0); };
 const LIST_HELP = 'One parcel per line, separated by ; — name; phone; sender; contents; weight kg; duties FCFA; home or pickup; address';
 function RegisterList({ vendor, onDone }: { vendor: Vendor; onDone: (text: string, tone: 'ok' | 'error') => void }) {
   const [text, setText] = useState('');
@@ -158,7 +162,7 @@ function RegisterList({ vendor, onDone }: { vendor: Vendor; onDone: (text: strin
   const [results, setResults] = useState<{ row: number; ok: boolean; ref?: string; error?: string }[]>([]);
   const rows = text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
     const [recipient_name, recipient_phone, sender_name, description, weight_kg, duties_amount, mode, ...addr] = l.split(';').map((x) => x.trim());
-    return { recipient_name, recipient_phone, sender_name, description, weight_kg: (weight_kg ?? '').replace(',', '.'), duties_amount, delivery_mode: /^p/i.test(mode ?? '') ? 'pickup' : 'home', address: addr.join(';') };
+    return { recipient_name, recipient_phone, sender_name, description, weight_kg: (weight_kg ?? '').replace(',', '.'), duties_amount: String(parseMoney(duties_amount ?? '') ?? ''), delivery_mode: /^p/i.test(mode ?? '') ? 'pickup' : 'home', address: addr.join(';') };
   });
   const submit = async () => {
     setBusy(true);
@@ -212,9 +216,9 @@ function ForwarderRow({ p, onChange }: { p: Parcel; onChange: () => void }) {
       <div className="mt-3 flex flex-wrap gap-2">
         {p.status === 'booked' && <button disabled={busy} onClick={() => { const v = window.prompt(`Parcel ${p.ref} received at your depot. Real weight (kg)?`, String(p.weight_kg)); if (v) act(() => rpc('forwarder_advance_booking', { p_shipment: p.id, p_step: 'received', p_value: v, p_ref: p.forwarder_ref })); }} className={primary}><Package size={15} /> Received at our depot</button>}
         {p.status === 'received_origin' && <button disabled={busy} onClick={() => { const v = window.prompt('Shipped. Flight or vessel reference?'); if (v != null) act(() => rpc('forwarder_advance_booking', { p_shipment: p.id, p_step: 'shipped', p_value: null, p_ref: v })); }} className={primary}><Truck size={15} /> Shipped</button>}
-        {p.status === 'in_transit' && <button disabled={busy} onClick={() => { const v = window.prompt('Arrived at your Douala depot. Duties to collect (FCFA, 0 if none)?', '0'); if (v != null) act(() => rpc('forwarder_advance_booking', { p_shipment: p.id, p_step: 'arrived', p_value: v })); }} className={primary}><CheckCircle2 size={15} /> Arrived in Douala</button>}
+        {p.status === 'in_transit' && <button disabled={busy} onClick={() => { const v = askMoney('Arrived at your Douala depot. Duties to collect (FCFA, 0 if none)?', 0); if (v != null) act(() => rpc('forwarder_advance_booking', { p_shipment: p.id, p_step: 'arrived', p_value: v })); }} className={primary}><CheckCircle2 size={15} /> Arrived in Douala</button>}
         {p.status === 'awaiting_payment' && <>
-          <button disabled={busy} onClick={() => { const v = window.prompt('Duties to collect (FCFA)', String(p.duties_amount)); if (v != null) update('set_duties', v); }} className={ghost}>Change duties</button>
+          <button disabled={busy} onClick={() => { const v = askMoney('Duties to collect (FCFA)', p.duties_amount); if (v != null) update('set_duties', v); }} className={ghost}>Change duties</button>
           <button disabled={busy} onClick={() => { if (window.confirm(`Mark ${xaf(due)} as paid at your counter? You then owe MboaExpress ${xaf(p.delivery_fee + p.service_fee)}.`)) update('paid_at_counter'); }} className={ghost}><Banknote size={13} /> Paid at our counter</button>
         </>}
         {['awaiting_payment', 'ready'].includes(p.status) && <button disabled={busy} onClick={() => { const v = window.prompt('Why is the parcel held? (sent to the recipient)'); if (v) update('hold', v); }} className={ghost}><PauseCircle size={13} /> Hold</button>}
@@ -600,7 +604,7 @@ export function SendParcel() {
             <label><span className={label}>Contents *</span><input value={f.description} onChange={set('description')} placeholder="e.g. clothes, shoes, school books" className={field} /></label>
             <label><span className={label}>You send from</span><input value={f.sender_country} onChange={set('sender_country')} placeholder="France" className={field} /></label>
             <label><span className={label}>Estimated weight (kg) *</span><input value={f.weight_kg} onChange={set('weight_kg')} inputMode="decimal" className={field} /></label>
-            <label><span className={label}>Value (FCFA)</span><input value={f.declared_value} onChange={set('declared_value')} inputMode="numeric" className={field} /></label>
+            <label><span className={label}>Value (FCFA)</span><MoneyInput value={f.declared_value} onValue={(v) => setF({ ...f, declared_value: v })} className={field} /></label>
             <label><span className={label}>Transport</span><select value={f.transport} onChange={set('transport')} className={field}><option value="air">Air (about a week)</option><option value="sea">Sea (4 to 8 weeks)</option></select></label>
             <label><span className={label}>In Cameroon</span><select value={f.delivery_mode} onChange={set('delivery_mode')} className={field}><option value="home">Delivered to the door</option><option value="pickup">Collected at the forwarder's depot</option></select></label>
             {f.delivery_mode === 'home' && (

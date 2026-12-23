@@ -4,6 +4,7 @@
 // siem-analyst Edge Function. Admins can change an event's status, isolate
 // or release accounts, run scans and download reports. They cannot add,
 // edit or delete events.
+import { formatMoney } from '@/lib/money';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity, Ban, Bug, Code, CreditCard, Download, Eye, EyeOff, FileText, Gauge, KeyRound, Loader2, Lock,
@@ -127,7 +128,7 @@ const GROUP_STYLE: Record<string, { icon: typeof Shield; on: string; off: string
 };
 
 const meta = (type: string) => EVENT_META[type] ?? { label: type.replace(/_/g, ' '), icon: Shield, group: 'Attacks' };
-const xaf = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
+const xaf = formatMoney;
 const scoreTone = (s: number) => (s >= 90 ? '#047857' : s >= 70 ? '#B45309' : s >= 50 ? '#C2410C' : '#B91C1C');
 const scoreWord = (s: number) => (s >= 90 ? 'Good' : s >= 70 ? 'Fair' : s >= 50 ? 'Weak' : 'At risk');
 

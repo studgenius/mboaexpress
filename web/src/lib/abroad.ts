@@ -30,8 +30,7 @@ export function toTripInput(at: Date, zone = TRIP_ZONE): string {
 export const showTripTime = (at: Date | string, o: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }): string =>
   new Date(at).toLocaleString([], { ...o, timeZone: TRIP_ZONE });
 
-// The CFA franc (XAF) has a fixed rate: 1 euro = 655.957 FCFA.
-export const euros = (xaf: number): string => `≈ ${(xaf / 655.957).toFixed(2)} €`;
+export { abroadAmount as euros } from './money';
 
 /** Links that keep their meaning through sign-up: the ride someone asks me to pay. */
 const KEY = 'mbx:payfor';
