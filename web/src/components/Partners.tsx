@@ -24,6 +24,7 @@ import { ContractDocument, ContractDocumentById, DownloadContractButton, useCont
 import { PROFILE_FIELDS, missingRequired, productFlags, profileBadges, type BusinessProfile } from '@/lib/business-profiles';
 import { pollMs } from '@/lib/connectivity';
 import { ForwarderParcels } from '@/components/Parcels';
+import { HoldNotice, clock, useNow } from '@/components/OrderTracker';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
 const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
@@ -443,17 +444,25 @@ function VendorOrders({ vendor }: { vendor: Vendor }) {
     const t = window.setInterval(load, pollMs(20_000));
     return () => { supabase.removeChannel(ch); window.clearInterval(t); };
   }, [vendor.id]);
-  const act = async (id: string, action: 'accept' | 'ready' | 'reject') => {
+  const act = async (id: string, action: 'accept' | 'ready' | 'reject' | 'restocked') => {
     setError('');
     const reason = action === 'reject' ? window.prompt('Why can you not prepare it? (the customer is refunded)') : null;
     if (action === 'reject' && reason === null) return;
     try { await rpc('vendor_order_action', { p_errand: id, p_action: action, p_reason: reason }); load(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   };
   const active = orders.filter((o) => ACTIVE.includes(o.status));
+  const toShelve = orders.filter((o) => o.vendor_status === 'returned' && !o.vendor_restocked_at);
+  const now = useNow(active.some((o) => o.vendor_status === 'ready'));
   const past = orders.filter((o) => !ACTIVE.includes(o.status)).slice(0, 15);
   return (
     <div className="space-y-5">
       {error && <p role="alert" className="rounded-xl bg-[#FEF2F2] px-3 py-2 text-sm font-medium text-[#B91C1C]">{error}</p>}
+      {toShelve.map((o) => (
+        <div key={o.id} role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm text-[#92400E]">
+          <span><strong>{o.code} was not collected.</strong> The order is cancelled and the customer refunded. Do not hand it to a courier: put the items back on the shelves.</span>
+          <button onClick={() => act(o.id, 'restocked')} className={primary}><CheckCircle2 size={15} /> Items are back</button>
+        </div>
+      ))}
       {active.length === 0 && <Card className="p-8"><EmptyState icon={<ShoppingBag size={22} />} title="No orders right now" subtitle={vendor.is_open ? 'New orders appear here on their own; keep this page open.' : 'Open the shop so customers can order.'} /></Card>}
       {active.map((o) => (
         <Card key={o.id} className="p-4">
@@ -470,13 +479,16 @@ function VendorOrders({ vendor }: { vendor: Vendor }) {
           </div>
           <ul className="mt-3 space-y-1 text-sm">{(items[o.id] ?? []).map((i) => <li key={i.id}>• {i.qty} × {i.name}{i.note ? <span className="text-xs text-[#64748B]"> ({i.note})</span> : null}</li>)}</ul>
           {o.note && <p className="mt-2 text-xs text-[#475569]">Note: {o.note}</p>}
+          {o.vendor_status === 'ready' && !o.picked_up_at && o.vendor_hold_until && (
+            <div className="mt-3"><HoldNotice until={o.vendor_hold_until} now={now}>{(left) => `Keep it until ${clock(o.vendor_hold_until!)} (${left} min left). ${o.driver_id ? 'A courier is coming.' : 'We are looking for a courier.'} After that the order is cancelled and the items go back on the shelves.`}</HoldNotice></div>
+          )}
         </Card>
       ))}
       {past.length > 0 && (
         <Card className="p-4">
           <SectionHeader title="Recent orders" />
           <div className="divide-y divide-[#F1F5F9] text-sm">
-            {past.map((o) => <div key={o.id} className="flex justify-between py-2"><span>{o.code} · {STATUS_LABEL[o.status]}</span><span className="font-semibold">{o.vendor_amount != null ? `+${xaf(o.vendor_amount)}` : xaf(o.estimate)}</span></div>)}
+            {past.map((o) => <div key={o.id} className="flex justify-between py-2"><span>{o.code} · {o.vendor_status === 'returned' ? VENDOR_STATUS_LABEL.returned : STATUS_LABEL[o.status]}</span><span className="font-semibold">{o.vendor_amount != null ? `+${xaf(o.vendor_amount)}` : xaf(o.estimate)}</span></div>)}
           </div>
         </Card>
       )}
@@ -541,9 +553,12 @@ function ProductsEditor({ vendor }: { vendor: Vendor }) {
 function ShopSettings({ vendor, onChange }: { vendor: Vendor; onChange: () => void }) {
   const [f, setF] = useState({ description: vendor.description ?? '', opening_hours: vendor.opening_hours ?? '', phone: vendor.phone, prep_minutes: vendor.prep_minutes, min_order: vendor.min_order });
   const [msg, setMsg] = useState('');
+  const [hold, setHold] = useState(vendor.hold_minutes ? String(vendor.hold_minutes) : '');
+  const [usualHold, setUsualHold] = useState<number | null>(null);
+  useEffect(() => { supabase.rpc('vendor_hold_minutes', { p_vendor: vendor.id }).then(({ data }) => setUsualHold((data as number | null) ?? null)); }, [vendor.id, vendor.hold_minutes]);
   const logoRef = useRef<HTMLInputElement>(null);
   const save = async (extra: Record<string, unknown> = {}) => {
-    try { await rpc('update_vendor_profile', { p_vendor: vendor.id, p: { ...f, ...extra } }); setMsg('Saved.'); onChange(); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
+    try { await rpc('update_vendor_profile', { p_vendor: vendor.id, p: { ...f, ...extra } }); if (vendor.category !== 'forwarder') await rpc('set_vendor_hold', { p_vendor: vendor.id, p_minutes: hold.trim() ? Number(hold) : null }); setMsg('Saved.'); onChange(); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
   };
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -562,6 +577,10 @@ function ShopSettings({ vendor, onChange }: { vendor: Vendor; onChange: () => vo
             <label><span className={label}>Preparation (min)</span><input type="number" min={5} max={180} value={f.prep_minutes} onChange={(e) => setF({ ...f, prep_minutes: Number(e.target.value) })} className={field} /></label>
             <label><span className={label}>Minimum order (FCFA)</span><input type="number" min={0} value={f.min_order} onChange={(e) => setF({ ...f, min_order: Number(e.target.value) })} className={field} /></label>
           </div>
+          {vendor.category !== 'forwarder' && (
+            <label className="block"><span className={label}>Keep a ready order for (min)</span><input type="number" min={15} max={240} value={hold} placeholder={usualHold ? String(usualHold) : ''} onChange={(e) => setHold(e.target.value)} className={field} />
+              <span className="mt-1 block text-[11px] text-[#64748B]">If no courier collects it in this time, the order is cancelled, the customer is refunded and you put the items back. Leave empty for the usual time.</span></label>
+          )}
         </div>
         <button onClick={() => save()} className={`${primary} mt-4`}><Save size={15} /> Save</button>
         {msg && <p className="mt-2 text-sm text-[#475569]">{msg}</p>}

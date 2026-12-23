@@ -1,7 +1,7 @@
 // POST /functions/v1/summary-mailer
 //  - Every minute (Supabase Cron) with ?key=CHANNEL_WEBHOOK_SECRET or the
-//    service role key: sends the queued summary emails (trips completed,
-//    errands delivered) and the waiting SMS / WhatsApp messages.
+//    service role key: sends the queued emails (order confirmations, trips
+//    completed, errands delivered) and the waiting SMS / WhatsApp messages.
 //  - From the app with the user's JWT and { kind: 'trip' | 'errand', id }:
 //    "Email it to me" queues that summary and sends right away.
 // Emails go through Resend (RESEND_API_KEY, MAIL_FROM); MAIL_PROVIDER=log
@@ -11,19 +11,19 @@ import { database, DbError } from '../_shared/payments/db.ts';
 import { corsHeaders, appUrl } from '../_shared/http/cors.ts';
 import { keyOk } from '../_shared/channels/http.ts';
 import { flushOutbox } from '../_shared/channels/backend.ts';
-import { mailConfigured, sendMail, summaryEmail, type OutboxRow } from '../_shared/summaries/email.ts';
+import { confirmationEmail, mailConfigured, sendMail, summaryEmail, type ConfirmationRow, type OutboxRow } from '../_shared/summaries/email.ts';
 
 const env = (name: string) => Deno.env.get(name);
 
 async function flushEmails(limit = 20) {
   const db = database(env);
   if (!mailConfigured(env)) return { sent: 0, failed: 0, configured: false };
-  const rows = (await db.rpcService('email_outbox_take', { p_limit: limit })) as OutboxRow[];
+  const rows = (await db.rpcService('email_outbox_take', { p_limit: limit })) as (OutboxRow | ConfirmationRow)[];
   let sent = 0, failed = 0;
   for (const row of rows ?? []) {
     const base = (row.app_url || env('PUBLIC_APP_URL') || appUrl(env('APP_ORIGIN')) || '').replace(/\/$/, '');
     try {
-      const r = await sendMail(env, row.to, summaryEmail(row, base));
+      const r = await sendMail(env, row.to, 'type' in row && row.type === 'confirmation' ? confirmationEmail(row, base) : summaryEmail(row as OutboxRow, base));
       await db.rpcService('email_outbox_done', { p_id: row.id, p_ok: r.ok, p_error: r.error ?? null, p_provider_id: r.id ?? null });
       if (r.ok) sent++; else failed++;
     } catch (e) {

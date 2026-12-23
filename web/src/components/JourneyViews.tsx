@@ -266,7 +266,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const roadKm = (km: number) => km * 1.35;
   const etaMin = (km: number) => Math.max(1, Math.round(roadKm(km) / 0.33));
   const driverEtaText = phase === 'in_progress'
-    ? (remainKm == null ? null : `~${etaMin(remainKm)} min to destination · ${roadKm(remainKm).toFixed(1)} km`)
+    ? (remainKm == null ? null : `~${etaMin(remainKm)} min to destination · arrive about ${new Date(Date.now() + etaMin(remainKm) * 60_000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${roadKm(remainKm).toFixed(1)} km`)
     : phase === 'arriving' ? 'Your driver is here'
     : approachKm == null ? null : `Driver ~${etaMin(approachKm)} min away · ${roadKm(approachKm).toFixed(1)} km`;
   const middleLabel = phase === 'accepted' ? 'Driver en route' : phase === 'arriving' ? 'At pickup' : phase === 'completed' ? 'Arrived' : 'In trip';

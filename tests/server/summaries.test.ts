@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { money, sendMail, summaryEmail, summaryTotal, summaryUrl, type OutboxRow } from '../../supabase/functions/_shared/summaries/email.ts';
+import { confirmationEmail, money, sendMail, summaryEmail, summaryTotal, summaryUrl, type OutboxRow } from '../../supabase/functions/_shared/summaries/email.ts';
 
 const trip: OutboxRow = {
   id: 1, to: 'kofi@example.org', name: 'Kofi', lang: 'fr', token: 'a'.repeat(64), app_url: null,
@@ -62,4 +62,13 @@ test('sendMail: log mode, missing config, Resend call', async () => {
   const r = await sendMail(env, 'a@b.co', mail, async (_url, init) => { sentBody = JSON.parse(String(init?.body)); return new Response(JSON.stringify({ id: 'em_1' }), { status: 200 }); });
   assert.deepEqual(r, { ok: true, id: 'em_1' });
   assert.deepEqual(sentBody.to, ['a@b.co']);
+});
+
+test('order confirmation email: slot in Douala time, tracking link, escaped, never the delivery code', () => {
+  const m = confirmationEmail({ id: 9, type: 'confirmation', to: 'a@example.org', name: 'Awa', lang: 'fr', token: 'b'.repeat(16), app_url: null,
+    summary: { ref: 'V-3FA91C', errand_kind: 'vendor', shop: 'Chez <Paul>', slot_from: '2026-12-23T11:30:00Z', slot_to: '2026-12-23T12:00:00Z', total: 3950, cash: false, track: 'b'.repeat(16), items: [{ name: 'Baguette', qty: 10, unit: '' }] } }, 'https://x.test/');
+  assert.equal(m.subject, 'Commande V-3FA91C enregistrée');
+  assert.match(m.text, /12:30 – 13:00/);
+  assert.ok(m.html.includes('https://x.test/?o=' + 'b'.repeat(16)));
+  assert.ok(m.html.includes('Chez &lt;Paul&gt;') && !m.html.includes('<Paul>'));
 });

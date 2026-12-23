@@ -10,6 +10,7 @@ import { DRIVER_STATUS_LABEL, KIND_LABEL, rpc, uploadErrandPhoto, useErrand, use
 import { queueAction } from '@/lib/offline';
 import { isNetworkError } from '@/lib/offline-core';
 import { CourierParcels } from '@/components/Parcels';
+import { HoldNotice, clock, useNow } from '@/components/OrderTracker';
 
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
@@ -108,7 +109,7 @@ function OpenErrand({ e, busy, onAccept }: { e: Errand; busy: boolean; onAccept:
         <p className="truncate text-xs text-[#64748B]">
           {e.market_name ? `${e.market_name.split(',')[0]} → ` : ''}{e.address.split(',')[0]} · {e.distance_km} km{e.scheduled_for ? ` · ${new Date(e.scheduled_for).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
         </p>
-        <p className="mt-0.5 text-xs text-[#475569]">{e.kind === 'vendor' ? `Paid order · pick up at the shop${e.vendor_status === 'ready' ? ' (ready now)' : ''} · ` : ''}{e.kind === 'market' ? `Goods ~${xaf(e.estimate)} (you advance, reimbursed) · ` : ''}Fee {xaf(e.delivery_fee)}{e.payment_method === 'cash' ? ` · collect ${xaf(e.estimate + e.delivery_fee + e.service_fee)} cash` : ''}</p>
+        <p className="mt-0.5 text-xs text-[#475569]">{e.kind === 'vendor' ? `Paid order · pick up at the shop${e.vendor_status === 'ready' ? ` (ready now${e.vendor_hold_until ? `, collect before ${clock(e.vendor_hold_until)}` : ''})` : ''} · ` : ''}{e.kind === 'market' ? `Goods ~${xaf(e.estimate)} (you advance, reimbursed) · ` : ''}Fee {xaf(e.delivery_fee)}{e.payment_method === 'cash' ? ` · collect ${xaf(e.estimate + e.delivery_fee + e.service_fee)} cash` : ''}</p>
       </div>
       <button onClick={onAccept} disabled={busy} className={primary}>{busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />} Accept</button>
     </div>
@@ -129,6 +130,7 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
     if ('geolocation' in navigator) navigator.geolocation.getCurrentPosition(record, () => record(null), { timeout: 6000, maximumAge: 120_000 }); else record(null);
   };
   const { errand: e, items, reload } = useErrand(id);
+  const now = useNow();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [code, setCode] = useState('');
@@ -174,6 +176,9 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
             {e.kind === 'market' && <p className="mb-3 rounded-xl bg-[#ECFDF5] px-3 py-2.5 text-sm text-[#065F46]">Approved: pay the sellers {xaf(e.goods_total)}, take a photo of the receipt if you have one, and go.</p>}
             {e.details?.age_check && <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#FEF2F2] px-3 py-2.5 text-sm font-semibold text-[#991B1B]">18+ order: check the customer's ID before handing it over. If they are under 18 or have no ID, do not deliver: cancel with the reason.</p>}
             {e.kind === 'vendor' && e.vendor_status !== 'ready' && <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#F0F9FF] px-3 py-2.5 text-sm text-[#075985]"><Clock size={15} /> The shop is preparing the order. Go to {e.market_name?.split(',')[0]}; you can pick up once it is marked ready.</p>}
+            {e.kind === 'vendor' && e.vendor_status === 'ready' && e.vendor_hold_until && (
+              <div className="mb-3"><HoldNotice until={e.vendor_hold_until} now={now}>{(left) => `Collect it before ${clock(e.vendor_hold_until!)} (${left} min left). If you do not reach the shop within about 20 minutes, the order goes to another courier. Cannot make it? Give it back now.`}</HoldNotice></div>
+            )}
             <div className="grid gap-2 sm:grid-cols-2">
               {e.kind === 'market' && <button disabled={Boolean(busy)} onClick={() => receiptRef.current?.click()} className={ghost}><Camera size={14} /> Receipt photo and go</button>}
               <button disabled={Boolean(busy) || (e.kind === 'vendor' && e.vendor_status !== 'ready')} onClick={() => act('go', () => rpc('start_errand_delivery', { p_errand: e.id, p_receipt: null }))} className={primary}><Truck size={16} /> {e.kind === 'moving' ? 'Loaded: on the way' : e.kind === 'essentials' || e.kind === 'vendor' ? 'Picked up: on the way' : 'Bought: on the way'}</button>

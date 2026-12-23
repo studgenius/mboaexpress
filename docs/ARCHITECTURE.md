@@ -462,7 +462,8 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
   decline the partnership, which closes the application). `admin_set_vendor` pauses, reactivates, features or turns
   down; a vendor cannot be made active without an accepted contract.
 - Orders are errands of kind `vendor` with `vendor_status` pending → accepted
-  → ready (or rejected: full refund). `place_vendor_order` prices from the
+  → ready (or rejected: full refund; or returned: not collected in time, see
+  "Shelf hold"). `place_vendor_order` prices from the
   shop's products (never from the browser), holds goods + delivery from the
   wallet and gives the customer a delivery code. Drivers see the order only
   after the shop accepts; they can leave with it only once it is ready. At
@@ -669,3 +670,19 @@ screen and adds what a browser cannot do well. Notes for that step:
 - Copy and share go through `web/src/lib/clipboard.ts`, which falls back to the old
   copy method where the Clipboard or Share API is missing. Optional features
   (vibration, battery, voice notes, random IDs) are checked before use.
+
+## Shelf hold (shop orders nobody collects)
+
+Migration `20261223090000_shelf_hold.sql`, settings in `app_settings.shelf_hold`.
+- When the shop marks an order ready, `vendor_hold_until` is set: the shop's own time (`vendors.hold_minutes`, 15–240, Shop › Shop details), else 30 min for restaurants and bakeries, 60 min for the others.
+- `shelf_hold_sweep` (cron `mboa-shelf-hold`, every minute): at the deadline `return_to_shelf` cancels, refunds in full and texts the customer, the shop and the courier if any. `vendor_status` becomes `returned`; the shop confirms with `vendor_order_action(..., 'restocked')`.
+- A courier who does not collect within 20 min loses the order to the others. One who accepts near the end gets up to 20 min, never past ready + hold + 20 min. A courier within 400 m of the shop gets up to 10 more minutes.
+- An order still being prepared follows the general rule (no courier after 45 min, or the preparation time + 15 min if longer).
+
+## What the customer sees from order to delivery
+
+Migration `20261223100000_order_updates.sql`, settings in `app_settings.order_updates` (each message can be switched off).
+- Slot (`slot_from`, `slot_to`), worked out by the trigger `order_slot` at every step, shown by `OrderTracker.tsx` in the app and on the tracking page (`/?o=` + 16 characters; old `/?errand=` links still work).
+- Messages for orders placed in the app: confirmation (email, or SMS without a mailbox), on the way (slot + delivery code), cancelled by someone else, delivered with a rating link. Orders by WhatsApp or SMS keep `errand_notify`; rides keep their own messages.
+- Rating: `rate_errand` in the app, or `/?review=<token>` without an account. The token is in `errand_review_links`, which nobody can read, because the courier can see the tracking link. One rating per order, within 14 days, stored in `ride_reviews.errand_id` and counted in the courier's quality score.
+- Texts and emails leave only if the every-minute `summary-mailer` job works (docs/TEST_DEPLOY.md); `Check Supabase` in GitHub Actions says whether it does.

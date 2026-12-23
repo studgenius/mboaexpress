@@ -5,7 +5,7 @@ import { readOffline, saveOffline, type OfflineCode } from '@/lib/offline';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ShoppingBasket, Flame, Truck, Store, Camera, Mic, Square, Wand2, Plus, Trash2, Loader2, CheckCircle2, Gift, MapPin, Clock,
-  AlertTriangle, KeyRound, Video, Bell, BellOff, Copy, Share2, XCircle, ChevronRight, Package, ShieldCheck,
+  AlertTriangle, KeyRound, Video, Bell, BellOff, Copy, Share2, XCircle, ChevronRight, Package, Phone, ShieldCheck,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
@@ -18,12 +18,13 @@ import { Logo } from '@/components/Logo';
 import { TipPicker } from '@/components/TipPicker';
 import { SummaryActions } from '@/components/Summary';
 import {
-  ACTIVE, KIND_LABEL, STATUS_LABEL, VENDOR_STATUS_LABEL, estimateMoving, parseListPhoto, parseListText, rpc, startRecording, transcribeVoice, useErrand,
+  ACTIVE, KIND_LABEL, STATUS_LABEL, estimateMoving, parseListPhoto, parseListText, rpc, startRecording, transcribeVoice, useErrand,
   useErrandDriver, useErrandPhoto, videoFrames, xaf,
   type CatalogItem, type DraftItem, type Errand, type ErrandItem, type ErrandKind, type ErrandStatus, type HouseholdCycle, type MovingEstimate, type Quote,
 } from '@/lib/errands';
 import { MyParcels, SendParcel } from '@/components/Parcels';
 import { shareOrCopy } from '@/lib/clipboard';
+import { OrderTracker, RateCourier } from '@/components/OrderTracker';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
 const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
@@ -401,13 +402,6 @@ function ItemPhoto({ path, alt }: { path: string | null; alt: string }) {
   return url ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={alt} className="h-14 w-14 rounded-lg object-cover ring-1 ring-[#E2E8F0]" /></a> : <span className="block h-14 w-14 animate-pulse rounded-lg bg-[#F1F5F9]" />;
 }
 
-const STEPS: Record<ErrandKind, ErrandStatus[]> = {
-  market: ['searching', 'accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering', 'delivered'],
-  essentials: ['searching', 'accepted', 'delivering', 'delivered'],
-  moving: ['searching', 'accepted', 'delivering', 'delivered'],
-  vendor: ['searching', 'accepted', 'delivering', 'delivered'],
-};
-
 export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const { refreshProfile, profile } = useAuth();
   const { errand: e, items, reload } = useErrand(id);
@@ -440,9 +434,19 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
     setBusy(true); setError('');
     try { await fn(); reload(); refreshProfile(); } catch (x) { setError(x instanceof Error ? x.message : String(x)); } finally { setBusy(false); }
   };
-  const trackUrl = e ? `${window.location.origin}/?errand=${e.track_token}` : '';
-  const steps = e ? STEPS[e.kind] : [];
-  const stepIndex = e ? steps.indexOf(e.status) : -1;
+  const trackUrl = e ? `${window.location.origin}/?o=${e.track_token.slice(0, 16)}` : '';
+  // The shop's phone, and whether the courier was already rated.
+  const [shopPhone, setShopPhone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!e?.vendor_id) { setShopPhone(null); return; }
+    supabase.from('vendors').select('phone').eq('id', e.vendor_id).maybeSingle().then(({ data }) => setShopPhone((data as { phone: string } | null)?.phone ?? null));
+  }, [e?.vendor_id]);
+  const canRate = Boolean(e && e.status === 'delivered' && e.driver_id && e.customer_id === profile?.id && e.delivered_at && Date.now() - new Date(e.delivered_at).getTime() < 14 * 24 * 3600_000);
+  const [rated, setRated] = useState(true);
+  useEffect(() => {
+    if (!canRate) return;
+    supabase.from('ride_reviews').select('id').eq('errand_id', id).limit(1).then(({ data }) => setRated(Boolean(data && data.length > 0)));
+  }, [id, canRate]);
   const basketTotal = useMemo(() => items.filter((i) => i.status === 'found' || i.status === 'substituted').reduce((s, i) => s + (i.actual_price ?? 0), 0), [items]);
 
   if (!e) return <Drawer open onClose={onClose} title="Errand"><Loader2 className="mx-auto animate-spin text-[#94A3B8]" /></Drawer>;
@@ -460,16 +464,19 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
       ) : canCancel ? (
         <button disabled={busy} onClick={() => { if (window.confirm('Cancel this errand? Any amount held comes back to your wallet.')) act(() => rpc('cancel_errand', { p_errand: e.id, p_reason: null })); }} className={`${ghost} w-full py-3 text-[#B91C1C]`}><XCircle size={15} /> Cancel the errand</button>
       ) : undefined}>
-      {e.status !== 'cancelled' && (
-        <ol className="mb-5 flex gap-1" aria-label="Progress">
-          {steps.map((s, i) => <li key={s} title={STATUS_LABEL[s]} className={`h-1.5 flex-1 rounded-full ${i <= stepIndex ? 'bg-[#10B981]' : 'bg-[#E2E8F0]'}`} />)}
-        </ol>
-      )}
+      <OrderTracker info={{
+        kind: e.kind, status: e.status, shopStatus: e.vendor_status, shop: e.kind === 'vendor' ? e.market_name?.split(',')[0] : null, courier: driverName,
+        slotFrom: e.slot_from, slotTo: e.slot_to, atDoor, holdUntil: e.vendor_status === 'ready' && ['searching', 'accepted'].includes(e.status) ? e.vendor_hold_until : null,
+      }} />
       {(driver || dest) && ['accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(e.status) && (
         <div className="relative isolate mb-4 h-48 overflow-hidden rounded-2xl"><LiveMap pickup={origin} destination={dest} vehicles={driver ? [driver] : []} /></div>
       )}
-      {e.kind === 'vendor' && e.vendor_status && ACTIVE.includes(e.status) && (
-        <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#F0F9FF] px-3 py-2 text-xs font-semibold text-[#075985]"><Store size={14} /> {VENDOR_STATUS_LABEL[e.vendor_status]}{e.market_name ? ` · ${e.market_name.split(',')[0]}` : ''}</p>
+      {e.kind === 'vendor' && e.market_name && ACTIVE.includes(e.status) && (
+        <div className="mb-4 flex items-center gap-3 rounded-2xl border border-[#E2E8F0] p-3.5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#475569]"><Store size={20} /></span>
+          <div className="min-w-0 flex-1"><p className="text-xs text-[#64748B]">Shop</p><p className="truncate text-sm font-semibold">{e.market_name.split(',')[0]}</p></div>
+          {shopPhone && <a href={`tel:${shopPhone}`} aria-label={`Call ${e.market_name.split(',')[0]}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><Phone size={18} /></a>}
+        </div>
       )}
       {atDoor && !doorPromptSeen && code && (
         <div role="alertdialog" aria-labelledby="door-title" className="mb-4 rounded-2xl border-2 border-[#047857] bg-[#ECFDF5] p-4 text-center">
@@ -494,7 +501,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
       )}
       {items.length > 0 && (
         <div className="mb-4 space-y-2">
-          {items.map((i) => <BasketLine key={i.id} item={i} canDecline={['searching', 'accepted', 'shopping', 'awaiting_approval'].includes(e.status) && i.status !== 'declined'} onDecline={() => act(() => rpc('decline_errand_item', { p_item: i.id }))} />)}
+          {items.map((i) => <BasketLine key={i.id} item={i} canDecline={e.kind === 'market' && ['searching', 'accepted', 'shopping', 'awaiting_approval'].includes(e.status) && i.status !== 'declined'} onDecline={() => act(() => rpc('decline_errand_item', { p_item: i.id }))} />)}
         </div>
       )}
       {e.kind === 'moving' && (
@@ -526,10 +533,14 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
           {proofUrl && <a href={proofUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[#047857]"><img src={proofUrl} alt="Delivery" className="mb-1 h-28 w-full rounded-xl object-cover" />Delivery photo</a>}
         </div>
       )}
+      {canRate && !rated && (
+        <div className="mt-4"><RateCourier courier={driverName ?? 'your courier'} onSend={async (r, c) => { await rpc('rate_errand', { p_errand: e.id, p_rating: r, p_comment: c || null }); }} /></div>
+      )}
       {e.driver_id && (e.status === 'delivering' || (e.status === 'delivered' && e.delivered_at && Date.now() - new Date(e.delivered_at).getTime() < 24 * 3600_000)) && (
         <div className="mt-4"><TipPicker errandId={e.id} fare={e.charged_amount ?? (e.goods_total ?? e.estimate) + e.delivery_fee + e.service_fee} driverName={driverName ?? 'your driver'} /></div>
       )}
-      {e.cancel_reason && <p className="mt-4 text-xs text-[#64748B]">Cancelled: {e.cancel_reason}</p>}
+      {e.vendor_status === 'returned' && <p className="mt-4 rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-sm text-[#334155]">No courier could collect this order in time, so the shop puts the items back on the shelves. The full amount is back in your wallet.</p>}
+      {e.cancel_reason && e.vendor_status !== 'returned' && <p className="mt-4 text-xs text-[#64748B]">Cancelled: {e.cancel_reason}</p>}
       {profile?.id === e.customer_id && <SummaryActions kind="errand" id={e.id} className="mt-4" />}
       {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
     </Drawer>
@@ -557,7 +568,7 @@ function BasketLine({ item: i, canDecline, onDecline }: { item: ErrandItem; canD
 // ---------------------------------------------------------------------------
 // Recipient's page: /?errand=<token> (no sign-in)
 // ---------------------------------------------------------------------------
-interface PublicErrandData { at_door?: boolean; code: string; kind: ErrandKind; status: ErrandStatus; recipient: string; from: string; address: string; scheduled_for: string | null; driver: string | null; items: { name: string; qty: number; unit: string; status: string }[] | null; delivered_at: string | null }
+interface PublicErrandData { at_door?: boolean; shop?: string | null; shop_status?: string | null; hold_until?: string | null; slot_from?: string | null; slot_to?: string | null; code: string; kind: ErrandKind; status: ErrandStatus; recipient: string; from: string; address: string; scheduled_for: string | null; driver: string | null; items: { name: string; qty: number; unit: string; status: string }[] | null; delivered_at: string | null }
 
 export function PublicErrand({ token }: { token: string }) {
   const [d, setD] = useState<PublicErrandData | null>(null);
@@ -573,10 +584,6 @@ export function PublicErrand({ token }: { token: string }) {
     const t = window.setInterval(load, 10_000);
     return () => { alive = false; window.clearInterval(t); };
   }, [token]);
-  const fr: Record<ErrandStatus, string> = {
-    searching: 'Recherche d’un livreur', accepted: 'Livreur en route vers la boutique', shopping: 'Achats en cours', awaiting_approval: 'Vérification des prix',
-    approved: 'Achat en cours', delivering: 'En route vers vous', delivered: 'Livré', cancelled: 'Annulé',
-  };
   return (
     <div className="min-h-screen bg-[#F8FAFC] px-4 py-8">
       <div className="mx-auto max-w-md">
@@ -591,8 +598,10 @@ export function PublicErrand({ token }: { token: string }) {
               <p className="mt-1 text-sm text-white/80">{d.from} vous envoie {d.kind === 'moving' ? 'un déménagement' : d.kind === 'essentials' ? 'du gaz / de l’eau' : d.kind === 'vendor' ? 'une commande' : 'des courses'}.</p>
             </div>
             <div className="p-5">
-              <p className="flex items-center gap-2 text-base font-semibold text-[#0F172A]">{d.status === 'delivered' ? <CheckCircle2 size={18} className="text-[#047857]" /> : <Loader2 size={16} className="animate-spin text-[#047857]" />}{fr[d.status]}</p>
-              {d.driver && d.status !== 'delivered' && <p className="mt-1 text-sm text-[#64748B]">Livreur : {d.driver} · Livraison à {d.address}</p>}
+              {d.status === 'cancelled'
+                ? <p className="flex items-center gap-2 text-base font-semibold text-[#0F172A]"><XCircle size={18} className="text-[#B91C1C]" /> Commande annulée</p>
+                : <OrderTracker lang="fr" info={{ kind: d.kind, status: d.status, shopStatus: d.shop_status, shop: d.shop, courier: d.driver, slotFrom: d.slot_from, slotTo: d.slot_to, holdUntil: d.hold_until, atDoor: d.at_door }} />}
+              {d.status !== 'delivered' && d.status !== 'cancelled' && <p className="text-sm text-[#64748B]">Livraison à {d.address}</p>}
               {d.at_door && d.status === 'delivering' && (
                 <p role="status" className="mt-3 rounded-xl border-2 border-[#047857] bg-[#ECFDF5] p-3 text-sm font-semibold text-[#065F46]">Votre livreur est à la porte. Vérifiez les articles, puis donnez-lui le code de livraison reçu par SMS.</p>
               )}
@@ -601,6 +610,33 @@ export function PublicErrand({ token }: { token: string }) {
             </div>
           </Card>
         )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Rating link sent by SMS after the delivery: /?review=<token> (no sign-in)
+// ---------------------------------------------------------------------------
+export function PublicReview({ token }: { token: string }) {
+  const [d, setD] = useState<{ code: string; courier: string | null; done: boolean } | null>(null);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    supabase.rpc('errand_review_page', { p_token: token }).then(({ data }) => { setD((data as { code: string; courier: string | null; done: boolean } | null) ?? null); setLoading(false); });
+  }, [token]);
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] px-4 py-8">
+      <div className="mx-auto max-w-md">
+        <Logo size={40} mode="static" tone="light" textClassName="text-xl" />
+        <Card className="mt-6 p-5">
+          {loading ? <Loader2 className="mx-auto animate-spin text-[#94A3B8]" />
+            : !d ? <p className="text-sm text-[#475569]">Ce lien n’est plus valide. / This link is no longer valid.</p>
+            : d.done ? <p className="text-sm font-semibold text-[#065F46]">Votre avis est déjà enregistré. Merci !</p>
+            : <>
+                <p className="mb-3 text-xs text-[#64748B]">Commande {d.code}</p>
+                <RateCourier lang="fr" courier={d.courier ?? 'votre livreur'} onSend={async (r, c) => { await rpc('rate_errand_link', { p_token: token, p_rating: r, p_comment: c || null }); }} />
+              </>}
+        </Card>
       </div>
     </div>
   );

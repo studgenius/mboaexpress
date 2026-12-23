@@ -23,7 +23,7 @@ import { DriverAccident, AccidentPublic } from '@/components/AccidentReport';
 import { DriverFinances, StatementVerify } from '@/components/DriverFinances';
 import { MfaChallenge, useMfaGate } from '@/components/Mfa';
 import { ConsentGate, PhoneGate } from '@/components/Legal';
-import { CustomerErrands, PublicErrand } from '@/components/Errands';
+import { CustomerErrands, PublicErrand, PublicReview } from '@/components/Errands';
 import { DriverErrands } from '@/components/ErrandsDriver';
 import { AdminErrands } from '@/components/AdminErrands';
 import { PartnerHub, PendingAccountType, Shops } from '@/components/Partners';
@@ -242,7 +242,9 @@ function App() {
   const statementToken = params.get('statement');
   if (statementToken) return <StatementVerify token={statementToken} />;
   // Errands sent to someone (e.g. paid by family abroad): the recipient follows them.
-  const errandToken = params.get('errand');
+  const reviewToken = params.get('review');
+  if (reviewToken) return <PublicReview token={reviewToken} />;
+  const errandToken = params.get('errand') ?? params.get('o');
   if (errandToken) return <PublicErrand token={errandToken} />;
   const parcelToken = params.get('parcel');
   if (parcelToken) return <PublicParcel token={parcelToken} />;

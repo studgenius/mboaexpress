@@ -10,7 +10,7 @@ export interface Vendor {
   id: string; owner_id: string; name: string; category: VendorCategory; description: string | null; address: string; city: string;
   lat: number | null; lng: number | null; phone: string; email: string | null; contact_name: string; contact_title: string | null;
   rccm: string | null; niu: string | null; opening_hours: string | null; contract_language: 'fr' | 'en'; logo_path: string | null;
-  status: VendorStatus; commission_pct: number; payout_frequency: 'daily' | 'weekly' | 'monthly'; prep_minutes: number; min_order: number;
+  status: VendorStatus; commission_pct: number; payout_frequency: 'daily' | 'weekly' | 'monthly'; prep_minutes: number; hold_minutes?: number | null; min_order: number;
   is_open: boolean; featured: boolean; balance: number; admin_note: string | null; activated_at: string | null; created_at: string;
   profile?: Record<string, string | number | boolean | string[]>;
   last_seen_at?: string | null; auto_closed_at?: string | null;

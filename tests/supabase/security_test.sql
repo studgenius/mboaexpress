@@ -2715,4 +2715,177 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
+
+-- 49. Shop orders: goods go back to the shelves when nobody collects them ----------------
+RESET ROLE;
+UPDATE vendors SET is_open = true, last_seen_at = now(), hold_minutes = NULL, category = 'grocery', phone = '237690000941' WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'vendor');
+UPDATE profiles SET wallet_balance = 50000 - 5 * 4000, phone = '237690000952' WHERE id = '00000000-0000-0000-0000-0000000fd002';
+UPDATE errands SET status = 'cancelled' WHERE driver_id = '00000000-0000-0000-0000-0000000fd003' AND status NOT IN ('delivered', 'cancelled');
+DELETE FROM user_locations WHERE user_id = '00000000-0000-0000-0000-0000000fd003';
+INSERT INTO errands (id, code, customer_id, kind, status, recipient_name, recipient_phone, address, estimate, delivery_fee, hold_amount, vendor_id, vendor_status, market_name, market_lat, market_lng, created_at)
+SELECT ('ad00' || n || '000-0000-0000-0000-000000000001')::uuid, 'V-HOLD' || n, '00000000-0000-0000-0000-0000000fd002', 'vendor', 'searching', 'Cliente', '237690000952', 'Bonapriso', 3000, 1000, 4000,
+       (SELECT v::uuid FROM t_j WHERE k = 'vendor'), 'accepted', 'Shop', 4.05, 9.70, now() - interval '10 minutes' FROM generate_series(1, 5) n;
+INSERT INTO wallet_transactions (user_id, errand_id, direction, method, amount, status, reference, description)
+SELECT '00000000-0000-0000-0000-0000000fd002', ('ad00' || n || '000-0000-0000-0000-000000000001')::uuid, 'debit', 'wallet', 4000, 'completed', 'ERH-HOLD' || n, 'Hold' FROM generate_series(1, 5) n;
+-- Customers and couriers cannot touch the time, run the sweep or return goods.
+SELECT t_as('00000000-0000-0000-0000-0000000fd002');
+SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM set_vendor_hold((SELECT v::uuid FROM t_j WHERE k = 'vendor'), 60); PERFORM t_fail('customer changed the hold time'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM shelf_hold_sweep(); PERFORM t_fail('customer ran the shelf sweep'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM return_to_shelf('ad001000-0000-0000-0000-000000000001', 'x'); PERFORM t_fail('customer returned goods for a refund'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  UPDATE errands SET vendor_hold_until = now() + interval '9 days' WHERE id = 'ad001000-0000-0000-0000-000000000001';
+  IF EXISTS (SELECT 1 FROM errands WHERE id = 'ad001000-0000-0000-0000-000000000001' AND vendor_hold_until IS NOT NULL) THEN PERFORM t_fail('customer moved the deadline'); END IF;
+END $$;
+RESET ROLE;
+SELECT t_as('00000000-0000-0000-0000-0000000fd001');
+SET ROLE authenticated;
+DO $$ DECLARE vid uuid := (SELECT v::uuid FROM t_j WHERE k = 'vendor'); n int; BEGIN
+  IF vendor_hold_minutes(vid) <> 60 THEN PERFORM t_fail('usual hold time wrong'); END IF;
+  BEGIN PERFORM set_vendor_hold(vid, 5); PERFORM t_fail('5-minute hold accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM set_vendor_hold(vid, 40);
+  FOR n IN 1..5 LOOP PERFORM vendor_order_action(('ad00' || n || '000-0000-0000-0000-000000000001')::uuid, 'ready'); END LOOP;
+  IF (SELECT vendor_hold_until FROM errands WHERE id = 'ad001000-0000-0000-0000-000000000001') <> now() + interval '40 minutes' THEN PERFORM t_fail('deadline not set at ready'); END IF;
+  BEGIN PERFORM vendor_order_action('ad001000-0000-0000-0000-000000000001', 'restocked'); PERFORM t_fail('restocked a live order'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+-- A slowly prepared order that has just become ready is not cancelled by the general sweep.
+UPDATE errands SET created_at = now() - interval '70 minutes' WHERE code LIKE 'V-HOLD%';
+SELECT resilience_sweep();
+SELECT shelf_hold_sweep();
+DO $$ BEGIN IF (SELECT count(*) FROM errands WHERE code LIKE 'V-HOLD%' AND status = 'searching') <> 5 THEN PERFORM t_fail('ready order cancelled before its deadline'); END IF; END $$;
+-- 1: deadline passed, no courier. Refund, both told, shop confirms.
+UPDATE errands SET vendor_ready_at = now() - interval '41 minutes', vendor_hold_until = now() - interval '1 minute' WHERE code = 'V-HOLD1';
+SELECT shelf_hold_sweep();
+SELECT shelf_hold_sweep();
+DO $$ DECLARE e errands%ROWTYPE; BEGIN
+  SELECT * INTO e FROM errands WHERE code = 'V-HOLD1';
+  IF e.status <> 'cancelled' OR e.vendor_status <> 'returned' OR e.payment_status <> 'refunded' THEN PERFORM t_fail('uncollected order not returned'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = e.customer_id) <> 34000 THEN PERFORM t_fail('uncollected order not refunded exactly once'); END IF;
+  IF (SELECT count(*) FROM channel_outbox WHERE errand_id = e.id AND body LIKE '%remettez les articles en rayon%') <> 1 THEN PERFORM t_fail('shop not told once to restock'); END IF;
+  IF (SELECT count(*) FROM channel_outbox WHERE errand_id = e.id AND body LIKE '%4000 FCFA sont de retour%') <> 1 THEN PERFORM t_fail('customer not told once of the refund'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000fd001');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM vendor_order_action('ad001000-0000-0000-0000-000000000001', 'restocked');
+  IF (SELECT vendor_restocked_at FROM errands WHERE id = 'ad001000-0000-0000-0000-000000000001') IS NULL THEN PERFORM t_fail('restocking not recorded'); END IF;
+END $$;
+RESET ROLE;
+-- 2: a courier accepts two minutes before the end: gets 20 minutes, not more.
+UPDATE errands SET vendor_ready_at = now() - interval '38 minutes', vendor_hold_until = now() + interval '2 minutes' WHERE code = 'V-HOLD2';
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM accept_errand('ad002000-0000-0000-0000-000000000001');
+  IF (SELECT vendor_hold_until FROM errands WHERE id = 'ad002000-0000-0000-0000-000000000001') <> now() + interval '20 minutes' THEN PERFORM t_fail('late courier got no time to arrive'); END IF;
+  PERFORM release_errand('ad002000-0000-0000-0000-000000000001');
+END $$;
+RESET ROLE;
+-- Taking it again and again cannot hold the goods past the hard limit (40 + 20 minutes).
+UPDATE errands SET vendor_ready_at = now() - interval '59 minutes', vendor_hold_until = now() + interval '1 minute' WHERE code = 'V-HOLD2';
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM accept_errand('ad002000-0000-0000-0000-000000000001');
+  IF (SELECT vendor_hold_until FROM errands WHERE id = 'ad002000-0000-0000-0000-000000000001') > now() + interval '1 minute' THEN PERFORM t_fail('goods held past the hard limit'); END IF;
+  -- Collected in time: the deadline no longer matters.
+  PERFORM start_errand_delivery('ad002000-0000-0000-0000-000000000001');
+END $$;
+RESET ROLE;
+UPDATE errands SET vendor_hold_until = now() - interval '1 hour' WHERE code = 'V-HOLD2';
+SELECT shelf_hold_sweep();
+DO $$ BEGIN
+  IF (SELECT status FROM errands WHERE code = 'V-HOLD2') <> 'delivering' THEN PERFORM t_fail('collected order cancelled'); END IF;
+  IF return_to_shelf('ad002000-0000-0000-0000-000000000001', 'x') THEN PERFORM t_fail('collected order returned'); END IF;
+END $$;
+UPDATE errands SET status = 'delivered' WHERE code = 'V-HOLD2';
+-- 3: a courier who does not come loses the order; it goes back to the others.
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+SELECT accept_errand('ad003000-0000-0000-0000-000000000001');
+RESET ROLE;
+UPDATE errands SET accepted_at = now() - interval '21 minutes', vendor_ready_at = now() - interval '25 minutes', vendor_hold_until = now() + interval '15 minutes' WHERE code = 'V-HOLD3';
+-- ... unless he is arriving at the shop.
+INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES ('00000000-0000-0000-0000-0000000fd003', 4.0502, 9.7002, now())
+  ON CONFLICT (user_id) DO UPDATE SET latitude = 4.0502, longitude = 9.7002, updated_at = now();
+SELECT shelf_hold_sweep();
+DO $$ BEGIN IF (SELECT status FROM errands WHERE code = 'V-HOLD3') <> 'accepted' THEN PERFORM t_fail('order taken from a courier arriving at the shop'); END IF; END $$;
+DELETE FROM user_locations WHERE user_id = '00000000-0000-0000-0000-0000000fd003';
+SELECT shelf_hold_sweep();
+DO $$ BEGIN
+  IF (SELECT status FROM errands WHERE code = 'V-HOLD3') <> 'searching' OR (SELECT driver_id FROM errands WHERE code = 'V-HOLD3') IS NOT NULL THEN PERFORM t_fail('order kept by a courier who never came'); END IF;
+END $$;
+-- 4: still being prepared, past the search time and the preparation time: nobody available.
+UPDATE errands SET vendor_status = 'accepted', vendor_hold_until = NULL, created_at = now() - interval '5 hours' WHERE code = 'V-HOLD4';
+SELECT resilience_sweep();
+DO $$ BEGIN
+  IF (SELECT vendor_status FROM errands WHERE code = 'V-HOLD4') <> 'returned' THEN PERFORM t_fail('order without courier not returned to the shop'); END IF;
+END $$;
+-- 5: the recipient's page shows the shop and the deadline.
+DO $$ DECLARE d jsonb := errand_public((SELECT track_token FROM errands WHERE code = 'V-HOLD5')); BEGIN
+  IF d ->> 'shop' <> 'Shop' OR d ->> 'shop_status' <> 'ready' OR d ->> 'hold_until' IS NULL THEN PERFORM t_fail('tracking page misses the deadline'); END IF;
+END $$;
+
+
+-- 50. From order to delivery: slot, messages, rating the courier -------------------------
+RESET ROLE;
+DELETE FROM channel_outbox WHERE errand_id IN (SELECT id FROM errands WHERE code LIKE 'V-HOLD%');
+UPDATE errands SET status = 'cancelled' WHERE driver_id = '00000000-0000-0000-0000-0000000fd003' AND status NOT IN ('delivered', 'cancelled');
+DO $$ DECLARE b text; m text; BEGIN
+  SELECT u.email INTO m FROM auth.users u WHERE u.id = '00000000-0000-0000-0000-0000000fd002';
+  -- No real mailbox: confirmation by SMS.
+  UPDATE auth.users SET email = 'x@phone.invalid' WHERE id = '00000000-0000-0000-0000-0000000fd002';
+  INSERT INTO errands (id, code, customer_id, kind, recipient_name, recipient_phone, address, estimate, delivery_fee, distance_km, payment_method, payment_status)
+  VALUES ('ae001000-0000-0000-0000-000000000001', 'E-UPD1', '00000000-0000-0000-0000-0000000fd002', 'essentials', 'Cliente', '237690000952', 'Bonapriso', 3000, 1000, 5, 'cash', 'cash_due');
+  SELECT body INTO b FROM channel_outbox WHERE errand_id = 'ae001000-0000-0000-0000-000000000001';
+  IF b IS NULL OR b NOT LIKE '%enregistrée%entre%et%/?o=%' OR length(b) > 200 THEN PERFORM t_fail('no short SMS confirmation: ' || coalesce(b, 'none')); END IF;
+  IF (SELECT slot_to - slot_from FROM errands WHERE code = 'E-UPD1') <> interval '30 minutes' THEN PERFORM t_fail('no delivery slot'); END IF;
+  -- A real mailbox: by email instead, and the final receipt still has its own place.
+  UPDATE auth.users SET email = 'cliente@mboa.cm' WHERE id = '00000000-0000-0000-0000-0000000fd002';
+  INSERT INTO errands (id, code, customer_id, kind, recipient_name, recipient_phone, address, estimate, delivery_fee, distance_km)
+  VALUES ('ae002000-0000-0000-0000-000000000001', 'E-UPD2', '00000000-0000-0000-0000-0000000fd002', 'essentials', 'Cliente', '237690000952', 'Bonapriso', 3000, 1000, 5);
+  IF EXISTS (SELECT 1 FROM channel_outbox WHERE errand_id = 'ae002000-0000-0000-0000-000000000001') THEN PERFORM t_fail('SMS sent although the email goes out'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(email_outbox_take(100)) x WHERE x ->> 'type' = 'confirmation' AND x -> 'summary' ->> 'ref' = 'E-UPD2' AND length(x ->> 'token') = 16) THEN PERFORM t_fail('confirmation email not queued'); END IF;
+  UPDATE auth.users SET email = m WHERE id = '00000000-0000-0000-0000-0000000fd002';
+  UPDATE errands SET status = 'cancelled' WHERE code = 'E-UPD2';
+END $$;
+-- The courier takes it, leaves and delivers.
+SELECT t_as('00000000-0000-0000-0000-0000000fd003');
+SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM accept_errand('ae001000-0000-0000-0000-000000000001');
+  PERFORM start_errand_delivery('ae001000-0000-0000-0000-000000000001');
+  PERFORM errand_at_door('ae001000-0000-0000-0000-000000000001');
+  PERFORM complete_errand('ae001000-0000-0000-0000-000000000001', t_code('ae001000-0000-0000-0000-000000000001'));
+  IF EXISTS (SELECT 1 FROM channel_outbox) THEN PERFORM t_fail('courier reads messages'); END IF;
+  BEGIN PERFORM 1 FROM errand_review_links; PERFORM t_fail('courier reads rating links'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM rate_errand('ae001000-0000-0000-0000-000000000001', 5); PERFORM t_fail('courier rated himself'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM rate_errand_link((SELECT left(track_token, 20) FROM errands WHERE code = 'E-UPD1'), 5); PERFORM t_fail('courier rated himself with the tracking link'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM save_errand_review('ae001000-0000-0000-0000-000000000001', NULL, 'x', 5, NULL); PERFORM t_fail('courier wrote a rating directly'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+DO $$ DECLARE c text := (SELECT code FROM errand_codes WHERE errand_id = 'ae001000-0000-0000-0000-000000000001'); BEGIN
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE errand_id = 'ae001000-0000-0000-0000-000000000001' AND body LIKE '%est en route%Code%' || c || '%') THEN PERFORM t_fail('customer not told the courier is on the way'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE errand_id = 'ae001000-0000-0000-0000-000000000001' AND body LIKE '%/?review=' || (SELECT token FROM errand_review_links WHERE errand_id = 'ae001000-0000-0000-0000-000000000001')) THEN PERFORM t_fail('no rating invitation'); END IF;
+END $$;
+-- The link works without an account, once; the rating counts for the courier.
+CREATE TEMP TABLE t_link AS SELECT token, (SELECT left(track_token, 16) FROM errands WHERE code = 'E-UPD1') AS track FROM errand_review_links WHERE errand_id = 'ae001000-0000-0000-0000-000000000001';
+GRANT SELECT ON t_link TO anon;
+SELECT set_config('request.jwt.claims', '', false);
+SET ROLE anon;
+DO $$ DECLARE k text := (SELECT token FROM t_link); BEGIN
+  IF errand_public((SELECT track FROM t_link)) ->> 'code' <> 'E-UPD1' THEN PERFORM t_fail('short tracking link broken'); END IF;
+  IF errand_public(left((SELECT track FROM t_link), 15)) IS NOT NULL THEN PERFORM t_fail('partial tracking link accepted'); END IF;
+  IF (errand_review_page(k) ->> 'done')::boolean THEN PERFORM t_fail('already rated?'); END IF;
+  BEGIN PERFORM rate_errand_link(k, 9); PERFORM t_fail('9 stars accepted'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  IF (rate_errand_link(k, 4, 'Rapide') ->> 'already')::boolean THEN PERFORM t_fail('first rating refused'); END IF;
+  IF NOT (rate_errand_link(k, 1, 'x') ->> 'already')::boolean THEN PERFORM t_fail('rated twice'); END IF;
+  IF errand_review_page('00000000000000000000') IS NOT NULL THEN PERFORM t_fail('made-up rating link'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT rating FROM ride_reviews WHERE errand_id = 'ae001000-0000-0000-0000-000000000001' AND driver_id = '00000000-0000-0000-0000-0000000fd003') <> 4 THEN PERFORM t_fail('rating not kept for the courier'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

@@ -162,3 +162,57 @@ export async function sendMail(env: Env, to: string, mail: Mail, doFetch: FetchL
 }
 
 export const mailConfigured = (env: Env) => env('MAIL_PROVIDER') === 'log' || Boolean(env('RESEND_API_KEY') && env('MAIL_FROM'));
+
+// ---------------------------------------------------------------------------
+// Order confirmation (sent when the order is placed)
+// ---------------------------------------------------------------------------
+export interface Confirmation {
+  ref: string; errand_kind: string; shop?: string | null; slot_from?: string | null; slot_to?: string | null; address?: string | null;
+  recipient?: string | null; total: number; cash: boolean; track: string; items?: { name: string; qty: number; unit?: string | null }[] | null;
+}
+export interface ConfirmationRow { id: number; type: 'confirmation'; to: string; name: string | null; lang: 'fr' | 'en'; token: string; app_url: string | null; summary: Confirmation }
+
+const C = {
+  fr: {
+    subject: (r: string) => `Commande ${r} enregistrée`, intro: 'votre commande est bien enregistrée.', date: 'Date prévue', slot: 'Créneau',
+    total: 'Total estimé', cash: 'à payer en espèces à la livraison', next: 'Nous vous prévenons dès que le livreur se met en route. Votre code de livraison à 4 chiffres apparaît dans l’application quand un livreur accepte : donnez-le seulement en recevant vos articles.',
+    follow: 'Suivre ma commande', footer: 'Vous recevez cet e-mail parce que vous avez passé une commande sur MboaExpress. Pour recevoir un SMS à la place : Profil › E-mails récapitulatifs. Vos données sont traitées selon la loi n° 2024/017.',
+  },
+  en: {
+    subject: (r: string) => `Order ${r} received`, intro: 'your order has been received.', date: 'Expected date', slot: 'Time slot',
+    total: 'Estimated total', cash: 'to pay in cash on delivery', next: 'We will tell you as soon as the courier sets off. Your 4-digit delivery code appears in the app once a courier accepts: give it only when you receive your items.',
+    follow: 'Follow my order', footer: 'You receive this email because you placed an order on MboaExpress. To get an SMS instead: Profile › Summary emails. Your data is handled under Law No. 2024/017.',
+  },
+};
+
+export function confirmationEmail(row: ConfirmationRow, base: string): Mail {
+  const lang = row.lang === 'en' ? 'en' : 'fr';
+  const t = T[lang], c = C[lang], o = row.summary;
+  const link = `${base.replace(/\/$/, '')}/?o=${encodeURIComponent(o.track)}`;
+  const at = (iso: string, opt: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: 'Africa/Douala', ...opt });
+  const lines: [string, string][] = [];
+  if (o.slot_from && o.slot_to) {
+    const h: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
+    lines.push([c.date, at(o.slot_from, { weekday: 'long', day: 'numeric', month: 'long' })], [c.slot, `${at(o.slot_from, h)} – ${at(o.slot_to, h)}`]);
+  }
+  lines.push(['Type', t.kinds[o.errand_kind] ?? o.errand_kind]);
+  if (o.shop) lines.push([t.shop, o.shop]);
+  if (o.recipient) lines.push([t.forWho, o.recipient]);
+  if (o.address) lines.push([lang === 'fr' ? 'Livraison à' : 'Deliver to', o.address]);
+  lines.push([c.total, `${money(o.total, lang)}${o.cash ? ` (${c.cash})` : ''}`]);
+  const items = (o.items ?? []).map((i) => `${i.qty}${i.unit ? ` ${i.unit}` : ''} × ${i.name}`);
+  const hello = t.hello(row.name ?? '');
+  const text = [hello, c.intro, '', ...lines.map(([k, v]) => `${k}: ${v}`), ...(items.length ? ['', `${t.items}:`, ...items.map((x) => `- ${x}`)] : []), '', c.next, '', `${c.follow}: ${link}`, '', c.footer].join('\n');
+  const html = `<!doctype html><html lang="${lang}"><body style="margin:0;background:#F8FAFC;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAFC;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #E2E8F0">
+<tr><td style="background:#0F172A;padding:20px 24px;color:#ffffff"><div style="font-size:18px;font-weight:700">MboaExpress</div><div style="font-size:20px;font-weight:700;margin-top:10px">${esc(c.subject(o.ref))}</div></td></tr>
+<tr><td style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.5"><p style="margin:0 0 16px">${esc(hello)} ${esc(c.intro)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lines.map(([k, v]) => `<tr><td style="padding:6px 0;color:#64748B;font-size:13px">${esc(k)}</td><td style="padding:6px 0;text-align:right;font-size:13px;font-weight:700;color:#0F172A">${esc(v)}</td></tr>`).join('')}</table>
+${items.length ? `<ul style="margin:12px 0 0;padding-left:18px;font-size:13px">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+<p style="margin:16px 0 0">${esc(c.next)}</p>
+<p style="margin:20px 0 0"><a href="${esc(link)}" style="display:inline-block;background:#047857;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 18px;border-radius:12px">${esc(c.follow)}</a></p></td></tr>
+<tr><td style="padding:16px 24px;border-top:1px solid #F1F5F9;color:#94A3B8;font-size:11px;line-height:1.5">${esc(c.footer)}</td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject: c.subject(o.ref), text, html };
+}
