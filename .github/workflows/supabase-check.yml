@@ -33,5 +33,9 @@ jobs:
           select 'sample forwarder' as check, count(*) as value from vendors where name = 'Fret Express Douala (exemple)';
           select 'parcel_forwarders()' as check, count(*) as value from parcel_forwarders();
           select 'parcels' as check, status, count(*) from parcel_shipments group by 2;
+          select 'pg_cron' as check, coalesce((select 'on, version ' || extversion from pg_extension where extname = 'pg_cron'), 'OFF: timers do not run') as value;
+          select 'timer' as check, jobname, schedule, active from cron.job order by jobname;
+          select 'timer runs, last 24 h' as check, j.jobname, d.status, count(*), max(d.start_time) as last
+            from cron.job_run_details d join cron.job j using (jobid) where d.start_time > now() - interval '24 hours' group by 2, 3 order by 2;
           select 'parcels setting' as check, coalesce((select value::text from app_settings where key = 'parcels'), 'missing') as value;
           SQL
