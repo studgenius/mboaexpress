@@ -2,6 +2,7 @@
 // photos and prices for the customer's OK, then deliver against the code.
 import { useEffect, useRef, useState } from 'react';
 import { Store, Camera, CheckCircle2, Clock, KeyRound, Loader2, MapPin, PackageCheck, Power, ShoppingBasket, Truck, Flame, Wallet, Banknote, XCircle, Navigation } from 'lucide-react';
+import { MessageButton } from '@/components/MessageThread';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { Card, EmptyState, PageHeader, SectionHeader } from '@/components/ui';
@@ -225,6 +226,7 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
 
       <Card className="p-5">
         <SectionHeader title="Details" />
+        {['accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(e.status) && <MessageButton kind="errand" id={e.id} label="Message the customer" className="mb-3 w-full" />}
         <div className="divide-y divide-[#F1F5F9]">
           {e.market_name && <DetailRow label={e.kind === 'moving' ? 'Collect at' : 'Shop'} value={<a href={maps(e.market_lat, e.market_lng, e.market_name)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[#047857] underline"><MapPin size={12} /> {e.market_name.split(',')[0]}</a>} />}
           <DetailRow label="Deliver to" value={<a href={maps(e.lat, e.lng, e.address)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[#047857] underline"><MapPin size={12} /> {e.address.split(',')[0]}</a>} />

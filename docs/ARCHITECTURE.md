@@ -743,3 +743,17 @@ Migration `20261227090000_loyalty_busy_photo_family.sql`.
 ## Rules, driver tax and borders
 
 Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. Screens: `AdminRules.tsx` (team), `Borders.tsx` (passengers), the tax card in `DriverFinances.tsx`, `WorkNotice` in `StartGuide.tsx`. Timer `mboa-rules`. Tests: database group 55.
+
+## Messages
+
+- `ride_messages` holds the chat of a ride (`ride_id`) or an errand / shop order
+  (`errand_id`). The table is read-only for the app: writing goes through
+  `send_trip_message()`, reading marks through `read_trip_messages()`.
+- `trip_conversation()` is the only place that says who may write and until when:
+  from acceptance to 24 hours after the end, never after a cancellation. A
+  customer who booked by WhatsApp or SMS is called instead, unless they wrote.
+- A driver only reads what was written while the job was theirs (`driver_id`).
+- `my_conversations()` feeds the page, `my_unread_messages()` the badges. The
+  push notification names the sender, never the content.
+- Ready-made messages (`QUICK` in `web/src/lib/messages.ts`) are stored in
+  English and shown in each reader's language.

@@ -17,6 +17,8 @@ import { PageBoundary } from '@/components/PageBoundary';
 import { Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
 import { CourierAlerts } from '@/components/CourierAlerts';
+import { MessageAlert } from '@/components/MessageAlert';
+import { useUnreadMessages } from '@/lib/messages';
 import { MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
 
 // Each page is downloaded when it is first opened, so the app starts fast on a
@@ -48,6 +50,7 @@ const files = {
   DriverPlans: () => import('@/components/DriverPlans'),
   DriverRegistration: () => import('@/components/DriverRegistration'),
   DriverTips: () => import('@/components/DriverTips'),
+  Messages: () => import('@/components/Messages'),
   DriverViews: () => import('@/components/DriverViews'),
   Errands: () => import('@/components/Errands'),
   ErrandsDriver: () => import('@/components/ErrandsDriver'),
@@ -78,7 +81,7 @@ const DriverHome = page(files.DriverViews, 'DriverHome');
 const DriverEarnings = page(files.DriverViews, 'DriverEarnings');
 const DriverHourlyRates = page(files.DriverViews, 'DriverHourlyRates');
 const DriverExtensions = page(files.DriverViews, 'DriverExtensions');
-const DriverMessages = page(files.DriverViews, 'DriverMessages');
+const MessagesPage = page(files.Messages, 'MessagesPage');
 const DriverTripHistory = page(files.DriverViews, 'DriverTripHistory');
 const DriverRatings = page(files.DriverViews, 'DriverRatings');
 const DriverNavigation = page(files.DriverViews, 'DriverNavigation');
@@ -173,7 +176,8 @@ function Dashboard() {
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
-  const bell = useBell(profile);
+  const unreadMessages = useUnreadMessages(profile);
+  const bell = useBell(profile, unreadMessages);
 
   // A new account opens on what it needs; only once on this phone.
   const [payFor, setPayFor] = useState(pendingPayLink);
@@ -234,7 +238,7 @@ function Dashboard() {
       case 'tips': return <DriverTips onNavigate={setActiveView} />;
       case 'rates': return <DriverHourlyRates />;
       case 'extensions': return <DriverExtensions />;
-      case 'messages': return <DriverMessages />;
+      case 'messages': return <MessagesPage onNavigate={setActiveView} />;
       case 'dhistory': return <DriverTripHistory onNavigate={setActiveView} />;
       case 'ratings': return <DriverRatings />;
       case 'application': return <DriverRegistration onNavigate={setActiveView} />;
@@ -272,7 +276,7 @@ function Dashboard() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
-      <Sidebar activeView={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); }} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onSignOut={signOut} />
+      <Sidebar unread={unreadMessages} activeView={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); }} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onSignOut={signOut} />
       {menuOpen && <div className="fixed inset-0 z-[1055] bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} />}
       <main className="lg:ml-[248px]">
         <ConnectivityBanner />
@@ -353,7 +357,8 @@ function Dashboard() {
       </main>
       {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
-      <MobileTabBar role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />
+      <MessageAlert unread={unreadMessages} hidden={view === 'messages'} onOpen={() => { setActiveView('messages'); window.scrollTo({ top: 0 }); }} />
+      <MobileTabBar unread={unreadMessages} role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />
     </div>
   );
 }

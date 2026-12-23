@@ -6,10 +6,11 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { connectedMethods, operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
 import { CallButton, ShareTripButton } from '@/components/TripActions';
+import { MessageModal } from '@/components/MessageThread';
 import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner, NumberStepper } from '@/components/ui';
 import { DriverFace } from '@/components/DriverFace';
-import type { RideRequest, RideReview, AiDriverRanking, RideMessage, Profile } from '@/lib/types';
+import type { RideRequest, RideReview, AiDriverRanking, Profile } from '@/lib/types';
 import { LiveMap } from '@/components/LiveMap';
 import { LogoMark } from '@/components/Logo';
 import { useAssignedDriver } from '@/lib/live-map';
@@ -512,7 +513,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
       )}
 
       {showMessages && ride && (
-        <MessageModal rideId={ride.id} driverName={driverName} onClose={() => setShowMessages(false)} />
+        <MessageModal kind="ride" id={ride.id} onClose={() => setShowMessages(false)} />
       )}
     </>
   );
@@ -547,84 +548,6 @@ function ReviewModal({ driverName, rating, setRating, comment, setComment, msg, 
         <button onClick={onSubmit} className="mt-4 w-full rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white hover:bg-[#1E293B]">
           {msg || 'Submit review'}
         </button>
-      </div>
-    </div>
-  );
-}
-
-function MessageModal({ rideId, driverName, onClose }: { rideId: string; driverName: string; onClose: () => void }) {
-  const { user } = useAuth();
-  const [messages, setMessages] = useState<RideMessage[]>([]);
-  const [body, setBody] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const load = () => supabase.from('ride_messages').select('*').eq('ride_id', rideId).order('created_at', { ascending: true }).then(({ data }) => {
-      setMessages((data as RideMessage[]) ?? []);
-    });
-    load();
-    const channel = supabase.channel(`ride-messages-${rideId}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_messages', filter: `ride_id=eq.${rideId}` }, load).subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [rideId]);
-
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages]);
-
-  const send = async () => {
-    if (!body.trim() || !user) return;
-    setBusy(true); setError('');
-    const { error } = await supabase.from('ride_messages').insert({ ride_id: rideId, sender_id: user.id, sender_role: 'customer', body: body.trim() });
-    if (error) { setError('Could not send message.'); setBusy(false); return; }
-    setBody(''); setBusy(false);
-  };
-
-  return (
-    <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-5">
-      <div className="flex h-[80vh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:h-[70vh] sm:rounded-3xl">
-        <div className="flex items-center justify-between border-b border-[#F1F5F9] p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]">{driverName.charAt(0)}</div>
-            <div>
-              <p className="text-sm font-semibold">Message {driverName}</p>
-              <p className="text-[11px] text-[#64748B]">Your driver can reply in real time</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="rounded-full bg-[#F1F5F9] p-2 text-[#475569] hover:bg-[#E2E8F0]"><X size={18} /></button>
-        </div>
-        <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4">
-          {messages.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center text-center">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAFC] text-[#94A3B8]"><MessageSquare size={22} /></div>
-              <p className="text-sm font-semibold text-[#334155]">No messages yet</p>
-              <p className="mt-1 text-xs text-[#94A3B8]">Say hello to your driver.</p>
-            </div>
-          ) : messages.map((msg) => {
-            const mine = msg.sender_id === user?.id;
-            if (msg.body.startsWith('[Automatic]')) {
-              return (
-                <div key={msg.id} className="flex justify-center">
-                  <p className="max-w-[85%] rounded-xl bg-[#FFFBEB] px-3 py-2 text-center text-[11px] text-[#854D0E] ring-1 ring-[#FDE68A]">{msg.body.replace('[Automatic] ', '')}<span className="ml-1 text-[#B45309]">· {new Date(msg.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></p>
-                </div>
-              );
-            }
-            return (
-              <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[75%] rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#0F172A]'}`}>
-                  <p className="whitespace-pre-wrap break-words">{msg.body}</p>
-                  <p className={`mt-1 text-[10px] ${mine ? 'text-[#CBD5E1]' : 'text-[#94A3B8]'}`}>{new Date(msg.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {error && <p className="px-4 pb-2 text-xs text-red-600">{error}</p>}
-        <div className="flex items-center gap-2 border-t border-[#F1F5F9] p-3">
-          <input value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); }} placeholder="Type a message..." className="flex-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-sm outline-none focus:border-[#047857]" />
-          <button onClick={send} disabled={busy || !body.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white transition hover:bg-[#065F46] disabled:opacity-50"><Send size={17} /></button>
-        </div>
       </div>
     </div>
   );

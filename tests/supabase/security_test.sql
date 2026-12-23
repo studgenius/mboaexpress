@@ -3620,4 +3620,51 @@ RESET ROLE;
 SELECT settle_payment('T57A', true, 2500); SELECT settle_payment('T57A', true, 2500);
 DO $$ BEGIN IF (SELECT wallet_balance FROM profiles WHERE id = 'b7000002-0000-0000-0000-000000000001') <> current_setting('t.before')::int THEN PERFORM t_fail('late card payment lost or doubled'); END IF; END $$;
 
+\echo '58. messages: only the two people of the trip, nothing rewritten, closed a day after'
+RESET ROLE;
+INSERT INTO ride_requests (id, user_id, driver_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type) VALUES
+  ('b7d00001-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'b7000001-0000-0000-0000-000000000001', 'Akwa, Douala', 'Deido, Douala', 'Car', 'Cash', 1500, 'completed', 'standard');
+UPDATE ride_requests SET completed_at = now() - interval '1 hour' WHERE id = 'b7d00001-0000-0000-0000-000000000001';
+DELETE FROM ride_messages WHERE ride_id = 'b7d00001-0000-0000-0000-000000000001';
+SELECT t_as('b7000002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+SELECT send_trip_message('ride', 'b7d00001-0000-0000-0000-000000000001', '[Automatic] I left my bag in the car');
+DO $$ BEGIN
+  IF (SELECT sender_role || automatic || body FROM ride_messages WHERE ride_id = 'b7d00001-0000-0000-0000-000000000001') <> 'customerfalseI left my bag in the car' THEN PERFORM t_fail('forged automatic message'); END IF;
+  BEGIN INSERT INTO ride_messages (ride_id, sender_id, sender_role, body) VALUES ('b7d00001-0000-0000-0000-000000000001', auth.uid(), 'driver', 'fake'); PERFORM t_fail('wrote as the driver'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN UPDATE ride_messages SET body = 'changed'; PERFORM t_fail('message rewritten'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM * FROM trip_conversation('ride', 'b7d00001-0000-0000-0000-000000000001', 'b7000001-0000-0000-0000-000000000001'); PERFORM t_fail('internal function open'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF my_unread_messages() <> 0 THEN PERFORM t_fail('own message counted as unread'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000000f1');
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM ride_messages WHERE ride_id = 'b7d00001-0000-0000-0000-000000000001') THEN PERFORM t_fail('a stranger reads the chat'); END IF;
+  BEGIN PERFORM send_trip_message('ride', 'b7d00001-0000-0000-0000-000000000001', 'hi'); PERFORM t_fail('a stranger writes'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF read_trip_messages('ride', 'b7d00001-0000-0000-0000-000000000001') <> 0 THEN PERFORM t_fail('a stranger marks as read'); END IF;
+END $$;
+SELECT t_as('b7000001-0000-0000-0000-000000000001');
+DO $$ DECLARE c jsonb; BEGIN
+  SELECT x INTO c FROM jsonb_array_elements(my_conversations()) x WHERE x ->> 'id' = 'b7d00001-0000-0000-0000-000000000001';
+  IF (c ->> 'unread')::int <> 1 OR NOT (c ->> 'open')::boolean OR NOT (c ->> 'i_drive')::boolean THEN PERFORM t_fail('driver inbox: ' || coalesce(c::text, 'nothing')); END IF;
+  IF my_unread_messages() < 1 THEN PERFORM t_fail('unread not counted'); END IF;
+  PERFORM read_trip_messages('ride', 'b7d00001-0000-0000-0000-000000000001');
+  SELECT x INTO c FROM jsonb_array_elements(my_conversations()) x WHERE x ->> 'id' = 'b7d00001-0000-0000-0000-000000000001';
+  IF (c ->> 'unread')::int <> 0 THEN PERFORM t_fail('still unread'); END IF;
+  FOR i IN 1..15 LOOP PERFORM send_trip_message('ride', 'b7d00001-0000-0000-0000-000000000001', 'ok ' || i); END LOOP;
+  BEGIN PERFORM send_trip_message('ride', 'b7d00001-0000-0000-0000-000000000001', 'more'); PERFORM t_fail('no limit per minute'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_MANY%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+UPDATE ride_requests SET completed_at = now() - interval '25 hours' WHERE id = 'b7d00001-0000-0000-0000-000000000001';
+SELECT t_as('b7000002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN BEGIN PERFORM send_trip_message('ride', 'b7d00001-0000-0000-0000-000000000001', 'hello again'); PERFORM t_fail('chat open for ever'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CHAT_CLOSED%' THEN RAISE; END IF; END; END $$;
+RESET ROLE;
+-- A new driver does not read what was written to the previous one; a WhatsApp customer is called.
+UPDATE ride_requests SET status = 'accepted', booking_channel = 'whatsapp', driver_id = '00000000-0000-0000-0000-00000000000d' WHERE id = 'b7d00001-0000-0000-0000-000000000001';
+SELECT t_as('00000000-0000-0000-0000-00000000000d'); SET ROLE authenticated;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM ride_messages WHERE ride_id = 'b7d00001-0000-0000-0000-000000000001' AND NOT automatic) THEN PERFORM t_fail('new driver reads the old chat'); END IF; END $$;
+RESET ROLE;
+DELETE FROM ride_messages WHERE ride_id = 'b7d00001-0000-0000-0000-000000000001';
+SELECT t_as('00000000-0000-0000-0000-00000000000d'); SET ROLE authenticated;
+DO $$ BEGIN BEGIN PERFORM send_trip_message('ride', 'b7d00001-0000-0000-0000-000000000001', 'hello'); PERFORM t_fail('wrote to somebody without the app'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CHAT_CLOSED%' THEN RAISE; END IF; END; END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'

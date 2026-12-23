@@ -1,6 +1,6 @@
 import { StartReminder } from '@/components/StartGuide';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, Send, MessageSquare, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles, Receipt } from 'lucide-react';
+import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles, Receipt } from 'lucide-react';
 import { OnlineSwitch } from '@/components/OnlineSwitch';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
@@ -16,6 +16,7 @@ import { useTestDrive, TEST_DRIVE_AVAILABLE } from '@/lib/live-map';
 import { FlightPopup } from '@/components/FlightPopup';
 import { DeluxeDetails } from '@/components/DeluxeViews';
 import { CallButton } from '@/components/TripActions';
+import { MessageButton } from '@/components/MessageThread';
 import { PushSwitch } from '@/components/CourierAlerts';
 import { job, plainError } from '@/lib/jobs';
 import { DriverIdle } from '@/components/DriverIdle';
@@ -38,16 +39,6 @@ interface HourlyExtension {
   status: 'pending' | 'accepted' | 'declined';
   created_at: string;
   responded_at: string | null;
-}
-
-interface RideMessage {
-  id: string;
-  ride_id: string;
-  sender_id: string;
-  sender_role: 'customer' | 'driver';
-  body: string;
-  read_at: string | null;
-  created_at: string;
 }
 
 export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) {
@@ -618,114 +609,6 @@ export function DriverExtensions() {
   );
 }
 
-export function DriverMessages() {
-  const { profile } = useAuth();
-  const [rides, setRides] = useState<RideRequest[]>([]);
-  const [selectedRide, setSelectedRide] = useState<RideRequest | null>(null);
-  const [messages, setMessages] = useState<RideMessage[]>([]);
-  const [body, setBody] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!profile) return;
-    supabase.from('ride_requests').select('*').eq('driver_id', profile.id).in('status', ['accepted', 'in_progress', 'completed']).order('created_at', { ascending: false }).then(({ data }) => {
-      setRides((data as RideRequest[]) ?? []);
-      setLoading(false);
-    });
-  }, [profile]);
-
-  useEffect(() => {
-    if (!selectedRide) return;
-    const load = () => supabase.from('ride_messages').select('*').eq('ride_id', selectedRide.id).order('created_at', { ascending: true }).then(({ data }) => {
-      setMessages((data as RideMessage[]) ?? []);
-    });
-    load();
-    const channel = supabase.channel(`driver-messages-${selectedRide.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_messages', filter: `ride_id=eq.${selectedRide.id}` }, load).subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [selectedRide]);
-
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages]);
-
-  const send = async () => {
-    if (!body.trim() || !profile || !selectedRide) return;
-    setBusy(true);
-    const { error } = await supabase.from('ride_messages').insert({ ride_id: selectedRide.id, sender_id: profile.id, sender_role: 'driver', body: body.trim() });
-    if (!error) setBody('');
-    setBusy(false);
-  };
-
-  if (loading) return <Spinner />;
-
-  return (
-    <>
-      <PageHeader title="Messages" subtitle="Chat with customers on your accepted rides." />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[320px_1fr]">
-        <Card className="max-h-[70vh] overflow-y-auto">
-          <SectionHeader title="Active rides" subtitle="Tap to open chat" />
-          {rides.length === 0 ? (
-            <EmptyState icon={<MessageSquare size={24} />} title="No active chats" subtitle="Accepted rides will appear here." />
-          ) : (
-            <div className="divide-y divide-[#F1F5F9]">
-              {rides.map((ride) => (
-                <button key={ride.id} onClick={() => setSelectedRide(ride)} className={`flex w-full items-center gap-3 px-5 py-3.5 text-left transition hover:bg-[#F8FAFC] ${selectedRide?.id === ride.id ? 'bg-[#ECFDF5]' : ''}`}>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]">{ride.pickup.charAt(0)}</div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{ride.pickup}</p>
-                    <p className="truncate text-[11px] text-[#64748B]">{formatRelative(ride.created_at)} · {ride.payment_method}</p>
-                  </div>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${ride.status === 'completed' ? 'bg-[#F1F5F9] text-[#64748B]' : 'bg-[#D1FAE5] text-[#065F46]'}`}>{ride.status}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </Card>
-        <Card className="flex h-[70vh] flex-col">
-          {!selectedRide ? (
-            <EmptyState icon={<MessageSquare size={24} />} title="Select a ride" subtitle="Choose a ride to start messaging the customer." />
-          ) : (
-            <>
-              <div className="flex items-center gap-3 border-b border-[#F1F5F9] p-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]">{selectedRide.pickup.charAt(0)}</div>
-                <div>
-                  <RouteLine pickup={selectedRide.pickup} destination={selectedRide.destination} />
-                  <p className="text-[11px] text-[#64748B]">{formatXaf(selectedRide.fare)} · {selectedRide.payment_method}</p>
-                </div>
-              </div>
-              <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4">
-                {messages.length === 0 ? (
-                  <div className="flex h-full flex-col items-center justify-center text-center">
-                    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAFC] text-[#94A3B8]"><MessageSquare size={22} /></div>
-                    <p className="text-sm font-semibold text-[#334155]">No messages yet</p>
-                    <p className="mt-1 text-xs text-[#94A3B8]">Start the conversation with your customer.</p>
-                  </div>
-                ) : messages.map((msg) => {
-                  const mine = msg.sender_role === 'driver';
-                  return (
-                    <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`max-w-[75%] rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#0F172A]'}`}>
-                        <p className="whitespace-pre-wrap break-words">{msg.body}</p>
-                        <p className={`mt-1 text-[10px] ${mine ? 'text-[#CBD5E1]' : 'text-[#94A3B8]'}`}>{new Date(msg.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="flex items-center gap-2 border-t border-[#F1F5F9] p-3">
-                <input value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); }} placeholder="Type a message..." className="flex-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-sm outline-none focus:border-[#047857]" />
-                <button onClick={send} disabled={busy || !body.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white transition hover:bg-[#065F46] disabled:opacity-50"><Send size={17} /></button>
-              </div>
-            </>
-          )}
-        </Card>
-      </div>
-    </>
-  );
-}
-
 export function DriverTripHistory({ onNavigate }: { onNavigate?: (view: string) => void }) {
   const { profile } = useAuth();
   const [trips, setTrips] = useState<RideRequest[]>([]);
@@ -1176,7 +1059,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               )}
               {pinMsg && <p role="status" className={`mt-3 rounded-xl px-3 py-2 text-xs font-semibold ${pinMsg.tone === 'ok' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{pinMsg.text}</p>}
 
-              <CallButton rideId={activeRide.id} label="Call passenger" className="mt-4" />
+              <div className="mt-4 grid grid-cols-2 gap-3"><CallButton rideId={activeRide.id} label="Call passenger" /><MessageButton kind="ride" id={activeRide.id} label="Message" /></div>
               {started && <p className="mt-3 text-[11px] text-[#64748B]">The trip completes by itself when you reach the drop-off. You can also complete it here.</p>}
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#047857] hover:bg-[#F8FAFC]">

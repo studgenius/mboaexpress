@@ -33,7 +33,7 @@ const TABS: Partial<Record<UserRole, Tab[]>> = {
 /** Views that have their own bottom action bar on phones. */
 export const VIEWS_WITH_OWN_BAR = ['book'];
 
-export function MobileTabBar({ role, view, onNavigate, onMore }: { role: UserRole; view: string; onNavigate: (id: string) => void; onMore: () => void }) {
+export function MobileTabBar({ unread = 0, role, view, onNavigate, onMore }: { unread?: number; role: UserRole; view: string; onNavigate: (id: string) => void; onMore: () => void }) {
   const tabs = TABS[role] ?? [{ id: 'home', label: 'Home', icon: LayoutDashboard }];
   if (VIEWS_WITH_OWN_BAR.includes(view)) return null;
   return (
@@ -54,7 +54,7 @@ export function MobileTabBar({ role, view, onNavigate, onMore }: { role: UserRol
         })}
         <li className="flex-1">
           <button onClick={onMore} className="flex h-[58px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#64748B]">
-            <span className="flex h-7 w-12 items-center justify-center rounded-full"><Menu size={20} /></span>
+            <span className="relative flex h-7 w-12 items-center justify-center rounded-full"><Menu size={20} />{unread > 0 && <span className="absolute right-2 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F97316] px-1 text-[10px] font-bold text-white">{unread}</span>}</span>
             More
           </button>
         </li>

@@ -27,6 +27,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'errands', label: 'Errands', icon: ShoppingBasket },
         { id: 'shops', label: 'Shops', icon: Store },
         { id: 'parcels', label: 'Parcels from abroad', icon: Package },
+        { id: 'messages', label: 'Messages', icon: MessageSquare },
         { id: 'channels', label: 'WhatsApp / SMS', icon: MessageSquare },
         { id: 'journey', label: 'Current ride', icon: Route },
         { id: 'history', label: 'Trip history', icon: Clock3 },
@@ -144,7 +145,7 @@ export function pageTitle(role: UserRole, view: string): string {
   return [...primary, ...secondary].find((i) => i.id === view)?.label ?? ACCOUNT_PAGES[view] ?? 'Home';
 }
 
-export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignOut }: { activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
+export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuOpen, onSignOut }: { unread?: number; activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
   const { profile } = useAuth();
   const role = profile?.role ?? 'customer';
   const { primary, secondary } = getNavItems(role);
@@ -179,7 +180,7 @@ export function Sidebar({ activeView, onNavigate, menuOpen, setMenuOpen, onSignO
 
       <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#94A3B8]">Menu</p>
       <nav className="mt-3 space-y-1">
-        {primary.map((item) => <NavButton key={item.id} item={item} active={activeView === item.id} onClick={() => onNavigate(item.id)} />)}
+        {primary.map((item) => <NavButton key={item.id} item={item.id === 'messages' && unread > 0 ? { ...item, badge: String(unread) } : item} active={activeView === item.id} onClick={() => onNavigate(item.id)} />)}
       </nav>
       <button onClick={() => setMoreOpen(!moreOpen)} className="mt-7 flex w-full items-center justify-between rounded-lg px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#94A3B8] transition hover:text-[#CBD5E1]">
         <span>{role === 'admin' ? 'Settings & tools' : role === 'driver' ? 'Account & tools' : 'More'}</span>
@@ -211,7 +212,7 @@ function NavButton({ item, active, onClick }: { item: NavItem; active: boolean; 
   return (
     <button onClick={onClick} className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm transition ${active ? 'bg-[#FACC15] font-semibold text-[#0F172A] shadow-[0_4px_14px_rgba(233,245,91,0.25)]' : 'text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white'}`}>
       <span className="flex min-w-0 items-center gap-3 text-left"><Icon size={18} className={`shrink-0 ${active ? '' : 'text-[#94A3B8] transition group-hover:text-white'}`} /><span className="truncate">{item.label}</span></span>
-      {item.badge && <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-[#0F172A] text-white' : 'bg-white/10 text-[#E2E8F0]'}`}>{item.badge}</span>}
+      {item.badge && <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-[#0F172A] text-white' : item.id === 'messages' ? 'bg-[#F97316] text-white' : 'bg-white/10 text-[#E2E8F0]'}`}>{item.badge}</span>}
     </button>
   );
 }

@@ -240,16 +240,6 @@ export interface SosAlert {
   created_at: string;
 }
 
-export interface RideMessage {
-  id: string;
-  ride_id: string;
-  sender_id: string;
-  sender_role: 'customer' | 'driver';
-  body: string;
-  read_at: string | null;
-  created_at: string;
-}
-
 export interface Promotion {
   id: string;
   code: string;

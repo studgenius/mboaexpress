@@ -13,6 +13,7 @@ import { geocodeAddress } from '@/lib/geo';
 import { Card, EmptyState, PageHeader, SectionHeader } from '@/components/ui';
 import { Drawer, DetailRow } from '@/components/Drawer';
 import { LiveMap } from '@/components/LiveMap';
+import { MessageButton } from '@/components/MessageThread';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { Logo } from '@/components/Logo';
 import { TipPicker } from '@/components/TipPicker';
@@ -522,6 +523,9 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
         <button onClick={async () => { const text = `Suivez vos courses MboaExpress : ${trackUrl}`; if ((await shareOrCopy({ text })) === 'copied') setCopied(true); }} className={`${ghost} mt-4 w-full py-2.5`}>
           {copied ? <><Copy size={13} /> Link copied</> : <><Share2 size={13} /> Share the tracking link with {e.recipient_name.split(' ')[0]}</>}
         </button>
+      )}
+      {e.driver_id && profile?.id === e.customer_id && (['accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(e.status) || (e.status === 'delivered' && e.delivered_at && Date.now() - new Date(e.delivered_at).getTime() < 24 * 3600_000)) && (
+        <MessageButton kind="errand" id={e.id} label="Message the courier" className="mt-4 w-full" />
       )}
       {(receiptUrl || proofUrl) && (
         <div className="mt-4 grid grid-cols-2 gap-2">

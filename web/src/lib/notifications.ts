@@ -72,8 +72,8 @@ async function itemsFor(profile: Profile): Promise<BellItem[]> {
   return out;
 }
 
-export function useBell(profile: Profile | null) {
-  const [items, setItems] = useState<BellItem[]>([]);
+export function useBell(profile: Profile | null, messages = 0) {
+  const [others, setItems] = useState<BellItem[]>([]);
   const [seen, setSeen] = useState<string[]>([]);
   useEffect(() => {
     if (!profile) return;
@@ -83,6 +83,7 @@ export function useBell(profile: Profile | null) {
     const t = window.setInterval(load, pollMs(60_000));
     return () => { alive = false; window.clearInterval(t); };
   }, [profile?.id, profile?.role, profile?.is_online, profile?.provider_status, profile?.wallet_balance]);
+  const items: BellItem[] = messages > 0 ? [{ id: `messages-${messages}`, title: `${messages} new message${messages > 1 ? 's' : ''}`, desc: 'Read and answer in Messages.', view: 'messages', urgent: true }, ...others] : others;
   const unread = items.filter((i) => !seen.includes(i.id)).length;
   return { items, unread, markSeen: () => setSeen(items.map((i) => i.id)), seen };
 }
