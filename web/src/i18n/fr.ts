@@ -3059,5 +3059,7 @@ const fr: Record<string, string> = {
   "commission {0}%": "commission {0} %",
   "tax {0}": "impôt {0}",
   "income": "revenu",
+  "You can withdraw {0}. Gifts and top-ups are used in the app only.": "Vous pouvez retirer {0}. Les cadeaux et recharges servent uniquement dans l’application.",
+  "Gifts and top-ups are used in the app only: you can withdraw your earnings.": "Les cadeaux et recharges servent uniquement dans l’application : vous pouvez retirer vos gains.",
 };
 export default fr;

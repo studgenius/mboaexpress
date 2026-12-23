@@ -3582,4 +3582,20 @@ END $$;
 UPDATE border_crossings SET checked_at = now() - interval '31 days' WHERE id = 'abang-minkoo';
 DO $$ BEGIN IF (SELECT crossing_state(status, checked_at) FROM border_crossings WHERE id = 'abang-minkoo') <> 'unknown' THEN PERFORM t_fail('old check still open'); END IF; END $$;
 
+\echo '56. a gift or a top-up never leaves the app as cash'
+RESET ROLE;
+UPDATE profiles SET phone = '+237690007701' WHERE id = 'b7000001-0000-0000-0000-000000000001';
+SELECT set_config('t.before', wallet_balance::text, false) FROM profiles WHERE id = 'b7000001-0000-0000-0000-000000000001';
+SELECT t_as('b7000002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+SELECT send_wallet_gift('690007701', 20000, 'Paul');
+SELECT t_as('b7000001-0000-0000-0000-000000000001');
+DO $$ DECLARE s jsonb := driver_wallet_summary(); b int := current_setting('t.before')::int; BEGIN
+  IF (s ->> 'balance')::int <> b + 20000 OR (s ->> 'withdrawable')::int <> b THEN PERFORM t_fail('gift counted as earnings: ' || s::text); END IF;
+  BEGIN PERFORM request_payout(b + 1000, 'mtn', '690007701'); PERFORM t_fail('gift withdrawn'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CREDIT_ONLY%' THEN RAISE; END IF; END;
+  PERFORM request_payout(b, 'mtn', '690007701');
+  IF (driver_wallet_summary() ->> 'withdrawable')::int <> 0 THEN PERFORM t_fail('withdrawable after the payout'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN IF wallet_locked('b7000001-0000-0000-0000-000000000001') <> 20000 THEN PERFORM t_fail('locked part'); END IF; END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

@@ -12,7 +12,7 @@ import type { WalletTransaction } from '@/lib/types';
 
 interface Payout { id: string; amount: number; operator: 'mtn' | 'orange'; phone: string; status: 'requested' | 'paid' | 'rejected' | 'cancelled'; reference: string | null; admin_note: string | null; created_at: string; processed_at: string | null }
 interface Summary {
-  balance: number; pending_payout: number; paid_out_total: number; digital_30: number; cash_earned_30: number; cash_collected_30: number;
+  balance: number; withdrawable?: number; pending_payout: number; paid_out_total: number; digital_30: number; cash_earned_30: number; cash_collected_30: number;
   tips_30: number; awaiting_payment: number; by_method_30: Record<string, number>; daily_14: { day: string; amount: number }[]; payouts: Payout[]; payout_phone: string | null;
 }
 const OP = { mtn: { label: 'MTN MoMo', cls: 'bg-[#FFCC00] text-[#1F2937]' }, orange: { label: 'Orange Money', cls: 'bg-[#FF7900] text-white' } };
@@ -67,8 +67,9 @@ export function DriverWallet() {
               <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold">{profile?.full_name?.split(' ')[0]}</span>
             </div>
             <div className="relative mt-6 flex flex-wrap gap-2">
-              <button onClick={() => setWithdraw(true)} disabled={Boolean(open) || s.balance < 1000} className="flex items-center gap-2 rounded-xl bg-[#FACC15] px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#EAB308] disabled:opacity-50"><Send size={15} /> Withdraw to mobile money</button>
-              {s.balance < 1000 && !open && <span className="self-center text-[11px] text-[#D1FAE5]">Minimum withdrawal 1 000 FCFA</span>}
+              <button onClick={() => setWithdraw(true)} disabled={Boolean(open) || (s.withdrawable ?? s.balance) < 1000} className="flex items-center gap-2 rounded-xl bg-[#FACC15] px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#EAB308] disabled:opacity-50"><Send size={15} /> Withdraw to mobile money</button>
+              {(s.withdrawable ?? s.balance) < s.balance && <span className="w-full text-xs text-[#D1FAE5]">{`You can withdraw ${formatXaf(s.withdrawable ?? 0)}. Gifts and top-ups are used in the app only.`}</span>}
+              {(s.withdrawable ?? s.balance) < 1000 && !open && <span className="self-center text-[11px] text-[#D1FAE5]">Minimum withdrawal 1 000 FCFA</span>}
             </div>
           </div>
 
@@ -137,7 +138,7 @@ export function DriverWallet() {
           </Card>
         </div>
       </div>
-      {withdraw && <WithdrawDrawer balance={s.balance} defaultPhone={s.payout_phone ?? ''} onClose={() => setWithdraw(false)} onDone={async () => { setWithdraw(false); await Promise.all([load(), refreshProfile()]); }} />}
+      {withdraw && <WithdrawDrawer balance={s.withdrawable ?? s.balance} defaultPhone={s.payout_phone ?? ''} onClose={() => setWithdraw(false)} onDone={async () => { setWithdraw(false); await Promise.all([load(), refreshProfile()]); }} />}
     </>
   );
 }
@@ -155,7 +156,7 @@ function WithdrawDrawer({ balance, defaultPhone, onClose, onDone }: { balance: n
     setBusy(false);
     if (error) {
       const m = error.message;
-      setMsg(m.includes('MIN_PAYOUT') ? 'The minimum is 1 000 FCFA.' : m.includes('INSUFFICIENT') ? 'That is more than your balance.' : m.includes('ALREADY') ? 'A payout is already being processed.' : m.includes('INVALID_PHONE') ? 'Check the mobile money number.' : m.includes('HOLD') ? 'Your account is on hold: contact support.' : 'Could not request the payout.');
+      setMsg(m.includes('MIN_PAYOUT') ? 'The minimum is 1 000 FCFA.' : m.includes('CREDIT_ONLY') ? 'Gifts and top-ups are used in the app only: you can withdraw your earnings.' : m.includes('INSUFFICIENT') ? 'That is more than your balance.' : m.includes('ALREADY') ? 'A payout is already being processed.' : m.includes('INVALID_PHONE') ? 'Check the mobile money number.' : m.includes('HOLD') ? 'Your account is on hold: contact support.' : 'Could not request the payout.');
       return;
     }
     onDone();
