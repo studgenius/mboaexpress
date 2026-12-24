@@ -65,6 +65,9 @@ svg.lucide { stroke-width: 1.75; flex-shrink: 0; vertical-align: middle; }
 @media (prefers-reduced-motion: reduce) { .animate-\[slidein_\.22s_ease-out\] { animation: none; } }
 
 /* Support robot */
+@keyframes tourin { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes tourbar { from { width: 0; } to { width: 100%; } }
+@keyframes awawave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(16deg); } }
 @keyframes botfloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes botwave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-35deg); } }
 

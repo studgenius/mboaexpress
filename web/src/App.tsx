@@ -17,6 +17,8 @@ import { PageBoundary } from '@/components/PageBoundary';
 import { Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
 import { useShareBusPosition } from '@/lib/bus';
+import { isTourRole } from '@/lib/tour';
+import { isCfa } from '@/lib/money';
 import { CourierAlerts } from '@/components/CourierAlerts';
 import { BackgroundLocationNotice } from '@/components/BackgroundLocationNotice';
 import { NATIVE_BACK } from '@/lib/native';
@@ -123,6 +125,7 @@ const AdminDriverServices = page(files.AdminDriverServices, 'AdminDriverServices
 const ParcelsPage = page(files.ParcelsPage, 'ParcelsPage');
 const CoachesPage = page(files.CoachesPage, 'CoachesPage');
 const AdminCoaches = page(files.AdminCoaches, 'AdminCoaches');
+const Guide = lazy(() => import('@/components/Guide').then((m) => ({ default: m.Guide })));
 const BusesPage = page(files.BusesPage, 'BusesPage');
 const DriverBus = page(files.DriverBus, 'DriverBus');
 const AdminBuses = page(files.AdminBuses, 'AdminBuses');
@@ -385,6 +388,7 @@ function Dashboard() {
       {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}
       {role === 'customer' && !payFor && <Suspense fallback={null}><FeedbackPrompt userId={profile.id} hold={['book', 'errands', 'safety'].includes(view)} onBookAgain={() => { setActiveView('book'); window.scrollTo({ top: 0 }); }} /></Suspense>}
       {role === 'driver' && <BackgroundLocationNotice online={Boolean(profile.is_online) || onTheBus} />}
+      {isTourRole(role) && !payFor && <Suspense fallback={null}><Guide userId={profile.id} role={role} name={profile.full_name?.split(' ')[0] ?? ''} cfa={isCfa()} quiet={!['home', 'start'].includes(view) || Boolean(profile.is_online) || menuOpen} onHelp={() => { setActiveView('support'); window.scrollTo({ top: 0 }); }} /></Suspense>}
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
       <MessageAlert unread={unreadMessages} hidden={view === 'messages'} onOpen={() => { setActiveView('messages'); window.scrollTo({ top: 0 }); }} />
       <MobileTabBar unread={unreadMessages} role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />

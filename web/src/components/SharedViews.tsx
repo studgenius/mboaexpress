@@ -1,5 +1,8 @@
 import { currency, formatMoney, isCfa } from '@/lib/money';
 import { SupportBot, SurveyCard } from '@/components/Feedback';
+import { Awa } from '@/components/Guide';
+import { isTourRole, openTour } from '@/lib/tour';
+import { Play } from 'lucide-react';
 import { MfaSettings } from '@/components/Mfa';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { roleLabel } from '@/lib/roles';
@@ -441,6 +444,13 @@ export function Support() {
       <PageHeader title="Help & support" subtitle={isDriver ? 'Answers for drivers: verification, earnings, trips and safety, plus emergency numbers and our team.' : isBusiness ? 'Answers for partner businesses: orders, payouts, products and rules, plus a chat with our team.' : 'Answers about safety and parcels, emergency numbers, and a chat with our team.'} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-5">
+        {isTourRole(profile?.role) && (
+          <button onClick={openTour} className="flex w-full items-center gap-3.5 rounded-2xl border border-[#A7F3D0] bg-[#F0FDF9] p-4 text-left">
+            <Awa size={56} />
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">Quick tour of the app</span><span className="block text-xs text-[#475569]">Awa shows you the main functions in 40 seconds.</span></span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><Play size={17} /></span>
+          </button>
+        )}
         <Card>
           <SectionHeader title={isDriver ? 'Driver questions' : isBusiness ? 'Partner questions' : 'Safety on public transport'} subtitle={isDriver ? 'Verification, earnings, trips, ratings and safety' : isBusiness ? 'Orders, payouts, products and rules' : 'Rides, moto-taxis and co-rides'} />
           <FaqList list={faqs} firstOpen={!toParcels} />

@@ -1,0 +1,42 @@
+// The quick tour of the app: what each scene says. The pictures are drawn in
+// components/Guide.tsx, so the tour weighs almost nothing and is in both languages.
+export type Scene = 'price' | 'pin' | 'share' | 'errand' | 'bus' | 'help' | 'papers' | 'online' | 'request' | 'arrive' | 'money' | 'shop' | 'order' | 'payout';
+export interface Step { scene: Scene; title: string; text: string }
+export const TOUR_ROLES = ['customer', 'driver', 'partner'] as const;
+export type TourRole = typeof TOUR_ROLES[number];
+export const TOUR: Record<TourRole, Step[]> = {
+  customer: [
+    { scene: 'price', title: 'See the price first', text: 'Say where you go, choose a car or a moto, and see the price before you book.' },
+    { scene: 'pin', title: 'Your 4-digit PIN', text: 'Check the plate, then give your PIN to the driver. Without it, the trip cannot start.' },
+    { scene: 'share', title: 'Never alone', text: 'Share your trip with your family. In danger, the SOS button is on every trip.' },
+    { scene: 'errand', title: 'Errands and shops', text: 'Market, gas, water, meals: a courier brings them to your door.' },
+    { scene: 'bus', title: 'Going to another city', text: 'See the bus departures and book the ride to the station.' },
+    { scene: 'help', title: 'We are here', text: 'Pay in cash, by mobile money or with your wallet. A question? Open Help & support.' },
+  ],
+  driver: [
+    { scene: 'papers', title: 'Send your papers', text: 'Your photo, your licence and the papers of the vehicle. Our team checks them.' },
+    { scene: 'online', title: 'Go online', text: 'Slide the button. You receive the requests near you, and you may refuse.' },
+    { scene: 'request', title: 'See before you accept', text: 'The distance, the destination and what you earn are shown first.' },
+    { scene: 'arrive', title: 'Ask for the PIN', text: 'At the pickup, tap that you have arrived and type the passenger’s PIN to start.' },
+    { scene: 'money', title: 'Follow your money', text: 'Each trip shows your earnings, the commission and the tax. Take your money out from the wallet.' },
+    { scene: 'help', title: 'We are here', text: 'An accident, a problem with a passenger? Safety and Help are in the menu.' },
+  ],
+  partner: [
+    { scene: 'shop', title: 'Open your shop', text: 'Add your products with a photo, a price and what is in stock.' },
+    { scene: 'order', title: 'Accept the order', text: 'You have 15 minutes to accept, then you prepare it. Check the order number with the courier who collects it.' },
+    { scene: 'payout', title: 'Get paid', text: 'Your sales and your balance are on the home page, with each payout.' },
+    { scene: 'help', title: 'We are here', text: 'No power or no network? The shop closes by itself. Open it again when you are back.' },
+  ],
+};
+export const isTourRole = (r: string | undefined): r is TourRole => (TOUR_ROLES as readonly string[]).includes(r ?? '');
+
+// Asked once per account on this phone; "Later" asks again the next day, once.
+const KEY = (user: string) => `mbx:guide:${user}`;
+export function shouldGreet(user: string, now = Date.now()): boolean {
+  try { return Number(localStorage.getItem(KEY(user)) ?? 0) <= now; } catch { return false; }
+}
+export function greeted(user: string, later: boolean, now = Date.now()) {
+  try { localStorage.setItem(KEY(user), String(later && !localStorage.getItem(KEY(user)) ? now + 24 * 3600_000 : 8e15)); } catch { /* storage unavailable */ }
+}
+export const OPEN_TOUR = 'mbx:tour';
+export const openTour = () => window.dispatchEvent(new Event(OPEN_TOUR));

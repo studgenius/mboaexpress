@@ -3,6 +3,7 @@ import { Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Sta
 import { PushSwitch } from '@/components/CourierAlerts';
 import { SendToRider } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
+import { RideTime } from '@/components/RideTime';
 import { useAuth } from '@/lib/auth';
 import { connectedMethods, operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
 import { CallButton, ShareTripButton } from '@/components/TripActions';
@@ -283,7 +284,10 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   }
 
   const unpaid = ride.status === 'searching' && !ride.driver_id && ['pending', 'failed'].includes(ride.payment_status ?? '') && /card/i.test(ride.payment_method ?? '');
-  const driverName = ride.driver_name ?? (unpaid ? 'Your driver comes next' : 'Finding driver...');
+  // Booked for later: drivers are asked 90 minutes before, nothing is wrong until then.
+  const planned = ride.scheduled_time && ['searching', 'accepted'].includes(ride.status) && new Date(ride.scheduled_time).getTime() > Date.now() - 10 * 60_000 ? ride.scheduled_time : null;
+  const early = Boolean(planned) && phase === 'searching' && new Date(planned!).getTime() - Date.now() > 90 * 60_000;
+  const driverName = ride.driver_name ?? (unpaid || early ? 'Your driver comes next' : 'Finding driver...');
   const driverInitial = ride.driver_name?.charAt(0).toUpperCase() ?? '?';
   const driverAssigned = Boolean(ride.driver_id) && ride.status !== 'searching';
   const pickupPoint = ride.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null;
@@ -299,7 +303,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     : phase === 'arriving' ? 'Your driver is here'
     : approachKm == null ? null : `Driver ~${etaMin(approachKm)} min away · ${roadKm(approachKm).toFixed(1)} km`;
   const middleLabel = phase === 'accepted' ? 'Driver en route' : phase === 'arriving' ? 'At pickup' : phase === 'completed' ? 'Arrived' : 'In trip';
-  const noDriver = !unpaid && phase === 'searching' && searchSecs >= NO_DRIVER_SECS;
+  const noDriver = !early && !unpaid && phase === 'searching' && searchSecs >= NO_DRIVER_SECS;
 
   return (
     <>
@@ -320,7 +324,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 {driverEtaText}
               </div>
             )}
-            {phase === 'searching' && !noDriver && !unpaid && (
+            {phase === 'searching' && !noDriver && !unpaid && !early && (
               <div className="absolute inset-0 z-[500] flex items-center justify-center bg-white/40 backdrop-blur-[1px]">
                 <div className="flex flex-col items-center gap-2 rounded-2xl bg-[#0F172A] px-6 py-5 text-white shadow-card">
                   <LogoMark size={84} mode="loop" tone="dark" title="Finding your driver" />
@@ -338,7 +342,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             </div>
           </div>
           <div className="p-5">
-            {noDriver ? (
+            {planned && !unpaid && <RideTime rideId={ride.id} time={planned} onMoved={async () => { const { data } = await supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle(); if (data) setRide(data as RideRequest); }} />}
+            {early && !unpaid ? <p role="status" className="text-sm text-[#475569]">Your ride is booked. We ask the drivers 90 minutes before, and tell you as soon as one accepts.</p> : noDriver ? (
               <div className="flex items-start gap-3 rounded-xl border border-[#f0d8a8] bg-[#FFFBEB] p-3.5" role="status" aria-live="polite">
                 <SearchX size={18} className="mt-0.5 shrink-0 text-[#B45309]" />
                 <div>

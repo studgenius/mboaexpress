@@ -932,7 +932,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
     setPinMsg(null);
     const { error } = await supabase.rpc('driver_arrived', { p_ride: activeRide.id });
     if (error) {
-      setPinMsg({ tone: 'error', text: error.message.startsWith('TOO_FAR') ? error.message.replace(/^TOO_FAR: ?/, '') : 'Could not tell the passenger. Try again.' });
+      setPinMsg({ tone: 'error', text: /^TOO_(FAR|EARLY)/.test(error.message) ? error.message.replace(/^TOO_(FAR|EARLY): ?/, '') : 'Could not tell the passenger. Try again.' });
       return;
     }
     load();

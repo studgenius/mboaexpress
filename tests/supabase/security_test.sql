@@ -3920,4 +3920,47 @@ DO $$ DECLARE v uuid; base jsonb := '{"country":"CM","name":"Test Lines","status
 END $$;
 RESET ROLE;
 
+-- ===========================================================================
+\echo '65. Rides for later: time moved by the passenger only, offline driver replaced'
+-- ===========================================================================
+SELECT t_as('');
+UPDATE ride_requests SET status = 'cancelled' WHERE driver_id = 'b9000002-0000-0000-0000-000000000001' AND status IN ('accepted', 'arrived', 'in_progress');
+INSERT INTO ride_requests (id, user_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, payment_status, pickup_lat, pickup_lng, scheduled_time)
+  VALUES ('b9650000-0000-0000-0000-000000000001', 'b9000001-0000-0000-0000-000000000001', 'Gare, Douala', 'Akwa, Douala', 'Car', 'Cash', 1500, 'searching', 'standard', 'pay_on_arrival', 4.05, 9.7, now() + interval '4 hours');
+UPDATE ride_requests SET driver_id = 'b9000002-0000-0000-0000-000000000001', driver_name = 'D', status = 'accepted' WHERE id = 'b9650000-0000-0000-0000-000000000001';
+SELECT t_as('b9000002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM move_ride_time('b9650000-0000-0000-0000-000000000001', now() + interval '5 hours'); PERFORM t_fail('driver moved the time'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM scheduled_sweep(); PERFORM t_fail('driver ran the sweep'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF ride_plan('b9650000-0000-0000-0000-000000000001') IS NOT NULL THEN PERFORM t_fail('plan shown to another'); END IF;
+END $$;
+SELECT t_as('b9000001-0000-0000-0000-000000000001');
+DO $$ DECLARE i text := 'b9650000-0000-0000-0000-000000000001'; BEGIN
+  BEGIN PERFORM move_ride_time(i::uuid, now() + interval '9 hours'); PERFORM t_fail('moved too far'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TIME_NOT%' THEN RAISE; END IF; END;
+  PERFORM move_ride_time(i::uuid, now() + interval '5 hours'); PERFORM move_ride_time(i::uuid, now() + interval '90 minutes');
+  BEGIN PERFORM move_ride_time(i::uuid, now() + interval '2 hours'); PERFORM t_fail('moved three times'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOVED%' THEN RAISE; END IF; END;
+  IF (ride_plan(i::uuid) ->> 'moves_left')::int <> 0 THEN PERFORM t_fail('moves left'); END IF;
+END $$;
+RESET ROLE; SELECT t_as('');
+DO $$ DECLARE i uuid := 'b9650000-0000-0000-0000-000000000001'; d uuid := 'b9000002-0000-0000-0000-000000000001'; s text; BEGIN
+  UPDATE profiles SET is_online = false WHERE id = d; DELETE FROM user_locations WHERE user_id = d;
+  UPDATE ride_requests SET scheduled_time = now() + interval '50 minutes' WHERE id = i;
+  INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES (d, 4.05, 9.7, now()) ON CONFLICT (user_id) DO UPDATE SET latitude = 4.05, longitude = 9.7, updated_at = now();
+  IF (SELECT status FROM ride_requests WHERE id = i) <> 'accepted' THEN PERFORM t_fail('arrived 50 minutes early by passing near the pickup'); END IF;
+  DELETE FROM user_locations WHERE user_id = d;
+  PERFORM scheduled_sweep();
+  IF (SELECT driver_id FROM ride_requests WHERE id = i) IS NULL THEN PERFORM t_fail('replaced too early'); END IF;
+  IF (SELECT reminded_for FROM ride_plans WHERE ride_id = i) IS NULL THEN PERFORM t_fail('no reminder'); END IF;
+  UPDATE ride_requests SET scheduled_time = now() + interval '20 minutes' WHERE id = i;
+  UPDATE ride_plans SET reminded_for = (SELECT scheduled_time FROM ride_requests WHERE id = i) WHERE ride_id = i;
+  INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES (d, 4.09, 9.75, now()) ON CONFLICT (user_id) DO UPDATE SET updated_at = now();
+  PERFORM scheduled_sweep();
+  IF (SELECT driver_id FROM ride_requests WHERE id = i) IS NULL THEN PERFORM t_fail('driver on the way replaced'); END IF;
+  DELETE FROM user_locations WHERE user_id = d; PERFORM scheduled_sweep();
+  SELECT status INTO s FROM ride_requests WHERE id = i AND driver_id IS NULL;
+  IF s IS DISTINCT FROM 'searching' THEN PERFORM t_fail('offline driver kept'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM job_offers WHERE job_id = i AND driver_id = d AND declined_at IS NOT NULL) THEN PERFORM t_fail('the same driver would be asked again'); END IF;
+  UPDATE ride_requests SET status = 'cancelled' WHERE id = i;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'
