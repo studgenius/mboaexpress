@@ -10,7 +10,7 @@ interface Paper { paper: string; scope: 'base' | 'transport' | 'optional' | 'bus
 interface Rules { authority_name: string; authority_city: string; valid_months: number; confirmed_on: string | null; confirmed_by: string | null }
 interface Data { ready: boolean; rules: Rules | null; papers: Paper[] }
 const SCOPE: Record<Paper['scope'], string> = { base: 'Every driver', transport: 'To carry passengers', optional: 'Optional', business: 'Shops' };
-const KINDS: Record<string, string> = { transport_authorization: 'Licence or permit of the vehicle', psv_licence: 'Professional licence of the driver', technical_inspection: 'Vehicle inspection', police_certificate: 'Police certificate', medical_certificate: 'Medical certificate', trade_register: 'Business registration', tax_card: 'Tax registration', business_licence: 'Licence for the activity' };
+const KINDS: Record<string, string> = { transport_card: 'Transport card of the vehicle', road_tax: 'Road tax', transport_authorization: 'Licence or permit of the vehicle', psv_licence: 'Professional licence of the driver', technical_inspection: 'Vehicle inspection', police_certificate: 'Police certificate', medical_certificate: 'Medical certificate', trade_register: 'Business registration', tax_card: 'Tax registration', business_licence: 'Licence for the activity' };
 const field = 'mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]';
 const lab = 'text-[11px] font-semibold text-[#475569]';
 const main = 'flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 text-sm font-semibold text-white disabled:opacity-60';

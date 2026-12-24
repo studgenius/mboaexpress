@@ -25,6 +25,8 @@ export const PAPER: Record<string, { title: string; hint: string; number?: strin
   technical_inspection: { title: 'Technical inspection (visite technique)', hint: 'The latest certificate', number: 'Certificate number', expiry: true },
   capacity_certificate: { title: 'Capacity certificate', hint: 'Category T for a taxi, MT for a moto-taxi', number: 'Certificate number', expiry: true, noEnd: true },
   psv_licence: { title: 'Public service vehicle driver’s licence and badge', hint: '', number: 'Number', expiry: true },
+  transport_card: { title: 'Transport card of the vehicle', hint: '', number: 'Card number', expiry: true, noEnd: true },
+  road_tax: { title: 'Road tax', hint: '', expiry: true },
   police_certificate: { title: 'Police certificate of character', hint: '', number: 'Reference', expiry: true, noEnd: true },
   medical_certificate: { title: 'Medical certificate', hint: '', expiry: true, noEnd: true },
   trade_register: { title: 'Trade register (RCCM)', hint: 'The extract with your number', number: 'RCCM number' },

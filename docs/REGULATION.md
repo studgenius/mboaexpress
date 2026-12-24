@@ -50,3 +50,13 @@ Sources: grenadaparliament.gd (Cap. 289A), barbadoslawcourts.gov.bb (Road Traffi
 **To confirm:** the whole list with each authority; the business papers; whether an app needs its own licence; whether Grenada's Data Protection Act is in force; whether Barbados now asks data controllers to register (sources disagree). The terms and privacy policy of both countries are marked "Draft" until a local lawyer has read them: then set `reviewed: true` in `web/src/lib/legal-countries.ts`.
 
 Files for the authority of another country go to `AUTHORITY_EMAIL_GD`, `AUTHORITY_EMAIL_BB`…, never to the Cameroonian address.
+
+### Côte d'Ivoire and Burkina Faso (24 December 2026)
+
+**Côte d'Ivoire, decree No. 2021-860 of 15 December 2021** (transports.gouv.ci):
+- The platform must check seven papers of each driver: licence, technical inspection, vignette, transport card, transport authorisation, insurance, CACR (art. 6). Some convictions bar the driver (art. 3).
+- VTC car: under 5 years old, 4 to 9 seats, 4 doors, 84 kW unless hybrid or electric (art. 24), marked as VTC (art. 26).
+- Platform: approval of the ministry (art. 7), an Ivorian company with at least 25% national capital (art. 8), 20,000,000 FCFA (art. 16), a data centre and its copy in Côte d'Ivoire (art. 38). The length of the approval (two or five years) must be read in the signed text.
+- Data: Law No. 2013-450, prior declaration to ARTCI. Consumers: Law No. 2016-412.
+
+**Burkina Faso**: Law No. 037-2026/ALP (promulgated on 22 September 2026) replaced Law No. 001-2021/AN; ARCOD replaces the CIL once installed; six months to comply. Sensitive data must stay in the country, and a local firm reports that transfers abroad are forbidden: **no Burkina data in the European database before the authority answers**. Vehicles: transport authorisation card (decree 2014-683), CCVA inspection. No rule for app rides was found. An older decree on road offences cites a category D licence for some passenger vehicles: ask the DGTTM about taxis.

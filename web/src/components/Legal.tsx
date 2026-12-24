@@ -39,7 +39,7 @@ export const PRIVACY: Section[] = [
   { h: '8. Security', p: ['Data is encrypted in transit, access is limited by role, sensitive actions are logged, and accounts can use two-step verification. To keep working during power cuts and network loss, the app keeps a small copy of a few essentials on your phone only: your current trip PIN and driver, recent delivery codes, your emergency contacts (to send SOS by SMS) and actions waiting to be sent. Each item expires on its own (12 hours to 7 days) and all of it is erased when you sign out. Without network, SOS opens your phone’s messaging app; nothing is sent until you press send. If a shop’s device goes silent, the shop closes automatically and waiting orders are refunded; trips and errands waiting too long for a driver are cancelled and refunded, with an SMS. If a breach is likely to put you at risk, we will tell you and the authority as the law requires.'] },
 ];
 
-const NAMES: Record<string, string> = { CM: 'Cameroon', GD: 'Grenada', BB: 'Barbados' };
+const NAMES: Record<string, string> = { CM: 'Cameroon', GD: 'Grenada', BB: 'Barbados', CI: 'Côte d’Ivoire', BF: 'Burkina Faso' };
 /** The country of the account; before sign-in, the one of the link or of the page. */
 export function useLegalCountry(): string {
   const { profile } = useAuth();
@@ -59,7 +59,7 @@ export function LegalContent({ doc }: { doc: LegalDoc }) {
           {Object.keys(LEGAL).map((k) => <option key={k} value={k} translate="no">{countryName({ code: k, name: NAMES[k] })}</option>)}
         </select></label>
       {code === 'CM' ? <p className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]">Version {PRIVACY_NOTICE_VERSION} · Applies in Cameroon. Plain-language summary; the French version prevails where both exist.</p>
-        : <p className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]"><span translate="no">{noticeVersion(PRIVACY_NOTICE_VERSION, code)}</span> · <span>Plain-language summary; the English version prevails.</span></p>}
+        : <p className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]"><span translate="no">{noticeVersion(PRIVACY_NOTICE_VERSION, code)}</span> · {legal.prevails === 'fr' ? <span>Plain-language summary; the French version prevails.</span> : <span>Plain-language summary; the English version prevails.</span>}</p>}
       {!legal.reviewed && <p className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#854D0E]">Draft: a lawyer of this country still has to check this text.</p>}
       {sections.map((s) => (
         <section key={s.h}>
@@ -200,7 +200,7 @@ export function PhoneGate() {
         <h2 className="font-display text-xl font-bold text-[#0F172A]">Add your phone number</h2>
         <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">{(profile.country_code ?? 'CM') === 'CM' ? 'Drivers call this number at pickup, and it is the one used for Mobile Money payments.' : 'Drivers call this number at pickup.'}</p>
         <input
-          type="tel" autoComplete="tel" inputMode="tel" placeholder={({ GD: '+1 473 4XX XXXX', BB: '+1 246 2XX XXXX' } as Record<string, string>)[profile.country_code ?? ''] ?? '6XX XX XX XX'} value={phone}
+          type="tel" autoComplete="tel" inputMode="tel" placeholder={({ GD: '+1 473 4XX XXXX', BB: '+1 246 2XX XXXX', CI: '+225 07 XX XX XX XX', BF: '+226 7X XX XX XX' } as Record<string, string>)[profile.country_code ?? ''] ?? '6XX XX XX XX'} value={phone}
           onChange={(e) => setPhone(e.target.value)}
           className="mt-4 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-sm outline-none transition focus:border-[#047857] focus:bg-white"
         />

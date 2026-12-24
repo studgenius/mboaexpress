@@ -27,7 +27,7 @@ const RIGHTS = (en: string, fr: string): T => ({
   fr: `Vous pouvez consulter, corriger, télécharger ou faire supprimer vos données, vous opposer à certains usages et retirer votre accord à tout moment, depuis Paramètres › Confidentialité ou en écrivant à notre équipe depuis Aide et support. ${fr}`,
 });
 const EXTRA = (en: string, fr: string): T => ({
-  en: `Drivers also send a police certificate of character. Only our verification team and the transport authority can open it. Your data can be stored on servers outside ${en}.`,
+  en: `Drivers also send an extract of their criminal record. Only our verification team and the transport authority can open it. Your data can be stored on servers outside ${en}.`,
   fr: `Les chauffeurs envoient aussi un extrait de casier judiciaire. Seules notre équipe de vérification et l’autorité des transports peuvent l’ouvrir. Vos données peuvent être conservées sur des serveurs situés hors ${fr}.`,
 });
 
@@ -53,6 +53,30 @@ export const LEGAL: Record<string, CountryLegal> = {
       'privacy:1:0': { en: 'We process personal data in line with the Data Protection Act, 2019-29, of Barbados. We collect only what we need, keep it only as long as needed, and protect it.', fr: 'Nous traitons les données personnelles selon le Data Protection Act 2019-29 de la Barbade. Nous ne collectons que le nécessaire, ne le gardons que le temps utile et le protégeons.' },
       'privacy:6:0': KEEP,
       'privacy:7:0': RIGHTS('You can also complain to the Data Protection Commissioner of Barbados. We report a data breach that puts you at risk to the Commissioner within 72 hours where possible.', 'Vous pouvez aussi vous plaindre auprès du Data Protection Commissioner de la Barbade. Nous signalons à ce dernier, si possible sous 72 heures, toute fuite de données qui vous met en danger.'),
+    },
+  },
+  CI: {
+    law: { en: 'Law No. 2013-450', fr: 'loi n° 2013-450' }, reviewed: false, prevails: 'fr',
+    extra: { en: 'Drivers also send an extract of their criminal record. Only our verification team and the transport authority can open it.', fr: 'Les chauffeurs envoient aussi un extrait de casier judiciaire. Seules notre équipe de vérification et l’autorité des transports peuvent l’ouvrir.' },
+    changes: {
+      'terms:1:0': WHO('Côte d’Ivoire', 'de Côte d’Ivoire'), 'terms:4:0': PAY, 'terms:8:0': GIFTS,
+      'terms:9:1': { en: 'In an emergency call the police (170), medical help (185) or the fire brigade (180) first, then use SOS in the Safety center.', fr: 'En urgence, appelez d’abord la police (170), le SAMU (185) ou les pompiers (180), puis utilisez SOS dans le Centre de sécurité.' },
+      'terms:10:1': { en: 'You keep all your rights under Law No. 2016-412 of 15 June 2016 on consumption. If we cannot settle a dispute amicably, the courts of Abidjan have jurisdiction, unless the law gives you another choice.', fr: 'Vous gardez tous vos droits prévus par la loi n° 2016-412 du 15 juin 2016 relative à la consommation. Si un litige ne se règle pas à l’amiable, les tribunaux d’Abidjan sont compétents, sauf si la loi vous donne un autre choix.' },
+      'privacy:1:0': { en: 'We process personal data in line with Côte d’Ivoire’s Law No. 2013-450 of 19 June 2013. The processing is declared to ARTCI before the service opens. We collect only what we need, keep it only as long as needed, and protect it.', fr: 'Nous traitons les données personnelles selon la loi n° 2013-450 du 19 juin 2013. Les traitements sont déclarés à l’ARTCI avant l’ouverture du service. Nous ne collectons que le nécessaire, ne le gardons que le temps utile et le protégeons.' },
+      'privacy:6:0': KEEP,
+      'privacy:7:0': RIGHTS('You can also complain to ARTCI, the authority for personal data in Côte d’Ivoire.', 'Vous pouvez aussi vous plaindre auprès de l’ARTCI, l’autorité de protection des données en Côte d’Ivoire.'),
+    },
+  },
+  BF: {
+    law: { en: 'Law No. 037-2026/ALP', fr: 'loi n° 037-2026/ALP' }, reviewed: false, prevails: 'fr',
+    extra: { en: 'Drivers also send an extract of their criminal record. Only our verification team and the transport authority can open it.', fr: 'Les chauffeurs envoient aussi un extrait de casier judiciaire. Seules notre équipe de vérification et l’autorité des transports peuvent l’ouvrir.' },
+    changes: {
+      'terms:1:0': WHO('Burkina Faso', 'du Burkina Faso'), 'terms:4:0': PAY, 'terms:8:0': GIFTS,
+      'terms:9:1': { en: 'In an emergency call the police (17), the gendarmerie (16) or the fire brigade (18) first, then use SOS in the Safety center.', fr: 'En urgence, appelez d’abord la police (17), la gendarmerie (16) ou les pompiers (18), puis utilisez SOS dans le Centre de sécurité.' },
+      'terms:10:1': { en: 'You keep all your rights under the consumer protection laws of Burkina Faso. If we cannot settle a dispute amicably, the courts of Ouagadougou have jurisdiction, unless the law gives you another choice.', fr: 'Vous gardez tous vos droits prévus par les lois du Burkina Faso sur la protection des consommateurs. Si un litige ne se règle pas à l’amiable, les tribunaux de Ouagadougou sont compétents, sauf si la loi vous donne un autre choix.' },
+      'privacy:1:0': { en: 'We process personal data in line with Burkina Faso’s Law No. 037-2026/ALP, which replaced the law of 2021. We collect only what we need, keep it only as long as needed, and protect it.', fr: 'Nous traitons les données personnelles selon la loi n° 037-2026/ALP du Burkina Faso, qui a remplacé celle de 2021. Nous ne collectons que le nécessaire, ne le gardons que le temps utile et le protégeons.' },
+      'privacy:6:0': KEEP,
+      'privacy:7:0': RIGHTS('You can also complain to ARCOD, or to the CIL until ARCOD is installed.', 'Vous pouvez aussi vous plaindre auprès de l’ARCOD, ou de la CIL tant que l’ARCOD n’est pas installée.'),
     },
   },
 };

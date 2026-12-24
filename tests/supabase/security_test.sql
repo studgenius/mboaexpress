@@ -4077,4 +4077,19 @@ DO $$ BEGIN
 END $$;
 RESET ROLE; SELECT t_as(''); UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
 
+-- ===========================================================================
+\echo '69. Côte d''Ivoire and Burkina Faso: own papers, no services open'
+-- ===========================================================================
+UPDATE app_settings SET value = 'true' WHERE key = 'demo_wallet_topups';
+SELECT t_as('b9680001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE m jsonb; me text := auth.uid()::text; BEGIN
+  PERFORM set_my_country('CI'); m := submit_verification() -> 'missing';
+  IF NOT m ?& ARRAY['document:transport_card', 'document:road_tax', 'document:psv_licence'] OR m ? 'document:blue_card' THEN PERFORM t_fail('papers of CI: ' || m); END IF;
+  PERFORM save_my_document('transport_card', me || '/papers/a.jpg', 'T1');
+  PERFORM set_my_country('BF'); m := submit_verification() -> 'missing';
+  IF m ? 'document:road_tax' OR NOT m ? 'document:technical_inspection' THEN PERFORM t_fail('papers of BF: ' || m); END IF;
+  IF app_content('BF') -> 'country' ->> 'code' <> 'BF' OR app_content('BF') -> 'country' -> 'services' ->> 'ride' <> 'false' THEN PERFORM t_fail('BF content'); END IF;
+END $$;
+RESET ROLE; SELECT t_as(''); UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
+
 \echo 'ALL SECURITY TESTS PASSED'

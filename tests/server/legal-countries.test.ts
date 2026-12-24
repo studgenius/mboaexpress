@@ -13,11 +13,11 @@ test('every change of a country meets a real paragraph', () => {
     assert.ok(docs[doc as 'terms'].find((s) => new RegExp(`^${n}\\b`).test(s.h))?.p[Number(i)], k);
   }
 });
-test('no Cameroonian law, number or city is left in Grenada and Barbados, in either language', () => {
-  for (const code of ['GD', 'BB']) for (const doc of ['terms', 'privacy'] as const) {
+test('no Cameroonian law, number or city is left in another country, in either language', () => {
+  for (const code of ['GD', 'BB', 'CI', 'BF']) for (const doc of ['terms', 'privacy'] as const) {
     const all = legalText(doc, docs[doc], code).flatMap((s) => s.p).map((t) => (typeof t === 'string' ? t : `${t.en} ${t.fr}`)).join(' ');
     assert.doesNotMatch(all, /Cameroon|Cameroun|Douala|OHADA|2024\/017|\b117\b|\b113\b|MTN|Orange Money/, `${code} ${doc}`);
-    assert.match(all, code === 'GD' ? /Grenad/ : /Barbad/);
+    assert.match(all, { GD: /Grenad/, BB: /Barbad/, CI: /Ivoire/, BF: /Burkina/ }[code]!);
   }
   assert.deepEqual(legalText('terms', docs.terms, 'CM').map((s) => s.p), docs.terms.map((s) => s.p));
 });

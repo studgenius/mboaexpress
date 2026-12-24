@@ -49,6 +49,20 @@ const COUNTRY_OFFICES: Record<string, (Office & { for: string[] })[]> = {
     { name: 'Consumer Affairs Department, Ministry of Trade', role: 'A dispute about a product, a price or a refund that MboaExpress could not settle.', for: ['customer', 'partner'] },
     { name: 'Information Commission', role: 'Created by the Data Protection Act, 2023, for complaints about personal data. Check first that it is working.', for: EVERYONE },
   ],
+  CI: [
+    { name: 'Ministère des Transports (DGTTC)', role: 'Transport authorisations and cards, and the approval of ride platforms.', web: 'https://transports.gouv.ci', for: ROAD },
+    { name: 'Direction Générale des Impôts (DGI)', role: 'Taxpayer number and tax returns.', web: 'https://www.dgi.gouv.ci', for: WORK },
+    { name: 'CEPICI', role: 'Registering a business or a company.', web: 'https://www.cepici.gouv.ci', for: ['partner'] },
+    { name: 'Ministère du Commerce', role: 'Consumer protection: a dispute that MboaExpress could not settle.', for: ['customer', 'partner'] },
+    { name: 'ARTCI', role: 'Complaints about the use of your personal data.', web: 'https://www.artci.ci', for: EVERYONE },
+  ],
+  BF: [
+    { name: 'Direction Générale des Transports Terrestres et Maritimes (DGTTM)', role: 'Driving licences, vehicle registration and transport authorisation cards.', web: 'https://dgttm.bf', for: ROAD },
+    { name: 'Direction Générale des Impôts (DGI)', role: 'Taxpayer number and tax returns.', for: WORK },
+    { name: 'Maison de l’Entreprise (CEFORE)', role: 'Registering a business or a company.', for: ['partner'] },
+    { name: 'Ministère du Commerce', role: 'Consumer protection: a dispute that MboaExpress could not settle.', for: ['customer', 'partner'] },
+    { name: 'ARCOD', role: 'New authority for personal data, created in 2026. Until it is installed, write to the CIL.', for: EVERYONE },
+  ],
   BB: [
     { name: 'Transport Authority', role: 'Permits for taxis, minibuses and route taxis, and complaints about public transport.', web: 'https://www.ta.gov.bb', for: ROAD },
     { name: 'Barbados Licensing Authority', role: 'Driver’s licences, public service vehicle badges and vehicle inspections.', web: 'https://bla.gov.bb', for: ROAD },

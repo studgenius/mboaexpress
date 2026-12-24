@@ -3699,5 +3699,12 @@ const fr: Record<string, string> = {
   "4. AI assistants": "4. Assistants IA",
   "8. Security": "8. Sécurité",
   "Drivers call this number at pickup.": "Les chauffeurs appellent ce numéro au point de départ.",
+  "Plain-language summary; the French version prevails.": "Résumé en langage simple ; la version française fait foi.",
+  "Transport card of the vehicle": "Carte de transport du véhicule",
+  "Road tax": "Vignette",
+  "Transport authorisations and cards, and the approval of ride platforms.": "Autorisations et cartes de transport, et agrément des plateformes de courses.",
+  "Taxpayer number and tax returns.": "Numéro de contribuable et déclarations d’impôts.",
+  "Driving licences, vehicle registration and transport authorisation cards.": "Permis de conduire, cartes grises et cartes d’autorisation de transport.",
+  "New authority for personal data, created in 2026. Until it is installed, write to the CIL.": "Nouvelle autorité des données personnelles, créée en 2026. Tant qu’elle n’est pas installée, écrivez à la CIL.",
 };
 export default fr;
