@@ -4092,4 +4092,38 @@ DO $$ DECLARE m jsonb; me text := auth.uid()::text; BEGIN
 END $$;
 RESET ROLE; SELECT t_as(''); UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
 
+-- ===========================================================================
+\echo '70. Waiting list: one contact in, nothing out, limits and deletion'
+-- ===========================================================================
+SELECT t_as(''); SELECT set_config('request.headers', '{"x-forwarded-for":"41.202.1.1, 10.0.0.1"}', true); SET ROLE anon;
+DO $$ DECLARE f text; n int := 0; b jsonb := '{"contact":"6 90 00 11 22","place":"CM","interests":["travel","hack"],"consent":"2026-12","source":"fb"}'; BEGIN
+  PERFORM waitlist_join(b); PERFORM waitlist_join(b || '{"contact":"+237690001122","interests":["drive"]}'); PERFORM waitlist_join(b || '{"contact":" Ama@Example.COM ","place":"XX","source":"<script>"}');
+  FOREACH f IN ARRAY ARRAY['abc', '0612345678', 'a@b', '=cmd()@x.com,', '+0123456789', ''] LOOP
+    BEGIN PERFORM waitlist_join(b || jsonb_build_object('contact', f)); PERFORM t_fail('contact accepted: ' || f); EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'CONTACT' THEN RAISE; END IF; END;
+  END LOOP;
+  BEGIN PERFORM waitlist_join(b - 'consent'); PERFORM t_fail('kept without consent'); EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'CONSENT' THEN RAISE; END IF; END;
+  FOREACH f IN ARRAY ARRAY['SELECT * FROM waitlist', 'SELECT * FROM waitlist_limits', 'DELETE FROM waitlist', 'SELECT admin_waitlist()', 'SELECT waitlist_guard()', 'SELECT waitlist_contact(''a'')'] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('visitor ran ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT string_agg(contact || place || array_to_string(interests, '+') || coalesce(source, '-'), ',' ORDER BY id) FROM waitlist) <> '+237690001122CMdrivefb,ama@example.comothertravel-' THEN PERFORM t_fail('list: ' || (SELECT string_agg(waitlist::text, ' ') FROM waitlist)); END IF;
+  IF EXISTS (SELECT 1 FROM waitlist_limits WHERE key LIKE '%41.202%') THEN PERFORM t_fail('address stored'); END IF;
+END $$;
+SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+DO $$ BEGIN
+  IF admin_waitlist() ->> 'total' <> '2' OR admin_waitlist()::text ~ '690001122|ama@' THEN PERFORM t_fail('counts: ' || admin_waitlist()); END IF;
+  BEGIN PERFORM count(*) FROM waitlist; PERFORM t_fail('team read contacts in the app'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE; SELECT t_as(''); SET ROLE anon;
+SELECT waitlist_leave('00237 690 00 11 22');
+RESET ROLE; UPDATE waitlist_limits SET n = 100 WHERE key ~ '^[0-9a-f]{64}$'; UPDATE waitlist SET created_at = now() - interval '13 months';
+DO $$ BEGIN
+  IF (SELECT count(*) FROM waitlist) <> 1 THEN PERFORM t_fail('contact not deleted'); END IF;
+  BEGIN PERFORM waitlist_join('{"contact":"x@y.cm","consent":"2026-12"}'); PERFORM t_fail('no limit'); EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'BUSY' THEN RAISE; END IF; END;
+  PERFORM purge_expired_personal_data(); IF EXISTS (SELECT 1 FROM waitlist) THEN PERFORM t_fail('contact kept after 12 months'); END IF;
+END $$;
+SELECT set_config('request.headers', '', true);
+
 \echo 'ALL SECURITY TESTS PASSED'

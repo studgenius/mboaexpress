@@ -36,3 +36,12 @@ through the Supabase Auth admin API, and delete the person's files in the
 ### Driver tax (December 2026)
 
 Per ride: fare, tax and state, seen by the driver and the team. The monthly list for the tax office holds name, taxpayer number, rides, fares and tax: legal obligation of the platform. Opening the list is written to the security log. Kept as accounting records. Border requests are counted per country and day, without any person.
+
+
+## Waiting list of the "coming soon" page (/bientot, /soon)
+
+- **Kept:** one contact (WhatsApp number or email), country, interests, language, source of the visit (`?s=fb`), version of the consent text. Purpose: telling people about the opening. Nothing else may be sent without a new agreement.
+- **Who sees it:** nobody in the app. Admins there see counts only; the list is opened in the Supabase dashboard (Table Editor > waitlist).
+- **How long:** 12 months, then erased by the daily privacy task. People delete their contact themselves at the bottom of the page.
+- **Abuse:** 100 requests a day per connection and 120 a minute in total, with a coded count erased the next day.
+- Before the launch: move the list to the project of the country, then empty it here.

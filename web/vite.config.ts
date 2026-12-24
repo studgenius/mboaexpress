@@ -15,7 +15,11 @@ export default defineConfig({
   },
   // Browsers we support: Chrome/Edge/Samsung Internet from 2020, Firefox 78+,
   // Safari and iPhone from iOS 14. index.html tells older browsers what to do.
-  build: { target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'] },
+  build: {
+    target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'],
+    // bientot.html is the light "coming soon" page (/bientot and /soon).
+    rollupOptions: { input: { main: fileURLToPath(new URL('./index.html', import.meta.url)), bientot: fileURLToPath(new URL('./bientot.html', import.meta.url)) } },
+  },
   optimizeDeps: {
     exclude: ['lucide-react'],
   },

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F172A" />
+    <title>MboaExpress, bientôt au Cameroun</title>
+    <meta name="description" content="Courses, marché, colis de l’étranger et bus : une seule appli. Laissez votre contact, vous serez prévenu à l’ouverture." />
+    <link rel="canonical" href="https://mboaexpress.vercel.app/bientot" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MboaExpress" />
+    <meta property="og:url" content="https://mboaexpress.vercel.app/bientot" />
+    <meta property="og:title" content="MboaExpress, bientôt au Cameroun" />
+    <meta property="og:description" content="Un taxi, un colis, le marché ? Une seule appli. Soyez prévenu à l’ouverture." />
+    <meta property="og:image" content="https://mboaexpress.vercel.app/icons/bientot.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      *{box-sizing:border-box}[hidden]{display:none!important}
+      body{margin:0;background:#0F172A;color:#0F172A;font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.5;-webkit-text-size-adjust:100%}
+      .top{max-width:1080px;margin:0 auto;padding:18px 20px 0;display:flex;align-items:center;justify-content:space-between;color:#fff}
+      .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:21px;letter-spacing:-.02em}.brand span span{color:#34D399;font-weight:600}
+      .lang{min-height:44px;padding:0 16px;border:1px solid rgba(255,255,255,.25);border-radius:99px;background:none;color:#fff;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer}
+      main{max-width:1080px;margin:0 auto;padding:26px 20px 40px;display:grid;gap:26px}
+      .hello{color:#fff}.pill{display:inline-block;background:#FACC15;color:#0F172A;border-radius:99px;padding:6px 14px;font-weight:700;font-size:14px}
+      h1{margin:14px 0 10px;font-size:clamp(34px,9.6vw,58px);line-height:1.06;letter-spacing:-.035em;text-wrap:balance}h1 b{color:#FACC15;display:inline-block}
+      .hello p{margin:0;color:#CBD5E1;font-size:17px;max-width:32em}
+      .art{width:100%;height:auto;display:block;border-radius:22px;margin-top:22px}
+      .card{background:#fff;border-radius:26px;padding:22px 20px;align-self:start}
+      h2{margin:0 0 4px;font-size:22px;letter-spacing:-.02em}.sub{margin:0 0 16px;color:#475569;font-size:14px}
+      label.f{display:block;margin-top:14px;font-weight:600;font-size:14px}
+      input[type=text],select{width:100%;margin-top:6px;min-height:52px;border:1.5px solid #CBD5E1;border-radius:14px;padding:0 14px;font-weight:500;font-size:16px;font-family:inherit;background:#fff;color:#0F172A}
+      input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #34D399;outline-offset:2px}
+      fieldset{border:0;padding:0;margin:16px 0 0}legend{font-weight:600;font-size:14px;padding:0;margin-bottom:8px}
+      .chips{display:flex;flex-wrap:wrap;gap:8px}.chips label{position:relative}.chips input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer;margin:0}
+      .chips span{display:flex;align-items:center;min-height:44px;padding:0 15px;border:1.5px solid #CBD5E1;border-radius:99px;font-weight:600;font-size:14px}
+      .chips input:checked+span{background:#ECFDF5;border-color:#047857;color:#065F46}.chips input:focus-visible+span{outline:3px solid #34D399;outline-offset:2px}
+      .ok{display:flex;gap:10px;margin-top:18px;font-size:13px;color:#475569}.ok input{width:22px;height:22px;flex:none;margin:0;accent-color:#047857}
+      .go{width:100%;min-height:54px;margin-top:16px;border:0;border-radius:14px;background:#047857;color:#fff;font-weight:700;font-size:16px;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}.go:hover{background:#065F46}.go[disabled]{opacity:.6}
+      .line{background:#fff;color:#0F172A;border:1.5px solid #CBD5E1}.line:hover{background:#F8FAFC}
+      .err{margin:12px 0 0;color:#B91C1C;font-weight:600;font-size:14px}
+      .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+      .what{list-style:none;margin:0;padding:0;display:grid;gap:10px;color:#E2E8F0;font-size:15px}.what li{display:flex;gap:12px;align-items:flex-start}.what li:before{content:'';flex:none;width:10px;height:10px;margin-top:7px;border-radius:50%;background:#FACC15}
+      .foot{color:#94A3B8;font-size:13px}.foot summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:#CBD5E1}.foot p{margin:0 0 10px}.foot input[type=text]{max-width:380px}.foot .go{max-width:380px}
+      @media(min-width:900px){main{grid-template-columns:1.15fr .85fr;gap:36px 48px;padding-top:44px}.card{grid-column:2;grid-row:1/3;padding:28px}}
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand" translate="no"><svg viewBox="4 6 112 98" width="42" height="37" aria-hidden="true"><path d="M16 92 V26 Q16 12 28 20 L60 50 L92 20 Q104 12 104 26 V92" fill="none" stroke="#047857" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 92 V26 Q16 12 28 20 L60 50 L92 20 Q104 12 104 26 V92" fill="none" stroke="#FACC15" stroke-width="1.8" stroke-dasharray="4 5"/><circle cx="104" cy="92" r="11" fill="#CE1126"/><circle cx="104" cy="92" r="6.5" fill="#FACC15"/></svg><span>Mboa<span>Express</span></span></div>
+      <button class="lang" id="lang" type="button" lang="en">English</button>
+    </header>
+    <main>
+      <section class="hello">
+        <span class="pill" data-en="Coming soon to Cameroon">Bientôt au Cameroun</span>
+        <h1 data-en="A taxi, a parcel, the market? <b>Just one app.</b>">Un taxi, un colis, le marché ? <b>Une seule appli.</b></h1>
+        <p data-en="Leave your contact. We write to you once, when MboaExpress opens.">Laissez votre contact. Nous vous écrivons une fois, à l’ouverture de MboaExpress.</p>
+        <img class="art" src="/icons/bientot-dessin.webp" width="1200" height="527" alt="" fetchpriority="high" />
+      </section>
+      <section class="card">
+        <form id="join" novalidate>
+          <h2 data-en="Be told first">Soyez prévenu en premier</h2>
+          <p class="sub" data-en="Free, and no obligation.">Gratuit et sans engagement.</p>
+          <label class="f"><span data-en="WhatsApp number or email">Numéro WhatsApp ou e-mail</span><input id="contact" type="text" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="160" placeholder="6 90 00 00 00" aria-describedby="hint" required /></label>
+          <p class="sub" id="hint" style="margin:6px 0 0" data-en="Outside Cameroon, start with the country code: +33, +1…">Hors du Cameroun, commencez par l’indicatif : +33, +1…</p>
+          <label class="f"><span data-en="Where do you live?">Où vivez-vous ?</span>
+            <select id="place"><option value="CM" data-en="Cameroon">Cameroun</option><option value="FR" data-en="France">France</option><option value="EU" data-en="Elsewhere in Europe">Ailleurs en Europe</option><option value="NA" data-en="United States or Canada">États-Unis ou Canada</option><option value="CI" data-en="Côte d’Ivoire">Côte d’Ivoire</option><option value="BF" data-en="Burkina Faso">Burkina Faso</option><option value="GD" data-en="Grenada">Grenade</option><option value="BB" data-en="Barbados">Barbade</option><option value="other" data-en="Another country">Un autre pays</option></select></label>
+          <fieldset><legend data-en="What interests you?">Qu’est-ce qui vous intéresse ?</legend>
+            <div class="chips">
+              <label><input type="checkbox" name="i" value="travel" /><span data-en="Getting around">Me déplacer</span></label>
+              <label><input type="checkbox" name="i" value="parcel" /><span data-en="Sending a parcel home">Envoyer un colis au pays</span></label>
+              <label><input type="checkbox" name="i" value="errands" /><span data-en="Having the market delivered">Me faire livrer</span></label>
+              <label><input type="checkbox" name="i" value="drive" /><span data-en="Driving or delivering">Conduire ou livrer</span></label>
+              <label><input type="checkbox" name="i" value="sell" /><span data-en="Selling with my shop">Vendre avec ma boutique</span></label>
+            </div></fieldset>
+          <div class="hp" aria-hidden="true"><label>Site<input id="site" type="text" tabindex="-1" autocomplete="off" /></label></div>
+          <label class="ok"><input id="ok" type="checkbox" /><span data-en="I agree that MboaExpress keeps this contact to tell me about the opening. I can have it deleted at any time, below.">J’accepte que MboaExpress garde ce contact pour me prévenir de l’ouverture. Je peux le faire supprimer à tout moment, en bas de page.</span></label>
+          <p class="err" id="err" role="alert" hidden></p>
+          <button class="go" id="send" type="submit" data-en="Tell me when it opens">Prévenez-moi</button>
+        </form>
+        <div id="done" tabindex="-1" hidden>
+          <h2 data-en="It’s noted, thank you!">C’est noté, merci !</h2>
+          <p class="sub" data-en="We will write to you when MboaExpress opens. Who else should know?">Nous vous écrirons à l’ouverture de MboaExpress. À qui d’autre en parler ?</p>
+          <a class="go" id="wa" target="_blank" rel="noopener" data-en="Share on WhatsApp">Partager sur WhatsApp</a>
+          <button class="go line" id="again" type="button" data-en="Add another contact">Ajouter un autre contact</button>
+        </div>
+      </section>
+      <section>
+        <ul class="what">
+          <li data-en="The price is shown before you book.">Le prix est affiché avant de réserver.</li>
+          <li data-en="Your PIN code starts the trip, with the right driver.">Votre code PIN lance la course, avec le bon chauffeur.</li>
+          <li data-en="The market, gas and water come to your door.">Le marché, le gaz et l’eau arrivent à votre porte.</li>
+          <li data-en="Family abroad sends a parcel, delivered with a code.">La famille à l’étranger envoie un colis, remis contre un code.</li>
+          <li data-en="Bus departures from Douala to Yaoundé, on your phone.">Les départs de bus de Douala à Yaoundé, sur votre téléphone.</li>
+        </ul>
+        <div class="foot" style="margin-top:22px">
+          <p data-en="Services open step by step, once each authorisation is granted.">Les services ouvriront progressivement, après chaque autorisation.</p>
+          <details><summary data-en="Your data, and how to delete it">Vos données, et comment les supprimer</summary>
+            <p data-en="The MboaExpress project keeps your contact, your country, your interests and your language, only to tell you about the opening. It is stored on servers in the European Union, is never sold or passed on, and is erased after 12 months at the latest. A coded count per connection, kept for one day, limits abuse; your address on the internet is not stored in the list. You can also complain to the data protection authority of your country.">Le projet MboaExpress garde votre contact, votre pays, vos centres d’intérêt et votre langue, uniquement pour vous prévenir de l’ouverture. Ils sont conservés sur des serveurs dans l’Union européenne, jamais vendus ni transmis, et effacés au plus tard après 12 mois. Un compteur codé par connexion, gardé un jour, limite les abus ; votre adresse internet n’est pas enregistrée dans la liste. Vous pouvez aussi vous plaindre auprès de l’autorité de protection des données de votre pays.</p>
+            <form id="leave" novalidate><label class="f" style="color:#CBD5E1"><span data-en="Contact to delete">Contact à supprimer</span><input id="gone" type="text" autocapitalize="none" maxlength="160" /></label>
+              <button class="go line" type="submit" data-en="Delete my contact">Supprimer mon contact</button><p id="left" role="status" style="margin-top:12px;font-weight:600;color:#34D399"></p></form>
+          </details>
+        </div>
+      </section>
+    </main>
+    <noscript><p style="color:#fff;padding:0 20px 30px">Activez JavaScript pour laisser votre contact. / Turn on JavaScript to leave your contact.</p></noscript>
+    <script type="module" src="/src/bientot.ts"></script>
+  </body>
+</html>
