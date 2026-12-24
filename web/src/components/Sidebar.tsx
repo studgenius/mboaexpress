@@ -6,6 +6,8 @@ import { ROLE_LABEL } from '@/lib/roles';
 import { useAuth } from '@/lib/auth';
 import { useBusAccess } from '@/lib/bus';
 import { useCoaches } from '@/lib/coaches';
+import { useContent } from '@/lib/place';
+import { viewOpen } from '@/components/ForYou';
 import { SteeringWheel } from '@/components/icons';
 import type { UserRole } from '@/lib/types';
 
@@ -106,6 +108,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'adriverservices', label: 'Payouts & training', icon: Banknote },
         { id: 'aerrands', label: 'Errands', icon: ShoppingBasket },
         { id: 'apartners', label: 'Partners', icon: Store },
+        { id: 'acontent', label: 'Content by country', icon: ClipboardList },
         { id: 'apromotions', label: 'Promotions', icon: Megaphone },
         { id: 'aanalytics', label: 'Analytics', icon: BarChart3 },
         { id: 'aiscanner', label: 'Scans & isolation', icon: Cpu },
@@ -155,10 +158,11 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
   const role = profile?.role ?? 'customer';
   const all = getNavItems(role);
   const coaches = (useCoaches(role === 'customer').companies ?? []).length > 0;
-  const nav = { ...all, primary: all.primary.filter((i) => i.id !== 'coaches' || coaches) };
+  const content = useContent(profile?.id);
+  const nav = { primary: all.primary.filter((i) => (i.id !== 'coaches' || coaches) && viewOpen(content, i.id)), secondary: all.secondary.filter((i) => viewOpen(content, i.id)) };
   const { secondary } = nav;
   // Buses only where there are lines, and for the drivers who run one.
-  const buses = useBusAccess(role, profile?.id);
+  const buses = useBusAccess(role, profile?.id) && viewOpen(content, 'buses');
   const primary = !buses ? nav.primary : role === 'driver' ? [nav.primary[0], { id: 'mybus', label: 'My bus line', icon: BusFront }, ...nav.primary.slice(1)] : [...nav.primary.slice(0, 2), { id: 'buses', label: 'Buses', icon: BusFront }, ...nav.primary.slice(2)];
   const roleLabel = ROLE_LABEL[role] ?? 'Passenger';
   const [moreOpen, setMoreOpen] = useState(false);

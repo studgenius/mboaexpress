@@ -2,6 +2,8 @@
 // and "More" for the full menu. Hidden from large screens (the sidebar shows).
 import { LayoutDashboard, Map, ShoppingBasket, Wallet, Menu, Navigation, TrendingUp, Store, LifeBuoy, Shield, Route, AlertCircle } from 'lucide-react';
 import type { UserRole } from '@/lib/types';
+import { useContent } from '@/lib/place';
+import { viewOpen } from '@/components/ForYou';
 
 type Tab = { id: string; label: string; icon: typeof Map };
 
@@ -34,7 +36,8 @@ const TABS: Partial<Record<UserRole, Tab[]>> = {
 export const VIEWS_WITH_OWN_BAR = ['book'];
 
 export function MobileTabBar({ unread = 0, role, view, onNavigate, onMore }: { unread?: number; role: UserRole; view: string; onNavigate: (id: string) => void; onMore: () => void }) {
-  const tabs = TABS[role] ?? [{ id: 'home', label: 'Home', icon: LayoutDashboard }];
+  const c = useContent();
+  const tabs = (TABS[role] ?? [{ id: 'home', label: 'Home', icon: LayoutDashboard } as Tab]).filter((t) => viewOpen(c, t.id));
   if (VIEWS_WITH_OWN_BAR.includes(view)) return null;
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-[1040] border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md safe-bottom lg:hidden">

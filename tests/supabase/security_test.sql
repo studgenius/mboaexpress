@@ -3851,6 +3851,7 @@ DO $$ DECLARE f text; BEGIN
 END $$;
 RESET ROLE;
 SELECT set_config('t.line', (SELECT id::text FROM bus_lines WHERE name LIKE 'Marian%'), false);
+UPDATE country_services SET status = 'on' WHERE country_code = 'GD' AND service = 'buses';
 SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
 DO $$ BEGIN
   IF jsonb_array_length(bus_network(true)) <> 12 THEN PERFORM t_fail('team cannot see the lines'); END IF;
@@ -3962,5 +3963,72 @@ DO $$ DECLARE i uuid := 'b9650000-0000-0000-0000-000000000001'; d uuid := 'b9000
   IF NOT EXISTS (SELECT 1 FROM job_offers WHERE job_id = i AND driver_id = d AND declined_at IS NOT NULL) THEN PERFORM t_fail('the same driver would be asked again'); END IF;
   UPDATE ride_requests SET status = 'cancelled' WHERE id = i;
 END $$;
+
+-- ===========================================================================
+\echo '66. Content by country: right people, dates and drafts; team only edits; late WhatsApp marked'
+-- ===========================================================================
+SELECT t_as(''); DELETE FROM content_items; UPDATE app_settings SET value = 'true' WHERE key = 'demo_wallet_topups';
+INSERT INTO content_items (kind, countries, audience, role, title_en, title_fr, body_en, body_fr, status, ends_on, city) VALUES
+ ('faq', '{}', 'all', 'customer', 'every', 'every', 'body', 'body', 'published', NULL, NULL), ('faq', '{GD}', 'all', 'customer', 'grenada', 'grenada', 'body', 'body', 'published', NULL, NULL),
+ ('faq', '{CM}', 'all', 'customer', 'cameroon', 'cameroon', 'body', 'body', 'published', NULL, NULL), ('faq', '{CM}', 'all', 'customer', 'draft', 'draft', 'body', 'body', 'draft', NULL, NULL),
+ ('faq', '{CM}', 'all', 'customer', 'over', 'over', 'body', 'body', 'published', '2020-01-01', NULL), ('faq', '{CM}', 'all', 'driver', 'drivers', 'drivers', 'body', 'body', 'published', NULL, NULL),
+ ('card', '{CM}', 'abroad', 'customer', 'abroad', 'abroad', 'body', 'body', 'published', NULL, NULL), ('card', '{CM}', 'all', 'customer', 'kribi', 'kribi', 'body', 'body', 'published', NULL, 'Kribi');
+SELECT t_as('b9000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE f text; s text; BEGIN
+  SELECT string_agg(x -> 'title' ->> 'en', ',' ORDER BY x -> 'title' ->> 'en') INTO s FROM jsonb_array_elements(app_content('CM') -> 'items') x; IF s <> 'cameroon,every' THEN PERFORM t_fail('CM: ' || s); END IF;
+  SELECT string_agg(x -> 'title' ->> 'en', ',' ORDER BY x -> 'title' ->> 'en') INTO s FROM jsonb_array_elements(app_content('cm', 'kribi', true) -> 'items') x; IF s <> 'abroad,cameroon,every,kribi' THEN PERFORM t_fail('CM abroad: ' || s); END IF;
+  SELECT string_agg(x -> 'title' ->> 'en', ',' ORDER BY x -> 'title' ->> 'en') INTO s FROM jsonb_array_elements(app_content('GD') -> 'items') x; IF s <> 'every,grenada' THEN PERFORM t_fail('GD: ' || s); END IF;
+  IF app_content('GD') -> 'country' ->> 'motos' <> 'false' OR app_content('ZZ') -> 'country' ->> 'code' <> 'CM' THEN PERFORM t_fail('country facts'); END IF;
+  FOREACH f IN ARRAY ARRAY['SELECT * FROM content_items', 'SELECT admin_content()', 'SELECT admin_save_content(''{}'')', 'SELECT admin_delete_content(gen_random_uuid())'] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('passenger ran ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $$;
+SELECT t_as(current_setting('t.adm'));
+DO $$ DECLARE v uuid; b jsonb := '{"kind":"faq","countries":["gd"],"title_en":"One","title_fr":"Une","body_en":"Text","body_fr":"Texte","status":"published"}'; BEGIN
+  v := admin_save_content(b); PERFORM admin_save_content(b || jsonb_build_object('id', v, 'title_en', 'Two'));
+  IF (SELECT count(*) FROM jsonb_array_elements(admin_content() -> 'items') x WHERE x ->> 'title_en' IN ('One', 'Two')) <> 1 THEN PERFORM t_fail('content saved twice'); END IF;
+  BEGIN PERFORM admin_save_content(b || '{"countries":["XX"]}'); PERFORM t_fail('unknown country'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'UNKNOWN%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_save_content(b || '{"action":"https://bad"}'); PERFORM t_fail('link accepted'); EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM admin_delete_content(v);
+END $$;
+RESET ROLE; UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
+SELECT t_as('b9000001-0000-0000-0000-000000000001');
+DO $$ DECLARE r channel_outbox%ROWTYPE; BEGIN
+  IF app_content('GD') -> 'country' ->> 'code' <> 'CM' THEN PERFORM t_fail('closed country opened'); END IF;
+  INSERT INTO channel_outbox (channel, phone, body) VALUES ('whatsapp', '237600000099', 'x') RETURNING * INTO r;
+  IF r.channel <> 'sms' OR NOT r.late THEN PERFORM t_fail('late message not marked'); END IF;
+END $$;
+SELECT t_as('');
+
+-- ===========================================================================
+\echo '67. Services by country: closed ones refused by the server, agreement needed, end date'
+-- ===========================================================================
+SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+SELECT admin_set_country_service('CM', 'moto', '{"status":"preparing"}'); SELECT admin_set_country_service('CM', 'shops', '{"status":"off"}');
+DO $$ BEGIN
+  BEGIN PERFORM admin_set_country_service('CM', 'moto', '{"status":"on"}'); PERFORM t_fail('opened without an agreement'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'AGREEMENT_N%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_set_country_service('CM', 'moto', '{"status":"on","authority":"MINT","reference":"1","valid_until":"2020-01-01"}'); PERFORM t_fail('opened on an old agreement'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'AGREEMENT_E%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE; SELECT t_as('');
+DO $$ DECLARE q text := 'INSERT INTO ride_requests (user_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, payment_status) VALUES (''b9000001-0000-0000-0000-000000000001'', ''a'', ''b'', %L, ''Cash'', 1500, ''searching'', %L, ''pay_on_arrival'')'; BEGIN
+  BEGIN EXECUTE format(q, 'Moto', 'moto'); PERFORM t_fail('moto booked while closed'); EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM NOT LIKE 'SERVICE_CLOSED%' THEN RAISE; END IF; END;
+  BEGIN EXECUTE format(q, 'Moto', 'standard'); PERFORM t_fail('moto booked under another name'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  EXECUTE format(q, 'Car', 'standard');
+  UPDATE ride_requests SET status = 'cancelled' WHERE pickup = 'a' AND destination = 'b' AND status = 'searching';
+END $$;
+SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+SELECT admin_set_country_service('CM', 'moto', '{"status":"on","authority":"MINT","reference":"Test 1"}');
+RESET ROLE; UPDATE country_services SET valid_until = current_date - 2 WHERE country_code = 'CM' AND service = 'moto';
+DO $$ BEGIN IF service_open('moto') THEN PERFORM t_fail('service open after the end of the agreement'); END IF; END $$;
+UPDATE country_services SET valid_until = NULL WHERE country_code = 'CM' AND service = 'moto';
+SELECT t_as('b9000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE f text; s jsonb := app_content('CM') -> 'country' -> 'services'; BEGIN
+  IF NOT (s ->> 'moto')::boolean OR (s ->> 'shops')::boolean THEN PERFORM t_fail('services told: ' || s); END IF;
+  FOREACH f IN ARRAY ARRAY['SELECT * FROM country_services', 'SELECT admin_country_services(''CM'')', 'SELECT admin_set_country_service(''CM'', ''moto'', ''{"status":"off"}'')', 'SELECT service_open(''moto'')'] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('passenger ran ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $$;
+RESET ROLE; SELECT t_as('');
+UPDATE country_services SET status = 'on' WHERE country_code = 'CM' AND service = 'shops';
 
 \echo 'ALL SECURITY TESTS PASSED'

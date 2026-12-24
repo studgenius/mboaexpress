@@ -1,6 +1,7 @@
 // Database side of the channel conversations (service role only), plus
 // account creation for new numbers and the outbox sender.
 
+import { sendTemplate } from './templates.ts';
 import { useCurrency } from '../money.ts';
 import type { Env, FetchLike } from '../payments/types.ts';
 import { database } from '../payments/db.ts';
@@ -90,10 +91,12 @@ export async function registerUser(env: Env, phone: string, name: string, doFetc
 /** Sends waiting status messages (driver coming, arrived, finished...). */
 export async function flushOutbox(env: Env, doFetch: FetchLike = fetch, limit = 50): Promise<{ sent: number; failed: number }> {
   const db = database(env, doFetch);
-  const rows = (await db.rpcService('channel_outbox_take', { p_limit: limit })) as { id: number; channel: string; phone: string; body: string }[];
+  const rows = (await db.rpcService('channel_outbox_take', { p_limit: limit })) as { id: number; channel: string; phone: string; body: string; late?: boolean }[];
   let sent = 0, failed = 0;
   for (const r of rows ?? []) {
-    let result: { ok: boolean; error?: string } = r.channel === 'whatsapp' ? await sendWhatsApp(env, r.phone, r.body, doFetch) : await sendSms(env, `+${r.phone.replace(/\D/g, '')}`, r.body, doFetch);
+    // A WhatsApp customer silent for a day: an approved template, else SMS.
+    const viaTemplate = r.late ? await sendTemplate(env, r.phone, r.body, doFetch) : null;
+    let result: { ok: boolean; error?: string } = viaTemplate?.ok ? viaTemplate : r.channel === 'whatsapp' ? await sendWhatsApp(env, r.phone, r.body, doFetch) : await sendSms(env, `+${r.phone.replace(/\D/g, '')}`, r.body, doFetch);
     // WhatsApp refuses free text a day after the customer's last message: a
     // PIN must still arrive, so it goes by SMS when a provider is connected.
     if (!result.ok && r.channel === 'whatsapp' && /orange|twilio|africastalking|\bat\b/i.test(env('SMS_PROVIDER') ?? '')) {

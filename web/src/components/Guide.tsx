@@ -1,36 +1,40 @@
 // Awa, the app guide: greets once, offers a tour of about 40 seconds, and can be
-// called again from Help & support. She explains the app; she is not a medical
-// service, and says so. The tour is drawn here instead of being a video file:
+// called again from Help & support. She wears what our couriers and drivers wear.
+// The tour shows only what is open in the country. It is drawn here instead of being a video file:
 // no download, both languages, and it works on a slow connection.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Bell, BusFront, CarFront, Check, CheckCircle2, HeartHandshake, IdCard, KeyRound, LifeBuoy, MapPin, Pause, Play, RotateCcw, Share2, ShieldAlert, ShoppingBasket, Star, Store, Volume2, VolumeX, Wallet, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, Bike, BusFront, CarFront, Check, CheckCircle2, HeartHandshake, IdCard, KeyRound, LifeBuoy, MapPin, Pause, Play, RotateCcw, Share2, ShieldAlert, ShoppingBasket, Star, Store, Volume2, VolumeX, Wallet, X } from 'lucide-react';
 import { formatMoney } from '@/lib/money';
 import { language, translate } from '@/i18n';
-import { greeted, OPEN_TOUR, shouldGreet, TOUR, type Scene, type TourRole } from '@/lib/tour';
+import { greeted, OPEN_TOUR, shouldGreet, tourFor, type Scene, type TourRole } from '@/lib/tour';
+import type { Place } from '@/lib/place';
 
-/** Our own character, drawn here. A heart on the cap: the red cross is a protected emblem. */
+/** Our own character: helmet, green riding jacket and reflective bands, like the people who drive and deliver. */
 export function Awa({ size = 72, talking = false }: { size?: number; talking?: boolean }) {
   return (
     <svg viewBox="0 0 120 120" width={size} height={size} aria-hidden="true" className="overflow-visible">
       <circle cx="60" cy="60" r="58" fill="#D1FAE5" />
       <clipPath id="awa-clip"><circle cx="60" cy="60" r="58" /></clipPath>
       <g clipPath="url(#awa-clip)">
+        <path d="M0 104 H120 V120 H0 Z" fill="#A7F3D0" />
         <g className="origin-[60px_110px] motion-safe:animate-[botfloat_3.2s_ease-in-out_infinite]">
-          <circle cx="60" cy="24" r="14" fill="#1C1917" />
-          <path d="M31 56 C28 24 92 24 89 56 L86 66 H34 Z" fill="#1C1917" />
-          <path d="M22 122 C22 96 42 90 60 90 C78 90 98 96 98 122 Z" fill="#047857" />
-          <path d="M48 90 L60 104 L72 90 Z" fill="#ffffff" />
-          <rect x="52" y="76" width="16" height="18" rx="7" fill="#7C4A2D" />
-          <ellipse cx="60" cy="60" rx="23" ry="25" fill="#8D5636" />
-          <circle cx="37" cy="66" r="3" fill="#FACC15" /><circle cx="83" cy="66" r="3" fill="#FACC15" />
-          <path d="M36 42 C40 26 80 26 84 42 C70 36 50 36 36 42 Z" fill="#ffffff" stroke="#A7F3D0" strokeWidth="1.5" />
-          <path d="M60 39.5 l-4.2-4 a2.6 2.6 0 0 1 4.2-3 a2.6 2.6 0 0 1 4.2 3 Z" fill="#047857" />
-          <ellipse cx="51" cy="59" rx="2.8" ry="3.4" fill="#1C1917" /><ellipse cx="69" cy="59" rx="2.8" ry="3.4" fill="#1C1917" />
-          <path d="M46 52 q5 -3 9 0 M65 52 q5 -3 9 0" stroke="#1C1917" strokeWidth="2" fill="none" strokeLinecap="round" />
-          <path d={talking ? 'M52 70 Q60 82 68 70 Z' : 'M52 70 Q60 77 68 70'} fill={talking ? '#ffffff' : 'none'} stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M20 124 C20 98 40 91 60 91 C80 91 100 98 100 124 Z" fill="#047857" />
+          <path d="M33 97 L41 124 H49 L41 94 Z M87 97 L79 124 H71 L79 94 Z" fill="#FACC15" />
+          <path d="M47 91 Q60 102 73 91 L70 87 H50 Z" fill="#065F46" />
+          <path d="M60 97 V124" stroke="#065F46" strokeWidth="2" />
+          <rect x="52" y="76" width="16" height="17" rx="7" fill="#7C4A2D" />
+          <ellipse cx="60" cy="62" rx="22" ry="24" fill="#8D5636" />
+          <path d="M33 60 C28 20 92 20 87 60 C87 52 82 47 77 46 H43 C38 47 33 52 33 60 Z" fill="#FACC15" />
+          <path d="M55 30.5 h10 l2 15.5 h-14 Z" fill="#047857" />
+          <path d="M39 47 Q60 38 81 47 L80 41 Q60 32 40 41 Z" fill="#0F172A" />
+          <path d="M45 42.5 Q56 38.5 62 38.7" stroke="#94A3B8" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          <path d="M34.5 58 Q36 78 47 85 M85.5 58 Q84 78 73 85" stroke="#0F172A" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <ellipse cx="51" cy="61" rx="2.9" ry="3.5" fill="#1C1917" /><ellipse cx="69" cy="61" rx="2.9" ry="3.5" fill="#1C1917" />
+          <path d="M46.5 54 q4.5 -2.6 8.5 0 M65 54 q4.5 -2.6 8.5 0" stroke="#1C1917" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <path d={talking ? 'M52 71 Q60 83 68 71 Z' : 'M52 71 Q60 78 68 71'} fill={talking ? '#ffffff' : 'none'} stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
         </g>
       </g>
-      <g className="origin-[100px_104px] motion-safe:animate-[awawave_.8s_ease-in-out_3]"><rect x="94" y="70" width="13" height="36" rx="6.5" fill="#047857" /><circle cx="100.5" cy="68" r="9" fill="#8D5636" /></g>
+      <g className="origin-[100px_104px] motion-safe:animate-[awawave_.8s_ease-in-out_3]"><rect x="94" y="72" width="13" height="34" rx="6.5" fill="#047857" /><rect x="94" y="80" width="13" height="5" fill="#FACC15" /><path d="M95.5 66 V54 M99.3 65 V50.5 M103.2 65 V51.5 M106.8 66 V55 M94 69 L88.5 62.5" stroke="#8D5636" strokeWidth="3.6" strokeLinecap="round" /><rect x="93.6" y="62" width="15" height="12.5" rx="5.5" fill="#8D5636" /></g>
     </svg>
   );
 }
@@ -51,11 +55,13 @@ const Digits = () => <div className="flex gap-2">{['4', '8', '2', '7'].map((d, i
 function Picture({ scene, cfa }: { scene: Scene; cfa: boolean }) {
   const m = (v: number) => <Money v={cfa ? v : Math.round(v / 2)} />;
   switch (scene) {
-    case 'price': return <><Line i={0} icon={<MapPin size={16} />}>Where are you going?</Line><Line i={1} icon={<CarFront size={16} />} right={m(1800)}>Car</Line><Line i={2} icon={<KeyRound size={16} />} right={m(900)}>Moto</Line><div style={pop(3)} className={`${IN} rounded-xl bg-[#047857] py-2.5 text-center text-xs font-bold text-white`}>Book</div></>;
+    case 'car':
+    case 'price': return <><Line i={0} icon={<MapPin size={16} />}>Where are you going?</Line><Line i={1} icon={<CarFront size={16} />} right={m(1800)}>Car</Line>{scene === 'price' && <Line i={2} icon={<Bike size={16} />} right={m(900)}>Moto</Line>}<div style={pop(3)} className={`${IN} rounded-xl bg-[#047857] py-2.5 text-center text-xs font-bold text-white`}>Book</div></>;
     case 'pin': return <><Line i={0} icon={<Check size={16} />} right={<b translate="no" className="text-xs">LT 482 AB</b>}>Check</Line><Digits /></>;
     case 'share': return <><Line i={0} icon={<Share2 size={16} />} right={<Ok />}>Family follows the trip</Line><Line i={1} icon={<MapPin size={16} />} right={<Ok />}>Live position</Line><div style={pop(2)} className={`${IN} mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#DC2626] text-sm font-black text-white shadow-lg`} translate="no">SOS</div></>;
     case 'errand': return <><Line i={0} icon={<ShoppingBasket size={16} />} right={<Ok />}>Shopping list</Line><Line i={1} icon={<Store size={16} />} right={<Ok />}>Bought, with the receipt</Line><Line i={2} icon={<KeyRound size={16} />} right={<Ok />}>Delivered with a code</Line></>;
     case 'bus': return <><Line i={0} icon={<BusFront size={16} />} right={<b translate="no" className="text-xs">14:00</b>}>Bus departure</Line><Line i={1} icon={<CarFront size={16} />} right={<b translate="no" className="text-xs">12:30</b>}>Ride to the station</Line><Line i={2} icon={<MapPin size={16} />} right={<b translate="no" className="text-xs">18:30</b>}>Arrival</Line></>;
+    case 'lines': return <><Line i={0} icon={<BusFront size={16} />} right={<b translate="no" className="text-xs">1</b>}>Line</Line><Line i={1} icon={<MapPin size={16} />} right={<b translate="no" className="text-xs">6 min</b>}>Next bus</Line><Line i={2} icon={<Check size={16} />} right={<Ok />}>Seats free</Line></>;
     case 'help': return <><Line i={0} icon={<Wallet size={16} />} right={<Ok />}>Cash, mobile money or wallet</Line><Line i={1} icon={<LifeBuoy size={16} />} right={<Ok />}>Help & support</Line><Line i={2} icon={<ShieldAlert size={16} />} right={<Ok />}>Safety</Line></>;
     case 'papers': return <><Line i={0} icon={<IdCard size={16} />} right={<Ok />}>Your photo</Line><Line i={1} icon={<IdCard size={16} />} right={<Ok />}>Driving licence</Line><Line i={2} icon={<CarFront size={16} />} right={<Ok />}>Vehicle papers</Line></>;
     case 'online': return <><div style={pop(0)} className={`${IN} flex items-center justify-between rounded-full bg-white py-2 pl-4 pr-2 shadow-sm`}><b className="text-sm">Online</b><span className="relative h-8 w-14 rounded-full bg-[#047857]"><span className="absolute right-1 top-1 h-6 w-6 rounded-full bg-white" /></span></div><Line i={1} icon={<Bell size={16} />}>New request near you</Line></>;
@@ -71,8 +77,8 @@ function Picture({ scene, cfa }: { scene: Scene; cfa: boolean }) {
 const SECONDS = 7;
 const speech = () => (typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null);
 
-export function Tour({ role, cfa, onClose, onHelp }: { role: TourRole; cfa: boolean; onClose: () => void; onHelp: () => void }) {
-  const steps = TOUR[role];
+export function Tour({ role, cfa, place, onClose, onHelp }: { role: TourRole; cfa: boolean; place?: Place; onClose: () => void; onHelp: () => void }) {
+  const [steps] = useState(() => tourFor(role, place));
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(!calm);
@@ -154,7 +160,7 @@ export function Tour({ role, cfa, onClose, onHelp }: { role: TourRole; cfa: bool
 }
 
 /** Greets on the home page, once, when nothing else is going on. */
-export function Guide({ userId, role, name, cfa, quiet, onHelp }: { userId: string; role: TourRole; name: string; cfa: boolean; quiet: boolean; onHelp: () => void }) {
+export function Guide({ userId, role, name, cfa, place, quiet, onHelp }: { userId: string; role: TourRole; name: string; cfa: boolean; place?: Place; quiet: boolean; onHelp: () => void }) {
   const [hello, setHello] = useState(false);
   const [tour, setTour] = useState(false);
   useEffect(() => {
@@ -165,7 +171,7 @@ export function Guide({ userId, role, name, cfa, quiet, onHelp }: { userId: stri
   }, [userId, quiet, tour]);
   useEffect(() => { const on = () => setTour(true); window.addEventListener(OPEN_TOUR, on); return () => window.removeEventListener(OPEN_TOUR, on); }, []);
   const answer = (later: boolean) => { greeted(userId, later); setHello(false); };
-  if (tour) return <Tour role={role} cfa={cfa} onClose={() => { answer(false); setTour(false); }} onHelp={() => { answer(false); setTour(false); onHelp(); }} />;
+  if (tour) return <Tour role={role} cfa={cfa} place={place} onClose={() => { answer(false); setTour(false); }} onHelp={() => { answer(false); setTour(false); onHelp(); }} />;
   if (!hello || quiet) return null;
   return (
     <section aria-label="App guide" className="fixed inset-x-3 bottom-[calc(70px+env(safe-area-inset-bottom))] z-[1045] mx-auto max-w-sm animate-[tourin_.4s_ease-out] rounded-3xl border border-[#A7F3D0] bg-white p-4 shadow-2xl motion-reduce:animate-none lg:bottom-6 lg:left-auto lg:right-6 lg:mx-0">
@@ -174,7 +180,7 @@ export function Guide({ userId, role, name, cfa, quiet, onHelp }: { userId: stri
         <span className="shrink-0"><Awa size={68} /></span>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[#0F172A]"><span>Hello</span> <span translate="no">{name}</span><span>, I am Awa, your app guide.</span></p>
-          <p className="mt-1 text-sm text-[#475569]">Shall I show you how it works? It takes 40 seconds.</p>
+          <p className="mt-1 text-sm text-[#475569]">Shall I show you how it works? It takes less than a minute.</p>
         </div>
       </div>
       <button onClick={() => { setHello(false); setTour(true); }} className="mt-3 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-sm font-semibold text-white"><Play size={16} /> Yes, show me</button>
@@ -182,7 +188,6 @@ export function Guide({ userId, role, name, cfa, quiet, onHelp }: { userId: stri
         <button onClick={() => { answer(false); onHelp(); }} className="min-h-[44px] rounded-xl border border-[#E2E8F0] text-xs font-semibold text-[#334155]">Ask a question</button>
         <button onClick={() => answer(false)} className="min-h-[44px] rounded-xl border border-[#E2E8F0] text-xs font-semibold text-[#334155]">No, thank you</button>
       </div>
-      <p className="mt-2 text-center text-[11px] text-[#64748B]">I explain the app only. In a medical emergency, open Safety or call the emergency services.</p>
     </section>
   );
 }

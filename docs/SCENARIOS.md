@@ -19,7 +19,8 @@ Add a line when a new case is found; a rule in the database has a test in
 | A shop loses power | Closed after 30 minutes, waiting orders refunded. |
 | A bus driver forgets to end the line | The bus leaves the map after 2 minutes without a position, the run ends after 30. (63) |
 | Bus fares out of date | Hidden after their last day: "Ask the fare". (63) |
-| Someone takes the guide for a nurse | Awa says that she explains the app only, and points to Safety and the emergency services. |
+| A service has no agreement in the country, or the agreement ends | Not shown, and refused by the server whatever the channel (app, WhatsApp, SMS). Trips already booked go on. (67) |
+| Someone in another country needs help | The emergency numbers follow the country shown; without verified numbers, none of another country is given. |
 
 ## Open before real customers
 

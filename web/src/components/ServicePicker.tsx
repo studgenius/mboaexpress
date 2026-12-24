@@ -2,6 +2,7 @@
 // see the same choices, in the same groups, with the same icons everywhere.
 import { CarFront, Clock, Package, Plane, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { serviceOpen, useContent, type Service } from '@/lib/place';
 
 export type ServiceKey = 'ride' | 'schedule' | 'coride' | 'airport' | 'delivery';
 
@@ -24,6 +25,8 @@ export const SERVICE_GROUPS: { title: string; items: ServiceItem[] }[] = [
     ],
   },
 ];
+
+const OPEN: Record<ServiceKey, Service[]> = { ride: ['ride', 'moto'], schedule: ['ride', 'moto'], coride: ['coride'], airport: ['intercity'], delivery: ['delivery'] };
 
 // The home screen hands the chosen service to the booking page.
 const INTENT_KEY = 'mboa.bookIntent';
@@ -56,12 +59,14 @@ export function takeBookIntent(): ServiceKey | null {
 }
 
 export function ServicePicker({ active, onSelect }: { active?: ServiceKey | null; onSelect: (key: ServiceKey) => void }) {
+  const c = useContent();
+  const groups = SERVICE_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => OPEN[i.key].some((s) => serviceOpen(c, s))) })).filter((g) => g.items.length > 0);
   return (
     <div className="space-y-4">
-      {SERVICE_GROUPS.map((group) => (
+      {groups.map((group) => (
         <section key={group.title}>
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">{group.title}</p>
-          <div className={`grid gap-2.5 ${group.items.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          <div className={`grid gap-2.5 ${group.items.length === 3 ? 'grid-cols-3' : group.items.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
             {group.items.map(({ key, label, sub, Icon, badge }) => {
               const selected = active === key;
               return (

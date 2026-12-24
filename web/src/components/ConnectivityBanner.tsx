@@ -6,6 +6,7 @@ import { WifiOff, Wifi, Phone, MessageSquareText, Hash, KeyRound, ShieldAlert, X
 import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country-config';
 import { contactsFor } from '@/lib/emergency-contacts';
+import { currentPlace } from '@/lib/place';
 import { useConnectivity, useDataSaver } from '@/lib/connectivity';
 import { flushOutbox, readOffline, saveOffline, useOffline, useOutbox, type OfflineChannels, type OfflineCircle, type OfflineCode, type OfflineTrip } from '@/lib/offline';
 import { smsLink, sosSmsBody } from '@/lib/offline-core';
@@ -71,11 +72,11 @@ function OfflineSheet({ onClose, countryCode, emergency, countryName }: { onClos
   const codes = useOffline<OfflineCode[]>(uid, 'codes') ?? [];
   const circle = useOffline<OfflineCircle[]>(uid, 'circle') ?? [];
   const channels = useOffline<OfflineChannels>(uid, 'channels');
-  const contacts = contactsFor(countryCode, emergency, countryName).contacts.filter((c) => ['police', 'gendarmerie', 'fire', 'medical'].includes(c.kind)).slice(0, 4);
+  const contacts = (currentPlace() ? contactsFor(currentPlace()!.code, currentPlace()!.emergency, currentPlace()!.name) : contactsFor(countryCode, emergency, countryName)).contacts.filter((c) => ['police', 'gendarmerie', 'fire', 'medical'].includes(c.kind)).slice(0, 4);
   const [sosHref, setSosHref] = useState<string | null>(null);
 
   const prepareSos = () => {
-    const done = (pos: { lat: number; lng: number; accuracy?: number } | null) => setSosHref(smsLink(circle.map((c) => c.phone), sosSmsBody(profile?.full_name ?? '', pos)));
+    const done = (pos: { lat: number; lng: number; accuracy?: number } | null) => setSosHref(smsLink(circle.map((c) => c.phone), sosSmsBody(profile?.full_name ?? '', pos, new Date(), currentPlace() ? currentPlace()!.emergency.find((e) => /police/i.test(e.label))?.number ?? '' : undefined)));
     if (!('geolocation' in navigator)) { done(null); return; }
     navigator.geolocation.getCurrentPosition((p) => done({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }), () => done(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60_000 });
   };

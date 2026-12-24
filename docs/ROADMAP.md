@@ -99,6 +99,15 @@ Direction, 23 December 2026: the app must be able to meet the rules of Africa, t
 4. **Papers per country** instead of the Cameroonian list.
 5. **Driver protections** of the European level, everywhere.
 
+### Services and content by country
+
+**In the test site** (`supabase/migrations/20270108090000_content_by_country.sql`).
+
+* **Services.** Admin > Countries > a country > Services: 13 services, each "Not offered", "In preparation" or "Open". Opening one needs the authority and the reference of the agreement; it closes by itself after its end date. The server refuses a closed service on every channel. In a new country database everything starts "In preparation".
+* **Content.** Admin > Content by country: suggestions on the home page and answers in Help & support, in English and French, per country, city, dates and kind of person (new, in the country, family abroad, driver, business).
+* **Which country.** The person's choice in Help & support, else the nearest city when the phone already shares its position (compared on the phone, never sent), else the country of the app.
+* General answers take the emergency numbers, payment services and data law of the country. Next: legal pages, driver papers and offices per country.
+
 ### Buses and shared taxis (Caribbean, and useful in Africa)
 
 In the Caribbean many people travel by minibus or shared taxi on fixed routes: ZR vans in Barbados, maxi taxis in Trinidad, route taxis and coasters in Jamaica. They are not booked door to door, so this is a new service, not another car type.

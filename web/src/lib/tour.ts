@@ -1,16 +1,21 @@
 // The quick tour of the app: what each scene says. The pictures are drawn in
 // components/Guide.tsx, so the tour weighs almost nothing and is in both languages.
-export type Scene = 'price' | 'pin' | 'share' | 'errand' | 'bus' | 'help' | 'papers' | 'online' | 'request' | 'arrive' | 'money' | 'shop' | 'order' | 'payout';
-export interface Step { scene: Scene; title: string; text: string }
+import type { Place, Service } from '@/lib/place';
+
+export type Scene = 'price' | 'car' | 'lines' | 'pin' | 'share' | 'errand' | 'bus' | 'help' | 'papers' | 'online' | 'request' | 'arrive' | 'money' | 'shop' | 'order' | 'payout';
+/** needs: shown only where one of these services is open. */
+export interface Step { scene: Scene; title: string; text: string; needs?: Service[] }
 export const TOUR_ROLES = ['customer', 'driver', 'partner'] as const;
 export type TourRole = typeof TOUR_ROLES[number];
 export const TOUR: Record<TourRole, Step[]> = {
   customer: [
-    { scene: 'price', title: 'See the price first', text: 'Say where you go, choose a car or a moto, and see the price before you book.' },
-    { scene: 'pin', title: 'Your 4-digit PIN', text: 'Check the plate, then give your PIN to the driver. Without it, the trip cannot start.' },
-    { scene: 'share', title: 'Never alone', text: 'Share your trip with your family. In danger, the SOS button is on every trip.' },
-    { scene: 'errand', title: 'Errands and shops', text: 'Market, gas, water, meals: a courier brings them to your door.' },
-    { scene: 'bus', title: 'Going to another city', text: 'See the bus departures and book the ride to the station.' },
+    { scene: 'price', title: 'See the price first', text: 'Say where you go, choose a car or a moto, and see the price before you book.', needs: ['moto'] },
+    { scene: 'car', title: 'See the price first', text: 'Say where you go and see the price before you book.', needs: ['ride'] },
+    { scene: 'lines', title: 'Buses near you', text: 'Lines, stops, fares and the buses on the road now. You pay on board.', needs: ['buses'] },
+    { scene: 'pin', title: 'Your 4-digit PIN', text: 'Check the plate, then give your PIN to the driver. Without it, the trip cannot start.', needs: ['ride', 'moto'] },
+    { scene: 'share', title: 'Never alone', text: 'Share your trip with your family. In danger, the SOS button is on every trip.', needs: ['ride', 'moto'] },
+    { scene: 'errand', title: 'Errands and shops', text: 'Market, gas, water, meals: a courier brings them to your door.', needs: ['errands', 'shops'] },
+    { scene: 'bus', title: 'Going to another city', text: 'See the bus departures and book the ride to the station.', needs: ['coaches'] },
     { scene: 'help', title: 'We are here', text: 'Pay in cash, by mobile money or with your wallet. A question? Open Help & support.' },
   ],
   driver: [
@@ -28,6 +33,11 @@ export const TOUR: Record<TourRole, Step[]> = {
     { scene: 'help', title: 'We are here', text: 'No power or no network? The shop closes by itself. Open it again when you are back.' },
   ],
 };
+/** Only what the person can use in this country. */
+export function tourFor(role: TourRole, p: Pick<Place, 'services'> | undefined): Step[] {
+  const open = (s: Service) => p?.services[s] ?? s !== 'buses';
+  return TOUR[role].filter((s) => (s.scene === 'car' ? open('ride') && !open('moto') : !s.needs || s.needs.some(open)));
+}
 export const isTourRole = (r: string | undefined): r is TourRole => (TOUR_ROLES as readonly string[]).includes(r ?? '');
 
 // Asked once per account on this phone; "Later" asks again the next day, once.

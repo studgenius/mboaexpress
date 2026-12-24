@@ -4,10 +4,11 @@
 //   WHATSAPP_PHONE_NUMBER_ID  the business number's id
 //   WHATSAPP_APP_SECRET       app secret, to check X-Hub-Signature-256
 //   WHATSAPP_VERIFY_TOKEN     any secret string, typed again in Meta's webhook settings
-//   WHATSAPP_API_VERSION      optional, default v21.0
+//   WHATSAPP_API_VERSION      optional, default in templates.ts
 
 import type { Env, FetchLike } from '../payments/types.ts';
 import { verifyHmacHex } from '../payments/crypto.ts';
+import { GRAPH_VERSION } from './templates.ts';
 import { fetchWatiMedia, sendWati, usesWati } from './wati.ts';
 
 export interface WaMedia { id: string; mime: string; caption?: string }
@@ -55,7 +56,7 @@ export async function sendWhatsApp(env: Env, to: string, text: string, doFetch: 
   if (usesWati(env)) return await sendWati(env, to, text, doFetch);
   const token = env('WHATSAPP_TOKEN'), phoneId = env('WHATSAPP_PHONE_NUMBER_ID');
   if (!token || !phoneId) { console.log(`[whatsapp:log] to ${to.slice(0, 6)}•••• : ${text}`); return { ok: true }; }
-  const res = await doFetch(`https://graph.facebook.com/${env('WHATSAPP_API_VERSION') || 'v21.0'}/${phoneId}/messages`, {
+  const res = await doFetch(`https://graph.facebook.com/${env('WHATSAPP_API_VERSION') || GRAPH_VERSION}/${phoneId}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', to: to.replace(/\D/g, ''), type: 'text', text: { body: text.slice(0, 4000), preview_url: false } }),
@@ -70,7 +71,7 @@ export async function fetchMedia(env: Env, mediaId: string, doFetch: FetchLike =
   if (usesWati(env)) return await fetchWatiMedia(env, mediaId, doFetch, maxBytes);
   const token = env('WHATSAPP_TOKEN');
   if (!token) return null;
-  const meta = await doFetch(`https://graph.facebook.com/${env('WHATSAPP_API_VERSION') || 'v21.0'}/${encodeURIComponent(mediaId)}`, { headers: { Authorization: `Bearer ${token}` } });
+  const meta = await doFetch(`https://graph.facebook.com/${env('WHATSAPP_API_VERSION') || GRAPH_VERSION}/${encodeURIComponent(mediaId)}`, { headers: { Authorization: `Bearer ${token}` } });
   if (!meta.ok) return null;
   const info = await meta.json().catch(() => null) as { url?: string; mime_type?: string; file_size?: number } | null;
   if (!info?.url || (info.file_size ?? 0) > maxBytes || !/^https:\/\/[^/]*(fbcdn|facebook|whatsapp)\.(net|com)\//.test(info.url)) return null;

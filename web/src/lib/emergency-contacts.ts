@@ -33,7 +33,7 @@ export const EMERGENCY_CONTACTS: Record<string, { country: string; contacts: Eme
 };
 
 /** A country's verified list; for a newer country, the numbers its admin
- *  entered in Countries & rollout (`custom`), else Cameroon's. */
+ *  entered in Countries & rollout (`custom`), else none. */
 export function contactsFor(countryCode: string | null | undefined, custom?: { label: string; number: string }[], countryName?: string) {
   const code = (countryCode ?? 'CM').toUpperCase();
   if (EMERGENCY_CONTACTS[code]) return EMERGENCY_CONTACTS[code];
@@ -47,5 +47,6 @@ export function contactsFor(countryCode: string | null | undefined, custom?: { l
       })),
     };
   }
-  return EMERGENCY_CONTACTS.CM;
+  // Never another country's numbers.
+  return { country: countryName ?? code, contacts: [], medicalNote: 'Call the emergency services of this country, or go to the nearest hospital or police station.' };
 }

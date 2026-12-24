@@ -10,6 +10,8 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useBusAccess } from '@/lib/bus';
 import { useCoaches } from '@/lib/coaches';
+import { serviceOpen, useContent } from '@/lib/place';
+import { ForYou, viewOpen } from '@/components/ForYou';
 import { currency, toMajor } from '@/lib/money';
 import { useCountry } from '@/lib/country-config';
 import { formatXaf, formatRelative, timeUntil } from '@/lib/utils';
@@ -118,8 +120,9 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const firstName = profile?.full_name?.split(' ')[0] ?? 'there';
   const abroad = isAbroad();
   const { active: deluxeMember } = useMembership();
-  const buses = useBusAccess('customer', profile?.id);
-  const coaches = (useCoaches().companies ?? []).length > 0;
+  const lines = useBusAccess('customer', profile?.id);
+  const content = useContent(profile?.id);
+  const coaches = (useCoaches().companies ?? []).length > 0 && serviceOpen(content, 'coaches');
 
   const openService = (key: ServiceKey) => {
     if (key === 'coride') { onNavigate('coride'); return; }
@@ -134,7 +137,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
       <MyRideRequests onNavigate={onNavigate} />
 
       {/* Dominant search card */}
-      <button
+      {viewOpen(content, 'book') && <button
         onClick={() => onNavigate('book')}
         className="group mb-7 flex w-full items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1] hover:shadow-md sm:p-6"
       >
@@ -146,37 +149,39 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
           <p className="mt-0.5 text-xs text-[#64748B]">{abroad ? 'You pay by card. They get the driver and the PIN by SMS.' : 'Enter a destination to see available rides'}</p>
         </div>
         <ChevronRight size={22} className="shrink-0 text-[#94A3B8] transition group-hover:translate-x-0.5 group-hover:text-[#047857]" />
-      </button>
+      </button>}
+
+      <ForYou onNavigate={onNavigate} />
 
       {/* Errands and partner shops: the other half of the app */}
       <div className="mb-7 grid gap-3 sm:grid-cols-2">
-        <button onClick={() => onNavigate('errands')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1]">
+        {serviceOpen(content, 'errands') && <button onClick={() => onNavigate('errands')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1]">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><ShoppingBasket size={20} /></span>
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Errands</span><span className="block text-[11px] text-[#64748B]">Market basket, gas and water, moving</span></span>
           <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
-        </button>
-        <button onClick={() => onNavigate('shops')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1]">
+        </button>}
+        {serviceOpen(content, 'shops') && <button onClick={() => onNavigate('shops')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1]">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED]"><Store size={20} /></span>
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Shops</span><span className="block text-[11px] text-[#64748B]">Bakeries, restaurants, supermarkets near you</span></span>
           <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
-        </button>
+        </button>}
         {coaches && <button onClick={() => onNavigate('coaches')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1] sm:col-span-2">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><BusFront size={20} /></span>
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Intercity buses</span><span className="block text-[11px] text-[#64748B]">Departures, prices, and a ride to the station</span></span>
           <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
         </button>}
-        {buses && (
+        {lines && serviceOpen(content, 'buses') && (
           <button onClick={() => onNavigate('buses')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1] sm:col-span-2">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] text-white"><BusFront size={20} /></span>
             <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Buses</span><span className="block text-[11px] text-[#64748B]">Lines, fares and buses on the road now</span></span>
             <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
           </button>
         )}
-        <button onClick={() => onNavigate('parcels')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1] sm:col-span-2">
+        {serviceOpen(content, 'parcels') && <button onClick={() => onNavigate('parcels')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1] sm:col-span-2">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]"><Package size={20} /></span>
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Parcels from abroad</span><span className="block text-[11px] text-[#64748B]">Send to Cameroon, or follow what family sent you</span></span>
           <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
-        </button>
+        </button>}
       </div>
 
       {/* Deluxe: only for premium members */}
@@ -233,7 +238,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
       </div>
 
       {/* Book with WhatsApp */}
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#cdead7] bg-[#ECFDF5] p-5">
+      {viewOpen(content, 'channels') && <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#cdead7] bg-[#ECFDF5] p-5">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#25d366] text-white">
           <MessageCircle size={24} />
         </div>
@@ -247,7 +252,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
         >
           Continue on WhatsApp
         </button>
-      </div>
+      </div>}
     </>
   );
 }
@@ -255,6 +260,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
 export function BookRide({ onNavigate }: { onNavigate: (view: string) => void }) {
   const { user, profile, refreshProfile } = useAuth();
   const { country, formatCurrency } = useCountry();
+  const content = useContent();
   const { places, addPlace } = useSavedPlaces();
   const abroad = isAbroad();
   const [category, setCategory] = useState<Category>('daily');
@@ -442,9 +448,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           passengers,
           isIntercity: routeInfo?.isIntercity ?? false,
           fares: { baseMoto: country.base_fare_moto, perKmMoto: country.per_km_moto, baseCar: country.base_fare_car, perKmCar: country.per_km_car, basePrivate: country.base_fare_private_driver, perKmPrivate: country.per_km_private_driver },
-        })
+        }).filter((r) => serviceOpen(content, r.id === 'moto' ? 'moto' : r.id === 'coride' ? 'coride' : 'ride'))
       : []),
-    [isDaily, pickup, destination, routeInfo, passengers, country],
+    [isDaily, pickup, destination, routeInfo, passengers, country, content],
   );
   const selectedEligible = eligibleRides.find((r) => r.id === selectedRideId) ?? null;
 
@@ -917,7 +923,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           { key: 'ride', label: 'Ride', icon: <CarFront size={16} /> },
           { key: 'airport', label: 'Airport & intercity', icon: <Plane size={16} /> },
           { key: 'delivery', label: 'Delivery', icon: <Package size={16} /> },
-        ] as const).map((t) => {
+        ] as const).filter((t) => (t.key === 'ride' ? serviceOpen(content, 'ride') || serviceOpen(content, 'moto') : serviceOpen(content, t.key === 'airport' ? 'intercity' : 'delivery'))).map((t) => {
           const on = (t.key === 'ride' && isDaily) || (t.key === 'airport' && isAirport) || (t.key === 'delivery' && isDelivery);
           return (
             <button key={t.key} role="tab" aria-selected={on} onClick={() => pickService(t.key)} className={`flex flex-1 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2 py-2.5 text-[11px] font-semibold leading-tight transition sm:flex-row sm:gap-2 sm:px-4 sm:text-xs ${on ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'}`}>

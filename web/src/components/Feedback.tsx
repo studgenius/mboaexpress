@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ClipboardList, Lightbulb, Loader2, MessageCircle, RefreshCw, Send, Sparkles, Star, TrendingDown, TrendingUp, UserRound } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { translate } from '@/i18n';
+import { emergencyLine } from '@/lib/place';
 import { useAuth } from '@/lib/auth';
 import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import { RankBars } from '@/components/Charts';
@@ -92,7 +94,7 @@ export function SupportBot({ faqs, isDriver }: { faqs: { q: string; a: string }[
     setThinking(false);
     const r = data as { answer?: string; handoff?: boolean; urgent?: boolean } | null;
     if (error || !r?.answer) {
-      setTurns((t) => [...t, { from: 'bot', text: 'I cannot reach the assistant right now. You can talk to a person below, or call 117 (police) / 113 (gendarmerie) in an emergency.', handoff: true }]);
+      setTurns((t) => [...t, { from: 'bot', text: `${translate('I cannot reach the assistant right now. You can talk to a person below. In an emergency, call:')} ${emergencyLine()}`, handoff: true }]);
       return;
     }
     setTurns((t) => [...t, { from: 'bot', text: r.answer!, handoff: r.handoff, urgent: r.urgent }]);

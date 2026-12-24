@@ -18,6 +18,8 @@ import { Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
 import { useShareBusPosition } from '@/lib/bus';
 import { isTourRole } from '@/lib/tour';
+import { useContent } from '@/lib/place';
+import { ServiceClosed, viewOpen } from '@/components/ForYou';
 import { isCfa } from '@/lib/money';
 import { CourierAlerts } from '@/components/CourierAlerts';
 import { BackgroundLocationNotice } from '@/components/BackgroundLocationNotice';
@@ -65,6 +67,7 @@ const files = {
   ParcelsPage: () => import('@/components/ParcelsPage'),
   CoachesPage: () => import('@/components/CoachesPage'),
   AdminCoaches: () => import('@/components/AdminCoaches'),
+  AdminContent: () => import('@/components/AdminContent'),
   BusesPage: () => import('@/components/BusesPage'),
   DriverBus: () => import('@/components/DriverBus'),
   AdminBuses: () => import('@/components/AdminBuses'),
@@ -126,6 +129,7 @@ const ParcelsPage = page(files.ParcelsPage, 'ParcelsPage');
 const CoachesPage = page(files.CoachesPage, 'CoachesPage');
 const AdminCoaches = page(files.AdminCoaches, 'AdminCoaches');
 const Guide = lazy(() => import('@/components/Guide').then((m) => ({ default: m.Guide })));
+const AdminContent = page(files.AdminContent, 'AdminContent');
 const BusesPage = page(files.BusesPage, 'BusesPage');
 const DriverBus = page(files.DriverBus, 'DriverBus');
 const AdminBuses = page(files.AdminBuses, 'AdminBuses');
@@ -226,6 +230,7 @@ function Dashboard() {
 
   // Drivers share their position while online, on every page.
   const locationProblem = useShareDriverLocation(profile?.id, profile?.role === 'driver' && Boolean(profile?.is_online));
+  const content = useContent(profile?.id);
   const onTheBus = useShareBusPosition(profile?.id, profile?.role === 'driver', Boolean(profile?.is_online));
   if (!profile) return <Spinner />;
 
@@ -234,6 +239,8 @@ function Dashboard() {
   // A role can only open its own pages; anything else shows its home page.
   const view = canOpen(role, activeView) ? activeView : 'home';
   const renderView = () => {
+    // Closed in this country: said clearly, whatever link led here.
+    if (content && !viewOpen(content, view)) return <ServiceClosed c={content} onNavigate={setActiveView} />;
     switch (view) {
       case 'home': return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : role === 'partner' ? <PartnerHub onNavigate={setActiveView} /> : <OwnerHome onNavigate={setActiveView} />;
       case 'start': return <StartGuide key={role} onNavigate={setActiveView} />;
@@ -242,6 +249,7 @@ function Dashboard() {
       case 'parcels': return <ParcelsPage onNavigate={setActiveView} />;
       case 'coaches': return <CoachesPage onNavigate={setActiveView} />;
       case 'acoaches': return <AdminCoaches />;
+      case 'acontent': return <AdminContent />;
       case 'buses': return <BusesPage />;
       case 'mybus': return <DriverBus />;
       case 'abuses': return <AdminBuses />;
@@ -297,7 +305,7 @@ function Dashboard() {
       case 'dfinances': return <DriverFinances />;
       case 'profile': return <Profile onNavigate={setActiveView} />;
       case 'safety': return <SafetyCenter onNavigate={setActiveView} />;
-      case 'support': return <Support />;
+      case 'support': return <Support onNavigate={setActiveView} />;
       case 'complaints': return <ComplaintsView onNavigate={setActiveView} />;
       case 'settings': return <SettingsView />;
       default: return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : role === 'partner' ? <PartnerHub onNavigate={setActiveView} /> : <OwnerHome onNavigate={setActiveView} />;
@@ -388,7 +396,7 @@ function Dashboard() {
       {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}
       {role === 'customer' && !payFor && <Suspense fallback={null}><FeedbackPrompt userId={profile.id} hold={['book', 'errands', 'safety'].includes(view)} onBookAgain={() => { setActiveView('book'); window.scrollTo({ top: 0 }); }} /></Suspense>}
       {role === 'driver' && <BackgroundLocationNotice online={Boolean(profile.is_online) || onTheBus} />}
-      {isTourRole(role) && !payFor && <Suspense fallback={null}><Guide userId={profile.id} role={role} name={profile.full_name?.split(' ')[0] ?? ''} cfa={isCfa()} quiet={!['home', 'start'].includes(view) || Boolean(profile.is_online) || menuOpen} onHelp={() => { setActiveView('support'); window.scrollTo({ top: 0 }); }} /></Suspense>}
+      {isTourRole(role) && !payFor && <Suspense fallback={null}><Guide userId={profile.id} role={role} name={profile.full_name?.split(' ')[0] ?? ''} cfa={isCfa()} place={content?.country} quiet={!['home', 'start'].includes(view) || Boolean(profile.is_online) || menuOpen} onHelp={() => { setActiveView('support'); window.scrollTo({ top: 0 }); }} /></Suspense>}
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
       <MessageAlert unread={unreadMessages} hidden={view === 'messages'} onOpen={() => { setActiveView('messages'); window.scrollTo({ top: 0 }); }} />
       <MobileTabBar unread={unreadMessages} role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />

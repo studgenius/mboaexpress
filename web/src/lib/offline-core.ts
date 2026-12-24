@@ -46,10 +46,10 @@ export function settle(item: OutboxItem, outcome: { ok: true; data: unknown } | 
 }
 
 /** The text sent by SMS when SOS cannot reach the server. */
-export function sosSmsBody(name: string, pos: { lat: number; lng: number; accuracy?: number } | null, at = new Date()): string {
+export function sosSmsBody(name: string, pos: { lat: number; lng: number; accuracy?: number } | null, at = new Date(), police = '117'): string {
   const time = at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const where = pos ? `Position : https://maps.google.com/?q=${pos.lat.toFixed(5)},${pos.lng.toFixed(5)}${pos.accuracy ? ` (±${Math.round(pos.accuracy)} m)` : ''}` : 'Position inconnue';
-  return `SOS MboaExpress : ${name || 'Je'} a besoin d'aide (${time}). ${where}. Appelez-moi ou la police (117).`;
+  return `SOS MboaExpress : ${name || 'Je'} a besoin d'aide (${time}). ${where}. Appelez-moi ou ${police ? `la police (${police})` : 'la police'}.`;
 }
 
 /** An sms: link that opens the phone's messaging app (works on Android and iPhone). */

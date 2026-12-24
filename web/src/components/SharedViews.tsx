@@ -2,6 +2,8 @@ import { currency, formatMoney, isCfa } from '@/lib/money';
 import { SupportBot, SurveyCard } from '@/components/Feedback';
 import { Awa } from '@/components/Guide';
 import { isTourRole, openTour } from '@/lib/tour';
+import { fillAnswer, useContent } from '@/lib/place';
+import { CountryAnswers, CountryChoice } from '@/components/ForYou';
 import { Play } from 'lucide-react';
 import { MfaSettings } from '@/components/Mfa';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
@@ -146,7 +148,8 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
 export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { user, profile } = useAuth();
   const { country } = useCountry();
-  const emergency = contactsFor(country.code, country.emergency, country.name);
+  const c = useContent(useAuth().user?.id);
+  const emergency = c ? contactsFor(c.country.code, c.country.emergency, c.country.name) : contactsFor(country.code, country.emergency, country.name);
   const quickDial = emergency.contacts.filter((c) => c.kind === 'police' || c.kind === 'gendarmerie' || c.kind === 'fire');
   const [showSos, setShowSos] = useState(false);
   const [sosActive, setSosActive] = useState(false);
@@ -360,7 +363,7 @@ const DRIVER_FAQS: { q: string; a: string }[] = [
   { q: 'How does commission work? Is a pass worth it?', a: 'By default you pay the service commission on each trip (usually 15–20%). A day or week pass, paid from your wallet, lowers it to 5% while it runs. The Driver plan page compares the options using your real fares from the last 7 days.' },
   { q: 'A passenger paid cash. What do I do?', a: 'At the end of the trip, collect the fare shown and tap “Cash received” on the trip summary. The passenger’s app updates at once. Never accept more than the fare shown.' },
   { q: "How long do I wait at the pickup?", a: "Until the countdown on your trip ends: it starts when you arrive, or at the booked time if you are early, and at landing for an airport pickup. Call or write to the passenger while you wait. When the time is over, tap “The passenger did not come”: you are free at once for another ride and it does not count against you." },
-  { q: 'A passenger did not pay or ran off.', a: 'Do not chase them. Report it from Complaints (category Payment or Passenger) with the trip selected. If you were threatened, report it in Safety too and call 117.' },
+  { q: 'A passenger did not pay or ran off.', a: 'Do not chase them. Report it from Complaints (category Payment or Passenger) with the trip selected. If you were threatened, report it in Safety too and call [police].' },
   { q: 'Why do I need the passenger’s PIN?', a: 'It proves the person in your car is the one who booked. The trip cannot start without it. Ask the passenger to read it from their app; never accept it by message from someone else.' },
   { q: 'Why did my trip complete on its own?', a: 'When your car reaches the drop-off (within about 150 m), the trip completes automatically so you do not have to touch the phone while driving. Your earning is recorded the same way.' },
   { q: 'I think a rating is unfair.', a: 'One rating has little weight: your score uses your last 50 reviews. If a rating breaks the rules (insults, discrimination, revenge for a refused request), report it from Complaints with the category Rating.' },
@@ -371,10 +374,10 @@ const DRIVER_FAQS: { q: string; a: string }[] = [
 const PARTNER_FAQS: { q: string; a: string }[] = [
   { q: 'How do I start selling?', a: 'Set up your business in My business: kind of business, address, contact and the questions for your kind of shop. Our team prepares your partnership contract; you get an SMS when it is ready. Read it, accept it with your signature, add your products and open the shop.' },
   { q: 'How do orders work?', a: 'A new order appears in Orders. Accept it (or say you cannot, and the customer is refunded in full), prepare it within your preparation time, then press Ready for pick-up. An MboaExpress courier collects it and delivers it with the customer’s 4-digit code.' },
-  { q: 'When and how am I paid?', a: 'At each delivery your share (the goods minus the commission in your contract) is added to your balance in Money. Ask for a payout to MTN MoMo or Orange Money from the minimum shown; our team sends it and records the transaction id. Delivery fees are paid by the customer and go to the courier and MboaExpress.' },
+  { q: 'When and how am I paid?', a: 'At each delivery your share (the goods minus the commission in your contract) is added to your balance in Money. Ask for a payout to [mobile] from the minimum shown; our team sends it and records the transaction id. Delivery fees are paid by the customer and go to the courier and MboaExpress.' },
   { q: 'I sell alcohol, tobacco or medicines. What are the rules?', a: 'Mark alcohol and tobacco as 18+ in Products: the customer must confirm they are an adult and the courier checks an ID at the door. Pharmacies mark prescription medicines as Rx: they are shown in the app but sold only at the pharmacy, on prescription.' },
   { q: 'Can I close the shop for a while?', a: 'Yes. Use the Shop open switch at the top of My business to close; customers then see the shop as closed. Untick Available on any product that runs out.' },
-  { q: 'Who sees my customers’ details?', a: 'You see what you need to prepare the order. Under Law No. 2024/017 you may use customers’ details only for their order, not for your own marketing, and must not keep them longer than needed.' },
+  { q: 'Who sees my customers’ details?', a: 'You see what you need to prepare the order. You may use customers’ details only for their order, not for your own marketing, and must not keep them longer than needed. The rule: [law].' },
   { q: 'Can I book rides with this account?', a: 'No. A business account runs the shop only. For rides, errands and orders, use a personal MboaExpress account.' },
 ];
 
@@ -387,18 +390,18 @@ const SAFETY_FAQS: { q: string; a: string }[] = [
   { q: "What happens if I am late or do not come?", a: "The app shows how long your driver waits, and warns you before the end. After that the driver may leave. If the ride was paid in advance, the fee shown when you booked may go to the driver, and the rest returns to your wallet. After several missed rides you pay in advance for 30 days." },
   { q: 'How do I ride a moto-taxi safely?', a: 'Always wear a helmet and keep it fastened. One passenger per moto, no heavy luggage, hold on firmly and keep both feet on the footrests. Do not use your phone while riding. If the driver rides dangerously, ask to stop in a busy, lit place and end the trip.' },
   { q: 'Is it safe to travel at night?', a: 'Wait indoors until the app shows the driver has arrived, share your trip with someone you trust, and sit in the back seat of a car. Prefer well-lit pickup points such as a shop, a pharmacy or a petrol station.' },
-  { q: 'What should I do in an emergency during a trip?', a: 'If you are in danger, call the police (117) or the gendarmerie (113) first. Then press SOS in the Safety center so our safety team gets your location. If you can, ask the driver to stop in a public place and get out.' },
+  { q: 'What should I do in an emergency during a trip?', a: 'If you are in danger, call for help first: [emergency]. Then press SOS in the Safety center so our safety team gets your location. If you can, ask the driver to stop in a public place and get out.' },
   { q: 'What does my driver see about me?', a: 'Your name, pickup and destination. Your phone number and other contact details are only shown to the driver of your current trip, while the trip is under way.' },
   { q: 'I left something in the vehicle. How do I get it back?', a: 'Send a complaint as soon as possible with the date, the route and what you lost. We contact the driver for you and arrange how to get it back.' },
   { q: 'How do I report a safety problem after the trip?', a: 'Use Complaints and choose a safety category. Describe what happened, when and where. For a crime, also report it to the police or gendarmerie.' },
 ];
 
 export const PARCEL_FAQS: { q: string; a: string }[] = [
-  { q: "What are parcels from abroad?", a: "A way for family abroad to send you a parcel. The sender books in the app and drops it at the depot of a partner freight forwarder. The forwarder ships it and handles customs. Then an MboaExpress courier brings it to your door, or you collect it at the depot in Cameroon." },
-  { q: "How do I send a parcel to Cameroon?", a: "Open Parcels from abroad and press Book a parcel. Choose the forwarder, describe the contents and give the name and phone of the person receiving. Then take the parcel to the depot shown, with the reference written on it." },
-  { q: "What does a parcel cost, and who pays?", a: "There are three parts. The sender pays the freight to the forwarder at drop-off, by weight. The delivery and service fee in Cameroon is shown before booking: the sender can pay it at once, or leave it to the person receiving. Customs duties, if any, are paid by the person receiving." },
+  { q: "What are parcels from abroad?", a: "A way for family abroad to send you a parcel. The sender books in the app and drops it at the depot of a partner freight forwarder. The forwarder ships it and handles customs. Then an MboaExpress courier brings it to your door, or you collect it at the depot [in]." },
+  { q: "How do I send a parcel [to]?", a: "Open Parcels from abroad and press Book a parcel. Choose the forwarder, describe the contents and give the name and phone of the person receiving. Then take the parcel to the depot shown, with the reference written on it." },
+  { q: "What does a parcel cost, and who pays?", a: "There are three parts. The sender pays the freight to the forwarder at drop-off, by weight. The delivery and service fee [in] is shown before booking: the sender can pay it at once, or leave it to the person receiving. Customs duties, if any, are paid by the person receiving." },
   { q: "How long does a parcel take?", a: "By air, about a week. By sea, 4 to 8 weeks. These are estimates: the forwarder’s departure days and customs can add time. Both of you can follow each step with the tracking link." },
-  { q: "Who handles customs?", a: "The forwarder and its licensed customs broker. MboaExpress does not clear goods. When the parcel reaches Douala, the duties, if any, appear in the app before you pay. Declare the true contents and value: a false declaration can block the parcel." },
+  { q: "Who handles customs?", a: "The forwarder and its licensed customs broker. MboaExpress does not clear goods. When the parcel arrives, the duties, if any, appear in the app before you pay. Declare the true contents and value: a false declaration can block the parcel." },
   { q: "What can I not send?", a: "Weapons, drugs, currency, medicines without a prescription and dangerous goods such as aerosols, loose lithium batteries and flammable products. The forwarder checks the parcel at drop-off and can refuse it. Ask the forwarder first if you are not sure." },
   { q: "How do I receive my parcel safely?", a: "You get a 4-digit code in the app. Look at the parcel first, then give the code to the courier at your door or at the depot counter. Never send the code by message: whoever has it can collect the parcel." },
   { q: "Can I cancel a parcel I booked?", a: "Yes, until the forwarder has received it. The fees you paid in the app go back to your wallet. After that, contact the forwarder." },
@@ -407,28 +410,32 @@ export const PARCEL_FAQS: { q: string; a: string }[] = [
 
 function FaqList({ list, firstOpen = false }: { list: { q: string; a: string }[]; firstOpen?: boolean }) {
   const [open, setOpen] = useState<number | null>(firstOpen ? 0 : null);
+  const place = useContent()?.country;
   return (
     <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">
       {list.map((f, i) => (
         <div key={f.q}>
           <button onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left sm:px-6">
-            <span className="text-sm font-semibold text-[#0F172A]">{f.q}</span>
+            <span translate="no" className="text-sm font-semibold text-[#0F172A]">{fillAnswer(f.q, place)}</span>
             <ChevronRight size={16} className={`shrink-0 text-[#94A3B8] transition-transform ${open === i ? 'rotate-90' : ''}`} />
           </button>
-          {open === i && <p className="px-5 pb-4 text-sm leading-relaxed text-[#475569] sm:px-6">{f.a}</p>}
+          {open === i && <p translate="no" className="px-5 pb-4 text-sm leading-relaxed text-[#475569] sm:px-6">{fillAnswer(f.a, place)}</p>}
         </div>
       ))}
     </div>
   );
 }
 
-export function Support() {
+export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
   const { country } = useCountry();
   const { profile } = useAuth();
+  const c = useContent(profile?.id);
   const isDriver = profile?.role === 'driver';
   const isBusiness = profile?.role === 'partner';
-  const faqs = isDriver ? DRIVER_FAQS : isBusiness ? PARTNER_FAQS : SAFETY_FAQS;
-  const emergency = contactsFor(country.code, country.emergency, country.name);
+  // No moto-taxis in this country: nothing about helmets.
+  const faqs = (isDriver ? DRIVER_FAQS : isBusiness ? PARTNER_FAQS : SAFETY_FAQS).filter((f) => !/moto-taxi/.test(f.q) || (c?.country.motos !== false && c?.country.services.moto !== false));
+  const parcels = c?.country.services.parcels !== false;
+  const emergency = c ? contactsFor(c.country.code, c.country.emergency, c.country.name) : contactsFor(country.code, country.emergency, country.name);
   const parcelRef = useRef<HTMLDivElement | null>(null);
   const [toParcels] = useState(() => { try { const v = sessionStorage.getItem('mbx:faq') === 'parcels'; sessionStorage.removeItem('mbx:faq'); return v; } catch { return false; } });
   useEffect(() => { if (!toParcels) return; const t = window.setTimeout(() => parcelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); return () => window.clearTimeout(t); }, [toParcels]);
@@ -442,12 +449,14 @@ export function Support() {
   return (
     <>
       <PageHeader title="Help & support" subtitle={isDriver ? 'Answers for drivers: verification, earnings, trips and safety, plus emergency numbers and our team.' : isBusiness ? 'Answers for partner businesses: orders, payouts, products and rules, plus a chat with our team.' : 'Answers about safety and parcels, emergency numbers, and a chat with our team.'} />
+      {c && <CountryChoice c={c} />}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-5">
+        {c && <CountryAnswers key={c.country.code} c={c} onNavigate={onNavigate} />}
         {isTourRole(profile?.role) && (
           <button onClick={openTour} className="flex w-full items-center gap-3.5 rounded-2xl border border-[#A7F3D0] bg-[#F0FDF9] p-4 text-left">
             <Awa size={56} />
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">Quick tour of the app</span><span className="block text-xs text-[#475569]">Awa shows you the main functions in 40 seconds.</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">Quick tour of the app</span><span className="block text-xs text-[#475569]">Awa shows you the main functions in less than a minute.</span></span>
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><Play size={17} /></span>
           </button>
         )}
@@ -455,7 +464,7 @@ export function Support() {
           <SectionHeader title={isDriver ? 'Driver questions' : isBusiness ? 'Partner questions' : 'Safety on public transport'} subtitle={isDriver ? 'Verification, earnings, trips, ratings and safety' : isBusiness ? 'Orders, payouts, products and rules' : 'Rides, moto-taxis and co-rides'} />
           <FaqList list={faqs} firstOpen={!toParcels} />
         </Card>
-        {!isDriver && !isBusiness && (
+        {!isDriver && !isBusiness && parcels && (
           <div ref={parcelRef} className="scroll-mt-24">
             <Card>
               <SectionHeader title="Parcels from abroad" subtitle="Sending, prices, customs and delivery" />
@@ -492,15 +501,15 @@ export function Support() {
             {emergency.medicalNote && <p className="border-t border-[#F1F5F9] px-5 py-3 text-[11px] leading-relaxed text-[#64748B] sm:px-6">{emergency.medicalNote}</p>}
           </Card>
           )}
-          <SupportBot faqs={isDriver || isBusiness ? faqs : [...faqs, ...PARCEL_FAQS]} isDriver={isDriver} />
+          <SupportBot faqs={[...(c?.items ?? []).filter((i) => i.kind === 'faq').map((i) => ({ q: i.title.en, a: i.body.en })), ...(isDriver || isBusiness || !parcels ? faqs : [...faqs, ...PARCEL_FAQS])].map((f) => ({ q: fillAnswer(f.q, c?.country), a: fillAnswer(f.a, c?.country) }))} isDriver={isDriver} />
           {!isBusiness && <SurveyCard compact />}
         </div>
       </div>
           <div className={`mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 ${isBusiness ? '' : isDriver ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
-          <OfficesCard wide={isBusiness} role={profile?.role} category={category} />
+          {(c?.country.code ?? 'CM') === 'CM' && <OfficesCard wide={isBusiness} role={profile?.role} category={category} />}
           <LegalTeamCard />
 
-          {isDriver && (
+          {isDriver && (c?.country.code ?? 'CM') === 'CM' && (
             <Card className="p-5">
               <p className="text-sm font-semibold">Offices for drivers</p>
               <ul className="mt-3 space-y-2.5 text-xs text-[#475569]">
