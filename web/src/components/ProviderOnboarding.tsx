@@ -7,7 +7,7 @@ import { useVerification, printDossier, printCertificate, openOriginal, PHOTO_LA
 import { VerificationTracker } from '@/components/VerificationTracker';
 import { SafetyCenter } from '@/components/SharedViews';
 import { MISSING_TEXT } from '@/components/DriverRegistration';
-import { useStart } from '@/components/StartGuide';
+import { missingItem, paperText, useStart } from '@/components/StartGuide';
 import { planFor, SERVICE_LABEL } from '@/lib/service-plan';
 import { TrainingSection } from '@/components/DriverTraining';
 import type { ComplianceStatus, ProviderApplication, ProviderDocument, ProviderQualityScore, ProviderVehicle, SafetyTraining, ServiceType } from '@/lib/types';
@@ -49,8 +49,8 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
   const [showForm, setShowForm] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
   const { start } = useStart();
-  const [identity, setIdentity] = useState({ fullName: profile?.full_name ?? '', dob: '', address: '', nationality: 'Cameroonian', idType: 'National ID', idNumber: '' });
-  const [credentials, setCredentials] = useState({ licenceNumber: '', category: 'B', expiry: '', transportNumber: '', capacityNumber: '' });
+  const [identity, setIdentity] = useState({ fullName: profile?.full_name ?? '', dob: '', address: '', nationality: (profile?.country_code ?? 'CM') === 'CM' ? 'Cameroonian' : '', idType: 'National ID', idNumber: '' });
+  const [credentials, setCredentials] = useState({ licenceNumber: '', category: profile?.country_code === 'GD' ? 'C' : 'B', expiry: '', transportNumber: '', capacityNumber: '' });
   const [vehicleForm, setVehicleForm] = useState({ type: 'Car', make: '', model: '', year: '', color: '', registration: '', vin: '', seats: '4' });
   const [insurance, setInsurance] = useState({ provider: '', policyNumber: '', expiry: '', authorizationNumber: '' });
   const [safetyConfirmed, setSafetyConfirmed] = useState(false);
@@ -95,12 +95,14 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
 
   const complianceStatus = (application?.compliance_status ?? profile?.provider_status ?? 'pending') as ComplianceStatus;
   const statusLabel = complianceStatus.replace(/_/g, ' ');
+  const abroad = Boolean(start?.country && start.country.code !== 'CM');
   const requiredDocuments = useMemo(() => {
+    if (abroad) return start!.documents.filter((d) => !d.optional).map((d) => paperText(d).title);
     const list = ['identity_document', 'driving_licence', 'insurance', 'transport_authorization', 'blue_card', 'technical_inspection', 'capacity_certificate'];
     if (selectedServices.includes('moto')) list.push('motorcycle_registration', 'helmet_compliance');
     if (!planFor(selectedServices).vehicleOptions.includes('Moto') || selectedServices.some((s) => ['standard', 'coride', 'airport'].includes(s))) list.push('vehicle_registration');
     return [...new Set(list)];
-  }, [selectedServices]);
+  }, [selectedServices, abroad, start]);
   const identityDone = Boolean(application?.licence_number && application?.id_number);
   const wizardDone = identityDone && Boolean(training?.completed);
 
@@ -121,7 +123,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
     const r = data as { ok: boolean; case_id?: string; missing?: string[] } | null;
     if (error || !r) { setBusy(false); setHubMsg('Could not submit. Please try again.'); return; }
     if (!r.ok) {
-      const labels = (r.missing ?? []).map((m) => m.startsWith('photo:') ? `photo: ${PHOTO_LABELS[m.slice(6)] ?? m.slice(6)}` : m === 'identity_and_licence' ? 'identity & licence (form below)' : m === 'vehicle_details' ? 'vehicle details (My vehicle)' : m === 'safety_confirmations' ? 'safety confirmations (My vehicle)' : MISSING_TEXT[m] ?? m);
+      const labels = (r.missing ?? []).map((m) => m.startsWith('photo:') ? `photo: ${PHOTO_LABELS[m.slice(6)] ?? m.slice(6)}` : m === 'identity_and_licence' ? 'identity & licence (form below)' : m === 'vehicle_details' ? 'vehicle details (My vehicle)' : m === 'safety_confirmations' ? 'safety confirmations (My vehicle)' : missingItem(m, start, MISSING_TEXT));
       setBusy(false); setHubMsg(`Still needed: ${labels.join(', ')}.`); return;
     }
     setHubMsg('Submitted. Checking your photos…');
@@ -219,7 +221,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#A7F3D0]">What you need</p>
             <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-              {['National ID or passport', 'Valid driving licence', 'Vehicle registration (carte grise)', 'Current insurance', 'Your photo and four photos of the vehicle', 'About 15 minutes'].map((t) => <li key={t} className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-[#FACC15]" />{t}</li>)}
+              {[...(abroad ? requiredDocuments : ['National ID or passport', 'Valid driving licence', 'Vehicle registration (carte grise)', 'Current insurance']), 'Your photo and four photos of the vehicle', 'About 15 minutes'].map((t) => <li key={t} className="flex items-start gap-2"><Check size={15} className="mt-0.5 shrink-0 text-[#FACC15]" />{t}</li>)}
             </ul>
           </div>
           <div className="rounded-2xl bg-white/10 p-4 text-xs leading-relaxed text-[#E2E8F0] ring-1 ring-white/15">
@@ -266,7 +268,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
             <p className="mt-1 text-sm text-[#64748B]">Then an AI check, the MboaExpress review and the authority's approval follow automatically. You can follow each step here.</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {[
-                { n: 1, title: 'Photo & papers', done: fileDone, sub: fileDone ? 'Received · tap to review' : 'Your photo, ID, licence, carte grise, insurance', go: () => onNavigate?.('start'), disabled: false },
+                { n: 1, title: 'Photo & papers', done: fileDone, sub: fileDone ? 'Received · tap to review' : 'Your photo and your papers', go: () => onNavigate?.('start'), disabled: false },
                 { n: 2, title: 'Identity, licence & safety', done: wizardDone, sub: wizardDone ? 'Saved · tap to edit' : `Form below · step ${Math.min(step + 1, 6)} of 6`, go: openForm, disabled: false },
                 { n: 3, title: 'Vehicle & photos', done: vehicleDone, sub: vehicleReady.app ? `${shots} of 4 photos · tap to ${vehicleDone ? 'review' : 'continue'}` : 'Opens My vehicle', go: () => onNavigate?.('application'), disabled: false },
                 { n: 4, title: 'Submit for verification', done: false, sub: readyToSubmit ? 'Sends everything for checks' : 'Finish steps 1 to 3 first', go: submitForVerification, disabled: !readyToSubmit },
@@ -288,7 +290,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
             </div>
             <div className="flex items-start gap-3 rounded-2xl border border-[#D1FAE5] bg-[#ECFDF5] p-4"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><LockKeyhole size={17} /></div><div className="min-w-0"><p className="text-sm font-semibold text-[#047857]">Compliance status: {statusLabel}</p><p className="mt-1 text-xs leading-relaxed text-[#475569]">Registration does not grant driving access. You can take rides once the transport authority has approved your dossier.</p></div></div>
             <Card className="p-6 sm:p-8">
-              {step === 0 && <ServiceStep selected={selectedServices} onToggle={toggleService} onReplace={setSelectedServices} />}
+              {step === 0 && <ServiceStep motos={start?.country?.motos !== false} local={!abroad} selected={selectedServices} onToggle={toggleService} onReplace={setSelectedServices} />}
               {step === 1 && <IdentityStep value={identity} onChange={(value) => setIdentity(value as typeof identity)} />}
               {step === 2 && <CredentialsStep value={credentials} onChange={(value) => setCredentials(value as typeof credentials)} services={selectedServices} />}
               {step === 3 && <VehicleStep value={vehicleForm} onChange={(value) => setVehicleForm(value as typeof vehicleForm)} services={selectedServices} />}
@@ -308,7 +310,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
   );
 }
 
-function ServiceStep({ selected, onToggle, onReplace }: { selected: ServiceType[]; onToggle: (service: ServiceType) => void; onReplace: (services: ServiceType[]) => void }) {
+function ServiceStep({ selected, onToggle, onReplace, motos, local }: { motos: boolean; local: boolean; selected: ServiceType[]; onToggle: (service: ServiceType) => void; onReplace: (services: ServiceType[]) => void }) {
   const plan = planFor(selected);
   return (
     <div>
@@ -318,7 +320,7 @@ function ServiceStep({ selected, onToggle, onReplace }: { selected: ServiceType[
         <span className={`flex-1 rounded-lg px-3 py-1.5 text-center ${plan.mode === 'multiple' ? 'bg-white text-[#0F172A] shadow-sm' : ''}`}>Several services</span>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {providerServices.map((service) => {
+        {providerServices.filter((s) => motos || s.id !== 'moto').map((service) => {
           const on = selected.includes(service.id);
           const clash = !on && planFor([...selected, service.id]).conflicts.length > 0;
           return (
@@ -344,7 +346,7 @@ function ServiceStep({ selected, onToggle, onReplace }: { selected: ServiceType[
           <p className="text-sm font-semibold text-[#0F172A]">{plan.summary}</p>
           <ul className="mt-2 space-y-1">{plan.notes.map((n) => <li key={n} className="flex gap-2 text-xs text-[#475569]"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#047857]" />{n}</li>)}</ul>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {plan.requirements.map((r) => (
+            {local && plan.requirements.map((r) => (
               <div key={r.service} className="rounded-xl bg-[#F8FAFC] p-3">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">{SERVICE_LABEL[r.service]} needs</p>
                 <ul className="mt-1.5 space-y-0.5">{r.items.map((i) => <li key={i} className="flex gap-1.5 text-[11px] text-[#334155]"><Check size={12} className="mt-0.5 shrink-0 text-[#047857]" />{i}</li>)}</ul>
@@ -377,7 +379,7 @@ function InsuranceStep({ value, onChange, documents, requiredDocuments }: { valu
 }
 
 function SafetyStep({ confirmed, onConfirm, services, training }: { confirmed: boolean; onConfirm: (value: boolean) => void; services: ServiceType[]; training: SafetyTraining | null }) {
-  const checks = ['I will follow Cameroon road-safety rules and never drive while impaired.', 'I will keep my vehicle, licence, insurance, and authorizations valid.', 'I understand that SOS, incident reports, complaints, and serious safety events can restrict access.', ...(services.includes('moto') ? ['I will provide a compliant passenger helmet and maintain motorcycle safety equipment.'] : []), ...(services.includes('private_driver_city') ? ['I understand customer-vehicle and driver-only responsibilities.'] : [])];
+  const checks = ['I will follow the road-safety rules of my country and never drive while impaired.', 'I will keep my vehicle, licence, insurance, and authorizations valid.', 'I understand that SOS, incident reports, complaints, and serious safety events can restrict access.', ...(services.includes('moto') ? ['I will provide a compliant passenger helmet and maintain motorcycle safety equipment.'] : []), ...(services.includes('private_driver_city') ? ['I understand customer-vehicle and driver-only responsibilities.'] : [])];
   return <div><SectionIntro icon={<Shield size={21} />} title="Safety & training" subtitle="Complete the safety check before your application moves to administrator review." /><div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={21} /></div><div><p className="text-sm font-semibold">Road safety training</p><p className="text-xs text-[#64748B]">{training?.completed ? 'Completed and recorded' : 'Required before approval'}</p></div></div><div className="mt-5 space-y-3">{checks.map((check) => <label key={check} className="flex items-start gap-3 text-sm text-[#334155]"><input type="checkbox" checked={confirmed} onChange={(event) => onConfirm(event.target.checked)} className="mt-0.5 h-5 w-5 accent-[#047857]" /><span>{check}</span></label>)}</div></div><Notice>Safety is checked before activation and monitored during every trip through tracking, emergency support, incident handling, and post-trip quality signals.</Notice></div>;
 }
 

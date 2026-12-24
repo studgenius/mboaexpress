@@ -39,7 +39,31 @@ const OWNER_OFFICES: Office[] = [
   DATA_AUTHORITY,
 ];
 
-export function officesFor(role: UserRole | undefined, category?: string | null): { title: string; subtitle: string; list: Office[] } | null {
+const EVERYONE = ['customer', 'driver', 'owner', 'partner'], ROAD = ['customer', 'driver', 'owner'], WORK = ['driver', 'partner'];
+const COUNTRY_OFFICES: Record<string, (Office & { for: string[] })[]> = {
+  GD: [
+    { name: 'Grenada Transport Commission', role: 'Rules for buses and taxis, routes and fares.', for: ROAD },
+    { name: 'Royal Grenada Police Force, Traffic Department', role: 'Driving licences, vehicle inspections and police certificates of character.', web: 'https://rgpf.gd', for: ROAD },
+    { name: 'Inland Revenue Division, Ministry of Finance', role: 'Tax number, vehicle licences and tax returns.', for: WORK },
+    { name: 'Corporate Affairs and Intellectual Property Office (CAIPO)', role: 'Registering a business or a company.', for: ['partner'] },
+    { name: 'Consumer Affairs Department, Ministry of Trade', role: 'A dispute about a product, a price or a refund that MboaExpress could not settle.', for: ['customer', 'partner'] },
+    { name: 'Information Commission', role: 'Created by the Data Protection Act, 2023, for complaints about personal data. Check first that it is working.', for: EVERYONE },
+  ],
+  BB: [
+    { name: 'Transport Authority', role: 'Permits for taxis, minibuses and route taxis, and complaints about public transport.', web: 'https://www.ta.gov.bb', for: ROAD },
+    { name: 'Barbados Licensing Authority', role: 'Driver’s licences, public service vehicle badges and vehicle inspections.', web: 'https://bla.gov.bb', for: ROAD },
+    { name: 'Barbados Revenue Authority', role: 'Tax number, tax returns and vehicle registration.', web: 'https://bra.gov.bb', for: WORK },
+    { name: 'Corporate Affairs and Intellectual Property Office (CAIPO)', role: 'Registering a business or a company.', for: ['partner'] },
+    { name: 'Fair Trading Commission', role: 'Consumer protection: a dispute that MboaExpress could not settle.', web: 'https://www.ftc.gov.bb', for: ['customer', 'partner'] },
+    { name: 'Data Protection Commissioner', role: 'Complaints about the use of your personal data.', web: 'https://www.gov.bb/Departments/data-protection-commissioner', for: EVERYONE },
+  ],
+};
+
+export function officesFor(role: UserRole | undefined, category?: string | null, country = 'CM'): { title: string; subtitle: string; list: Office[] } | null {
+  if (country !== 'CM') {
+    const list = COUNTRY_OFFICES[country]?.filter((o) => o.for.includes(role ?? 'customer'));
+    return list?.length ? { title: 'Public offices', subtitle: 'Who to contact for official matters', list } : null;
+  }
   if (role === 'partner') return { title: 'Public offices for your business', subtitle: 'Who to contact for registration, tax, hygiene and rules for your activity', list: BUSINESS_OFFICES.filter((o) => !o.only || !category || o.only.includes(category)) };
   if (role === 'owner') return { title: 'Public offices', subtitle: 'For carrying passengers and your vehicle', list: OWNER_OFFICES };
   if (role === 'customer') return { title: 'Public offices', subtitle: 'If a problem could not be settled with MboaExpress', list: PASSENGER_OFFICES };
@@ -47,8 +71,8 @@ export function officesFor(role: UserRole | undefined, category?: string | null)
   return null;
 }
 
-export function OfficesCard({ role, category, wide = false }: { role: UserRole | undefined; category?: string | null; wide?: boolean }) {
-  const o = officesFor(role, category);
+export function OfficesCard({ role, category, country, wide = false }: { role: UserRole | undefined; category?: string | null; country?: string; wide?: boolean }) {
+  const o = officesFor(role, category, country);
   if (!o) return null;
   return (
     <Card>
@@ -106,7 +130,7 @@ export function LegalTeamCard() {
         <div className="mt-3 border-t border-[#F1F5F9] pt-3">
           <p className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Data protection officer</p>
           <p className="mt-1 text-xs text-[#334155]">{l.dpo_name}{l.dpo_email && <> · <a href={`mailto:${l.dpo_email}`} className="font-semibold text-[#047857] hover:underline">{l.dpo_email}</a></>}</p>
-          <p className="mt-1 text-[11px] text-[#94A3B8]">Access, correction, deletion of your data (Law No. 2024/017). You can also use Settings › Privacy.</p>
+          <p className="mt-1 text-[11px] text-[#94A3B8]">Access, correction, deletion of your data. You can also use Settings › Privacy.</p>
         </div>
       )}
     </Card>

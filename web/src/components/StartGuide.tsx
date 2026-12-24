@@ -7,10 +7,13 @@ import { useAuth } from '@/lib/auth';
 import { sendPaper, sendPortrait } from '@/lib/photo';
 import { Card, PageHeader, Spinner } from '@/components/ui';
 import { DriverFace } from '@/components/DriverFace';
+import { countryName, say } from '@/lib/place';
+import { plainError } from '@/lib/jobs';
 
 type State = 'missing' | 'sent' | 'approved' | 'rejected' | 'expired';
-interface Paper { key: string; optional: boolean; open?: boolean; status: State; number: string | null; expiry: string | null; note: string | null }
-export interface Start { role: string; provider_status: string; locked: boolean; documents: Paper[]; photo: { status: State; note: string | null }; details: boolean; vehicle: boolean; business: boolean; work?: { from: string; missing: string[]; blocked: boolean } | null }
+type Txt = { en: string; fr: string };
+interface Paper { key: string; text?: { title: Txt; hint: Txt; number: Txt | null; expiry: 'no' | 'maybe' | 'yes' } | null; optional: boolean; open?: boolean; status: State; number: string | null; expiry: string | null; note: string | null }
+export interface Start { role: string; country?: { code: string; ready: boolean; motos: boolean; authority: string | null; note: Txt | null; choices: { code: string; name: string; flag: string | null }[] }; provider_status: string; locked: boolean; documents: Paper[]; photo: { status: State; note: string | null }; details: boolean; vehicle: boolean; business: boolean; work?: { from: string; missing: string[]; blocked: boolean } | null }
 
 export const PAPER: Record<string, { title: string; hint: string; number?: string; expiry?: boolean; noEnd?: boolean }> = {
   identity_document: { title: 'National ID card or passport', hint: 'The side with your photo', number: 'Number on the card' },
@@ -21,11 +24,23 @@ export const PAPER: Record<string, { title: string; hint: string; number?: strin
   blue_card: { title: 'Blue card (carte bleue)', hint: 'The transport card of the vehicle', number: 'Card number', expiry: true, noEnd: true },
   technical_inspection: { title: 'Technical inspection (visite technique)', hint: 'The latest certificate', number: 'Certificate number', expiry: true },
   capacity_certificate: { title: 'Capacity certificate', hint: 'Category T for a taxi, MT for a moto-taxi', number: 'Certificate number', expiry: true, noEnd: true },
+  psv_licence: { title: 'Public service vehicle driver’s licence and badge', hint: '', number: 'Number', expiry: true },
+  police_certificate: { title: 'Police certificate of character', hint: '', number: 'Reference', expiry: true, noEnd: true },
+  medical_certificate: { title: 'Medical certificate', hint: '', expiry: true, noEnd: true },
   trade_register: { title: 'Trade register (RCCM)', hint: 'The extract with your number', number: 'RCCM number' },
   tax_card: { title: 'Taxpayer card (NIU)', hint: 'From the tax office', number: 'NIU' },
   business_licence: { title: 'Licence for your activity', hint: 'Pharmacy, drinks, restaurant, freight… if your activity needs one', number: 'Reference' },
 };
 
+/** The words of a paper: those of the country when it has its own list. */
+export const paperText = (d: Pick<Paper, 'key' | 'text'>): { title: string; hint: string; number?: string; expiry?: boolean; noEnd?: boolean } => (d.text
+  ? { title: say(d.text.title), hint: say(d.text.hint), number: d.text.number ? say(d.text.number) : undefined, expiry: d.text.expiry !== 'no', noEnd: d.text.expiry === 'maybe' }
+  : PAPER[d.key] ?? { title: d.key, hint: '' });
+/** One missing item, as told by the server, in words. */
+export function missingItem(m: string, start: Start | null, words: Record<string, string>): string {
+  const d = m.startsWith('document:') ? start?.documents.find((x) => x.key === m.slice(9)) : undefined;
+  return d?.text ? say(d.text.title) : words[m] ?? m;
+}
 export function useStart(on = true) {
   const { user } = useAuth();
   const [start, setStart] = useState<Start | null>(null);
@@ -78,7 +93,7 @@ export function PortraitCard({ status, note, onSent }: { status: State; note?: s
 
 function PaperRow({ d, locked, onSent }: { d: Paper; locked: boolean; onSent: () => void }) {
   const { user } = useAuth();
-  const t = PAPER[d.key] ?? { title: d.key, hint: '' };
+  const t = paperText(d);
   const [open, setOpen] = useState(false);
   const [number, setNumber] = useState(d.number ?? '');
   const [expiry, setExpiry] = useState(d.expiry ?? '');
@@ -126,6 +141,33 @@ export function Papers({ start, onSent, title = 'Your papers' }: { start: Start;
   );
 }
 
+/** Papers, terms and rules follow this country. Fixed once the file is sent. */
+function CountryOfFile({ start, onChanged }: { start: Start; onChanged: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const c = start.country;
+  if (!c || (c.choices.length < 2 && c.ready)) return null;
+  const fixed = start.locked || start.business || ['approved', 'active', 'under_review'].includes(start.provider_status);
+  const change = async (code: string) => {
+    setBusy(true); setMsg('');
+    const { error } = await supabase.rpc('set_my_country', { p_country: code });
+    if (error) setMsg(plainError(error.message)); else await onChanged();
+    setBusy(false);
+  };
+  return (
+    <Card className="p-5">
+      <label className="block"><span className="text-sm font-semibold">{start.role === 'partner' ? 'Country of your business' : 'Country where you drive'}</span>
+        <span className="mt-0.5 block text-xs text-[#64748B]">The papers asked for depend on it.</span>
+        <select value={c.code} disabled={busy || fixed} onChange={(e) => void change(e.target.value)} className={`${field} mt-3 min-h-[48px] text-base font-semibold disabled:bg-[#F8FAFC] sm:text-sm`}>
+          {c.choices.map((k) => <option key={k.code} value={k.code} translate="no">{k.flag} {countryName(k)}</option>)}
+        </select></label>
+      {c.note && start.role !== 'partner' && <p translate="no" className="mt-3 rounded-xl bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A]">{say(c.note)}</p>}
+      {!c.ready && <p className="mt-3 rounded-xl bg-[#FFFBEB] p-3 text-xs font-semibold text-[#854D0E]">Our team is still confirming this list with the authority. You can prepare your papers now and send your file once it is confirmed.</p>}
+      {msg && <p role="alert" className="mt-3 text-xs font-semibold text-[#B91C1C]">{msg}</p>}
+    </Card>
+  );
+}
+
 function Next({ n, title, sub, ok, onClick }: { n: number; title: string; sub: string; ok: boolean; onClick: () => void }) {
   return (
     <button onClick={onClick} className="flex w-full items-center gap-3 px-5 py-4 text-left hover:bg-[#F8FAFC]">
@@ -152,7 +194,7 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
         {([
           ['book', MapIcon, 'Book a ride', 'For you, or for someone else: tap “For someone else” and give their name and phone.'],
           ['wallet', Wallet, 'Add money to your wallet', 'By mobile money or bank card, from any country. You can also pay in cash.'],
-          ['wallet', Gift, 'Send credit to a loved one', 'They use it for rides, errands and shops in Cameroon.'],
+          ['wallet', Gift, 'Send credit to a loved one', 'They use it for rides, errands and shops.'],
           ['safety', ShieldCheck, 'Choose your trusted contacts', 'They can follow your trips and are told if you press SOS.'],
         ] as const).map(([view, Icon, title, sub]) => (
           <button key={title} onClick={() => onNavigate(view)} className="flex w-full items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-card hover:bg-[#F8FAFC]">
@@ -175,6 +217,7 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
       <PageHeader title={`Welcome, ${first}`} subtitle="Two things open your shop: tell us about it, and send its papers." tone="violet" />
       <div className="mx-auto max-w-2xl space-y-4">
         <Card className="overflow-hidden"><Next n={1} ok={start.business} title="Describe your business" sub={start.business ? 'Done. Follow your contract in My business.' : 'Name, address, opening hours. About 3 minutes.'} onClick={() => onNavigate('home')} /></Card>
+        <CountryOfFile start={start} onChanged={() => Promise.all([reload(), refreshProfile()])} />
         <Papers start={start} onSent={reload} title="Papers of the business" />
         <p className="text-xs text-[#64748B]">You can describe your business first and send the papers later. We need them before the contract is signed.</p>
       </div>
@@ -202,6 +245,7 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
           </div>
         )}
         {start.work && start.work.missing.length > 0 && <WorkNotice work={start.work} documents={start.documents} />}
+        <CountryOfFile start={start} onChanged={() => Promise.all([reload(), refreshProfile()])} />
         <PortraitCard status={start.photo.status} note={start.photo.note} onSent={reload} />
         <Papers start={start} onSent={reload} />
         {role === 'driver' && !active && (
@@ -226,7 +270,7 @@ export function WorkNotice({ work, documents, onOpen }: { work: NonNullable<Star
     <div role="alert" className={`mb-5 rounded-2xl border p-4 ${work.blocked ? 'border-[#FECACA] bg-[#FEF2F2]' : 'border-[#FDE68A] bg-[#FFFBEB]'}`}>
       <p className={`text-sm font-semibold ${work.blocked ? 'text-[#B91C1C]' : 'text-[#854D0E]'}`}>{work.blocked ? 'You cannot go online yet' : `Transport papers needed before ${day}`}</p>
       <p className="mt-1 text-xs text-[#475569]">{work.blocked ? 'The law asks for these papers. Send them: you can go online once our team has approved them.' : 'After this date, you cannot go online without them.'}</p>
-      <ul className="mt-2 list-disc pl-5 text-sm">{work.missing.map((k) => <li key={k}><span>{PAPER[k]?.title ?? k}</span>{documents.some((d) => d.key === k && d.status === 'sent') && <span className="ml-1.5 text-xs font-semibold text-[#1D4ED8]">Being checked</span>}</li>)}</ul>
+      <ul className="mt-2 list-disc pl-5 text-sm">{work.missing.map((k) => <li key={k}><span>{paperText(documents.find((d) => d.key === k) ?? { key: k }).title}</span>{documents.some((d) => d.key === k && d.status === 'sent') && <span className="ml-1.5 text-xs font-semibold text-[#1D4ED8]">Being checked</span>}</li>)}</ul>
       {onOpen && <button onClick={onOpen} className="mt-3 min-h-[44px] w-full rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white sm:w-auto">Open my file</button>}
     </div>
   );

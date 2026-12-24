@@ -27,7 +27,7 @@ Deno.serve(async (request: Request) => {
       { authority_name: string | null; dossier: Record<string, unknown>; ai_report: { summary?: string } | null; files: { photo_type: string; storage_path: string }[] };
     const files = await Promise.all((c.files ?? []).map(async (f) => ({ photo_type: f.photo_type, url: await signedUrl(env, f.storage_path, 14 * 24 * 3600) })));
     const email = buildDossierEmail(case_id, c.authority_name ?? 'Transport authority', c.dossier ?? {}, files, c.ai_report?.summary);
-    const sent = await sendDossier(env, email);
+    const sent = await sendDossier(env, email, fetch, String(c.dossier?.country ?? 'CM'));
     await db.rpcService('record_authority_dispatch', { p_case: case_id, p_channel: sent.channel, p_ok: sent.ok, p_detail: sent.detail });
     return json({ sent: sent.ok, channel: sent.channel, detail: sent.detail, reference: email.ref });
   } catch (error) {

@@ -30,3 +30,23 @@ Order of MINCOMMERCE of 26 February 2024: 3,000 F by day and 3,500 F at night (f
 
 ## Sources
 investiraucameroun.com, cameroon-tribune.cm, journalducameroun.com (decree, sanctions); stopblablacam.com, newsducamer.com (fares); impots.cm (CGI 2026), lefisk.cm (circular), ecomatin.net (2027 bill); afrik.com (motos); koaci.com, gabonreview.com (free movement, expulsions); dlca.logcluster.org (Kyé-Ossi).
+
+
+## Driver papers and legal texts by country (24 December 2026)
+
+The country of the account decides the papers, the terms, the data law and the driver tax. Admin > Countries > a country > **Driver papers** holds the list, the rule behind each paper, the authority, and who confirmed the list. Outside a test project nobody can send a file before the list is confirmed, and any change asks for a new confirmation.
+
+| Paper | Grenada | Barbados |
+|---|---|---|
+| Driving licence | Class C, up to 17 passengers (Road Traffic Act, Cap. 289A, s. 40). Under 25: special test (s. 33) | Driver's licence, **plus** a yearly public service vehicle licence and badge (Regulations 1984, regs. 6, 8, 71 to 74) |
+| Vehicle | Registration (s. 6) and licence as a taxi or omnibus (s. 12) | Registration and Transport Authority permit (Cap. 295A) |
+| Inspection | Yearly notice in the Gazette | Inspector's certificate (reg. 13) |
+| Insurance | Cap. 202 | Yes |
+| Police certificate of character | Our own request; s. 62B bars some convictions | Asked by the Transport Authority, under 6 months old |
+| Medical certificate | Only if the licensing office asks (s. 38) | To confirm |
+
+Sources: grenadaparliament.gd (Cap. 289A), barbadoslawcourts.gov.bb (Road Traffic Regulations 1984), ta.gov.bb (Apply for New Permit). The texts online may miss later changes: ask the authority.
+
+**To confirm:** the whole list with each authority; the business papers; whether an app needs its own licence; whether Grenada's Data Protection Act is in force; whether Barbados now asks data controllers to register (sources disagree). The terms and privacy policy of both countries are marked "Draft" until a local lawyer has read them: then set `reviewed: true` in `web/src/lib/legal-countries.ts`.
+
+Files for the authority of another country go to `AUTHORITY_EMAIL_GD`, `AUTHORITY_EMAIL_BB`…, never to the Cameroonian address.

@@ -276,7 +276,7 @@ export function SurveyCard({ compact = false }: { compact?: boolean }) {
           </div>
           {msg && <p role="status" className="text-[11px] font-semibold text-[#B91C1C]">{msg}</p>}
           <div className="flex items-center justify-between gap-3">
-            <p className="text-[10px] leading-relaxed text-[#94A3B8]">Used only to improve the service (Law No. 2024/017). Kept up to 2 years, then deleted.</p>
+            <p className="text-[10px] leading-relaxed text-[#94A3B8]">Used only to improve the service. Kept up to 2 years, then deleted.</p>
             <button onClick={submit} disabled={busy} className="flex shrink-0 items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 size={14} className="animate-spin" />} Send</button>
           </div>
         </div>

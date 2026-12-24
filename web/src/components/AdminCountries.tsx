@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import { Drawer } from '@/components/Drawer';
 import { CountryServices } from '@/components/CountryServices';
+import { CountryPapers } from '@/components/CountryPapers';
 
 type Status = 'planned' | 'preparing' | 'pilot' | 'live' | 'paused';
 interface Readiness {
@@ -134,7 +135,7 @@ function AddCountry({ onClose, onAdded }: { onClose: () => void; onAdded: (code:
 }
 
 function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: () => void; onChanged: () => void }) {
-  const [tab, setTab] = useState<'services' | 'checklist' | 'cities' | 'settings' | 'channels' | 'status'>('checklist');
+  const [tab, setTab] = useState<'services' | 'papers' | 'checklist' | 'cities' | 'settings' | 'channels' | 'status'>('checklist');
   const [c, setC] = useState<Country | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -207,13 +208,14 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
       {!c ? <Spinner /> : (
         <>
           <div className="mb-4 flex overflow-x-auto rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
-            {([['checklist', 'Checklist'], ['services', 'Services'], ['cities', 'Cities'], ['settings', 'Settings'], ['channels', 'Channels & safety'], ['status', 'Launch']] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-lg px-2 py-1.5 ${tab === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
+            {([['checklist', 'Checklist'], ['services', 'Services'], ['papers', 'Driver papers'], ['cities', 'Cities'], ['settings', 'Settings'], ['channels', 'Channels & safety'], ['status', 'Launch']] as const).map(([k, l]) => (
+              <button key={k} onClick={() => setTab(k)} className={`min-h-[40px] flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 ${tab === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
             ))}
           </div>
           {msg && <p role="status" className={`mb-3 rounded-xl px-3 py-2 text-xs font-semibold ${msg.ok ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{msg.text}</p>}
 
           {tab === 'services' && <CountryServices code={code} />}
+          {tab === 'papers' && <CountryPapers code={code} />}
           {tab === 'checklist' && (
             <div className="space-y-4">
               {Object.entries(AREAS).map(([area, label]) => {

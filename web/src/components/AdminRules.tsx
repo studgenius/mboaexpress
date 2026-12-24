@@ -157,7 +157,7 @@ export function AdminRules() {
           <ul className="mt-2 divide-y divide-[#F1F5F9]">{KINDS.map(([k, t, h]) => <LicenceRow key={k} kind={k} title={t} hint={h} l={r.licences[k]} run={run} />)}</ul>
         </Card>
         <Card className="p-5">
-          {title(FileCheck2, 'Papers of the drivers', 'Transport licence, blue card, technical inspection and capacity certificate. New drivers cannot apply without them.')}
+          {title(FileCheck2, 'Papers of the drivers', 'In Cameroon: transport licence, blue card, technical inspection and capacity certificate. For the other countries, see Countries & rollout › Driver papers.')}
           <p className={`mt-3 text-sm font-semibold ${r.papers.missing ? 'text-[#B45309]' : 'text-[#047857]'}`}>{`${r.papers.missing} of ${r.papers.drivers} approved drivers still owe a paper`}</p>
           <label className="mt-3 block"><span className={lab}>Drivers without these papers cannot go online from</span><span className="flex gap-2"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={field} /><button disabled={from === r.papers.from} onClick={() => run(() => job('admin_set_papers_date', { p_from: from || null }), 'Date saved.')} className={dark}>Save</button></span></label>
           <p className="mt-3 text-xs text-[#64748B]">Papers sent by drivers wait for you in Driver verification.</p>

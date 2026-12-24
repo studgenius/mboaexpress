@@ -62,4 +62,7 @@ test("sendDossier only emails when fully configured", async () => {
     async (_u, init) => { body = String(init?.body); return new Response("{}", { status: 200 }); });
   assert.equal(sent.ok, true);
   assert.match(body, /"to":\["drt@example.cm"\]/);
+  // A file from Grenada never goes to the authority of Cameroon.
+  const never = async () => { throw new Error('sent'); };
+  assert.equal((await sendDossier(envOf({ AUTHORITY_CHANNEL: "email", RESEND_API_KEY: "k", AUTHORITY_EMAIL: "drt@example.cm", MAIL_FROM: "x" }), email, never as never, "GD")).channel, "log");
 });

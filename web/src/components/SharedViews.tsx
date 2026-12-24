@@ -2,11 +2,12 @@ import { currency, formatMoney, isCfa } from '@/lib/money';
 import { SupportBot, SurveyCard } from '@/components/Feedback';
 import { Awa } from '@/components/Guide';
 import { isTourRole, openTour } from '@/lib/tour';
-import { fillAnswer, useContent } from '@/lib/place';
+import { say, fillAnswer, useContent } from '@/lib/place';
 import { CountryAnswers, CountryChoice } from '@/components/ForYou';
 import { Play } from 'lucide-react';
 import { MfaSettings } from '@/components/Mfa';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
+import { legalFor } from '@/lib/legal-countries';
 import { roleLabel } from '@/lib/roles';
 import { readOffline, saveOffline, type OfflineCircle } from '@/lib/offline';
 import { smsLink, sosSmsBody } from '@/lib/offline-core';
@@ -506,7 +507,7 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
         </div>
       </div>
           <div className={`mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 ${isBusiness ? '' : isDriver ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
-          {(c?.country.code ?? 'CM') === 'CM' && <OfficesCard wide={isBusiness} role={profile?.role} category={category} />}
+          <OfficesCard wide={isBusiness} role={profile?.role} category={category} country={c?.country.code ?? 'CM'} />
           <LegalTeamCard />
 
           {isDriver && (c?.country.code ?? 'CM') === 'CM' && (
@@ -681,7 +682,7 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
         <div className="grid gap-4 border-t border-[#F1F5F9] px-5 py-4 text-xs leading-relaxed text-[#475569] md:grid-cols-3">
           <div><p className="mb-1 font-semibold text-[#0F172A]">1 · What to write</p><ul className="list-disc space-y-1 pl-4"><li>What happened, when and where</li><li>The trip concerned (select it), the plate or the person's first name</li><li>What you would like us to do (refund, call back, action)</li><li><strong>Never</strong> card numbers, Mobile Money PINs or passwords</li></ul></div>
           <div><p className="mb-1 font-semibold text-[#0F172A]">2 · What happens next</p><ul className="list-disc space-y-1 pl-4"><li>An AI assistant sorts it by nature and urgency so urgent cases are read first. It never decides alone.</li><li>A member of the MboaExpress team reviews it and replies here, usually within 48 hours</li><li>Safety cases are handled first, the same day</li></ul></div>
-          <div><p className="mb-1 font-semibold text-[#0F172A]">3 · Your information</p><ul className="list-disc space-y-1 pl-4"><li>Used only to handle your complaint, improve the service and keep riders safe</li><li>We do not show your name to the other person</li><li>Shared with an authority only if the law requires it, or for a crime with your agreement</li><li>Kept as long as needed for the case and the law (Law No. 2024/017)</li></ul></div>
+          <div><p className="mb-1 font-semibold text-[#0F172A]">3 · Your information</p><ul className="list-disc space-y-1 pl-4"><li>Used only to handle your complaint, improve the service and keep riders safe</li><li>We do not show your name to the other person</li><li>Shared with an authority only if the law requires it, or for a crime with your agreement</li><li>Kept as long as needed for the case and the law</li></ul></div>
         </div>
       </details>
 
@@ -911,7 +912,7 @@ export function SettingsView() {
         </Card>
         {isAdmin && <LegalSettingsCard />}
         <Card>
-          {sectionTitle(<Lock size={20} />, 'Privacy & your data', "Your rights under Cameroon's Law No. 2024/017")}
+          {sectionTitle(<Lock size={20} />, 'Privacy & your data', `Your rights (${say(legalFor(profile?.country_code).legal.law)})`)}
           <PrivacyControls />
           <div className="flex flex-wrap gap-2 border-t border-[#F1F5F9] px-5 py-3 sm:px-6">
             <button onClick={() => setLegal('terms')} className="flex items-center gap-1.5 rounded-lg bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"><FileText size={13} /> Terms of use</button>

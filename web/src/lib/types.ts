@@ -35,6 +35,7 @@ export interface Profile {
   wallet_balance?: number;
   provider_status?: ComplianceStatus;
   provider_activated_at?: string | null;
+  country_code?: string;
   provider_quality_tier?: ProviderQualityTier;
   deluxe_approved?: boolean;
   deluxe_vehicle?: string | null;

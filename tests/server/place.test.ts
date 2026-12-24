@@ -12,9 +12,10 @@ test('the country comes from the nearest city, or stays unknown far away', () =>
 });
 test('the tour shows only the services open in the country', () => {
   const scenes = (s: Record<string, boolean>) => tourFor('customer', { services: s }).map((x) => x.scene);
-  assert.deepEqual(scenes({ ride: true, moto: true, errands: true, shops: true, coaches: true, buses: false }), ['price', 'pin', 'share', 'errand', 'bus', 'help']);
-  assert.deepEqual(scenes({ ride: false, moto: false, errands: false, shops: false, coaches: false, buses: true }), ['lines', 'help']);
-  assert.deepEqual(scenes({ ride: true, moto: false, errands: false, shops: false, coaches: false, buses: true }), ['car', 'lines', 'pin', 'share', 'help']);
+  assert.deepEqual(scenes({ ride: true, moto: true, errands: true, shops: true, coaches: true, buses: false, parcels: true }), ['price', 'pin', 'share', 'parcel', 'errand', 'bus', 'help']);
+  assert.deepEqual(scenes({ ride: false, moto: false, errands: false, shops: false, coaches: false, parcels: false, buses: true }), ['lines', 'help']);
+  assert.deepEqual(scenes({ ride: true, moto: false, errands: false, shops: false, coaches: false, parcels: false, buses: true }), ['car', 'lines', 'pin', 'share', 'help']);
+  assert.equal(tourFor('customer', { services: { parcels: true } }, true)[0].scene, 'send');
   assert.equal(tourFor('driver', undefined).length, TOUR.driver.length);
 });
 test('the SOS message never gives the police number of another country', () => {

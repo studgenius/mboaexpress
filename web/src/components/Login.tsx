@@ -5,6 +5,8 @@ import { SteeringWheel } from '@/components/icons';
 import { useAuth, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/auth';
 import { Logo, LogoMark } from '@/components/Logo';
 import { useCountry } from '@/lib/country-config';
+import { legalFor } from '@/lib/legal-countries';
+import { say } from '@/lib/place';
 import type { UserRole } from '@/lib/types';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { supabase } from '@/lib/supabase';
@@ -14,9 +16,9 @@ import { isAbroad, pendingPayLink } from '@/lib/abroad';
 // sign-up (the database also refuses it).
 const roles: { id: UserRole; label: string; desc: string; need: string; icon: typeof CarFront }[] = [
   { id: 'customer', label: 'Travel or send', desc: 'For me, or for my family from abroad', need: 'No papers needed', icon: Users },
-  { id: 'driver', label: 'Drive and earn', desc: 'With a car or a moto', need: 'Then: your photo, ID, licence, carte grise, insurance', icon: SteeringWheel },
-  { id: 'owner', label: 'Share my car seats', desc: 'On trips I already make', need: 'Then: your photo, ID, licence, carte grise, insurance', icon: CarFront },
-  { id: 'partner', label: 'Sell with my business', desc: 'Shop, restaurant, pharmacy, freight…', need: 'Then: RCCM, NIU and your ID', icon: Store },
+  { id: 'driver', label: 'Drive and earn', desc: 'With a car or a moto', need: 'Then: your photo and your papers', icon: SteeringWheel },
+  { id: 'owner', label: 'Share my car seats', desc: 'On trips I already make', need: 'Then: your photo and your papers', icon: CarFront },
+  { id: 'partner', label: 'Sell with my business', desc: 'Shop, restaurant, pharmacy, freight…', need: 'Then: the papers of the business and your ID', icon: Store },
 ];
 
 const features = [
@@ -66,7 +68,7 @@ export default function Login() {
       const digits = phone.replace(/\D/g, '');
       if (digits.length < 9 || digits.length > 15) { setError('Check your phone number. From abroad, start with + and the country code.'); setBusy(false); return; }
       if (password.length < 8) { setError('Choose a password of at least 8 characters.'); setBusy(false); return; }
-      const { error, confirm } = await signUp(email.trim(), password, fullName.trim(), phone.replace(/[^\d+]/g, ''), role);
+      const { error, confirm } = await signUp(email.trim(), password, fullName.trim(), phone.replace(/[^\d+]/g, ''), role, country.code);
       if (error) setError(error); else if (confirm) setStep('mail');
     }
     setBusy(false);
@@ -131,7 +133,7 @@ export default function Login() {
         </div>
 
         <p className="relative mt-10 hidden items-center gap-2 text-xs text-[#94A3B8] lg:flex">
-          <ShieldCheck size={15} className="text-[#34D399]" /> Your personal data is protected under Cameroon's Law No. 2024/017.
+          <ShieldCheck size={15} className="text-[#34D399]" /> {`Your personal data is protected (${say(legalFor(country.code).legal.law)}).`}
         </p>
       </section>
 
@@ -228,7 +230,7 @@ export default function Login() {
               {mode === 'signup' && (
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-[#F8FAFC] p-3 text-xs leading-relaxed text-[#475569]">
                   <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#047857]" required />
-                  <span>I accept the <button type="button" onClick={(e) => { e.preventDefault(); setLegal('terms'); }} className="font-semibold text-[#047857] underline underline-offset-2">terms of use</button> and the <button type="button" onClick={(e) => { e.preventDefault(); setLegal('privacy'); }} className="font-semibold text-[#047857] underline underline-offset-2">privacy policy</button>. MboaExpress uses my data to provide rides and payments, under Cameroon's Law No. 2024/017.</span>
+                  <span>I accept the <button type="button" onClick={(e) => { e.preventDefault(); setLegal('terms'); }} className="font-semibold text-[#047857] underline underline-offset-2">terms of use</button> and the <button type="button" onClick={(e) => { e.preventDefault(); setLegal('privacy'); }} className="font-semibold text-[#047857] underline underline-offset-2">privacy policy</button>. {`MboaExpress uses my data to provide its services (${say(legalFor(country.code).legal.law)}).`}</span>
                 </label>
               )}
 

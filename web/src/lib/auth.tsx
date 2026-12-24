@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { Session, User } from '@supabase/supabase-js';
+import { noticeVersion } from '@/lib/legal-countries';
 import { supabase } from './supabase';
 import type { Profile, UserRole } from './types';
 import { clearOfflineData } from '@/lib/offline';
@@ -16,7 +17,7 @@ interface AuthContextValue {
   session: Session | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string, fullName: string, phone: string, role: UserRole) => Promise<{ error: string | null; confirm?: boolean }>;
+  signUp: (email: string, password: string, fullName: string, phone: string, role: UserRole, country?: string) => Promise<{ error: string | null; confirm?: boolean }>;
   signInWithProvider: (provider: SocialProvider) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -80,13 +81,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error?.message ?? null };
   };
 
-  const signUp = async (email: string, password: string, fullName: string, phone: string, role: UserRole) => {
+  const signUp = async (email: string, password: string, fullName: string, phone: string, role: UserRole, country?: string) => {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       // accepted_terms_version: the sign-up form requires the box; the database
       // records it as consent rows when the account is created.
-      options: { data: { full_name: fullName, phone, role, accepted_terms_version: PRIVACY_NOTICE_VERSION } },
+      options: { data: { full_name: fullName, phone, role, country, accepted_terms_version: noticeVersion(PRIVACY_NOTICE_VERSION, country) } },
     });
     if (error) return { error: /registered|exists/i.test(error.message) ? 'An account already uses this email. Sign in instead.' : error.message };
     // Supabase hides an existing address behind an empty answer.

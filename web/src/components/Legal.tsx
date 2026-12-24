@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import { FileText, Loader2, Lock, ShieldCheck, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { PRIVACY_NOTICE_VERSION, useAuth } from '@/lib/auth';
+import { LEGAL, legalFor, legalText, noticeVersion } from '@/lib/legal-countries';
+import { countryName, say } from '@/lib/place';
+import { useCountry } from '@/lib/country-config';
 
 export type LegalDoc = 'terms' | 'privacy';
 
@@ -36,15 +39,32 @@ export const PRIVACY: Section[] = [
   { h: '8. Security', p: ['Data is encrypted in transit, access is limited by role, sensitive actions are logged, and accounts can use two-step verification. To keep working during power cuts and network loss, the app keeps a small copy of a few essentials on your phone only: your current trip PIN and driver, recent delivery codes, your emergency contacts (to send SOS by SMS) and actions waiting to be sent. Each item expires on its own (12 hours to 7 days) and all of it is erased when you sign out. Without network, SOS opens your phone’s messaging app; nothing is sent until you press send. If a shop’s device goes silent, the shop closes automatically and waiting orders are refunded; trips and errands waiting too long for a driver are cancelled and refunded, with an SMS. If a breach is likely to put you at risk, we will tell you and the authority as the law requires.'] },
 ];
 
+const NAMES: Record<string, string> = { CM: 'Cameroon', GD: 'Grenada', BB: 'Barbados' };
+/** The country of the account; before sign-in, the one of the link or of the page. */
+export function useLegalCountry(): string {
+  const { profile } = useAuth();
+  const { country } = useCountry();
+  const asked = new URLSearchParams(window.location.search).get('country')?.toUpperCase();
+  return legalFor(profile?.country_code ?? (asked && LEGAL[asked] ? asked : country.code)).code;
+}
 export function LegalContent({ doc }: { doc: LegalDoc }) {
-  const sections = doc === 'terms' ? TERMS : PRIVACY;
+  const mine = useLegalCountry();
+  const [picked, setPicked] = useState<string | null>(null);
+  const code = picked ?? mine, { legal } = legalFor(code);
+  const sections = legalText(doc, doc === 'terms' ? TERMS : PRIVACY, code);
   return (
     <div className="space-y-5">
-      <p className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]">Version {PRIVACY_NOTICE_VERSION} · Applies in Cameroon. Plain-language summary; the French version prevails where both exist.</p>
+      <label className="flex items-center gap-3 text-sm font-semibold text-[#0F172A]"><span>Country</span>
+        <select value={code} onChange={(e) => setPicked(e.target.value)} className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3 text-base sm:text-sm">
+          {Object.keys(LEGAL).map((k) => <option key={k} value={k} translate="no">{countryName({ code: k, name: NAMES[k] })}</option>)}
+        </select></label>
+      {code === 'CM' ? <p className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]">Version {PRIVACY_NOTICE_VERSION} · Applies in Cameroon. Plain-language summary; the French version prevails where both exist.</p>
+        : <p className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]"><span translate="no">{noticeVersion(PRIVACY_NOTICE_VERSION, code)}</span> · <span>Plain-language summary; the English version prevails.</span></p>}
+      {!legal.reviewed && <p className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#854D0E]">Draft: a lawyer of this country still has to check this text.</p>}
       {sections.map((s) => (
         <section key={s.h}>
           <h3 className="text-sm font-bold text-[#0F172A]">{s.h}</h3>
-          {s.p.map((t, i) => <p key={i} className="mt-1.5 text-[13px] leading-relaxed text-[#475569]">{t}</p>)}
+          {s.p.map((t, i) => (typeof t === 'string' ? <p key={i} className="mt-1.5 text-[13px] leading-relaxed text-[#475569]">{t}</p> : <p key={i} translate="no" className="mt-1.5 text-[13px] leading-relaxed text-[#475569]">{say(t)}</p>))}
         </section>
       ))}
     </div>
@@ -100,7 +120,8 @@ export function LegalPage({ page }: { page: LegalDoc | 'delete' }) {
 
 /** Signed-in users who have not accepted the current version are asked once. */
 export function ConsentGate() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const country = legalFor(profile?.country_code).code, version = noticeVersion(PRIVACY_NOTICE_VERSION, country);
   const [needed, setNeeded] = useState(false);
   const [doc, setDoc] = useState<LegalDoc | null>(null);
   const [checked, setChecked] = useState(false);
@@ -108,22 +129,22 @@ export function ConsentGate() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !profile) return;
     supabase.from('consents').select('purpose, version, granted, created_at').eq('user_id', user.id).in('purpose', ['terms', 'privacy_notice']).order('created_at', { ascending: false })
       .then(({ data, error: e }) => {
         if (e) return; // table missing locally: never block the app
         const latest = (p: string) => (data ?? []).find((r) => r.purpose === p);
-        const ok = (p: string) => { const r = latest(p); return Boolean(r?.granted && r.version === PRIVACY_NOTICE_VERSION); };
+        const ok = (p: string) => { const r = latest(p); return Boolean(r?.granted && r.version === version); };
         setNeeded(!(ok('terms') && ok('privacy_notice')));
       });
-  }, [user]);
+  }, [user, Boolean(profile), version]);
 
   if (!needed) return null;
   const accept = async () => {
     setBusy(true); setError('');
     const r = await Promise.all([
-      supabase.rpc('record_consent', { p_purpose: 'terms', p_version: PRIVACY_NOTICE_VERSION, p_granted: true }),
-      supabase.rpc('record_consent', { p_purpose: 'privacy_notice', p_version: PRIVACY_NOTICE_VERSION, p_granted: true }),
+      supabase.rpc('record_consent', { p_purpose: 'terms', p_version: version, p_granted: true }),
+      supabase.rpc('record_consent', { p_purpose: 'privacy_notice', p_version: version, p_granted: true }),
     ]);
     setBusy(false);
     if (r.some((x) => x.error)) { setError('Could not save your acceptance. Please try again.'); return; }
@@ -135,14 +156,14 @@ export function ConsentGate() {
         <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={22} /></span>
           <h2 className="mt-4 font-display text-xl font-bold text-[#0F172A]">Our terms and privacy policy</h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">Please read and accept the current version ({PRIVACY_NOTICE_VERSION}) to keep using MboaExpress. It explains how trips, payments, safety and your personal data work.</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">Please read and accept the current version ({version}) to keep using MboaExpress. It explains how trips, payments, safety and your personal data work.</p>
           <div className="mt-4 flex gap-2">
             <button onClick={() => setDoc('terms')} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"><FileText size={14} /> Terms of use</button>
             <button onClick={() => setDoc('privacy')} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"><Lock size={14} /> Privacy policy</button>
           </div>
           <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-[#475569]">
             <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#047857]" />
-            I have read and accept the terms of use and the privacy policy (Law No. 2024/017).
+            {`I have read and accept the terms of use and the privacy policy (${say(legalFor(country).legal.law)}).`}
           </label>
           {error && <p role="alert" className="mt-2 text-xs font-semibold text-[#B91C1C]">{error}</p>}
           <button onClick={accept} disabled={!checked || busy} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={15} className="animate-spin" />} Accept and continue</button>
@@ -177,9 +198,9 @@ export function PhoneGate() {
     <div className="fixed inset-0 z-[1140] flex items-center justify-center bg-[#0F172A]/60 p-4">
       <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
         <h2 className="font-display text-xl font-bold text-[#0F172A]">Add your phone number</h2>
-        <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">Drivers call this number at pickup, and it is the one used for Mobile Money payments.</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">{(profile.country_code ?? 'CM') === 'CM' ? 'Drivers call this number at pickup, and it is the one used for Mobile Money payments.' : 'Drivers call this number at pickup.'}</p>
         <input
-          type="tel" autoComplete="tel" inputMode="tel" placeholder="6XX XX XX XX" value={phone}
+          type="tel" autoComplete="tel" inputMode="tel" placeholder={({ GD: '+1 473 4XX XXXX', BB: '+1 246 2XX XXXX' } as Record<string, string>)[profile.country_code ?? ''] ?? '6XX XX XX XX'} value={phone}
           onChange={(e) => setPhone(e.target.value)}
           className="mt-4 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-sm outline-none transition focus:border-[#047857] focus:bg-white"
         />

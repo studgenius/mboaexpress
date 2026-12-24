@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { Card, PageHeader, Spinner } from '@/components/ui';
 import { useVerification, printDossier, printCertificate, openOriginal, PHOTO_LABELS } from '@/lib/verification';
 import { overallLabel } from '@/components/VerificationTracker';
+import { missingItem, useStart } from '@/components/StartGuide';
 import type { DriverApplication, DriverVehiclePhoto, VehicleType } from '@/lib/types';
 
 const allFields = [
@@ -27,6 +28,7 @@ export const MISSING_TEXT: Record<string, string> = {
   safety_confirmations: 'the three safety confirmations',
   identity_and_licence: 'your identity and licence details (Verification page)',
   portrait: 'your photo (My file)',
+  country_rules: 'the list of papers of your country, still being confirmed by our team',
   'document:identity_document': 'your ID card or passport (My file)',
   'document:driving_licence': 'your driving licence (My file)',
   'document:vehicle_registration': 'the carte grise (My file)',
@@ -40,6 +42,7 @@ export const MISSING_TEXT: Record<string, string> = {
 export default function DriverRegistration({ onNavigate }: { onNavigate?: (view: string) => void }) {
   const { user, profile, refreshProfile } = useAuth();
   const { vcase, steps, locked, loading: vLoading, reload } = useVerification();
+  const { start } = useStart();
   const [application, setApplication] = useState<DriverApplication | null>(null);
   const [saved, setSaved] = useState<DriverVehiclePhoto[]>([]);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
@@ -129,7 +132,7 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
     const r = sub as { ok: boolean; case_id?: string; missing?: string[] } | null;
     if (subErr || !r) { setBusy(false); setMessage({ tone: 'error', text: 'Saved, but the verification could not start. Try again.' }); loadApp(); return; }
     if (!r.ok) {
-      const missing = (r.missing ?? []).map((m) => (m.startsWith('photo:') ? PHOTO_LABELS[m.slice(6)] ?? m : MISSING_TEXT[m] ?? m));
+      const missing = (r.missing ?? []).map((m) => (m.startsWith('photo:') ? PHOTO_LABELS[m.slice(6)] ?? m : missingItem(m, start, MISSING_TEXT)));
       const needsIdentity = (r.missing ?? []).includes('identity_and_licence');
       const needsFile = (r.missing ?? []).some((m) => m === 'portrait' || m.startsWith('document:'));
       setBusy(false);
@@ -246,11 +249,11 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
           </div>
         )}
         <Card className="p-6 sm:p-8">
-          <div className="mb-6 flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#10B981]"><LockKeyhole size={21} /></div><div><h2 className="font-display text-xl font-semibold">Driver & vehicle</h2><p className="text-xs text-[#64748B]">As written on your carte grise, licence and insurance.</p></div></div>
+          <div className="mb-6 flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#10B981]"><LockKeyhole size={21} /></div><div><h2 className="font-display text-xl font-semibold">Driver & vehicle</h2><p className="text-xs text-[#64748B]">As written on the papers of your vehicle.</p></div></div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Full name *" value={fullName} onChange={setFullName} placeholder="Your name" />
             <Field label="Phone *" value={phone} onChange={setPhone} placeholder="+237..." />
-            <SelectField label="Vehicle type" value={vehicleType} onChange={(value) => setVehicleType(value as VehicleType)} options={['Car', 'Taxi', 'Moto']} />
+            <SelectField label="Vehicle type" value={vehicleType} onChange={(value) => setVehicleType(value as VehicleType)} options={start?.country?.motos === false ? ['Car', 'Taxi'] : ['Car', 'Taxi', 'Moto']} />
             <Field label="Vehicle model *" value={vehicleModel} onChange={setVehicleModel} placeholder="Toyota Corolla" />
             <Field label="License plate *" value={licensePlate} onChange={setLicensePlate} placeholder="LT 123 AB" />
             <Field label="License number *" value={licenseNumber} onChange={setLicenseNumber} placeholder="CM-2026-..." />

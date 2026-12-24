@@ -2,6 +2,8 @@
 // AUTHORITY_CHANNEL=email with RESEND_API_KEY, AUTHORITY_EMAIL and MAIL_FROM
 // emails it (files as 14-day private links). Otherwise ("log", the default)
 // nothing is sent: the team is told the dossier is ready to deliver by hand.
+// AUTHORITY_EMAIL is the Cameroonian authority. Another country uses its own
+// address (AUTHORITY_EMAIL_GD, AUTHORITY_EMAIL_BB…), never this one.
 
 import type { Env, FetchLike } from '../payments/types.ts';
 import { PHOTO_LABELS } from './inspect.ts';
@@ -40,9 +42,9 @@ ${aiSummary ? `<p style="color:#475569">Contrôle préalable / Pre-check: ${esc(
   return { ref, subject, text, html };
 }
 
-export async function sendDossier(env: Env, email: { subject: string; text: string; html: string }, doFetch: FetchLike = fetch): Promise<{ ok: boolean; channel: string; detail: string }> {
+export async function sendDossier(env: Env, email: { subject: string; text: string; html: string }, doFetch: FetchLike = fetch, country = 'CM'): Promise<{ ok: boolean; channel: string; detail: string }> {
   const channel = (env('AUTHORITY_CHANNEL') ?? 'log').toLowerCase();
-  const to = env('AUTHORITY_EMAIL');
+  const to = country === 'CM' ? env('AUTHORITY_EMAIL') : env(`AUTHORITY_EMAIL_${country}`);
   if (channel !== 'email' || !env('RESEND_API_KEY') || !to || !env('MAIL_FROM')) {
     console.log(`[authority:log] ${email.subject}\n${email.text}`);
     return { ok: false, channel: 'log', detail: 'Dossier ready. No mail provider is configured: download it and deliver it to the authority, then mark it as sent.' };

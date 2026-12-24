@@ -4031,4 +4031,50 @@ END $$;
 RESET ROLE; SELECT t_as('');
 UPDATE country_services SET status = 'on' WHERE country_code = 'CM' AND service = 'shops';
 
+-- ===========================================================================
+\echo '68. Papers by country: right list, protected country, list confirmed before use'
+-- ===========================================================================
+UPDATE app_settings SET value = 'true' WHERE key = 'demo_wallet_topups';
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('b9680001-0000-0000-0000-000000000001', 'gd.driver@test.gd', '{"full_name":"Gd Driver","role":"driver","country":"gd"}'), ('b9680002-0000-0000-0000-000000000001', 'xx.driver@test.gd', '{"full_name":"Xx Driver","role":"driver","country":"ZZ"}');
+DO $$ BEGIN IF (SELECT string_agg(country_code, ',' ORDER BY id) FROM profiles WHERE id::text LIKE 'b968000%') <> 'GD,CM' THEN PERFORM t_fail('country at sign-up'); END IF; END $$;
+SELECT t_as('b9680001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE s jsonb := my_start(); f text; me text := auth.uid()::text; BEGIN
+  IF (SELECT string_agg(d ->> 'key', ',') FROM jsonb_array_elements(s -> 'documents') d) <> 'identity_document,driving_licence,vehicle_registration,insurance,transport_authorization,technical_inspection,police_certificate,medical_certificate' THEN PERFORM t_fail('list of GD: ' || (s -> 'documents')::text); END IF;
+  IF s #>> '{documents,1,text,title,en}' <> 'Driving licence, class C' OR (s #>> '{country,motos}')::boolean OR NOT (s #>> '{country,ready}')::boolean THEN PERFORM t_fail('texts of GD'); END IF;
+  IF submit_verification() -> 'missing' ? 'document:blue_card' OR NOT submit_verification() -> 'missing' ? 'document:police_certificate' THEN PERFORM t_fail('papers asked in GD'); END IF;
+  BEGIN UPDATE profiles SET country_code = 'BB' WHERE id = auth.uid(); PERFORM t_fail('country changed directly'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_my_country('bb');
+  IF NOT submit_verification() -> 'missing' ? 'document:psv_licence' THEN PERFORM t_fail('papers asked in BB'); END IF;
+  BEGIN PERFORM set_my_country('ZZ'); PERFORM t_fail('unknown country'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'COUNTRY%' THEN RAISE; END IF; END;
+  INSERT INTO storage.objects (bucket_id, name) VALUES ('driver-documents', me || '/papers/a.jpg');
+  BEGIN PERFORM save_my_document('psv_licence', me || '/papers/a.jpg', 'B1'); PERFORM t_fail('yearly licence without its end'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'EXPIRY%' THEN RAISE; END IF; END;
+  PERFORM save_my_document('police_certificate', me || '/papers/a.jpg', 'P1');
+  FOREACH f IN ARRAY ARRAY['SELECT * FROM country_papers', 'SELECT * FROM country_driver_rules', 'SELECT papers_for(auth.uid(), ''base'')', 'SELECT driver_list_ready(''GD'')', 'SELECT admin_driver_papers(''GD'')', 'SELECT admin_save_paper(''GD'', ''{}'')', 'SELECT admin_save_driver_rules(''GD'', ''{}'')'] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('driver ran ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $$;
+RESET ROLE; SELECT t_as('');
+UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
+SELECT t_as('b9680001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  IF NOT submit_verification() -> 'missing' ? 'country_rules' THEN PERFORM t_fail('list used before it was confirmed'); END IF;
+  BEGIN PERFORM set_my_country('GD'); PERFORM t_fail('moved to a closed country'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'COUNTRY%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE; SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM admin_save_driver_rules('BB', '{"authority_name":"TA","confirmed_on":"2026-01-02"}'); PERFORM t_fail('confirmed by nobody'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CONFIRMED%' THEN RAISE; END IF; END;
+  PERFORM admin_save_driver_rules('BB', '{"authority_name":"TA","confirmed_on":"2026-01-02","confirmed_by":"Lawyer"}');
+  IF NOT (admin_driver_papers('bb') ->> 'ready')::boolean THEN PERFORM t_fail('confirmed list not ready'); END IF;
+  BEGIN PERFORM admin_save_paper('BB', '{"paper":"insurance"}'); PERFORM t_fail('insurance taken off'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'BASIC%' THEN RAISE; END IF; END;
+  PERFORM admin_save_paper('BB', '{"paper":"medical_certificate"}');
+  IF (admin_driver_papers('BB') ->> 'ready')::boolean THEN PERFORM t_fail('changed list still confirmed'); END IF;
+END $$;
+RESET ROLE; UPDATE profiles SET provider_status = 'active' WHERE id = 'b9680002-0000-0000-0000-000000000001'; UPDATE app_settings SET value = 'true' WHERE key = 'demo_wallet_topups';
+SELECT t_as('b9680002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  IF NOT my_start() #> '{work,missing}' ? 'blue_card' THEN PERFORM t_fail('list of Cameroon changed'); END IF;
+  BEGIN PERFORM set_my_country('GD'); PERFORM t_fail('approved driver changed country'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'LOCKED%' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE; SELECT t_as(''); UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
+
 \echo 'ALL SECURITY TESTS PASSED'

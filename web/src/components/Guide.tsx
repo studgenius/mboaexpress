@@ -1,13 +1,14 @@
-// Awa, the app guide: greets once, offers a tour of about 40 seconds, and can be
+// Awa, the app guide: greets once, offers a tour of less than a minute, and can be
 // called again from Help & support. She wears what our couriers and drivers wear.
 // The tour shows only what is open in the country. It is drawn here instead of being a video file:
 // no download, both languages, and it works on a slow connection.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Bell, Bike, BusFront, CarFront, Check, CheckCircle2, HeartHandshake, IdCard, KeyRound, LifeBuoy, MapPin, Pause, Play, RotateCcw, Share2, ShieldAlert, ShoppingBasket, Star, Store, Volume2, VolumeX, Wallet, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, Bike, BusFront, CarFront, Check, CheckCircle2, HeartHandshake, IdCard, KeyRound, LifeBuoy, MapPin, Package, Pause, Plane, Play, RotateCcw, Share2, ShieldAlert, ShoppingBasket, Star, Store, Volume2, VolumeX, Wallet, X } from 'lucide-react';
 import { formatMoney } from '@/lib/money';
 import { language, translate } from '@/i18n';
 import { greeted, OPEN_TOUR, shouldGreet, tourFor, type Scene, type TourRole } from '@/lib/tour';
 import type { Place } from '@/lib/place';
+import { isAbroad } from '@/lib/abroad';
 
 /** Our own character: helmet, green riding jacket and reflective bands, like the people who drive and deliver. */
 export function Awa({ size = 72, talking = false }: { size?: number; talking?: boolean }) {
@@ -61,6 +62,9 @@ function Picture({ scene, cfa }: { scene: Scene; cfa: boolean }) {
     case 'share': return <><Line i={0} icon={<Share2 size={16} />} right={<Ok />}>Family follows the trip</Line><Line i={1} icon={<MapPin size={16} />} right={<Ok />}>Live position</Line><div style={pop(2)} className={`${IN} mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#DC2626] text-sm font-black text-white shadow-lg`} translate="no">SOS</div></>;
     case 'errand': return <><Line i={0} icon={<ShoppingBasket size={16} />} right={<Ok />}>Shopping list</Line><Line i={1} icon={<Store size={16} />} right={<Ok />}>Bought, with the receipt</Line><Line i={2} icon={<KeyRound size={16} />} right={<Ok />}>Delivered with a code</Line></>;
     case 'bus': return <><Line i={0} icon={<BusFront size={16} />} right={<b translate="no" className="text-xs">14:00</b>}>Bus departure</Line><Line i={1} icon={<CarFront size={16} />} right={<b translate="no" className="text-xs">12:30</b>}>Ride to the station</Line><Line i={2} icon={<MapPin size={16} />} right={<b translate="no" className="text-xs">18:30</b>}>Arrival</Line></>;
+    case 'send': return <><Line i={0} icon={<Package size={16} />} right={<Ok />}>Booked in the app</Line><Line i={1} icon={<Store size={16} />} right={<Ok />}>Left at the depot</Line><Line i={2} icon={<Plane size={16} />} right={<Ok />}>On its way</Line><Line i={3} icon={<KeyRound size={16} />} right={<Ok />}>Delivered with a code</Line></>;
+    case 'parcel': return <><Line i={0} icon={<Plane size={16} />} right={<Ok />}>Sent by family abroad</Line><Line i={1} icon={<Wallet size={16} />} right={<Ok />}>What is due, shown first</Line><Digits /></>;
+    case 'deliver': return <><Line i={0} icon={<Package size={16} />} right={m(1500)}>Parcel to deliver</Line><Line i={1} icon={<MapPin size={16} />} right={<Ok />}>At the door</Line><Digits /></>;
     case 'lines': return <><Line i={0} icon={<BusFront size={16} />} right={<b translate="no" className="text-xs">1</b>}>Line</Line><Line i={1} icon={<MapPin size={16} />} right={<b translate="no" className="text-xs">6 min</b>}>Next bus</Line><Line i={2} icon={<Check size={16} />} right={<Ok />}>Seats free</Line></>;
     case 'help': return <><Line i={0} icon={<Wallet size={16} />} right={<Ok />}>Cash, mobile money or wallet</Line><Line i={1} icon={<LifeBuoy size={16} />} right={<Ok />}>Help & support</Line><Line i={2} icon={<ShieldAlert size={16} />} right={<Ok />}>Safety</Line></>;
     case 'papers': return <><Line i={0} icon={<IdCard size={16} />} right={<Ok />}>Your photo</Line><Line i={1} icon={<IdCard size={16} />} right={<Ok />}>Driving licence</Line><Line i={2} icon={<CarFront size={16} />} right={<Ok />}>Vehicle papers</Line></>;
@@ -78,7 +82,7 @@ const SECONDS = 7;
 const speech = () => (typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null);
 
 export function Tour({ role, cfa, place, onClose, onHelp }: { role: TourRole; cfa: boolean; place?: Place; onClose: () => void; onHelp: () => void }) {
-  const [steps] = useState(() => tourFor(role, place));
+  const [steps] = useState(() => tourFor(role, place, isAbroad()));
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(!calm);
@@ -134,7 +138,7 @@ export function Tour({ role, cfa, place, onClose, onHelp }: { role: TourRole; cf
           </div>
         </div>
         <div className="p-5">
-          <div aria-live="polite" className="flex min-h-[104px] items-start gap-3">
+          <div aria-live="polite" className="mb-4 flex min-h-[104px] items-start gap-3">
             {!over && <span className="shrink-0"><Awa size={52} talking={talking || playing} /></span>}
             <div className="min-w-0"><h2 className="font-display text-lg font-semibold text-[#0F172A]">{over ? 'You are ready!' : step.title}</h2>
               <p className="mt-1 text-sm leading-relaxed text-[#475569]">{over ? 'You can see this tour again from Help & support.' : step.text}</p></div>
