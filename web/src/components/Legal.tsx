@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { PRIVACY_NOTICE_VERSION, useAuth } from '@/lib/auth';
 import { LEGAL, legalFor, legalText, noticeVersion } from '@/lib/legal-countries';
 import { countryName, say } from '@/lib/place';
+import { CONTACT_EMAIL } from '@/lib/contact';
 import { useCountry } from '@/lib/country-config';
 
 export type LegalDoc = 'terms' | 'privacy';
@@ -67,6 +68,11 @@ export function LegalContent({ doc }: { doc: LegalDoc }) {
           {s.p.map((t, i) => (typeof t === 'string' ? <p key={i} className="mt-1.5 text-[13px] leading-relaxed text-[#475569]">{t}</p> : <p key={i} translate="no" className="mt-1.5 text-[13px] leading-relaxed text-[#475569]">{say(t)}</p>))}
         </section>
       ))}
+      <section>
+        <h3 className="text-sm font-bold text-[#0F172A]">Write to us</h3>
+        <p className="mt-1.5 text-[13px] leading-relaxed text-[#475569]">For any question about this text or your data:</p>
+        <a translate="no" href={`mailto:${CONTACT_EMAIL}`} className="inline-flex min-h-[44px] items-center break-all text-[13px] font-semibold text-[#047857] hover:underline">{CONTACT_EMAIL}</a>
+      </section>
     </div>
   );
 }

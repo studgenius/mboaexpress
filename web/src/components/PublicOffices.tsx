@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { Building2, ExternalLink, Scale, Save, Mail, Phone, MapPin, Clock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { CONTACT_EMAIL } from '@/lib/contact';
 import { Card, SectionHeader } from '@/components/ui';
 import type { UserRole } from '@/lib/types';
 
@@ -138,7 +139,10 @@ export function LegalTeamCard() {
           {l.hours && line(<Clock size={13} className="mt-0.5 shrink-0 text-[#94A3B8]" />, l.hours)}
         </div>
       ) : (
-        <p className="rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-xs text-[#475569]">Our legal team is being set up. Until its contacts are published here, write to our team in the chat on this page: legal questions and formal requests are passed on and answered in writing.</p>
+        <div className="space-y-2.5">
+          {line(<Mail size={13} className="mt-0.5 shrink-0 text-[#94A3B8]" />, <a translate="no" href={`mailto:${CONTACT_EMAIL}`} className="break-all font-semibold text-[#047857] hover:underline">{CONTACT_EMAIL}</a>)}
+          <p className="rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-xs text-[#475569]">Our legal team is being set up. Until then, write to this address or in the chat on this page. Never send a password or a PIN.</p>
+        </div>
       )}
       {(l.dpo_name || l.dpo_email) && (
         <div className="mt-3 border-t border-[#F1F5F9] pt-3">

@@ -3720,5 +3720,10 @@ const fr: Record<string, string> = {
   "Another country": "Un autre pays",
   "Copy the link for": "Copier le lien pour",
   "For privacy, the contacts are not shown here. Open them in Supabase › Table Editor › waitlist.": "Pour protéger les personnes, les contacts ne s’affichent pas ici. Ouvrez-les dans Supabase › Table Editor › waitlist.",
+  "Our legal team is being set up. Until then, write to this address or in the chat on this page. Never send a password or a PIN.": "Notre équipe juridique se met en place. D’ici là, écrivez à cette adresse ou dans la discussion de cette page. N’envoyez jamais de mot de passe ni de code PIN.",
+  "For any question about this text or your data:": "Pour toute question sur ce texte ou sur vos données :",
+  "Write to us": "Nous écrire",
+  "MboaExpress legal team": "Équipe juridique de MboaExpress",
+  "Ministère des Transports (MINT), regional delegation of the Littoral": "Ministère des Transports (MINT), délégation régionale du Littoral",
 };
 export default fr;
