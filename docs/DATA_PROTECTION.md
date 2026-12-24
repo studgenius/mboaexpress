@@ -45,3 +45,4 @@ Per ride: fare, tax and state, seen by the driver and the team. The monthly list
 - **How long:** 12 months, then erased by the daily privacy task. People delete their contact themselves at the bottom of the page.
 - **Abuse:** 100 requests a day per connection and 120 a minute in total, with a coded count erased the next day.
 - Before the launch: move the list to the project of the country, then empty it here.
+- **Responsible:** Mouandjo Liberte Louison, named on the page with contact.mboaexpress@gmail.com. Replace with the company in `web/bientot.html` (French and English) once it is registered.
