@@ -61,6 +61,8 @@ const files = {
   JourneyViews: () => import('@/components/JourneyViews'),
   OwnerViews: () => import('@/components/OwnerViews'),
   ParcelsPage: () => import('@/components/ParcelsPage'),
+  CoachesPage: () => import('@/components/CoachesPage'),
+  AdminCoaches: () => import('@/components/AdminCoaches'),
   BusesPage: () => import('@/components/BusesPage'),
   DriverBus: () => import('@/components/DriverBus'),
   AdminBuses: () => import('@/components/AdminBuses'),
@@ -119,6 +121,8 @@ const AdminCountries = page(files.AdminCountries, 'AdminCountries');
 const DriverWallet = page(files.DriverMoney, 'DriverWallet');
 const AdminDriverServices = page(files.AdminDriverServices, 'AdminDriverServices');
 const ParcelsPage = page(files.ParcelsPage, 'ParcelsPage');
+const CoachesPage = page(files.CoachesPage, 'CoachesPage');
+const AdminCoaches = page(files.AdminCoaches, 'AdminCoaches');
 const BusesPage = page(files.BusesPage, 'BusesPage');
 const DriverBus = page(files.DriverBus, 'DriverBus');
 const AdminBuses = page(files.AdminBuses, 'AdminBuses');
@@ -233,6 +237,8 @@ function Dashboard() {
       case 'book': return <BookRide onNavigate={setActiveView} />;
       case 'journey': return <ActiveJourney onNavigate={setActiveView} />;
       case 'parcels': return <ParcelsPage onNavigate={setActiveView} />;
+      case 'coaches': return <CoachesPage onNavigate={setActiveView} />;
+      case 'acoaches': return <AdminCoaches />;
       case 'buses': return <BusesPage />;
       case 'mybus': return <DriverBus />;
       case 'abuses': return <AdminBuses />;

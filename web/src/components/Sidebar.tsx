@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/roles';
 import { useAuth } from '@/lib/auth';
 import { useBusAccess } from '@/lib/bus';
+import { useCoaches } from '@/lib/coaches';
 import { SteeringWheel } from '@/components/icons';
 import type { UserRole } from '@/lib/types';
 
@@ -24,6 +25,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'home', label: 'Home', icon: LayoutDashboard },
         { id: 'book', label: 'Book a ride', icon: Map },
         { id: 'coride', label: 'Find a co-ride', icon: Users },
+        { id: 'coaches', label: 'Intercity buses', icon: BusFront },
         { id: 'deluxe', label: 'Deluxe', icon: Crown },
         { id: 'errands', label: 'Errands', icon: ShoppingBasket },
         { id: 'shops', label: 'Shops', icon: Store },
@@ -98,6 +100,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
       secondary: [
         { id: 'apricing', label: 'Pricing', icon: Tag },
         { id: 'arules', label: 'Rules & licences', icon: Landmark },
+        { id: 'acoaches', label: 'Intercity buses', icon: BusFront },
         { id: 'abuses', label: 'Bus lines', icon: BusFront },
         { id: 'acountries', label: 'Countries & rollout', icon: Globe2 },
         { id: 'adriverservices', label: 'Payouts & training', icon: Banknote },
@@ -150,7 +153,9 @@ export function pageTitle(role: UserRole, view: string): string {
 export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuOpen, onSignOut }: { unread?: number; activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
   const { profile } = useAuth();
   const role = profile?.role ?? 'customer';
-  const nav = getNavItems(role);
+  const all = getNavItems(role);
+  const coaches = (useCoaches(role === 'customer').companies ?? []).length > 0;
+  const nav = { ...all, primary: all.primary.filter((i) => i.id !== 'coaches' || coaches) };
   const { secondary } = nav;
   // Buses only where there are lines, and for the drivers who run one.
   const buses = useBusAccess(role, profile?.id);

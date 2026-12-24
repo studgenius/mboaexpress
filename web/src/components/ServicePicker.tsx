@@ -32,10 +32,10 @@ export function setBookIntent(key: ServiceKey) {
 }
 // A route to pre-fill on the booking page ("Book again", saved places).
 const ROUTE_KEY = 'mboa.routeIntent';
-export function setRouteIntent(route: { pickup?: string; destination?: string }) {
+export function setRouteIntent(route: { pickup?: string; destination?: string; /** clock time in the trip's city, "2026-12-24T16:30" */ at?: string }) {
   try { sessionStorage.setItem(ROUTE_KEY, JSON.stringify(route)); } catch { /* storage unavailable */ }
 }
-export function takeRouteIntent(): { pickup?: string; destination?: string } | null {
+export function takeRouteIntent(): { pickup?: string; destination?: string; at?: string } | null {
   try {
     const raw = sessionStorage.getItem(ROUTE_KEY);
     sessionStorage.removeItem(ROUTE_KEY);

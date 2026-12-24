@@ -9,6 +9,7 @@ import { NO_RIDER, RiderFields, riderOk, type Rider } from '@/components/TripExt
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useBusAccess } from '@/lib/bus';
+import { useCoaches } from '@/lib/coaches';
 import { currency, toMajor } from '@/lib/money';
 import { useCountry } from '@/lib/country-config';
 import { formatXaf, formatRelative, timeUntil } from '@/lib/utils';
@@ -118,6 +119,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const abroad = isAbroad();
   const { active: deluxeMember } = useMembership();
   const buses = useBusAccess('customer', profile?.id);
+  const coaches = (useCoaches().companies ?? []).length > 0;
 
   const openService = (key: ServiceKey) => {
     if (key === 'coride') { onNavigate('coride'); return; }
@@ -158,6 +160,11 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Shops</span><span className="block text-[11px] text-[#64748B]">Bakeries, restaurants, supermarkets near you</span></span>
           <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
         </button>
+        {coaches && <button onClick={() => onNavigate('coaches')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1] sm:col-span-2">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><BusFront size={20} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Intercity buses</span><span className="block text-[11px] text-[#64748B]">Departures, prices, and a ride to the station</span></span>
+          <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] transition group-hover:text-[#047857]" />
+        </button>}
         {buses && (
           <button onClick={() => onNavigate('buses')} className="group flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#CBD5E1] sm:col-span-2">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] text-white"><BusFront size={20} /></span>
@@ -617,7 +624,10 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     if (route?.destination) setDestination(route.destination);
     const intent = takeBookIntent();
     if (!intent) return;
-    if (intent === 'schedule') { selectCategory('daily'); setScheduled(true); }
+    if (intent === 'schedule') {
+      selectCategory('daily'); setScheduled(true);
+      if (route?.at) { setScheduleDate(route.at.slice(0, 10)); setScheduleSlot(route.at.slice(11, 16)); setScheduledTime(route.at); }
+    }
     else if (intent === 'airport') selectCategory('airport');
     else if (intent === 'delivery') selectCategory('travel_delivery');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -966,7 +976,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                       <Clock size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
                       <select value={scheduleSlot} onChange={(e) => pickSlot(e.target.value)} className="w-full appearance-none rounded-lg border border-[#E2E8F0] bg-white py-2.5 pl-9 pr-9 text-sm font-semibold text-[#0F172A] outline-none transition focus:border-[#047857]">
                         <option value="">Select a pickup time</option>
-                        {TIME_SLOTS.map((slot) => (
+                        {(!scheduleSlot || TIME_SLOTS.includes(scheduleSlot) ? TIME_SLOTS : [...TIME_SLOTS, scheduleSlot].sort()).map((slot) => (
                           <option key={slot} value={slot}>{slot}</option>
                         ))}
                       </select>

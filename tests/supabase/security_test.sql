@@ -3892,4 +3892,32 @@ DO $$ DECLARE b jsonb; i int; BEGIN
 END $$;
 UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
 
+-- ===========================================================================
+\echo '64. Intercity buses: drafts hidden, team only edits, stations of the same company'
+-- ===========================================================================
+SELECT t_as('');
+SELECT set_config('t.coach', (SELECT id::text FROM coach_companies WHERE name = 'Travel Lines'), false);
+UPDATE coach_companies SET status = 'published' WHERE name = 'Travel Lines';
+UPDATE coach_companies SET status = 'draft' WHERE name <> 'Travel Lines';
+SELECT t_as('b9000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE f text; n jsonb := coach_network(true); BEGIN
+  IF jsonb_array_length(n) <> 1 OR n::text ~ 'source' THEN PERFORM t_fail('passenger sees drafts or sources: ' || left(n::text, 300)); END IF;
+  IF n -> 0 -> 'services' -> 0 -> 'departures' ->> 0 <> '01:30' THEN PERFORM t_fail('departures not in order'); END IF;
+  FOREACH f IN ARRAY ARRAY['SELECT * FROM coach_companies', 'SELECT * FROM coach_services', 'SELECT * FROM coach_stations', 'SELECT admin_save_coach(''{}'')', 'SELECT admin_delete_coach(gen_random_uuid())'] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('passenger ran ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $$;
+SELECT t_as(current_setting('t.adm'));
+DO $$ DECLARE v uuid; base jsonb := '{"country":"CM","name":"Test Lines","status":"published","phone":"699000000","stations":[{"id":"1","city":"Douala","name":"Akwa","lat":4.05,"lng":9.7},{"id":"2","city":"Kribi","name":"Centre","lat":2.94,"lng":9.91}],"services":[{"from":"1","to":"2","class":"VIP","price":"5000","departures":["09:00","07:00","09:00"]}]}'; other text; BEGIN
+  v := admin_save_coach(base);
+  IF (SELECT x -> 'services' -> 0 ->> 'departures' FROM jsonb_array_elements(coach_network(true)) x WHERE x ->> 'name' = 'Test Lines') <> '["07:00", "09:00"]' THEN PERFORM t_fail('departures not cleaned'); END IF;
+  SELECT x -> 'stations' -> 0 ->> 'id' INTO other FROM jsonb_array_elements(coach_network(true)) x WHERE x ->> 'name' = 'Travel Lines';
+  BEGIN PERFORM admin_save_coach(jsonb_set(base, '{services,0,to}', to_jsonb(other)) || jsonb_build_object('id', v)); PERFORM t_fail('station of another company'); EXCEPTION WHEN not_null_violation THEN NULL; END;
+  BEGIN PERFORM admin_save_coach(base || jsonb_build_object('id', v, 'website', 'javascript:alert(1)')); PERFORM t_fail('bad link accepted'); EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN PERFORM admin_save_coach(base || jsonb_build_object('id', v, 'services', '[]'::jsonb)); PERFORM t_fail('published without a service'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'SERVICE%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_delete_coach(v); PERFORM t_fail('published company deleted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'UNPUBLISH%' THEN RAISE; END IF; END;
+  PERFORM admin_save_coach(base || jsonb_build_object('id', v, 'status', 'draft')); PERFORM admin_delete_coach(v);
+END $$;
+RESET ROLE;
+
 \echo 'ALL SECURITY TESTS PASSED'
