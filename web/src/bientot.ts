@@ -15,7 +15,7 @@ function show() {
   for (const w of words) w.el.innerHTML = en ? w.en : w.fr;
   document.title = say('MboaExpress, bientôt au Cameroun', 'MboaExpress, coming soon to Cameroon');
   $('lang').textContent = say('English', 'Français'); $('lang').lang = en ? 'fr' : 'en';
-  $('err').hidden = true;
+  $('err').hidden = true; $('erased').hidden = true; $('left').textContent = '';
   const link = `${location.origin}/${say('bientot', 'soon')}?s=wa`;
   $<HTMLAnchorElement>('wa').href = `https://wa.me/?text=${encodeURIComponent(say(`Un taxi, un colis, le marché ? MboaExpress arrive bientôt au Cameroun 🇨🇲 Laisse ton contact pour être prévenu : ${link}`, `A taxi, a parcel, the market? MboaExpress is coming soon to Cameroon 🇨🇲 Leave your contact to be told first: ${link}`))}`;
 }
@@ -41,7 +41,7 @@ $('join').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const contact = $<HTMLInputElement>('contact'), send = $<HTMLButtonElement>('send'), err = $('err');
   const fail = (t: string, on?: HTMLElement) => { err.textContent = t; err.hidden = false; on?.focus(); };
-  err.hidden = true;
+  err.hidden = true; $('erased').hidden = true;
   if (contact.value.trim().length < 6) return fail(say('Écrivez votre numéro WhatsApp ou votre e-mail.', 'Write your WhatsApp number or your email.'), contact);
   if (!$<HTMLInputElement>('ok').checked) return fail(say('Cochez la case pour nous donner votre accord.', 'Tick the box to give your agreement.'), $('ok'));
   send.disabled = true;
@@ -57,8 +57,17 @@ $('leave').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const box = $<HTMLInputElement>('gone');
   if (!box.value.trim()) return box.focus();
+  const go = $('leave').querySelector('button')!;
+  $('left').textContent = ''; go.disabled = true;
   const e = await call('waitlist_leave', { p_contact: box.value });
-  $('left').textContent = e ? reason(e) : say('C’est fait. Si ce contact était dans la liste, il est supprimé.', 'Done. If this contact was on the list, it is deleted.');
-  if (!e) box.value = '';
+  go.disabled = false;
+  if (e) { $('left').textContent = reason(e); return; }
+  // Back to a fresh page, as after a reload, but without needing the network
+  // and with the confirmation still in view.
+  $<HTMLFormElement>('leave').reset(); $<HTMLFormElement>('join').reset();
+  $('done').hidden = true; $('join').hidden = false; $('err').hidden = true;
+  document.querySelector('details')!.open = false;
+  $('erased').textContent = say('C’est fait. Si ce contact était dans la liste, il est supprimé.', 'Done. If this contact was on the list, it is deleted.');
+  $('erased').hidden = false; window.scrollTo(0, 0); $('erased').focus({ preventScroll: true });
 });
 export {};
