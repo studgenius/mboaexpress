@@ -8,6 +8,7 @@
 // our infrastructure. Without ANTHROPIC_API_KEY a rule-based briefing is used.
 
 import type { Env, FetchLike } from '../payments/types.ts';
+import { inLanguage } from '../assist/language.ts';
 
 export interface Priority {
   title: string;
@@ -111,7 +112,7 @@ export function parseBriefing(text: string, model: string): Briefing | null {
 }
 
 /** Asks Claude for a briefing; falls back to rules on any problem. */
-export async function analyse(report: Report, env: Env, doFetch: FetchLike = fetch): Promise<Briefing> {
+export async function analyse(report: Report, env: Env, doFetch: FetchLike = fetch, lang?: unknown): Promise<Briefing> {
   const key = env('ANTHROPIC_API_KEY');
   if (!key) return ruleBasedBriefing(report);
   const model = env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5';
@@ -122,7 +123,7 @@ export async function analyse(report: Report, env: Env, doFetch: FetchLike = fet
       body: JSON.stringify({
         model,
         max_tokens: 1200,
-        system: SYSTEM_PROMPT,
+        system: inLanguage(SYSTEM_PROMPT, lang),
         messages: [{ role: 'user', content: `Security report:\n${JSON.stringify(minimiseReport(report))}` }],
       }),
     });

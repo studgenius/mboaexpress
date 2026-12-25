@@ -11,6 +11,8 @@ import {
   RefreshCw, Scale, Scan, Settings2, Shield, ShieldAlert, ShieldCheck, Siren, Sparkles, UserCog, UserX, Users, Wallet, Zap,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { Sentences } from '@/components/Sentences';
+import { language } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { formatRelative } from '@/lib/utils';
 import { PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
@@ -272,7 +274,7 @@ export function SiemDashboard() {
 
   const askAnalyst = async () => {
     setBusy('ai');
-    const { error } = await supabase.functions.invoke('siem-analyst', { body: { days } });
+    const { error } = await supabase.functions.invoke('siem-analyst', { body: { days, lang: language() } });
     setBusy(null);
     if (error) { setNotice('The analyst is not reachable. Is the siem-analyst function running?'); return; }
     setNotice('');
@@ -391,7 +393,7 @@ export function SiemDashboard() {
         <Card className="p-5">
           <p className="mb-3 text-sm font-semibold">Where the risk comes from</p>
           {Object.keys(typeRows).length ? <RankBars rows={Object.entries(typeRows).sort((x, y) => y[1] - x[1]).map(([g, n]) => ({ label: g, value: n }))} format={(v) => String(v)} /> : <p className="text-xs text-[#94A3B8]">No events in this period.</p>}
-          <p className="mt-4 text-[11px] text-[#94A3B8]">Events by category over the last {report.period_days} days (admin actions excluded).</p>
+          <p className="mt-4 text-[11px] text-[#94A3B8]">{`Events by category over the last ${report.period_days} days (admin actions excluded).`}</p>
         </Card>
       </div>
 
@@ -406,7 +408,7 @@ export function SiemDashboard() {
           <div className="px-5 pb-5 sm:px-6">
             {briefing ? (
               <>
-                <p className="text-sm leading-relaxed text-[#334155]">{briefing.ai_summary}</p>
+                <p className="text-sm leading-relaxed text-[#334155]"><Sentences text={briefing.ai_summary ?? ''} /></p>
                 <ol className="mt-4 space-y-2.5">
                   {(briefing.findings ?? []).map((p, i) => (
                     <li key={i} className="flex gap-3 rounded-xl bg-[#F8FAFC] p-3">
@@ -675,7 +677,7 @@ export function AiSecurityScanner() {
                     </div>
                     <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#475569]">{s.anomalies_found} item(s)</span>
                   </div>
-                  {s.ai_summary && <p className="mt-2 rounded-lg bg-[#F8FAFC] p-2.5 text-[11px] leading-relaxed text-[#475569]">{s.ai_summary}</p>}
+                  {s.ai_summary && <p className="mt-2 rounded-lg bg-[#F8FAFC] p-2.5 text-[11px] leading-relaxed text-[#475569]"><Sentences text={s.ai_summary} /></p>}
                 </div>
               ))}
             </div>
@@ -763,7 +765,7 @@ function DeviceMonitor() {
         action={<button onClick={load} className="flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold"><RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh</button>} />
       <div className="space-y-4 p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex gap-1 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
+          <span className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
             {([['recent', 'Last 30 days'], ['new', 'New (24 h)'], ['shared', 'Shared by accounts'], ['blocked', 'Blocked']] as [typeof filter, string][]).map(([k, l]) => (
               <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`rounded-lg px-3 py-1.5 ${filter === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
             ))}

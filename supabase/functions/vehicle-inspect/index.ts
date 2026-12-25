@@ -19,7 +19,7 @@ Deno.serve(async (request: Request) => {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const userJwt = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!userJwt) return json({ error: 'Sign in first.' }, 401);
-  const { case_id } = await request.json().catch(() => ({}));
+  const { case_id, lang } = await request.json().catch(() => ({}));
   if (typeof case_id !== 'string') return json({ error: 'case_id required' }, 400);
 
   const db = database(env);
@@ -31,7 +31,7 @@ Deno.serve(async (request: Request) => {
       if (!file) return { ...p };
       return { ...p, bytes: file.bytes.length, type: file.type, base64: file.bytes.length <= MAX_BYTES ? toBase64(file.bytes) : undefined };
     }));
-    const report = await inspect(env, files, ctx.required ?? [], ctx.dossier ?? {});
+    const report = await inspect(env, files, ctx.required ?? [], ctx.dossier ?? {}, fetch, lang);
     await db.rpcService('record_ai_check', { p_case: case_id, p_report: report });
     return json({ overall: report.overall, summary: report.summary, model: report.model });
   } catch (error) {

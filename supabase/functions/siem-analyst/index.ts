@@ -19,13 +19,13 @@ Deno.serve(async (request: Request) => {
   const userJwt = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!userJwt) return json({ error: 'Sign in first.' }, 401);
 
-  const { days } = await request.json().catch(() => ({ days: 7 }));
+  const { days, lang } = await request.json().catch(() => ({ days: 7, lang: undefined }));
   const db = database(env);
   try {
     // Both calls run as the admin: non-admins are refused by the database.
     await db.rpcAsUser('run_security_scan', {}, userJwt);
     const report = await db.rpcAsUser('security_report', { p_days: Number(days) || 7 }, userJwt);
-    const briefing = await analyse(report, env);
+    const briefing = await analyse(report as Parameters<typeof analyse>[0], env, fetch, lang);
     const id = await db.rpcService('record_ai_analysis', {
       p_summary: briefing.summary,
       p_model: briefing.model,

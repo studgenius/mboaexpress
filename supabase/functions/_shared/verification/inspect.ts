@@ -5,6 +5,7 @@
 // Either way the result only helps the compliance team: it never approves.
 
 import type { Env, FetchLike } from '../payments/types.ts';
+import { inLanguage } from '../assist/language.ts';
 
 export interface PhotoRef { id: string; photo_type: string; storage_path: string }
 export interface PhotoFile extends PhotoRef { bytes?: number; type?: string; base64?: string }
@@ -101,7 +102,7 @@ export function parseInspection(text: string, files: PhotoFile[], required: stri
   return { overall, summary: summary.trim() || (overall === 'pass' ? 'All photos look good.' : 'Some photos need a person to look.'), model, photos, missing };
 }
 
-export async function inspect(env: Env, files: PhotoFile[], required: string[], dossier: Record<string, unknown>, doFetch: FetchLike = fetch): Promise<InspectionReport> {
+export async function inspect(env: Env, files: PhotoFile[], required: string[], dossier: Record<string, unknown>, doFetch: FetchLike = fetch, lang?: unknown): Promise<InspectionReport> {
   const key = env('ANTHROPIC_API_KEY');
   const readable = files.filter((f) => f.base64 && f.type && /^image\/(jpeg|png|webp|gif)$|^application\/pdf$/.test(f.type));
   if (!key || readable.length === 0) return rulesInspection(files, required);
@@ -110,7 +111,7 @@ export async function inspect(env: Env, files: PhotoFile[], required: string[], 
     const res = await doFetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model, max_tokens: 1500, system: SYSTEM_PROMPT, messages: buildInspectionMessages(readable, dossier) }),
+      body: JSON.stringify({ model, max_tokens: 1500, system: inLanguage(SYSTEM_PROMPT, lang), messages: buildInspectionMessages(readable, dossier) }),
     });
     if (!res.ok) throw new Error(`AI HTTP ${res.status}`);
     const body = await res.json();

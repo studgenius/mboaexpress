@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Bot, ChevronDown, Download, FileCheck2, Landmark, Loader2, Send, ShieldCheck, Unlock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { Sentences } from '@/components/Sentences';
+import { language } from '@/i18n';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { VerificationTracker, overallLabel } from '@/components/VerificationTracker';
 import { AdminPeopleFiles, PersonPapers } from '@/components/AdminPeopleFiles';
@@ -117,7 +119,7 @@ function CaseCard({ c, open, onToggle, onChanged }: { c: Row; open: boolean; onT
   };
 
   const runAi = () => run(async () => {
-    const { data, error } = await supabase.functions.invoke('vehicle-inspect', { body: { case_id: c.id } });
+    const { data, error } = await supabase.functions.invoke('vehicle-inspect', { body: { case_id: c.id, lang: language() } });
     return error ? await fnError(error, 'The check could not run.') : `Check done: ${(data as { summary?: string })?.summary ?? ''}`;
   });
   const approveAndSend = () => run(async () => {
@@ -175,7 +177,7 @@ function CaseCard({ c, open, onToggle, onChanged }: { c: Row; open: boolean; onT
                 <div key={k as string} className="rounded-xl bg-[#F8FAFC] p-2.5"><p className="text-[10px] uppercase tracking-wider text-[#94A3B8]">{k}</p><p className="font-semibold text-[#0F172A]">{v || '—'}</p></div>
               ))}
             </div>
-            {c.ai_report?.summary && <p className="flex items-start gap-2 rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#854D0E]"><Bot size={15} className="mt-0.5 shrink-0" /> {c.ai_report.summary} <span className="text-[#B45309]">({c.ai_report.model === 'rules' ? 'rules' : 'AI'})</span></p>}
+            {c.ai_report?.summary && <p className="flex items-start gap-2 rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#854D0E]"><Bot size={15} className="mt-0.5 shrink-0" /> <span><Sentences text={c.ai_report.summary} /></span> <span className="text-[#B45309]">({c.ai_report.model === 'rules' ? 'rules' : 'AI'})</span></p>}
             {c.change_request && <p className="rounded-xl bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A]"><strong>Driver asks:</strong> {c.change_request}</p>}
             <div className="grid grid-cols-3 gap-2">
               {photos.map((p) => (

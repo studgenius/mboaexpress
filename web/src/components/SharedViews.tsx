@@ -20,6 +20,7 @@ import { ShieldCheck, Star, Navigation, Phone, AlertCircle, CheckCircle2, Siren,
 import { useAuth } from '@/lib/auth';
 import { language, setLanguage } from '@/i18n';
 import { supabase } from '@/lib/supabase';
+import { Sentences } from '@/components/Sentences';
 import { PrivacyControls } from '@/components/PrivacyControls';
 import { EmailSummariesSetting } from '@/components/Summary';
 import { useCountry } from '@/lib/country-config';
@@ -653,7 +654,7 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
     reset(); setShowForm(false);
     load();
     // Sort it by nature and urgency (AI or rules); the card updates when done.
-    supabase.functions.invoke('complaint-triage', { body: { complaint_id: (created as { id: string }).id } }).then(() => load()).catch(() => null);
+    supabase.functions.invoke('complaint-triage', { body: { complaint_id: (created as { id: string }).id, lang: language() } }).then(() => load()).catch(() => null);
     window.setTimeout(() => setMsg(''), 5000);
   };
 
@@ -985,13 +986,13 @@ export function AiComplaintRouter() {
 
   const retriage = async (c: Complaint) => {
     setBusy(c.id);
-    await supabase.functions.invoke('complaint-triage', { body: { complaint_id: c.id } }).catch(() => null);
+    await supabase.functions.invoke('complaint-triage', { body: { complaint_id: c.id, lang: language() } }).catch(() => null);
     setBusy(null); load();
   };
   const triageAll = async () => {
     const todo = complaints.filter((c) => !c.triaged_at).slice(0, 20);
     setBusy('all');
-    for (const c of todo) await supabase.functions.invoke('complaint-triage', { body: { complaint_id: c.id } }).catch(() => null);
+    for (const c of todo) await supabase.functions.invoke('complaint-triage', { body: { complaint_id: c.id, lang: language() } }).catch(() => null);
     setBusy(null); setMsg(`${todo.length} complaint(s) sorted.`); load();
   };
   const record = async (c: Complaint, routedTo: string, boardName: string, analysis: string) => {
@@ -1117,7 +1118,7 @@ export function AiComplaintRouter() {
               {sel.triaged_at && (
                 <div className="mt-4 rounded-xl border border-[#EDE9FE] bg-[#FAF5FF] p-4">
                   <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6D28D9]"><Cpu size={12} /> Assistant’s reading</p>
-                  {sel.ai_summary && <p className="mt-1.5 text-sm text-[#334155]">{sel.ai_summary}</p>}
+                  {sel.ai_summary && <p className="mt-1.5 text-sm text-[#334155]"><Sentences text={sel.ai_summary} /></p>}
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
                     {sel.ai_nature && <span className="rounded-full bg-white px-2 py-0.5 text-[#6D28D9]">{sel.ai_nature.replace(/_/g, ' ')}</span>}
                     {sel.ai_sentiment && <span className="rounded-full bg-white px-2 py-0.5 capitalize text-[#BE123C]">{sel.ai_sentiment}</span>}

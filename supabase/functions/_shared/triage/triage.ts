@@ -3,6 +3,7 @@
 // rules otherwise. It only suggests: a person decides any routing.
 
 import type { Env, FetchLike } from '../payments/types.ts';
+import { inLanguage } from '../assist/language.ts';
 
 export interface ComplaintInput { category: string; subject: string; description: string; role?: string | null; has_trip?: boolean }
 export interface Triage {
@@ -67,7 +68,7 @@ export function parseTriage(text: string, model: string): Triage | null {
   } catch { return null; }
 }
 
-export async function triage(env: Env, c: ComplaintInput, doFetch: FetchLike = fetch): Promise<Triage> {
+export async function triage(env: Env, c: ComplaintInput, doFetch: FetchLike = fetch, lang?: unknown): Promise<Triage> {
   const key = env('ANTHROPIC_API_KEY');
   if (!key) return rulesTriage(c);
   const model = env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5';
@@ -75,7 +76,7 @@ export async function triage(env: Env, c: ComplaintInput, doFetch: FetchLike = f
     const res = await doFetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model, max_tokens: 400, system: SYSTEM, messages: [{ role: 'user', content: JSON.stringify({ chosen_category: c.category, subject: c.subject, description: c.description.slice(0, 3000), reporter: c.role ?? 'user' }) }] }),
+      body: JSON.stringify({ model, max_tokens: 400, system: inLanguage(SYSTEM, lang), messages: [{ role: 'user', content: JSON.stringify({ chosen_category: c.category, subject: c.subject, description: c.description.slice(0, 3000), reporter: c.role ?? 'user' }) }] }),
     });
     if (!res.ok) throw new Error(`AI HTTP ${res.status}`);
     const body = await res.json();

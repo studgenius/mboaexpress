@@ -5,6 +5,7 @@
 //  - assessSurveys: turns survey aggregates into findings and actions.
 
 import type { Env, FetchLike } from '../payments/types.ts';
+import { inLanguage } from './language.ts';
 
 export interface Faq { q: string; a: string }
 export interface ChatTurn { from: 'me' | 'bot'; text: string }
@@ -171,7 +172,7 @@ You get aggregates and anonymous comments (French or English). Reply with JSON o
 {"headline":"one sentence","findings":["3 to 5 short factual findings with numbers"],"actions":[{"title":"concrete improvement","why":"evidence from the data","impact":"high|medium|low"}]}
 Base every point on the data given; do not invent numbers. At most 5 actions, most useful first. Write in English.`;
 
-export async function assessSurveys(env: Env, s: SurveySummary, doFetch: FetchLike = fetch): Promise<SurveyAssessment> {
+export async function assessSurveys(env: Env, s: SurveySummary, doFetch: FetchLike = fetch, lang?: unknown): Promise<SurveyAssessment> {
   const base = rulesAssess(s);
   const key = env('ANTHROPIC_API_KEY');
   if (!key || s.responses === 0) return base;
@@ -181,7 +182,7 @@ export async function assessSurveys(env: Env, s: SurveySummary, doFetch: FetchLi
     const res = await doFetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model, max_tokens: 900, system: SURVEY_SYSTEM, messages: [{ role: 'user', content: JSON.stringify(payload) }] }),
+      body: JSON.stringify({ model, max_tokens: 900, system: inLanguage(SURVEY_SYSTEM, lang), messages: [{ role: 'user', content: JSON.stringify(payload) }] }),
     });
     if (!res.ok) throw new Error(`AI HTTP ${res.status}`);
     const m = extractText(await res.json()).match(/\{[\s\S]*\}/);

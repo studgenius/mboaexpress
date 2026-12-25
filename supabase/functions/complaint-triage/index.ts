@@ -16,12 +16,12 @@ Deno.serve(async (request: Request) => {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const userJwt = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!userJwt) return json({ error: 'Sign in first.' }, 401);
-  const { complaint_id } = await request.json().catch(() => ({}));
+  const { complaint_id, lang } = await request.json().catch(() => ({}));
   if (typeof complaint_id !== 'string') return json({ error: 'complaint_id required' }, 400);
   const db = database(env);
   try {
     const c = await db.rpcAsUser('complaint_triage_context', { p_complaint: complaint_id }, userJwt) as ComplaintInput;
-    const t = await triage(env, c);
+    const t = await triage(env, c, fetch, lang);
     await db.rpcService('record_complaint_triage', { p_complaint: complaint_id, p_triage: t });
     return json(t);
   } catch (error) {

@@ -16,10 +16,10 @@ Deno.serve(async (request: Request) => {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const userJwt = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!userJwt) return json({ error: 'Sign in first.' }, 401);
-  const { days } = await request.json().catch(() => ({}));
+  const { days, lang } = await request.json().catch(() => ({}));
   try {
     const summary = await database(env).rpcAsUser('survey_summary', { p_days: Number(days) || 90 }, userJwt) as SurveySummary;
-    return json({ summary, assessment: await assessSurveys(env, summary) });
+    return json({ summary, assessment: await assessSurveys(env, summary, fetch, lang) });
   } catch (error) {
     if (error instanceof DbError && error.message.includes('NOT_ALLOWED')) return json({ error: 'Admins only.' }, 403);
     console.error('survey-assess failed', error);

@@ -4,6 +4,7 @@ import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, BarChart3, Bot, Calculator, CheckCircle2, Copy, Percent, Plus, RefreshCw, Sparkles, Tag, TrendingDown, TrendingUp, Wand2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { language } from '@/i18n';
 import { formatXaf } from '@/lib/utils';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { Drawer } from '@/components/Drawer';
@@ -89,7 +90,7 @@ export function AdminPricing() {
           {configs.map((c) => (
             <div key={c.id} className={`grid grid-cols-2 gap-3 px-5 py-4 text-sm lg:grid-cols-[1.6fr_repeat(5,1fr)_1fr_auto] lg:items-center ${c.is_active ? '' : 'opacity-60'}`}>
               <div className="col-span-2 flex items-center gap-3 lg:col-span-1">
-                <button onClick={() => toggle(c)} role="switch" aria-checked={c.is_active} aria-label={`${c.label} active`} className={`relative h-5 w-9 shrink-0 rounded-full transition ${c.is_active ? 'bg-[#047857]' : 'bg-[#CBD5E1]'}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${c.is_active ? 'left-[18px]' : 'left-0.5'}`} /></button>
+                <button onClick={() => toggle(c)} role="switch" aria-checked={c.is_active} aria-label={`Turn on or off: ${c.label}`} className={`relative h-5 w-9 shrink-0 rounded-full transition ${c.is_active ? 'bg-[#047857]' : 'bg-[#CBD5E1]'}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${c.is_active ? 'left-[18px]' : 'left-0.5'}`} /></button>
                 <div className="min-w-0"><p className="truncate font-semibold">{c.label}</p><p className="font-mono text-[10px] text-[#94A3B8]">{c.service_type}</p></div>
               </div>
               <Cell k="Base" v={formatXaf(c.base_fare)} /><Cell k="Per km" v={formatXaf(c.per_km_rate)} /><Cell k="Per min" v={c.per_minute_rate ? formatXaf(c.per_minute_rate) : '—'} />
@@ -315,7 +316,7 @@ function FinancePanel({ days }: { days: number }) {
   return (
     <section className="mb-5">
       <div className="mb-3 flex items-end justify-between">
-        <div><h2 className="font-display text-lg font-semibold">Financial assessment</h2><p className="text-xs text-[#64748B]">Rides, errands and partner shops · last {f.days} days · amounts in FCFA</p></div>
+        <div><h2 className="font-display text-lg font-semibold">Financial assessment</h2><p className="text-xs text-[#64748B]">{`Rides, errands and partner shops · last ${f.days} days · amounts in FCFA`}</p></div>
       </div>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map(([k, v, sub]) => <Card key={k} className="p-4"><p className="text-[11px] text-[#64748B]">{k}</p><p className="mt-1 truncate font-display text-xl font-bold">{v}</p><p className="mt-0.5 truncate text-[10px] text-[#94A3B8]">{sub}</p></Card>)}
@@ -403,7 +404,7 @@ export function AdminAnalytics() {
 
   const askAi = useCallback(async () => {
     setAiBusy(true);
-    const { data, error: err } = await supabase.functions.invoke('admin-insights', { body: { days } });
+    const { data, error: err } = await supabase.functions.invoke('admin-insights', { body: { days, lang: language() } });
     setAiBusy(false);
     setAi(err ? { insights: [{ title: 'Insights unavailable', detail: 'The assistant could not run.', action: 'Check that the functions are running.', tone: 'watch' }], model: 'none' } : data as { insights: Insight[]; model: string });
   }, [days]);
@@ -464,7 +465,7 @@ export function AdminAnalytics() {
             <button onClick={askAi} disabled={aiBusy} className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60">{aiBusy ? <RefreshCw size={12} className="animate-spin" /> : <Sparkles size={12} className="text-[#FACC15]" />}{ai ? 'Refresh' : 'Analyse'}</button>
           </div>
           {!ai ? (
-            <div className="mt-4 flex flex-1 flex-col items-center justify-center rounded-2xl bg-[#F8FAFC] p-5 text-center text-xs text-[#64748B]"><BarChart3 size={22} className="mb-2 text-[#94A3B8]" />Ask the assistant what changed in the last {days} days and what to do about it.</div>
+            <div className="mt-4 flex flex-1 flex-col items-center justify-center rounded-2xl bg-[#F8FAFC] p-5 text-center text-xs text-[#64748B]"><BarChart3 size={22} className="mb-2 text-[#94A3B8]" /><span>{`Ask the assistant what changed in the last ${days} days and what to do about it.`}</span></div>
           ) : (
             <ul className="mt-4 space-y-2.5">
               {ai.insights.map((i) => (

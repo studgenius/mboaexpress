@@ -81,7 +81,7 @@ export function VehicleModels() {
       <details>
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
           <span><span className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={16} className="text-[#6D28D9]" /> Luggage room by vehicle</span>
-            <span className="mt-0.5 block text-xs text-[#64748B]">{rows.length} model{rows.length === 1 ? '' : 's'}{toCheck ? ` · ${toCheck} to check` : ' · all checked'}. Rides go only to vehicles that fit.</span></span>
+            <span className="mt-0.5 block text-xs text-[#64748B]">{`${rows.length} model${rows.length === 1 ? '' : 's'} · ${toCheck ? `${toCheck} to check` : 'all checked'}. Rides go only to vehicles that fit.`}</span></span>
           <span className="rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold">Open</span>
         </summary>
         <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">

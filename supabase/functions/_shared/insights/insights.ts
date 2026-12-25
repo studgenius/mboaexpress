@@ -4,6 +4,7 @@
 
 import { moneyText } from '../money.ts';
 import type { Env, FetchLike } from '../payments/types.ts';
+import { inLanguage } from '../assist/language.ts';
 
 export interface Insight { title: string; detail: string; action: string; tone: 'good' | 'watch' | 'risk' }
 export interface InsightReport { insights: Insight[]; model: string }
@@ -71,7 +72,7 @@ export function parseInsights(text: string, model: string): InsightReport | null
 }
 
 // deno-lint-ignore no-explicit-any
-export async function insights(env: Env, analytics: any, doFetch: FetchLike = fetch): Promise<InsightReport> {
+export async function insights(env: Env, analytics: any, doFetch: FetchLike = fetch, lang?: unknown): Promise<InsightReport> {
   const key = env('ANTHROPIC_API_KEY');
   if (!key) return rulesInsights(analytics);
   const model = env('ANTHROPIC_MODEL') || 'claude-sonnet-5-5';
@@ -81,7 +82,7 @@ export async function insights(env: Env, analytics: any, doFetch: FetchLike = fe
     const res = await doFetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model, max_tokens: 900, system: SYSTEM, messages: [{ role: 'user', content: JSON.stringify(safe) }] }),
+      body: JSON.stringify({ model, max_tokens: 900, system: inLanguage(SYSTEM, lang), messages: [{ role: 'user', content: JSON.stringify(safe) }] }),
     });
     if (!res.ok) throw new Error(`AI HTTP ${res.status}`);
     const body = await res.json();

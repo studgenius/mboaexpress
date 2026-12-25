@@ -54,7 +54,7 @@ export function AdminPricingRules() {
         <ul className="mt-3 divide-y divide-[#F1F5F9]">{r.caps.map((c) => (
           <li key={c.id} className="flex items-start gap-3 py-3 text-sm">
             <span className="min-w-0 flex-1"><span className="block font-semibold" translate="no">{c.authority} · {c.reference}</span>
-              <span className="block text-xs text-[#64748B]">{[c.max_increase_pct !== null && `+${c.max_increase_pct}% at most`, c.max_fare_day && `${formatXaf(c.max_fare_day)} by day`, c.max_fare_night && `${formatXaf(c.max_fare_night)} by night`, c.max_km && `up to ${Number(c.max_km)} km`].filter(Boolean).join(' · ')}</span>
+              <span className="block text-xs text-[#64748B]">{[c.max_increase_pct !== null && `+${c.max_increase_pct}% at most`, c.max_fare_day && `${formatXaf(c.max_fare_day)} in daytime`, c.max_fare_night && `${formatXaf(c.max_fare_night)} by night`, c.max_km && `up to ${Number(c.max_km)} km`].filter(Boolean).map((t, i) => <span key={i}>{i ? ' · ' : ''}<span>{t}</span></span>)}</span>
               <span className="block text-xs text-[#64748B]" translate="no">{c.valid_from} → {c.valid_until ?? '…'}</span></span>
             <button disabled={busy} onClick={() => { if (window.confirm('Withdraw this ceiling?')) void run(() => job('admin_revoke_fare_cap', { p_id: c.id }), 'Ceiling withdrawn.'); }} aria-label="Withdraw" className="p-2 text-[#94A3B8] hover:text-[#B91C1C]"><X size={17} /></button>
           </li>

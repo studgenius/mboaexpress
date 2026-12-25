@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ClipboardList, Lightbulb, Loader2, MessageCircle, RefreshCw, Send, Sparkles, Star, TrendingDown, TrendingUp, UserRound } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { language } from '@/i18n';
 import { translate } from '@/i18n';
 import { emergencyLine } from '@/lib/place';
 import { useAuth } from '@/lib/auth';
@@ -113,7 +114,7 @@ export function SupportBot({ faqs, isDriver }: { faqs: { q: string; a: string }[
       category: urgent ? 'safety' : 'general',
     }).select('id').single();
     if (error || !data) { setHandedOff('error'); return; }
-    supabase.functions.invoke('complaint-triage', { body: { complaint_id: (data as { id: string }).id } }).catch(() => null);
+    supabase.functions.invoke('complaint-triage', { body: { complaint_id: (data as { id: string }).id, lang: language() } }).catch(() => null);
     setHandedOff('done');
     setTurns((t) => [...t, { from: 'bot', text: 'Done. A person from our team has your conversation and will reply in your Complaints page, usually within 48 hours (sooner for safety).' }]);
   };
@@ -309,7 +310,7 @@ export function AdminSurveys() {
 
   const load = async (d = days) => {
     setLoading(true); setError('');
-    const { data: res, error: err } = await supabase.functions.invoke('survey-assess', { body: { days: d } });
+    const { data: res, error: err } = await supabase.functions.invoke('survey-assess', { body: { days: d, lang: language() } });
     if (err || !res?.summary) {
       // Without the function (not deployed locally), still show the numbers.
       const { data: s, error: e2 } = await supabase.rpc('survey_summary', { p_days: d });
@@ -340,7 +341,7 @@ export function AdminSurveys() {
         <div className="space-y-5">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="p-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">Net promoter score</p><p className={`mt-1 font-display text-3xl font-bold ${npsTone}`}>{s.nps === null ? '—' : `${s.nps > 0 ? '+' : ''}${s.nps}`}</p><p className="text-[11px] text-[#64748B]">−100 to +100</p></Card>
-            <Card className="p-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">Answers</p><p className="mt-1 font-display text-3xl font-bold text-[#0F172A]">{s.responses}</p><p className="text-[11px] text-[#64748B]">{Object.entries(s.by_role).map(([r, n]) => `${n} ${r === 'customer' ? 'riders' : r + 's'}`).join(' · ') || 'none yet'}</p></Card>
+            <Card className="p-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">Answers</p><p className="mt-1 font-display text-3xl font-bold text-[#0F172A]">{s.responses}</p><p className="text-[11px] text-[#64748B]">{Object.entries(s.by_role).length === 0 ? 'none yet' : Object.entries(s.by_role).map(([r, n], i) => <span key={r}>{i ? ' · ' : ''}<span>{`${n} ${r === 'customer' ? 'riders' : r + 's'}`}</span></span>)}</p></Card>
             <Card className="p-4"><p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]"><TrendingUp size={12} /> Promoters</p><p className="mt-1 font-display text-3xl font-bold text-[#047857]">{s.promoters}</p><p className="text-[11px] text-[#64748B]">scored 9–10 · {s.passives} passives</p></Card>
             <Card className="p-4"><p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]"><TrendingDown size={12} /> Detractors</p><p className="mt-1 font-display text-3xl font-bold text-[#DC2626]">{s.detractors}</p><p className="text-[11px] text-[#64748B]">scored 0–6</p></Card>
           </div>

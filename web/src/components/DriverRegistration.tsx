@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, BadgeCheck, Bot, CalendarDays, CheckCircle2, Download, FileCheck2, ImagePlus, Loader2, Lock, LockKeyhole, ShieldCheck, Upload, X } from 'lucide-react';
 import { MyVehicleSpace } from '@/components/VehicleSpace';
 import { supabase } from '@/lib/supabase';
+import { language } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { Card, PageHeader, Spinner } from '@/components/ui';
 import { useVerification, printDossier, printCertificate, openOriginal, PHOTO_LABELS } from '@/lib/verification';
@@ -140,7 +141,7 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
       loadApp(); return;
     }
     setMessage({ tone: 'ok', text: 'Submitted for verification. Checking your photos now…' });
-    if (r.case_id) await supabase.functions.invoke('vehicle-inspect', { body: { case_id: r.case_id } }).catch(() => null);
+    if (r.case_id) await supabase.functions.invoke('vehicle-inspect', { body: { case_id: r.case_id, lang: language() } }).catch(() => null);
     await Promise.all([refreshProfile(), reload(), loadApp()]);
     setBusy(false);
     setMessage({ tone: 'ok', text: 'Submitted. Follow each step on the Verification page.', action: { label: 'Open Verification', view: 'onboarding' } });

@@ -12,7 +12,7 @@ import { useBell } from '@/lib/notifications';
 import { ConnectivityBanner } from '@/components/ConnectivityBanner';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { pendingPayLink } from '@/lib/abroad';
-import { chosenLanguage, setLanguage } from '@/i18n';
+import { chosenLanguage, loadAdminFrench, setLanguage } from '@/i18n';
 import { PageBoundary } from '@/components/PageBoundary';
 import { Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
@@ -222,6 +222,9 @@ function Dashboard() {
   useEffect(() => { if (saved === 'fr' && !chosenLanguage()) setLanguage('fr'); }, [saved]);
 
   const myRole = profile?.role;
+  // The French of the admin pages is a separate download, for administrators only.
+  const [adminTexts, setAdminTexts] = useState(false);
+  useEffect(() => { if (myRole === 'admin') void loadAdminFrench().finally(() => setAdminTexts(true)); }, [myRole]);
   useEffect(() => {
     if (!myRole) return;
     const t = window.setTimeout(() => { (ESSENTIAL[myRole] ?? []).forEach((load) => { load().catch(() => null); }); }, 4000);
@@ -232,7 +235,7 @@ function Dashboard() {
   const locationProblem = useShareDriverLocation(profile?.id, profile?.role === 'driver' && Boolean(profile?.is_online));
   const content = useContent(profile?.id);
   const onTheBus = useShareBusPosition(profile?.id, profile?.role === 'driver', Boolean(profile?.is_online));
-  if (!profile) return <Spinner />;
+  if (!profile || (profile.role === 'admin' && !adminTexts)) return <Spinner />;
 
   const role = profile.role;
 

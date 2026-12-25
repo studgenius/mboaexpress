@@ -20,9 +20,15 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Texts with {0}, {1}… become patterns: "{0} min away" also covers "5 min away". */
 export function useDictionary(entries: Record<string, string>): void {
-  dict = new Map(); patterns = []; cache.clear();
+  dict = new Map(); patterns = [];
+  addEntries(entries);
+}
+
+function addEntries(entries: Record<string, string>): void {
+  if (!dict) return;
+  cache.clear();
   for (const [en, fr] of Object.entries(entries)) {
-    if (!/\{\d\}/.test(en)) { dict.set(en, fr); continue; }
+    if (!/\{\d\}/.test(en)) { dict!.set(en, fr); continue; }
     const order: number[] = [];
     const re = en.split(/(\{\d\})/).map((part, i, all) => {
       const m = /^\{(\d)\}$/.exec(part);
@@ -99,6 +105,13 @@ export async function prepareLanguage(): Promise<void> {
   for (const f of ['confirm', 'alert'] as const) { const original = window[f].bind(window) as (m?: string) => unknown; (window as unknown as Record<string, unknown>)[f] = (m?: string) => original(translate(String(m ?? ''))); }
   const ask = window.prompt.bind(window);
   window.prompt = (m?: string, d?: string) => ask(translate(String(m ?? '')), d);
+}
+
+let adminFrench = false;
+/** The admin texts, on top of the others. True when the screen must be drawn again. */
+export async function loadAdminFrench(): Promise<boolean> {
+  if (!dict || adminFrench) return false;
+  try { addEntries((await import('./fr-admin')).default); adminFrench = true; return true; } catch { return false; }
 }
 
 /** Saves the choice on this device and restarts in that language. */

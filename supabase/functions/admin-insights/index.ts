@@ -17,11 +17,11 @@ Deno.serve(async (request: Request) => {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const userJwt = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!userJwt) return json({ error: 'Sign in first.' }, 401);
-  const { days } = await request.json().catch(() => ({}));
+  const { days, lang } = await request.json().catch(() => ({}));
   try {
     await loadCurrency(database(env));
     const analytics = await database(env).rpcAsUser('admin_analytics', { p_days: Number(days) || 30 }, userJwt);
-    return json(await insights(env, analytics));
+    return json(await insights(env, analytics, fetch, lang));
   } catch (error) {
     if (error instanceof DbError && error.message.includes('NOT_ALLOWED')) return json({ error: 'Admins only.' }, 403);
     console.error('admin-insights failed', error);

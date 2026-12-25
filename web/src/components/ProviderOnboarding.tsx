@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Banknote, Bike, Briefcase, Building2, CarFront, Check, CheckCircle2, ChevronRight, Download, FileCheck2, IdCard, LockKeyhole, MapPin, MessageSquareWarning, Package, Phone, Plane, Plus, Route, Shield, ShieldAlert, ShieldCheck, Siren, Upload, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { language } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { useVerification, printDossier, printCertificate, openOriginal, PHOTO_LABELS } from '@/lib/verification';
@@ -127,7 +128,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
       setBusy(false); setHubMsg(`Still needed: ${labels.join(', ')}.`); return;
     }
     setHubMsg('Submitted. Checking your photos…');
-    if (r.case_id) await supabase.functions.invoke('vehicle-inspect', { body: { case_id: r.case_id } }).catch(() => null);
+    if (r.case_id) await supabase.functions.invoke('vehicle-inspect', { body: { case_id: r.case_id, lang: language() } }).catch(() => null);
     await Promise.all([reloadCase(), refreshProfile()]);
     setBusy(false); setHubMsg('');
   };
@@ -135,7 +136,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
   const rerunCheck = async () => {
     if (!vcase) return;
     setBusy(true); setHubMsg('');
-    const { error } = await supabase.functions.invoke('vehicle-inspect', { body: { case_id: vcase.id } });
+    const { error } = await supabase.functions.invoke('vehicle-inspect', { body: { case_id: vcase.id, lang: language() } });
     await reloadCase();
     setBusy(false);
     setHubMsg(error ? 'The photo check could not run. The compliance team will review your photos.' : 'Photo check finished.');
