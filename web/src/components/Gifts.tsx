@@ -2,7 +2,7 @@
 // Pay from your own wallet (instant) or by card / mobile money: a card works
 // from any country, so family abroad can send credit for rides, errands and
 // shop orders in Cameroon. The credit stays inside MboaExpress (it cannot be
-// withdrawn as cash), and a number that has no account yet gets it on sign-up.
+// withdrawn as cash), and a number that has no account yet opens it with a code.
 import { MoneyInput } from '@/components/MoneyInput';
 import { useEffect, useState } from 'react';
 import { Gift, Loader2, Check, CreditCard, Wallet, Smartphone, Globe2 } from 'lucide-react';
@@ -17,6 +17,38 @@ const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.
 const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
 const AMOUNTS = [2000, 5000, 10000, 25000];
 type Pay = 'wallet' | MobileOperator;
+
+/** A gift waits for this phone number: it opens with the code from the SMS or the sender. */
+export function GiftToOpen({ onDone }: { onDone: () => void }) {
+  const [waiting, setWaiting] = useState(0);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const load = () => supabase.rpc('my_waiting_gifts').then(({ data }) => setWaiting(Number(data ?? 0)));
+  useEffect(() => { void load(); }, []);
+  const open = async () => {
+    setBusy(true); setMsg(null);
+    const { data, error } = await supabase.rpc('claim_gift', { p_code: code });
+    const r = data as { ok: boolean; amount?: number } | null;
+    setMsg(!error && r?.ok ? { ok: true, text: `${xaf(r.amount ?? 0)} added to your wallet.` } : { ok: false, text: 'This code is not right. Check the SMS, or ask the person who sent the gift.' });
+    if (r?.ok) { setCode(''); onDone(); }
+    setBusy(false); void load();
+  };
+  if (!waiting && !msg?.ok) return null;
+  return (
+    <Card className="mb-6 border-[#FBCFE8] bg-[#FDF2F8] p-5">
+      <p className="flex items-center gap-2 font-display text-base font-semibold"><Gift size={18} className="shrink-0 text-[#BE185D]" /> {waiting > 0 ? 'A gift is waiting for you' : 'Gift opened'}</p>
+      {waiting > 0 && <>
+        <p className="mt-1 text-xs text-[#64748B]">Enter the 6-digit code from the SMS. The person who sent it also sees the code in their app.</p>
+        <div className="mt-3 flex max-w-md gap-2">
+          <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" aria-label="Gift code" placeholder="000000" className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-center text-lg font-semibold tracking-[0.3em] outline-none focus:border-[#BE185D]" />
+          <button onClick={open} disabled={busy || code.length !== 6} className="shrink-0 rounded-xl bg-[#BE185D] px-5 text-sm font-semibold text-white disabled:opacity-50">Open the gift</button>
+        </div>
+      </>}
+      {msg && <p role="status" className={`mt-2 text-xs font-semibold ${msg.ok ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{msg.text}</p>}
+    </Card>
+  );
+}
 
 export function GiftCard({ onDone }: { onDone: () => void }) {
   const { profile } = useAuth();
@@ -33,7 +65,7 @@ export function GiftCard({ onDone }: { onDone: () => void }) {
   useEffect(() => { loadGifts(); }, []);
 
   const balance = profile?.wallet_balance ?? 0;
-  const delivered = (st: string, who: string) => (st === 'delivered' ? `${xaf(amount)} is now in ${who}'s wallet.` : `${who} has no account yet: the ${xaf(amount)} waits for them and arrives as soon as they sign up with this number (we sent them an SMS).`);
+  const delivered = (st: string, who: string) => (st === 'delivered' ? `${xaf(amount)} is now in ${who}'s wallet.` : `${who} has no account yet: the ${xaf(amount)} waits for them and opens with the 6-digit code from the SMS. You also see the code below, under Recent gifts.`);
   const who = name.trim() || 'your loved one';
 
   const send = async () => {
@@ -111,7 +143,7 @@ export function GiftCard({ onDone }: { onDone: () => void }) {
             return (
               <div key={g.id} className="flex justify-between gap-2 py-1 text-xs">
                 <span className="min-w-0 truncate">{mine ? `To ${g.recipient_name || `••${g.recipient_phone.slice(-4)}`}` : 'Received'}{g.message ? ` · “${g.message}”` : ''}</span>
-                <span className="shrink-0 font-semibold">{mine ? '' : '+'}{xaf(g.amount)} · {GIFT_STATUS_TEXT[g.status]}</span>
+                <span className="shrink-0 text-right font-semibold">{mine ? '' : '+'}{xaf(g.amount)} · {GIFT_STATUS_TEXT[g.status]}{mine && g.status === 'waiting_signup' && g.claim_code && <span className="block text-[#BE185D]">{`Code to give them: ${g.claim_code}`}</span>}</span>
               </div>
             );
           })}

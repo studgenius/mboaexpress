@@ -447,7 +447,7 @@ export function AdminAnalytics() {
         <Card className="p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div><p className="text-sm font-semibold">{metric === 'gross' ? 'Gross fares per day' : metric === 'commission' ? 'Commission per day' : 'Completed trips per day'}</p><p className="text-[11px] text-[#94A3B8]">Hover a day for its value</p></div>
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {([['gross', 'Fares'], ['commission', 'Commission'], ['trips', 'Trips']] as const).map(([m, t]) => <button key={m} onClick={() => setMetric(m)} className={`rounded-full px-3 py-1 text-[11px] font-semibold ${metric === m ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#475569]'}`}>{t}</button>)}
               <button onClick={() => setShowTable((v) => !v)} className="rounded-full bg-[#F1F5F9] px-3 py-1 text-[11px] font-semibold text-[#475569]">{showTable ? 'Chart' : 'Table'}</button>
             </div>

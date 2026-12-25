@@ -1815,7 +1815,20 @@ DO $$ BEGIN
 END $$;
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-0000000ff004', 'ff4@test', '{"full_name":"Tantine Rose","role":"customer","phone":"+237690000999"}');
 DO $$ BEGIN
-  IF (SELECT wallet_balance FROM profiles WHERE id = '00000000-0000-0000-0000-0000000ff004') <> 3000 THEN PERFORM t_fail('waiting gift not claimed at sign-up'); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = '00000000-0000-0000-0000-0000000ff004') <> 0 THEN PERFORM t_fail('typing a number was enough to take a gift'); END IF;
+  PERFORM set_config('t.code', (SELECT claim_code FROM wallet_gifts WHERE recipient_phone = '237690000999'), false);
+END $$;
+SELECT t_as('00000000-0000-0000-0000-0000000ff004');
+SET ROLE authenticated;
+DO $$ BEGIN
+  IF my_waiting_gifts() <> 1 THEN PERFORM t_fail('waiting gift not announced'); END IF;
+  IF (claim_gift('000') ->> 'ok')::boolean THEN PERFORM t_fail('gift opened with a wrong code'); END IF;
+  IF NOT (claim_gift(current_setting('t.code')) ->> 'ok')::boolean THEN PERFORM t_fail('gift not opened with its code'); END IF;
+  IF (claim_gift(current_setting('t.code')) ->> 'ok')::boolean THEN PERFORM t_fail('gift opened twice'); END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF (SELECT wallet_balance FROM profiles WHERE id = '00000000-0000-0000-0000-0000000ff004') <> 3000 THEN PERFORM t_fail('waiting gift not credited'); END IF;
 END $$;
 UPDATE app_settings SET value = 'true'::jsonb WHERE key = 'demo_wallet_topups';
 SELECT t_as('00000000-0000-0000-0000-0000000ff002');
@@ -4175,5 +4188,127 @@ RESET ROLE; SELECT t_as('b9710001-0000-0000-0000-000000000001'); SET ROLE authen
 SELECT prepare_gift('690710002', 2000);
 RESET ROLE; SELECT t_as(current_setting('t.adm')); SET ROLE authenticated; SELECT admin_set_europe_payments(true);
 RESET ROLE; SELECT t_as('');
+
+-- ===========================================================================
+\echo '72. Backend review: no lost or double payment, trips only move forward, paid extra hours, seats given back'
+-- ===========================================================================
+SELECT t_as('');
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('b9720001-0000-0000-0000-000000000001', 'br1@t.cm', '{"full_name":"Ama Passager","phone":"690720001"}'),
+  ('b9720002-0000-0000-0000-000000000001', 'br2@t.cm', '{"full_name":"Ben Payeur","phone":"690720002"}'),
+  ('b9720003-0000-0000-0000-000000000001', 'br3@t.cm', '{"full_name":"Cle Payeuse","phone":"690720003"}'),
+  ('b9720004-0000-0000-0000-000000000001', 'br4@t.cm', '{"full_name":"Dan Chauffeur","phone":"690720004","role":"driver"}');
+UPDATE profiles SET provider_status = 'active', vehicle_type = 'Car', wallet_balance = 0 WHERE id = 'b9720004-0000-0000-0000-000000000001';
+UPDATE app_settings SET value = 'false'::jsonb WHERE key = 'demo_wallet_topups';
+CREATE FUNCTION t_bal(u text, n int, m text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $$ DECLARE b int := (SELECT wallet_balance FROM profiles WHERE id = u::uuid); BEGIN IF b <> n THEN PERFORM t_fail(m || ': ' || b || ' instead of ' || n); END IF; END $$;
+CREATE FUNCTION t_ride(m text, st text, f int DEFAULT 2000, ps text DEFAULT 'pending', d uuid DEFAULT NULL) RETURNS uuid LANGUAGE sql AS $$
+  INSERT INTO ride_requests (user_id, pickup, destination, service_type, vehicle_type, fare, payment_method, payment_status, status, driver_id)
+  VALUES ('b9720001-0000-0000-0000-000000000001', 'Akwa', 'Bali', 'standard', 'Car', f, m, ps, st, d) RETURNING id $$;
+-- Two confirmed payments, then a cancellation: everything comes back. An operator that says no, then yes.
+DO $$ DECLARE r uuid; a text; b text; u text := 'b9720001-0000-0000-0000-000000000001'; BEGIN
+  r := t_ride('MTN MoMo', 'searching'); PERFORM t_as(u);
+  a := start_payment('ride', 'mtn', '690720001', NULL, r) ->> 'reference'; b := start_payment('ride', 'mtn', '690720001', NULL, r) ->> 'reference';
+  PERFORM t_as(''); PERFORM settle_payment(a, true, 2000); PERFORM settle_payment(b, true, 2000); PERFORM t_bal(u, 2000, 'second payment not kept');
+  UPDATE ride_requests SET status = 'cancelled' WHERE id = r; PERFORM t_bal(u, 4000, 'cancelled after two payments');
+  UPDATE ride_requests SET payment_status = 'paid' WHERE id = r; PERFORM t_bal(u, 4000, 'refunded twice');
+  PERFORM t_as(u); a := start_payment('wallet_topup', 'mtn', '690720001', 1500) ->> 'reference'; b := start_payment('wallet_topup', 'mtn', '690720001', 700) ->> 'reference';
+  PERFORM t_as(''); PERFORM settle_payment(a, false, NULL, 'TIMEOUT'); PERFORM settle_payment(a, true, 1500); PERFORM settle_payment(a, true, 1500);
+  PERFORM settle_payment(b, true, 100); PERFORM settle_payment(b, true, 700); PERFORM t_bal(u, 5500, 'no then yes, or wrong amount');
+END $$;
+-- One link, two relatives.
+INSERT INTO ride_pay_requests (requester_id, pickup, destination, service_type, amount) VALUES ('b9720001-0000-0000-0000-000000000001', 'Akwa', 'Bali', 'standard', 2500);
+DO $$ DECLARE tk text := (SELECT token FROM ride_pay_requests WHERE requester_id = 'b9720001-0000-0000-0000-000000000001'); g uuid; a text; b text; BEGIN
+  PERFORM t_as('b9720002-0000-0000-0000-000000000001'); g := (pay_ride_request(tk, 'payment') ->> 'gift_id')::uuid; a := start_payment('gift_topup', 'card', '+15595550100', NULL, NULL, g) ->> 'reference';
+  PERFORM t_as('b9720003-0000-0000-0000-000000000001');
+  BEGIN PERFORM pay_ride_request(tk, 'payment'); PERFORM t_fail('two people paying at once'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'BEING_PAID%' THEN RAISE; END IF; END;
+  UPDATE wallet_gifts SET created_at = now() - interval '20 minutes' WHERE id = g;
+  g := (pay_ride_request(tk, 'payment') ->> 'gift_id')::uuid; b := start_payment('gift_topup', 'card', '+15595550101', NULL, NULL, g) ->> 'reference';
+  PERFORM t_as(''); PERFORM settle_payment(a, true, 2500);
+  IF (SELECT status || payer_id FROM ride_pay_requests WHERE token = tk) <> 'paidb9720002-0000-0000-0000-000000000001' THEN PERFORM t_fail('first payer not recorded'); END IF;
+  PERFORM settle_payment(b, true, 2500);
+  PERFORM t_bal('b9720001-0000-0000-0000-000000000001', 8000, 'paid twice by relatives'); PERFORM t_bal('b9720003-0000-0000-0000-000000000001', 2500, 'second payer not refunded');
+END $$;
+-- Trips: what each side may do.
+SELECT set_config('t.a', t_ride('Cash', 'in_progress', 2000, 'pay_on_arrival', 'b9720004-0000-0000-0000-000000000001')::text, false), set_config('t.b', t_ride('Cash', 'cancelled', 2000, 'pay_on_arrival')::text, false), set_config('t.c', t_ride('Cash', 'searching', 2000, 'pay_on_arrival')::text, false);
+SELECT t_as('b9720001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE f text; n int; BEGIN
+  FOREACH f IN ARRAY ARRAY['UPDATE ride_requests SET status = ''cancelled'' WHERE id = ' || quote_literal(current_setting('t.a')), 'UPDATE ride_requests SET status = ''searching'' WHERE id = ' || quote_literal(current_setting('t.b')),
+    'UPDATE ride_requests SET destination = ''Yaoundé'' WHERE id = ' || quote_literal(current_setting('t.c')), 'UPDATE ride_requests SET approved_hours = 12 WHERE id = ' || quote_literal(current_setting('t.a')), 'UPDATE ride_requests SET scheduled_time = now() WHERE id = ' || quote_literal(current_setting('t.c'))] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('passenger did: ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+  DELETE FROM ride_requests WHERE id = current_setting('t.c')::uuid; GET DIAGNOSTICS n = ROW_COUNT; IF n > 0 THEN PERFORM t_fail('trip erased'); END IF;
+  UPDATE ride_requests SET pickup_lat = 4.05, pickup_lng = 9.70, destination_lat = 4.03, destination_lng = 9.69, luggage_count = 1 WHERE id = current_setting('t.c')::uuid;
+  BEGIN UPDATE ride_requests SET destination_lat = 3.8 WHERE id = current_setting('t.c')::uuid; PERFORM t_fail('point moved after booking'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  UPDATE ride_requests SET status = 'cancelled' WHERE id = current_setting('t.c')::uuid;
+END $$;
+RESET ROLE; SELECT t_as('b9720004-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  UPDATE ride_requests SET status = 'completed' WHERE id = current_setting('t.a')::uuid;
+  BEGIN UPDATE ride_requests SET status = 'accepted' WHERE id = current_setting('t.a')::uuid; PERFORM t_fail('completed trip reopened'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN UPDATE ride_requests SET destination = 'X' WHERE id = current_setting('t.a')::uuid; PERFORM t_fail('driver moved the destination'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM confirm_cash_payment(current_setting('t.a')::uuid);
+END $$;
+RESET ROLE;
+-- Mobile money that never came: next booking waits, then the driver takes the cash.
+SELECT t_as(''); SELECT set_config('t.m', t_ride('MTN MoMo', 'completed', 2000, 'pending', 'b9720004-0000-0000-0000-000000000001')::text, false), set_config('t.k', t_ride('Cash', 'completed', 2000, 'pay_on_arrival', 'b9720004-0000-0000-0000-000000000001')::text, false);
+SELECT t_as('b9720001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  IF my_unpaid_ride() IS DISTINCT FROM current_setting('t.m')::uuid THEN PERFORM t_fail('unpaid trip not found'); END IF;
+  BEGIN INSERT INTO ride_requests (pickup, destination, service_type, vehicle_type, fare, payment_method) VALUES ('A', 'B', 'standard', 'Car', 2000, 'Cash'); PERFORM t_fail('booked with an unpaid trip'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'UNPAID_RIDE%' THEN RAISE; END IF; END;
+  BEGIN PERFORM wallet_pay(2000, NULL, current_setting('t.k')::uuid); PERFORM t_fail('cash trip charged again'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'RIDE_NOT_PAYABLE%' THEN RAISE; END IF; END;
+  BEGIN PERFORM take_cash_instead(current_setting('t.m')::uuid); PERFORM t_fail('passenger said cash'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE; SELECT t_as('b9720004-0000-0000-0000-000000000001'); SET ROLE authenticated;
+SELECT take_cash_instead(current_setting('t.m')::uuid);
+RESET ROLE; SELECT t_as('b9720001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+-- By the hour: our price, extra hours paid from the wallet.
+DO $$ DECLARE r uuid; f int; BEGIN
+  IF my_unpaid_ride() IS NOT NULL THEN PERFORM t_fail('still unpaid after the cash'); END IF;
+  INSERT INTO ride_requests (pickup, destination, service_type, vehicle_type, fare, payment_method, booking_mode, requested_hours, approved_hours, hourly_rate) VALUES ('A', 'B', 'private_driver_city', 'Car', 1, 'MboaExpress Wallet', 'hourly', 1, 1, 1) RETURNING id, fare INTO r, f;
+  IF f <> 7000 THEN PERFORM t_fail('hourly price chosen by the phone: ' || f); END IF;
+  PERFORM wallet_pay(7000, NULL, r); PERFORM set_config('t.h', r::text, false);
+END $$;
+RESET ROLE; SELECT t_as(''); UPDATE ride_requests SET driver_id = 'b9720004-0000-0000-0000-000000000001', status = 'accepted' WHERE id = current_setting('t.h')::uuid;
+SELECT t_as('b9720001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM request_extension(current_setting('t.h')::uuid, 1); PERFORM t_fail('extra hour without money'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'BALANCE%' THEN RAISE; END IF; END;
+  BEGIN INSERT INTO hourly_booking_extensions (ride_id, customer_id, driver_id, requested_hours) VALUES (current_setting('t.h')::uuid, auth.uid(), 'b9720004-0000-0000-0000-000000000001', 1); PERFORM t_fail('extension written directly'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE; UPDATE profiles SET wallet_balance = 10000 WHERE id = 'b9720001-0000-0000-0000-000000000001'; SET ROLE authenticated;
+SELECT request_extension(current_setting('t.h')::uuid, 1);
+RESET ROLE; SELECT t_as('b9720004-0000-0000-0000-000000000001'); SET ROLE authenticated;
+SELECT answer_extension((SELECT id FROM hourly_booking_extensions WHERE ride_id = current_setting('t.h')::uuid), true);
+RESET ROLE; SELECT t_as('');
+DO $$ BEGIN
+  PERFORM t_bal('b9720001-0000-0000-0000-000000000001', 3000, 'extra hour not charged');
+  IF (SELECT approved_hours || '/' || fare FROM ride_requests WHERE id = current_setting('t.h')::uuid) <> '2/14000' THEN PERFORM t_fail('extra hour not added'); END IF;
+  UPDATE ride_requests SET created_at = now() - interval '13 hours' WHERE id = current_setting('t.h')::uuid; PERFORM resilience_sweep();
+  PERFORM t_bal('b9720001-0000-0000-0000-000000000001', 17000, 'trip never started not refunded in full');
+END $$;
+-- Shared seats.
+INSERT INTO corides (id, owner_id, pickup, destination, departure_time, total_seats, available_seats, price_per_seat) VALUES ('b9720c01-0000-0000-0000-000000000001', 'b9720004-0000-0000-0000-000000000001', 'Douala', 'Buea', now() + interval '1 day', 3, 3, 2000);
+SELECT t_as('b9720001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+INSERT INTO coride_bookings (coride_id, passenger_id, seats_booked) VALUES ('b9720c01-0000-0000-0000-000000000001', auth.uid(), 3);
+DO $$ DECLARE n int; BEGIN
+  UPDATE coride_bookings SET seats_booked = 1; GET DIAGNOSTICS n = ROW_COUNT; IF n > 0 THEN PERFORM t_fail('seats changed directly'); END IF;
+  PERFORM cancel_coride_seat((SELECT id FROM coride_bookings WHERE passenger_id = auth.uid())); PERFORM cancel_coride_seat((SELECT id FROM coride_bookings WHERE passenger_id = auth.uid()));
+  IF (SELECT available_seats || status FROM corides WHERE id = 'b9720c01-0000-0000-0000-000000000001') <> '3open' THEN PERFORM t_fail('seats not given back'); END IF;
+  INSERT INTO coride_bookings (coride_id, passenger_id, seats_booked) VALUES ('b9720c01-0000-0000-0000-000000000001', auth.uid(), 1);
+END $$;
+RESET ROLE; SELECT t_as('b9720002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM coride_bookings WHERE coride_id = 'b9720c01-0000-0000-0000-000000000001') THEN PERFORM t_fail('a stranger sees who travels'); END IF; END $$;
+RESET ROLE; SELECT t_as('b9720004-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN UPDATE corides SET price_per_seat = 9000 WHERE id = 'b9720c01-0000-0000-0000-000000000001'; PERFORM t_fail('price changed after booking'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'BOOKED%' THEN RAISE; END IF; END;
+  UPDATE corides SET status = 'cancelled' WHERE id = 'b9720c01-0000-0000-0000-000000000001';
+  IF EXISTS (SELECT 1 FROM coride_bookings WHERE coride_id = 'b9720c01-0000-0000-0000-000000000001' AND status = 'confirmed') THEN PERFORM t_fail('seats kept on a cancelled co-ride'); END IF;
+  BEGIN PERFORM payments_take(5); PERFORM t_fail('driver read payments'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE; SELECT t_as('');
+DO $$ BEGIN
+  BEGIN UPDATE profiles SET wallet_balance = -1 WHERE id = 'b9720001-0000-0000-0000-000000000001'; PERFORM t_fail('balance below zero'); EXCEPTION WHEN check_violation THEN NULL; END;
+  IF EXISTS (SELECT 1 FROM information_schema.role_table_grants WHERE grantee = 'anon' AND table_schema = 'public' AND privilege_type IN ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')) THEN PERFORM t_fail('visitors can write'); END IF;
+END $$;
+DROP FUNCTION t_bal(text, int, text); DROP FUNCTION t_ride(text, text, int, text, uuid);
 
 \echo 'ALL SECURITY TESTS PASSED'

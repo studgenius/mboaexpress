@@ -75,7 +75,7 @@ export function UbuntuCircle() {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
           <Card className="p-0">
-            <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F5F9] px-5 py-4">
               <SectionHeader title="Trusted contacts" subtitle="People we alert on your behalf in an emergency." />
               {!showForm && (
                 <button onClick={() => setShowForm(true)} className="flex shrink-0 items-center gap-2 rounded-xl bg-[#0F172A] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#1E293B]"><UserPlus size={15} /> Add contact</button>

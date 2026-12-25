@@ -773,3 +773,14 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
   `admin_waive_no_show` refunds the passenger; the driver keeps the money.
 - `admin_complaint_chat` opens a trip chat only for an open complaint of someone
   on that trip, and writes it in the security log.
+
+## Backend review, 25 December 2026 (`20270113090000_backend_review.sql`, test group 72)
+
+- **Payments.** A refund returns everything paid for a ride (wallet, mobile money, extra hours), once. An operator that refuses, then confirms, is credited. One payment link: one payer; a second one gets the money back. When a provider's answer is lost, no other provider is asked. `payments_sweep()` (every 2 minutes) and the `payment-sweep` function finish payments whose app was closed.
+- **Unpaid trips.** `my_unpaid_ride()` blocks the next booking until the last trip is paid; the driver can record cash with `take_cash_instead()`.
+- **Trips.** Direct updates only move forward: route, time, hours and price change through functions. Trips are never deleted. One lock per driver when a job is accepted. Accepted but not started after 12 hours: cancelled and refunded.
+- **Hourly bookings.** The database sets the price; `request_extension()` / `answer_extension()` charge the extra hours.
+- **Gifts to a number without an account** open with a 6-digit code (10 tries), because a number typed at sign-up proves nothing.
+- **Shared seats.** `cancel_coride_seat()` gives seats back; an owner who cancels frees and tells every passenger; bookings are visible to that passenger and the owner only.
+- **Foundations.** Balance never below zero, no table writes for visitors, an index on every link between tables.
+- **Older phones.** `web/postcss.config.js` adds fallbacks for `dvh` and `inset` (Chrome before 108, Safari before 15.4, Firefox before 101).

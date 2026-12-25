@@ -515,6 +515,7 @@ export function DriverExtensions() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [hourly, setHourly] = useState(0);
+  const [error, setError] = useState('');
   useEffect(() => {
     if (!profile) return;
     supabase.from('driver_hourly_rates').select('base_hourly_rate').eq('driver_id', profile.id).maybeSingle()
@@ -551,13 +552,9 @@ export function DriverExtensions() {
 
   const respond = async (extension: HourlyExtension, accept: boolean) => {
     setBusyId(extension.id);
-    const newStatus = accept ? 'accepted' : 'declined';
-    await supabase.from('hourly_booking_extensions').update({ status: newStatus, responded_at: new Date().toISOString() }).eq('id', extension.id);
-    const ride = rides[extension.ride_id];
-    if (ride) {
-      const newApproved = accept ? Math.min(12, (ride.approved_hours ?? 1) + extension.requested_hours) : (ride.approved_hours ?? 1);
-      await supabase.from('ride_requests').update({ extension_status: newStatus, approved_hours: newApproved }).eq('id', extension.ride_id);
-    }
+    setError('');
+    const { error: e } = await supabase.rpc('answer_extension', { p_id: extension.id, p_accept: accept });
+    if (e) setError(plainError(e.message));
     setBusyId(null);
     load();
   };
@@ -568,11 +565,12 @@ export function DriverExtensions() {
   return (
     <>
       <PageHeader title="Extension requests" subtitle="Passengers on hourly bookings can ask for more time. You decide." />
-      <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-4">
+      <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
         <Card className="p-5"><p className="text-xs text-[#64748B]">Waiting for you</p><p className="mt-1 font-display text-3xl font-bold">{pending.length}</p><p className="text-[11px] text-[#94A3B8]">Answer quickly: the passenger is waiting</p></Card>
         <Card className="p-5"><p className="text-xs text-[#64748B]">Extra hours accepted</p><p className="mt-1 font-display text-3xl font-bold">{acceptedHours} h</p><p className="text-[11px] text-[#94A3B8]">{hourly ? `≈ ${formatXaf(acceptedHours * hourly)} at your hourly rate` : 'Set your hourly rate to see the value'}</p></Card>
-        <Card className="p-5"><p className="text-xs font-semibold text-[#0F172A]">Before you accept</p><ul className="mt-1.5 space-y-1 text-[11px] text-[#64748B]"><li>• Bookings are capped at 12 hours a day.</li><li>• Extra time is paid at the booking's hourly rate.</li><li>• Decline if you are tired or have another trip.</li></ul></Card>
+        <Card className="col-span-2 p-5 sm:col-span-1"><p className="text-xs font-semibold text-[#0F172A]">Before you accept</p><ul className="mt-1.5 space-y-1 text-[11px] text-[#64748B]"><li>• Bookings are capped at 12 hours a day.</li><li>• Extra time is paid at the booking's hourly rate.</li><li>• Decline if you are tired or have another trip.</li></ul></Card>
       </div>
+      {error && <p role="alert" className="mb-3 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{error}</p>}
       <Card>
         {loading ? <Spinner /> : extensions.length === 0 ? (
           <EmptyState icon={<Clock size={24} />} title="No extension requests" subtitle="Customers can request extra hours from the active ride screen." />
@@ -582,12 +580,12 @@ export function DriverExtensions() {
               const ride = rides[ext.ride_id];
               return (
                 <div key={ext.id} className="px-5 py-4 sm:px-6">
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FFFBEB] text-[#B45309]"><Clock size={18} /></div>
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFFBEB] text-[#B45309]"><Clock size={18} /></div>
                       <div>
                         <p className="text-sm font-semibold">+{ext.requested_hours} h{ride ? ` · ${(ride.approved_hours ?? 1)} h booked → ${Math.min(12, (ride.approved_hours ?? 1) + ext.requested_hours)} h` : ''}</p>
-                        <p className="mt-0.5 text-[11px] text-[#64748B]">{ride ? `${ride.pickup.split(',')[0]} · ${ride.payment_method}` : 'Hourly booking'} · {formatRelative(ext.created_at)}{hourly ? ` · ≈ ${formatXaf(ext.requested_hours * hourly)}` : ''}</p>
+                        <p className="mt-0.5 text-[11px] text-[#64748B]">{ride ? <>{ride.pickup.split(',')[0]} · <span>{ride.payment_method}</span></> : 'Hourly booking'} · {formatRelative(ext.created_at)}{hourly ? ` · ≈ ${formatXaf(ext.requested_hours * hourly)}` : ''}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -961,6 +959,16 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
     if (!error) setFinished({ ...finished, payment_status: 'paid' });
   };
 
+  // Mobile money did not go through and the passenger gave cash.
+  const cashInstead = async () => {
+    if (!finished || !window.confirm(`Did you receive ${formatXaf(finished.fare)} in cash?`)) return;
+    setCashBusy(true);
+    const { error } = await supabase.rpc('take_cash_instead', { p_ride: finished.id });
+    setCashBusy(false);
+    if (error) { window.alert(plainError(error.message)); return; }
+    setFinished({ ...finished, payment_method: 'Cash', payment_status: 'paid' });
+  };
+
   const arrived = activeRide?.status === 'arrived';
   const finishedCash = /cash/i.test(finished?.payment_method ?? '');
 
@@ -978,14 +986,17 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
             <div className="space-y-4 p-6">
               <div className="flex items-center justify-between text-sm"><span className="text-[#64748B]">Fare</span><span className="font-display text-xl font-bold">{formatXaf(finished.fare)}</span></div>
               {finished.payment_status === 'paid' ? (
-                <p className="flex items-center gap-2 rounded-xl bg-[#F0FDF4] p-3 text-sm font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]"><CheckCircle2 size={18} /> Paid{finishedCash ? ' in cash' : ` with ${finished.payment_method}`}. Your earning is recorded.</p>
+                <p className="flex items-center gap-2 rounded-xl bg-[#F0FDF4] p-3 text-sm font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]"><CheckCircle2 size={18} /> {finishedCash ? 'Paid in cash. Your earning is recorded.' : `Paid with ${finished.payment_method}. Your earning is recorded.`}</p>
               ) : finishedCash ? (
                 <div className="rounded-xl bg-[#FFFBEB] p-4 ring-1 ring-[#FDE68A]">
-                  <p className="text-sm font-semibold text-[#0F172A]">Collect {formatXaf(finished.fare)} in cash from the passenger.</p>
+                  <p className="text-sm font-semibold text-[#0F172A]">{`Collect ${formatXaf(finished.fare)} in cash from the passenger.`}</p>
                   <button onClick={confirmCash} disabled={cashBusy} className="mt-3 w-full rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white disabled:opacity-60">{cashBusy ? 'Saving…' : 'Cash received'}</button>
                 </div>
               ) : (
-                <p className="rounded-xl bg-[#F8FAFC] p-3 text-sm text-[#475569]">Waiting for the passenger's {finished.payment_method} payment. This updates by itself.</p>
+                <div className="rounded-xl bg-[#F8FAFC] p-4">
+                  <p className="text-sm text-[#475569]">{`Waiting for the passenger's ${finished.payment_method} payment. This updates by itself.`}</p>
+                  <button onClick={cashInstead} disabled={cashBusy} className="mt-3 min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm font-semibold text-[#0F172A] disabled:opacity-60">They paid me in cash instead</button>
+                </div>
               )}
               <AfterTrip key={finished.id} rideId={finished.id} cash={finishedCash} />
               <button onClick={() => setFinished(null)} className="w-full rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC]">Done</button>

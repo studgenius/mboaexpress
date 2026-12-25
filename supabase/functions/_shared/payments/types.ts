@@ -74,6 +74,17 @@ export interface ProviderAdapter {
   parseCallback(callback: IncomingCallback): Promise<CallbackHint | null>;
 }
 
+/**
+ * The payer's phone may already be ringing, but the provider's answer was lost.
+ * Asking a second provider now could take the money twice, so nobody else is tried.
+ */
+export class UncertainError extends Error {
+  constructor(public provider: string, message: string, public providerReference: string | null = null) {
+    super(`${provider}: ${message}`);
+    this.name = 'UncertainError';
+  }
+}
+
 export class ProviderError extends Error {
   constructor(public provider: string, message: string) {
     super(`${provider}: ${message}`);

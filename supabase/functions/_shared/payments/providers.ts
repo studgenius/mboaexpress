@@ -19,12 +19,23 @@ import {
   type PaymentState,
   type ProviderAdapter,
   ProviderError,
+  UncertainError,
   type StatusResult,
 } from './types.ts';
 
-async function requestJson(provider: string, doFetch: FetchLike, url: string, init: RequestInit) {
-  const response = await doFetch(url, init);
-  const text = await response.text();
+/** `asks`: this call makes the payer's phone ring. Without a clear answer we cannot know whether it did. */
+async function requestJson(provider: string, doFetch: FetchLike, url: string, init: RequestInit, asks?: { reference: string | null }) {
+  let response: Response;
+  let text: string;
+  try {
+    response = await doFetch(url, { ...init, signal: AbortSignal.timeout(asks ? 30_000 : 15_000) });
+    text = await response.text();
+  } catch (error) {
+    const why = error instanceof Error ? error.message : 'no answer';
+    if (asks) throw new UncertainError(provider, why, asks.reference);
+    throw new ProviderError(provider, why);
+  }
+  if (asks && (response.status === 502 || response.status === 504)) throw new UncertainError(provider, `HTTP ${response.status}`, asks.reference);
   let body: unknown = null;
   try {
     body = text ? JSON.parse(text) : null;
@@ -91,7 +102,7 @@ export function campay(env: Env, doFetch: FetchLike = fetch): ProviderAdapter {
           description: req.description,
           external_reference: req.reference,
         }),
-      });
+      }, { reference: null });
       if (!body?.reference) throw new ProviderError('campay', 'no reference in collect response');
       return { providerReference: String(body.reference), action: { type: 'approve_on_phone', ussdCode: body.ussd_code } };
     },
@@ -223,7 +234,7 @@ export function mtnMomo(env: Env, doFetch: FetchLike = fetch): ProviderAdapter {
           payerMessage: req.description.slice(0, 160),
           payeeNote: req.reference,
         }),
-      });
+      }, { reference: referenceId });
       return { providerReference: referenceId, action: { type: 'approve_on_phone' } };
     },
     async status(a: AttemptContext): Promise<StatusResult> {
@@ -328,7 +339,7 @@ export function camooPay(env: Env, doFetch: FetchLike = fetch): ProviderAdapter 
         method: 'POST',
         headers: headers(),
         body: JSON.stringify({ phone_number: `+${req.phone}`, amount: Math.round(req.amount), notification_url: req.callbackUrl, external_reference: req.reference }),
-      });
+      }, { reference: null });
       const id = body?.id ?? body?.data?.id;
       if (!id) throw new ProviderError('camoo', 'no payment id in response');
       return { providerReference: String(id), action: { type: 'approve_on_phone' } };

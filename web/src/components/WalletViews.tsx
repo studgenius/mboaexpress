@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country-config';
 import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import type { WalletTransaction } from '@/lib/types';
-import { GiftCard } from '@/components/Gifts';
+import { GiftCard, GiftToOpen } from '@/components/Gifts';
 import { EuropeNotice } from '@/components/EuropePayments';
 import { useEuropeClosed } from '@/lib/europe';
 
@@ -177,6 +177,7 @@ export function WalletCenter() {
     <>
       <PageHeader title="Wallet & payments" subtitle={europe ? 'See your balance, how you can pay, and every transaction.' : 'Top up your MboaExpress Wallet, manage how you pay, and follow every transaction.'} />
 
+      <GiftToOpen onDone={() => { refreshProfile(); loadTransactions(); }} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
         <div className="space-y-6">
           {/* Balance hero */}

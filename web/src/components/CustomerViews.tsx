@@ -7,6 +7,9 @@ import { AskToPay, MyRideRequests } from '@/components/FamilyRide';
 import { euros, isAbroad, showTripTime, toTripInput, tripIso, tripTime } from '@/lib/abroad';
 import { NO_RIDER, RiderFields, riderOk, type Rider } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
+import { plainError } from '@/lib/jobs';
+import { UnpaidTrip } from '@/components/UnpaidTrip';
+import { CoRideSeats } from '@/components/CoRideSeats';
 import { useAuth } from '@/lib/auth';
 import { useBusAccess } from '@/lib/bus';
 import { useCoaches } from '@/lib/coaches';
@@ -134,6 +137,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
     <>
       <PageHeader title={`Hello, ${firstName} 👋`} subtitle={abroad ? 'Book, order or send credit for your family in Cameroon.' : 'Where are you going today?'} />
 
+      <UnpaidTrip />
       <MyRideRequests onNavigate={onNavigate} />
 
       {/* Dominant search card */}
@@ -707,6 +711,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         const m = error.message || '';
         if (m.includes('QUOTE_EXPIRED') || m.includes('QUOTE_ALREADY_USED') || m.includes('QUOTE_MISMATCH')) { setStatus('The price was refreshed. Please confirm again.'); setShowPayment(false); setSpecialRefresh((n) => n + 1); }
         else if (m.includes('INSUFFICIENT_WALLET_BALANCE')) setStatus('Your wallet balance is too low. Top up or pick another payment method.');
+        else if (m.includes('UNPAID_RIDE')) { setStatus('Pay for your last trip first: see the top of this page.'); }
         else if (m.includes('PREPAY_ONLY')) setStatus('Cash is not possible after several missed rides. Pay with your wallet or a card.');
         else if (m.includes('ACCOUNT_RESTRICTED')) setStatus('Your account is under a security review. Please contact support.');
         else if (m.includes('INVALID_FLIGHT_NUMBER')) setStatus('Check the flight number (e.g. AF946).');
@@ -742,6 +747,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         const m = error.message || '';
         if (m.includes('QUOTE_EXPIRED')) { setStatus(''); setShowPayment(false); fetchQuotes(); }
         else if (m.includes('INSUFFICIENT_WALLET_BALANCE')) { setStatus('Your wallet balance is too low. Top up or pick another payment method.'); }
+        else if (m.includes('UNPAID_RIDE')) { setStatus('Pay for your last trip first: see the top of this page.'); }
         else if (m.includes('PREPAY_ONLY')) { setStatus('Cash is not possible after several missed rides. Pay with your wallet or a card.'); }
         else if (m.includes('ACCOUNT_RESTRICTED')) { setStatus('Your account is under a security review. Please contact support.'); }
         else { setStatus(m.includes('QUOTE_ALREADY_USED') ? 'This ride was already booked' : m.includes('TOO_MANY_PASSENGERS') ? 'Too many passengers for this ride' : 'Could not send request'); }
@@ -765,7 +771,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     const { data: inserted, error } = await supabase.from('ride_requests').insert({
       pickup: finalPickup, destination: finalDestination, vehicle_type: finalVehicle, payment_method: payment, fare, status: 'searching', user_id: user?.id, service_type: dbServiceType,
       payment_status: isCash ? 'pay_on_arrival' : 'pending',
-      booking_mode: isHourly || isFullDay ? 'hourly' : 'single', requested_hours: isHourly || isFullDay ? hours : null, approved_hours: isHourly || isFullDay ? hours : null,
+      booking_mode: isHourly || isFullDay ? 'hourly' : 'single', requested_hours: isFullDay ? 12 : isHourly ? hours : null, approved_hours: isFullDay ? 12 : isHourly ? hours : null,
       hourly_rate: isHourly || isFullDay ? hourlyRate : null, passenger_count: passengers, flight_number: isAirport ? flightNumber || null : null,
       scheduled_time: tripIso(scheduledTime), package_description: isDelivery ? packageDesc || null : null,
       driver_service_option: (isPrivateDriver || selectedRideId === 'private_driver') ? driverOption : null, airport_id: isAirport && selectedAirport ? selectedAirport.id : null,
@@ -775,7 +781,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       luggage_count: isAirport ? luggage : 0,
       cash_change_for: isCash && cashChangeFor ? parseInt(cashChangeFor, 10) : null,
     }).select('id').maybeSingle();
-    if (error || !inserted) { setStatus(error?.message?.includes('ACCOUNT_RESTRICTED') ? 'Your account is under a security review. Please contact support.' : 'Could not send request'); submittingRef.current = false; return; }
+    if (error || !inserted) { setStatus(error?.message?.includes('UNPAID_RIDE') ? 'Pay for your last trip first: see the top of this page.' : error?.message?.includes('ACCOUNT_RESTRICTED') ? 'Your account is under a security review. Please contact support.' : 'Could not send request'); submittingRef.current = false; return; }
     if (isWallet) {
       // wallet_pay charges this ride's stored fare and marks it paid in one
       // server transaction (the browser can no longer set payment_status).
@@ -916,6 +922,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     <>
       {/* On a phone the top bar already names the page. */}
       <div className="hidden sm:block"><PageHeader title={isAirport ? (specialMode === 'intercity' ? 'Intercity trip' : 'Airport transfer') : isDelivery ? 'Send a package' : scheduled ? 'Schedule a ride' : 'Book a ride'} subtitle="Set your route, pick a ride, pay. Your fare is fixed before you confirm." /></div>
+      <UnpaidTrip />
 
       {/* One compact switch instead of repeating the home-screen tiles. */}
       <div role="tablist" aria-label="Service" className="mb-4 flex w-full max-w-xl rounded-2xl border border-[#E2E8F0] bg-white p-1 shadow-card sm:w-auto">
@@ -1305,13 +1312,15 @@ export function FindCoRides() {
   const [pickup, setPickup] = useState('');
   const [destination, setDestination] = useState('');
   const [searched, setSearched] = useState(false);
+  const [seatsKey, setSeatsKey] = useState(0);
+  const [listKey, setListKey] = useState(0);
 
   useEffect(() => {
-    supabase.from('corides').select('*').eq('status', 'open').order('departure_time').then(({ data }) => {
+    supabase.from('corides').select('*').eq('status', 'open').gt('departure_time', new Date().toISOString()).order('departure_time').limit(300).then(({ data }) => {
       setAllCorides((data as CoRide[]) ?? []);
       setLoading(false);
     });
-  }, []);
+  }, [listKey]);
 
   const matches: CoRideMatch[] = useMemo(() => {
     if (!searched) return [];
@@ -1334,9 +1343,9 @@ export function FindCoRides() {
     const { error } = await supabase.from('coride_bookings').insert({
       coride_id: coride.id, passenger_id: user?.id, seats_booked: seats, payment_method: payment, status: 'confirmed',
     });
-    if (error) { setMsg(/SEATS|CORIDE_CLOSED/.test(error.message) ? 'These seats were just taken. Choose another co-ride.' : 'Booking failed'); return; }
+    if (error) { setMsg(/SEATS|CORIDE_CLOSED/.test(error.message) ? 'These seats were just taken. Choose another co-ride.' : plainError(error.message, 'Booking failed')); return; }
     // The database takes the seats off the offer.
-    setMsg('Seat reserved!');
+    setMsg('Seat reserved!'); setSeatsKey((k) => k + 1);
     setBookingId(null);
     setAllCorides((prev) => prev.map((c) => c.id === coride.id ? { ...c, available_seats: Math.max(0, c.available_seats - seats) } : c).filter((c) => c.available_seats > 0 && c.status === 'open'));
   };
@@ -1345,6 +1354,7 @@ export function FindCoRides() {
   return (
     <>
       <PageHeader title="Find a co-ride" subtitle="Enter your route — AI matches you with private vehicles going your way." />
+      <CoRideSeats refresh={seatsKey} onChange={() => setListKey((k) => k + 1)} />
       <Card className="mb-5 p-5">
         <div className="space-y-3">
           <LocationAutocomplete

@@ -7,6 +7,8 @@
 .font-display { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.02em; }
 button, input, select, textarea { font-family: inherit; }
 * { box-sizing: border-box; }
+/* A long word or a one-line text inside a grid shrinks instead of pushing the page wider than the phone. */
+@layer base { :where(.grid) > * { min-width: 0; } }
 body { margin: 0; min-width: 320px; -webkit-tap-highlight-color: transparent; overflow-x: hidden; overflow-x: clip; }
 /* No double-tap zoom delay on buttons and links */
 button, a, [role='button'] { touch-action: manipulation; }

@@ -56,7 +56,11 @@ export function database(env: Env, doFetch: FetchLike = fetch) {
             : null;
       if (!filter) return null;
       const rows = await call(`payment_attempts?select=${attemptColumns}&${filter}&limit=1`, { method: 'GET' }, service, service);
-      return rows?.[0] ?? null;
+      if (rows?.[0]) return rows[0];
+      // The provider's first answer was lost, so its own reference is new to us: match on ours.
+      if (!hint.providerReference || !hint.reference) return null;
+      const lost = await call(`payment_attempts?select=${attemptColumns}&${p}&reference=eq.${encodeURIComponent(hint.reference)}&provider_reference=is.null&limit=1`, { method: 'GET' }, service, service);
+      return lost?.[0] ? { ...lost[0], provider_reference: hint.providerReference } : null;
     },
   };
 }

@@ -29,7 +29,7 @@ export interface VendorPayout { id: string; vendor_id: string; amount: number; o
 export interface VendorLedger { id: number; vendor_id: string; direction: 'credit' | 'debit'; amount: number; kind: string; description: string | null; created_at: string }
 export interface WalletGift {
   id: string; sender_id: string; recipient_phone: string; recipient_name: string | null; recipient_id: string | null; amount: number; message: string | null;
-  funding: 'wallet' | 'payment'; status: 'awaiting_payment' | 'waiting_signup' | 'delivered' | 'refunded' | 'failed' | 'cancelled'; created_at: string; delivered_at: string | null; expires_at: string | null;
+  funding: 'wallet' | 'payment'; status: 'awaiting_payment' | 'waiting_signup' | 'delivered' | 'refunded' | 'failed' | 'cancelled'; created_at: string; delivered_at: string | null; expires_at: string | null; claim_code?: string | null;
 }
 
 export const CATEGORY_LABEL: Record<VendorCategory, string> = {

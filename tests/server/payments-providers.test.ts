@@ -174,3 +174,30 @@ test("cards go to Notch Pay's hosted checkout without a locked mobile channel", 
   assert.equal(r.action.type, "redirect");
   assert.doesNotMatch(sent, /locked_channel/);
 });
+
+test("a payment the operator first refused is credited when it is finally confirmed", async () => {
+  const attempt: AttemptRow = { reference: "R", amount: 500, provider: "p", provider_reference: "x", provider_data: null, status: "failed" };
+  const calls: unknown[][] = [];
+  const settle = async (...a: unknown[]) => { calls.push(a); return { status: "success" }; };
+  const adapter = (state: "success" | "failed" | "pending") => ({ id: "p", status: async () => ({ state, raw: state, amount: 500 }) }) as never;
+  assert.equal(await recheckAndSettle(attempt, { adapters: [adapter("pending")], settle }), "failed");
+  assert.equal(await recheckAndSettle(attempt, { adapters: [adapter("failed")], settle }), "failed");
+  assert.equal(calls.length, 0);
+  assert.equal(await recheckAndSettle(attempt, { adapters: [adapter("success")], settle }), "success");
+  assert.equal(calls.length, 1);
+  assert.equal(await recheckAndSettle(attempt, { adapters: [adapter("success")], settle: async () => ({ status: "failed" }) }), "failed");
+});
+
+test("no clear answer: nobody else is asked, so the payer is never charged twice", async () => {
+  const { campay, mtnMomo } = await import("../../supabase/functions/_shared/payments/providers");
+  const env = envOf({ CAMPAY_USERNAME: "u", CAMPAY_PASSWORD: "p", MTN_MOMO_SUBSCRIPTION_KEY: "s", MTN_MOMO_API_USER: "u", MTN_MOMO_API_KEY: "k" });
+  let second = 0;
+  const other = { id: "notchpay", operators: ["mtn"], configured: () => true, collect: async () => { second++; return { providerReference: "x", action: { type: "approve_on_phone" } }; } } as unknown as ProviderAdapter;
+  const lost = async (url: string) => { if (/token/.test(url)) return new Response(JSON.stringify({ token: "t", access_token: "t" })); throw new TypeError("connection reset"); };
+  await assert.rejects(collectWithFailover(req, [campay(env, lost), other]), (e: { name: string; providerReference: string | null }) => e.name === "UncertainError" && e.providerReference === null);
+  await assert.rejects(collectWithFailover(req, [mtnMomo(env, lost), other]), (e: { name: string; providerReference: string | null }) => e.name === "UncertainError" && (e.providerReference ?? "").length === 36);
+  assert.equal(second, 0);
+  // The host is down before anything was asked: the next one takes over.
+  const down = async () => { throw new TypeError("refused"); };
+  assert.equal((await collectWithFailover(req, [campay(env, down), other])).provider, "notchpay");
+});

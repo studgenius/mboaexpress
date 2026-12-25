@@ -192,7 +192,7 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
           {section(1, 'Your business', 'What you sell and how customers will find you', (
             <>
               <span className={label}>Kind of business</span>
-              <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
                 {(Object.keys(CATEGORY_LABEL) as VendorCategory[]).map((c) => {
                   const CIcon = CATEGORY_ICON[c];
                   const on = f.category === c;

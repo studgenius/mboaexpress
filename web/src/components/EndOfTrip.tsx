@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Banknote, CheckCircle2, Loader2, Smartphone, Star, Wallet, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { plainError } from '@/lib/jobs';
 import { useAuth } from '@/lib/auth';
 import { operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
 import { pollMs } from '@/lib/connectivity';
@@ -83,16 +84,24 @@ export function FeedbackForm({ rideId, errandId, driverName, onSent, onLater }: 
 /** End of trip: pay (if still due), then rate. Follows the ride live, so a cash
  *  confirmation by the driver or a mobile-money success shows at once. */
 export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startAt = 'pay' }: { ride: RideRequest; driverName: string; onClose: () => void; onBookAgain: () => void; startAt?: 'pay' | 'review' }) {
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const [step, setStep] = useState<'pay' | 'review' | 'done'>(ride.payment_status === 'paid' ? 'review' : startAt);
   const [paid, setPaid] = useState(ride.payment_status === 'paid');
   const [phone, setPhone] = useState(profile?.phone ?? '');
+  const [paidBy, setPaidBy] = useState(ride.payment_method ?? '');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const first = driverName.split(' ')[0];
   const operator = operatorFor(ride.payment_method ?? '');
   const isCash = /cash/i.test(ride.payment_method ?? '');
   useEffect(() => { if (ride.payment_status === 'paid') setPaid(true); }, [ride.payment_status]);
+
+  const payWallet = async () => {
+    setBusy(true); setNote('');
+    const { error } = await supabase.rpc('wallet_pay', { p_amount: ride.fare, p_description: `Ride: ${ride.pickup} → ${ride.destination}`, p_ride_id: ride.id });
+    if (error) setNote(/INSUFFICIENT/.test(error.message) ? 'Your wallet balance is too low.' : plainError(error.message)); else { setPaidBy('MboaExpress Wallet'); setPaid(true); void refreshProfile(); }
+    setBusy(false);
+  };
 
   const payNow = async () => {
     if (!operator) return;
@@ -129,22 +138,23 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
               {paid ? (
                 <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[#F0FDF4] p-4 ring-1 ring-[#BBF7D0]">
                   <CheckCircle2 size={22} className="shrink-0 text-[#047857]" />
-                  <p className="text-sm font-semibold text-[#065F46]">{formatXaf(ride.fare)} paid{isCash ? ` in cash, confirmed by ${first}` : ` with ${ride.payment_method}`}.</p>
+                  <p className="text-sm font-semibold text-[#065F46]">{isCash ? `${formatXaf(ride.fare)} paid in cash, confirmed by ${first}.` : `${formatXaf(ride.fare)} paid with ${paidBy}.`}</p>
                 </div>
               ) : isCash ? (
                 <div className="mt-3 rounded-2xl bg-[#FFFBEB] p-4 ring-1 ring-[#FDE68A]">
-                  <p className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><Banknote size={18} className="text-[#B45309]" /> Please pay {formatXaf(ride.fare)} in cash to {first}.</p>
+                  <p className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><Banknote size={18} className="text-[#B45309]" /> {`Please pay ${formatXaf(ride.fare)} in cash to ${first}.`}</p>
                   <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#854D0E]"><Loader2 size={12} className="animate-spin" /> Waiting for {first} to confirm the cash.</p>
                 </div>
               ) : operator ? (
                 <div className="mt-3 space-y-3">
-                  <p className="flex items-center gap-2 text-sm font-semibold"><Smartphone size={18} className="text-[#B45309]" /> Pay {formatXaf(ride.fare)} with {ride.payment_method}</p>
+                  <p className="flex items-center gap-2 text-sm font-semibold"><Smartphone size={18} className="text-[#B45309]" /> {`Pay ${formatXaf(ride.fare)} with ${ride.payment_method}`}</p>
                   <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="Mobile money number" className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" />
                   <button onClick={payNow} disabled={busy || phone.replace(/\D/g, '').length < 9} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={16} className="animate-spin" /> : <Wallet size={16} />} Pay now</button>
                 </div>
               ) : (
                 <p className="mt-3 rounded-2xl bg-[#F8FAFC] p-4 text-sm text-[#334155]">Payment: {ride.payment_method}. {ride.payment_status === 'pending' ? 'Waiting for confirmation.' : ''}</p>
               )}
+              {!paid && !isCash && (profile?.wallet_balance ?? 0) >= ride.fare && <button onClick={payWallet} disabled={busy} className="mt-3 min-h-[44px] w-full rounded-xl border border-[#CBD5E1] py-3 text-sm font-semibold text-[#0F172A] disabled:opacity-50">{`Pay from my wallet · ${formatXaf(profile?.wallet_balance ?? 0)} available`}</button>}
               {note && <p role="status" className="mt-3 text-xs text-[#475569]">{note}</p>}
               <button onClick={() => { setNote(''); setStep('review'); }} className="mt-5 w-full rounded-xl bg-[#047857] py-3.5 text-sm font-semibold text-white hover:bg-[#065F46]">
                 {paid ? 'Continue' : isCash ? "I've paid · continue" : 'Continue'}

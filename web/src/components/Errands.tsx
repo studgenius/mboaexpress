@@ -240,7 +240,7 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
             const Icon = KIND_ICON[k];
             const on = kind === k;
             return (
-              <button key={k} onClick={() => setKind(k)} aria-pressed={on} className={`rounded-2xl border p-4 text-left transition ${on ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'}`}>
+              <button key={k} onClick={() => setKind(k)} aria-pressed={on} className={`rounded-2xl border p-4 lg:px-3 xl:px-4 text-left transition ${on ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'}`}>
                 <Icon size={20} className={on ? 'text-[#FACC15]' : 'text-[#047857]'} />
                 <span className="mt-2 block text-sm font-semibold">{KIND_LABEL[k]}</span>
                 <span className={`mt-0.5 block text-[11px] leading-snug ${on ? 'text-white/70' : 'text-[#64748B]'}`}>{KIND_HELP[k]}</span>

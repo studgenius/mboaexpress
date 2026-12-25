@@ -6,7 +6,7 @@
 import { database, DbError } from '../_shared/payments/db.ts';
 import { allProviders } from '../_shared/payments/providers.ts';
 import { collectWithFailover, providersFor } from '../_shared/payments/router.ts';
-import type { Operator } from '../_shared/payments/types.ts';
+import { UncertainError, type Operator } from '../_shared/payments/types.ts';
 import { appUrl, corsHeaders } from '../_shared/http/cors.ts';
 
 const env = (name: string) => Deno.env.get(name);
@@ -90,6 +90,12 @@ Deno.serve(async (request: Request) => {
 
     return json({ reference: started.reference, state: 'pending', provider: result.provider, action: result.action });
   } catch (error) {
+    if (error instanceof UncertainError) {
+      // The phone may be ringing: keep the payment open and wait for the operator's word.
+      console.warn('payment-collect: no clear answer', error.message);
+      await db.rpcService('payment_attempt_set_provider', { p_reference: started.reference, p_provider: error.provider, p_provider_reference: error.providerReference, p_provider_data: {} }).catch(() => undefined);
+      return json({ reference: started.reference, state: 'pending', provider: error.provider, action: { type: 'approve_on_phone' } });
+    }
     console.error('payment-collect: all providers failed', error);
     await db.rpcService('settle_payment', {
       p_reference: started.reference, p_success: false, p_amount: null, p_reason: 'NO_PROVIDER_AVAILABLE',

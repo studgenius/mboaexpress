@@ -11,6 +11,7 @@ import { setBookIntent, setRouteIntent, type ServiceKey } from '@/components/Ser
 import { useSavedPlaces } from '@/lib/use-saved-places';
 import { useMembership } from '@/lib/premium';
 import { FinishTripModal } from '@/components/EndOfTrip';
+import { UnpaidTrip } from '@/components/UnpaidTrip';
 import type { RideRequest } from '@/lib/types';
 
 export function NoCurrentRide({ onNavigate }: { onNavigate: (view: string) => void }) {
@@ -59,6 +60,7 @@ export function NoCurrentRide({ onNavigate }: { onNavigate: (view: string) => vo
   return (
     <>
       <PageHeader title="Current ride" subtitle="No trip in progress. Your next one is a tap away." />
+      <UnpaidTrip />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-5">
           <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#123326] to-[#047857] p-6 text-white shadow-card sm:p-7">

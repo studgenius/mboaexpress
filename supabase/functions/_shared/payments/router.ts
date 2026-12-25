@@ -1,6 +1,6 @@
 // Picks providers in the configured order and fails over between them.
 
-import type { CollectRequest, CollectResult, Env, Operator, ProviderAdapter } from './types.ts';
+import { UncertainError, type CollectRequest, type CollectResult, type Env, type Operator, type ProviderAdapter } from './types.ts';
 
 export const DEFAULT_ORDER = ['campay', 'notchpay', 'mtn_momo', 'orange_money', 'camoo'];
 
@@ -29,6 +29,7 @@ export async function collectWithFailover(request: CollectRequest, providers: Pr
       const result = await provider.collect(request);
       return { ...result, provider: provider.id, errors };
     } catch (error) {
+      if (error instanceof UncertainError) throw error;
       errors.push(error instanceof Error ? error.message : String(error));
     }
   }
