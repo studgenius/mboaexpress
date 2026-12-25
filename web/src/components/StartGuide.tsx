@@ -1,5 +1,6 @@
 // Right after the account is created: what is needed for this kind of account,
 // in order, each paper sent from here. Stops and resumes at any time.
+import { useEuropeClosed } from '@/lib/europe';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Camera, Check, ChevronRight, Clock, FileText, Gift, IdCard, Loader2, Map as MapIcon, ShieldCheck, Upload, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -183,6 +184,7 @@ function Next({ n, title, sub, ok, onClick }: { n: number; title: string; sub: s
 export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile, refreshProfile } = useAuth();
   const { start, reload } = useStart();
+  const europe = useEuropeClosed();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   if (!start) return <Spinner />;
@@ -198,7 +200,7 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
           ['wallet', Wallet, 'Add money to your wallet', 'By mobile money or bank card, from any country. You can also pay in cash.'],
           ['wallet', Gift, 'Send credit to a loved one', 'They use it for rides, errands and shops.'],
           ['safety', ShieldCheck, 'Choose your trusted contacts', 'They can follow your trips and are told if you press SOS.'],
-        ] as const).map(([view, Icon, title, sub]) => (
+        ] as const).filter(([view]) => view !== 'wallet' || !europe).map(([view, Icon, title, sub]) => (
           <button key={title} onClick={() => onNavigate(view)} className="flex w-full items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-card hover:bg-[#F8FAFC]">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Icon size={20} /></span>
             <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-[#64748B]">{sub}</span></span>

@@ -1821,9 +1821,9 @@ UPDATE app_settings SET value = 'true'::jsonb WHERE key = 'demo_wallet_topups';
 SELECT t_as('00000000-0000-0000-0000-0000000ff002');
 SET ROLE authenticated;
 DO $$ DECLARE before1 int := (SELECT 0); r jsonb; BEGIN
-  r := start_payment('gift_topup', 'card', '+33612345678', NULL, NULL, (SELECT v::uuid FROM t_v WHERE k = 'gift'));
+  r := start_payment('gift_topup', 'card', '+15595550100', NULL, NULL, (SELECT v::uuid FROM t_v WHERE k = 'gift'));
   IF NOT (r ->> 'demo')::boolean THEN PERFORM t_fail('demo gift payment'); END IF;
-  BEGIN PERFORM start_payment('gift_topup', 'card', '+33612345678', NULL, NULL, (SELECT v::uuid FROM t_v WHERE k = 'gift')); PERFORM t_fail('gift paid twice'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM start_payment('gift_topup', 'card', '+15595550100', NULL, NULL, (SELECT v::uuid FROM t_v WHERE k = 'gift')); PERFORM t_fail('gift paid twice'); EXCEPTION WHEN raise_exception THEN NULL; END;
 END $$;
 RESET ROLE;
 UPDATE app_settings SET value = 'false'::jsonb WHERE key = 'demo_wallet_topups';
@@ -4125,5 +4125,55 @@ DO $$ BEGIN
   PERFORM purge_expired_personal_data(); IF EXISTS (SELECT 1 FROM waitlist) THEN PERFORM t_fail('contact kept after 12 months'); END IF;
 END $$;
 SELECT set_config('request.headers', '', true);
+
+-- ===========================================================================
+\echo '71. Paying from Europe: credit closed, one ride for a relative open'
+-- ===========================================================================
+SELECT t_as('');
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('b9710001-0000-0000-0000-000000000001', 'eu1@t.cm', '{"full_name":"Awa Paris","phone":"+33 6 12 34 56 78"}'),
+  ('b9710002-0000-0000-0000-000000000001', 'eu2@t.cm', '{"full_name":"Jo Douala","phone":"+237 690 71 00 02"}'),
+  ('b9710003-0000-0000-0000-000000000001', 'eu3@t.cm', '{"full_name":"Lea Texas","phone":"+1 559 555 0100"}');
+UPDATE profiles SET phone = v.p, wallet_balance = 20000 FROM (VALUES ('b9710001-0000-0000-0000-000000000001'::uuid, '+33 6 12 34 56 78'), ('b9710002-0000-0000-0000-000000000001', '+237690710002'), ('b9710003-0000-0000-0000-000000000001', '+15595550100')) v(i, p) WHERE id = v.i;
+INSERT INTO ride_pay_requests (requester_id, pickup, destination, service_type, amount) VALUES ('b9710002-0000-0000-0000-000000000001', 'Akwa', 'Bonanjo', 'standard', 3000);
+SELECT set_config('t.tok', (SELECT token FROM ride_pay_requests WHERE requester_id = 'b9710002-0000-0000-0000-000000000001'), false);
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['+33 6 12 34 56 78', '0033612345678', '33612345678', '+49 151 2345678', '+44 7700 900123', '+351912345678', '+596696123456', '+420601123456'] LOOP IF NOT europe_phone(f) THEN PERFORM t_fail('not European: ' || f); END IF; END LOOP;
+  FOREACH f IN ARRAY ARRAY['+237690001122', '690001122', '237690001122', '+15598856386', '+14734401234', '0612345678', '+2250701020304', '+22670123456', ''] LOOP IF europe_phone(f) THEN PERFORM t_fail('European: ' || f); END IF; END LOOP;
+  IF europe_phone(NULL) THEN PERFORM t_fail('no number is European'); END IF;
+END $$;
+SELECT t_as('b9710001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE f text; r jsonb; BEGIN
+  IF my_money_limits() ->> 'europe_closed' <> 'true' THEN PERFORM t_fail('screens not told'); END IF;
+  FOREACH f IN ARRAY ARRAY['SELECT start_payment(''wallet_topup'', ''card'', ''+33612345678'', 5000)', 'SELECT start_payment(''wallet_topup'', ''mtn'', ''670000000'', 5000)', 'SELECT wallet_topup(5000, ''Card'', ''x'')',
+    'SELECT send_wallet_gift(''690710002'', 2000)', 'SELECT prepare_gift(''690710002'', 2000)'] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('credit from Europe: ' || f); EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM NOT LIKE 'EUROPE_CLOSED%' THEN RAISE; END IF; END;
+  END LOOP;
+  r := pay_ride_request(current_setting('t.tok'), 'payment');
+  PERFORM start_payment('gift_topup', 'card', '+33612345678', NULL, NULL, (r ->> 'gift_id')::uuid);
+  FOREACH f IN ARRAY ARRAY['SELECT europe_closed()', 'SELECT admin_europe_payments()', 'SELECT admin_set_europe_payments(false, ''I say so, today'')'] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('customer ran ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $$;
+RESET ROLE; SELECT t_as('b9710002-0000-0000-0000-000000000001'); SELECT set_config('request.headers', '{"cf-ipcountry":"FR"}', false); SET ROLE authenticated;
+DO $$ BEGIN
+  PERFORM start_payment('wallet_topup', 'mtn', '690710002', 1000); PERFORM send_wallet_gift('690000071', 1000);
+  BEGIN PERFORM start_payment('wallet_topup', 'card', '+33612345678', 1000); PERFORM t_fail('European payer'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE; SELECT t_as('b9710003-0000-0000-0000-000000000001'); SELECT set_config('request.headers', '{"cf-ipcountry":"FR"}', false); SET ROLE authenticated;
+DO $$ BEGIN
+  IF my_money_limits() ->> 'europe_closed' <> 'true' THEN PERFORM t_fail('connected from France'); END IF;
+  PERFORM set_config('request.headers', '{"cf-ipcountry":"FR","x-mbx-country":"US"}', true);
+  PERFORM start_payment('wallet_topup', 'card', '+15595550100', 1000);
+END $$;
+RESET ROLE; SELECT set_config('request.headers', '', false); SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM admin_set_europe_payments(false, 'ok'); PERFORM t_fail('opened without a legal answer'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'REFERENCE%' THEN RAISE; END IF; END;
+  PERFORM admin_set_europe_payments(false, 'ACPR letter, 1 March 2027');
+END $$;
+RESET ROLE; SELECT t_as('b9710001-0000-0000-0000-000000000001'); SET ROLE authenticated;
+SELECT prepare_gift('690710002', 2000);
+RESET ROLE; SELECT t_as(current_setting('t.adm')); SET ROLE authenticated; SELECT admin_set_europe_payments(true);
+RESET ROLE; SELECT t_as('');
 
 \echo 'ALL SECURITY TESTS PASSED'

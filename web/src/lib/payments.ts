@@ -4,6 +4,7 @@
 // after the provider confirms.
 
 import { supabase } from '@/lib/supabase';
+import { plainError } from '@/lib/jobs';
 
 // 'card' = Visa / Mastercard on the provider's hosted checkout.
 export type MobileOperator = 'mtn' | 'orange' | 'card';
@@ -37,7 +38,7 @@ async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T
     } else {
       try {
         const payload = await context.json();
-        if (payload?.error) message = String(payload.error);
+        if (payload?.error) message = /^[A-Z_]{3,}: /.test(String(payload.error)) ? plainError(String(payload.error)) : String(payload.error);
         // The Supabase gateway answers { code, message } (e.g. "Invalid JWT", function not deployed).
         else if (payload?.message) message = `Payment service: ${String(payload.message)} (HTTP ${context.status})`;
       } catch {

@@ -8,6 +8,7 @@ import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import { Drawer } from '@/components/Drawer';
 import { CountryServices } from '@/components/CountryServices';
 import { WaitlistCard } from '@/components/WaitlistCard';
+import { EuropePaymentsCard } from '@/components/EuropePayments';
 import { CountryPapers } from '@/components/CountryPapers';
 
 type Status = 'planned' | 'preparing' | 'pilot' | 'live' | 'paused';
@@ -59,6 +60,7 @@ export function AdminCountries() {
       <PageHeader title="Countries & rollout" subtitle="Prepare each new country with a launch checklist, then open it as a pilot and go live. Users only see pilot and live countries."
         action={<button onClick={() => setAdding(true)} className="flex items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E293B]"><Plus size={16} /> Add a country</button>} />
       <WaitlistCard />
+      <EuropePaymentsCard />
       {rows === null ? <Spinner /> : (
         <div className="space-y-5">
           {error && <p className="rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">{error}</p>}

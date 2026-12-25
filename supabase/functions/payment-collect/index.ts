@@ -48,7 +48,8 @@ Deno.serve(async (request: Request) => {
       p_amount: body.amount ?? null,
       p_ride_id: body.ride_id ?? null,
       p_gift_id: body.gift_id ?? null,
-    }, userJwt);
+      // The database sees this function's own address: pass on the country of the person ('' = not known).
+    }, userJwt, { 'x-mbx-country': (request.headers.get('cf-ipcountry') ?? '').slice(0, 2) });
   } catch (error) {
     const message = error instanceof DbError ? error.message : 'Could not start the payment.';
     return json({ error: message }, error instanceof DbError && error.status < 500 ? 400 : 500);

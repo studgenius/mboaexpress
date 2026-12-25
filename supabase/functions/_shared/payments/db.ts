@@ -35,8 +35,8 @@ export function database(env: Env, doFetch: FetchLike = fetch) {
 
   return {
     /** Runs a function as the signed-in user, so auth.uid() and RLS apply. */
-    rpcAsUser: (fn: string, args: Record<string, unknown>, userJwt: string) =>
-      call(`rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) }, userJwt, anon),
+    rpcAsUser: (fn: string, args: Record<string, unknown>, userJwt: string, headers: Record<string, string> = {}) =>
+      call(`rpc/${fn}`, { method: 'POST', body: JSON.stringify(args), headers }, userJwt, anon),
     rpcService: (fn: string, args: Record<string, unknown>) =>
       call(`rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) }, service, service),
     /** Reads one attempt as the user (RLS: own rows only). */

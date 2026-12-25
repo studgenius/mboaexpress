@@ -8,6 +8,8 @@ import { useCountry } from '@/lib/country-config';
 import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import type { WalletTransaction } from '@/lib/types';
 import { GiftCard } from '@/components/Gifts';
+import { EuropeNotice } from '@/components/EuropePayments';
+import { useEuropeClosed } from '@/lib/europe';
 
 function methodStyle(method: string): { dot: string; icon: React.ReactNode } {
   const m = method.toLowerCase();
@@ -164,15 +166,16 @@ export function WalletCenter() {
     setTopUpOpen(null);
   };
 
+  const europe = useEuropeClosed();
   const methodCards = [
     ...topUpMethods,
     'MboaExpress Wallet',
     'Cash',
-  ].map((m) => describeMethod(m, profile?.phone));
+  ].map((m) => describeMethod(m, profile?.phone)).map((m) => (europe ? { ...m, topUp: false } : m));
 
   return (
     <>
-      <PageHeader title="Wallet & payments" subtitle="Top up your MboaExpress Wallet, manage how you pay, and follow every transaction." />
+      <PageHeader title="Wallet & payments" subtitle={europe ? 'See your balance, how you can pay, and every transaction.' : 'Top up your MboaExpress Wallet, manage how you pay, and follow every transaction.'} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
         <div className="space-y-6">
@@ -184,7 +187,7 @@ export function WalletCenter() {
               <div className="relative flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#CBD5E1]"><Wallet size={14} /> MboaExpress Wallet</div>
               <p className="relative mt-3 font-display text-4xl font-semibold tracking-tight">{formatCurrency(balance)}</p>
               <p className="relative mt-1 text-xs text-[#94A3B8]">Available balance</p>
-              <button onClick={() => setTopUpOpen(topUpMethods[0] ?? '')} className="relative mt-5 flex items-center gap-2 rounded-xl bg-[#FACC15] px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#EAB308]"><Plus size={16} /> Add money</button>
+              {!europe && <button onClick={() => setTopUpOpen(topUpMethods[0] ?? '')} className="relative mt-5 flex items-center gap-2 rounded-xl bg-[#FACC15] px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#EAB308]"><Plus size={16} /> Add money</button>}
             </div>
           </Card>
 
@@ -224,7 +227,7 @@ export function WalletCenter() {
         </div>
 
         <div>
-          <GiftCard onDone={() => { refreshProfile(); loadTransactions(); }} />
+          {europe ? <EuropeNotice /> : <GiftCard onDone={() => { refreshProfile(); loadTransactions(); }} />}
         </div>
       </div>
 
