@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { CarFront, CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { LiveMap } from '@/components/LiveMap';
-import { Logo } from '@/components/Logo';
+import { Logo, LogoMark } from '@/components/Logo';
 import { RouteStops } from '@/components/RouteStops';
 
 interface SharedTrip {
@@ -63,7 +63,7 @@ export function TrackTrip({ token }: { token: string }) {
             </div>
             <div className="space-y-4 p-5">
               <p className={`flex items-center gap-2 text-sm font-semibold ${trip.status === 'completed' ? 'text-[#047857]' : trip.status === 'cancelled' ? 'text-[#B91C1C]' : 'text-[#0F172A]'}`}>
-                {trip.status === 'completed' ? <CheckCircle2 size={18} /> : <Clock size={18} className="text-[#B45309]" />}
+                {trip.status === 'completed' ? <CheckCircle2 size={18} /> : trip.status === 'searching' ? <LogoMark size={28} mode="loop" title="" /> : <Clock size={18} className="text-[#B45309]" />}
                 {trip.passenger ? `${trip.passenger}: ` : ''}{STATUS[trip.status] ?? trip.status}
                 {trip.status === 'completed' && time(trip.completed_at) ? ` at ${time(trip.completed_at)}` : ''}
               </p>

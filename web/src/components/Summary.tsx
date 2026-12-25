@@ -9,7 +9,7 @@ import { formatMoney } from '@/lib/money';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Copy, ExternalLink, Loader2, Mail, Printer, Share2, XCircle, ShoppingBasket, CarFront, Check } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { Logo } from '@/components/Logo';
+import { Logo, LogoMark } from '@/components/Logo';
 import { LiveMap } from '@/components/LiveMap';
 import { RouteStops } from '@/components/RouteStops';
 import { emailSummary, getSummaryLink, summaryTotal, type Summary, type SummaryKind } from '@/lib/summary';
@@ -84,7 +84,7 @@ function StatusLine({ s, label }: { s: Summary; label: string }) {
   const off = s.status === 'cancelled';
   return (
     <p className={`flex items-center gap-2 text-sm font-semibold ${done ? 'text-[#047857]' : off ? 'text-[#B91C1C]' : 'text-[#0F172A]'}`}>
-      {done ? <CheckCircle2 size={18} /> : off ? <XCircle size={18} /> : <Clock size={18} className="text-[#B45309]" />}
+      {done ? <CheckCircle2 size={18} /> : off ? <XCircle size={18} /> : s.status === 'searching' ? <LogoMark size={28} mode="loop" title="" /> : <Clock size={18} className="text-[#B45309]" />}
       {label}
       {!done && !off && <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-bold text-[#92400E] print:hidden"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#F59E0B]" /> LIVE</span>}
     </p>

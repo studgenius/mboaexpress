@@ -2,7 +2,8 @@
 // the delivery slot, the steps, what is happening now, and for a shop order
 // how long the shop keeps the goods before they go back on the shelves.
 import { useEffect, useState, type ReactNode } from 'react';
-import { BadgeCheck, CalendarClock, Check, ClipboardCheck, Home, Hourglass, PackageCheck, Search, ShoppingBasket, Star, Store, Truck, UserCheck } from 'lucide-react';
+import { BadgeCheck, CalendarClock, Check, ClipboardCheck, Home, Hourglass, PackageCheck, ShoppingBasket, Star, Store, Truck, UserCheck } from 'lucide-react';
+import { LogoMark } from '@/components/Logo';
 import type { ErrandKind, ErrandStatus } from '@/lib/errands';
 
 export type TrackLang = 'en' | 'fr';
@@ -112,7 +113,7 @@ export function OrderTracker({ info: t, lang = 'en' }: { info: TrackInfo; lang?:
           })}
         </ol>
         <p className="mt-3 text-sm font-bold text-[#047857]">{LABEL[lang][steps[at]]}</p>
-        <p role="status" aria-live="polite" className="mt-0.5 flex items-start gap-2 text-sm text-[#334155]">{searching && <Search size={15} className="mt-0.5 shrink-0 text-[#5B6B82]" />}<span>{message(t, lang)}</span></p>
+        <p role="status" aria-live="polite" className="mt-0.5 flex items-center gap-3 text-sm text-[#334155]">{searching && <LogoMark size={40} mode="loop" title="" />}<span>{message(t, lang)}</span></p>
       </div>
       {live && t.holdUntil && (
         <HoldNotice until={t.holdUntil} now={now}>

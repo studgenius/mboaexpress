@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { BusFront, Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, Loader2, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown, Crown, Archive, Download, ShoppingBasket, Store } from 'lucide-react';
+import { BusFront, Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, PlaneTakeoff, PlaneLanding, MapPin, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, MessageCircle, X, ChevronDown, Crown, Archive, Download, ShoppingBasket, Store } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
+import { LogoMark } from '@/components/Logo';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { GroupFit } from '@/components/VehicleSpace';
 import { AskToPay, MyRideRequests } from '@/components/FamilyRide';
@@ -1197,7 +1198,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             </div>
             <div className="border-t border-[#F1F5F9] px-5 py-4">
               <button onClick={submit} disabled={!!status || !canSubmit} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-60">
-                {status ? <><Loader2 size={16} className="animate-spin" /> {status}</> : <>Confirm ride · {formatCurrency(fare)}</>}
+                {status ? <><LogoMark size={22} mode="loop" title="" /> {status}</> : <>Confirm ride · {formatCurrency(fare)}</>}
               </button>
               {!canSubmit && !status && <p className="mt-2 text-center text-[12px] text-[#B45309]">{blockingReason}</p>}
               <div className="mt-2 flex items-center justify-center gap-2 text-[11px] text-[#5B6B82]"><ShieldCheck size={13} className="text-[#047857]" /> Fixed fare · Verified drivers · SOS in the Safety center</div>
@@ -1240,7 +1241,7 @@ function NearbyAvailability({ vehicles, loading, hasPickup }: { vehicles: MapVeh
       </div>
       <p className="mt-0.5 text-[12px] text-[#5B6B82]">{hasPickup ? 'Around your pickup' : 'Around Douala centre · set a pickup for your area'}</p>
       {loading ? (
-        <p className="mt-3 flex items-center gap-2 text-xs text-[#5B6B82]"><Loader2 size={14} className="animate-spin" /> Looking for drivers…</p>
+        <p className="mt-3 flex items-center gap-2 text-xs text-[#5B6B82]"><LogoMark size={24} mode="loop" title="" /> Looking for drivers…</p>
       ) : vehicles.length === 0 ? (
         <p className="mt-3 rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#B45309]">No drivers online nearby right now. You can still book: we keep looking for 20 minutes.</p>
       ) : (

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, SearchX, MapPin, CreditCard } from 'lucide-react';
+import { Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, MapPin, CreditCard } from 'lucide-react';
 import { PushSwitch } from '@/components/CourierAlerts';
 import { SendToRider } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
@@ -325,11 +325,11 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 {driverEtaText}
               </div>
             )}
-            {phase === 'searching' && !noDriver && !unpaid && !early && (
+            {phase === 'searching' && !unpaid && !early && (
               <div className="absolute inset-0 z-[500] flex items-center justify-center bg-white/40 backdrop-blur-[1px]">
                 <div className="flex flex-col items-center gap-2 rounded-2xl bg-[#0F172A] px-6 py-5 text-white shadow-card">
                   <LogoMark size={84} mode="loop" title="Finding your driver" />
-                  <p className="text-sm font-semibold">Finding your driver…</p>
+                  <p className="text-sm font-semibold">{noDriver ? 'Still looking for your driver' : 'Finding your driver…'}</p>
                 </div>
               </div>
             )}
@@ -346,7 +346,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             {planned && !unpaid && <RideTime rideId={ride.id} time={planned} onMoved={async () => { const { data } = await supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle(); if (data) setRide(data as RideRequest); }} />}
             {early && !unpaid ? <p role="status" className="text-sm text-[#475569]">Your ride is booked. We ask the drivers 90 minutes before, and tell you as soon as one accepts.</p> : noDriver ? (
               <div className="flex items-start gap-3 rounded-xl border border-[#f0d8a8] bg-[#FFFBEB] p-3.5" role="status" aria-live="polite">
-                <SearchX size={18} className="mt-0.5 shrink-0 text-[#B45309]" />
+                <LogoMark size={28} mode="loop" title="" />
                 <div>
                   <p className="text-sm font-semibold text-[#8a6d1f]">Still looking for your driver</p>
                   <p className="mt-0.5 text-xs text-[#a07f2a]">No one nearby has accepted yet, so we are asking drivers further away. You can close the app: we tell you when one accepts. After 20 minutes the request is cancelled and anything you paid goes back to your wallet.</p>
