@@ -28,7 +28,7 @@ export function UnpaidTrip() {
         <AlertCircle size={20} className="shrink-0 text-[#B45309]" />
         <div className="min-w-0 flex-1 basis-48">
           <p className="text-sm font-semibold">{`Your last trip is not paid yet: ${formatXaf(ride.fare)}`}</p>
-          <p className="mt-0.5 text-xs text-[#64748B]">Pay it to book the next one. If you gave cash, ask your driver to confirm it in their app.</p>
+          <p className="mt-0.5 text-xs text-[#5B6B82]">Pay it to book the next one. If you gave cash, ask your driver to confirm it in their app.</p>
         </div>
         <button onClick={() => setOpen(true)} className="min-h-[44px] w-full rounded-xl bg-[#0F172A] px-5 text-sm font-semibold text-white sm:w-auto">Pay now</button>
       </Card>

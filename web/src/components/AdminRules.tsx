@@ -26,7 +26,7 @@ const KINDS: [Kind, string, string][] = [
   ['platform_authorisation', 'Authorisation to operate the platform', 'Issued by the central services of the Ministry of Transport.'],
 ];
 const field = 'w-full min-w-0 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]';
-const lab = 'mb-1 block text-xs font-semibold text-[#64748B]';
+const lab = 'mb-1 block text-xs font-semibold text-[#5B6B82]';
 const dark = 'flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white disabled:opacity-50';
 const light = 'min-h-[40px] rounded-xl border border-[#E2E8F0] px-3 text-xs font-semibold';
 const day = (d: string) => new Date(d).toLocaleDateString('fr-FR');
@@ -41,7 +41,7 @@ function LicenceRow({ kind, title, hint, l, run }: { kind: Kind; title: string; 
   return (
     <li className="py-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><p className="text-sm font-semibold">{title}</p><p className="text-xs text-[#64748B]">{hint}</p>
+        <div className="min-w-0"><p className="text-sm font-semibold">{title}</p><p className="text-xs text-[#5B6B82]">{hint}</p>
           {l ? <p className={`mt-1 text-xs font-semibold ${left! < 90 ? 'text-[#B91C1C]' : 'text-[#047857]'}`} translate="no">{l.number} · {l.authority} · → {day(l.valid_until)}</p> : <p className="mt-1 text-xs font-semibold text-[#B91C1C]">Not recorded yet</p>}
           {left !== null && left < 90 && <p className="text-xs font-semibold text-[#B91C1C]">{left < 0 ? 'Expired: renew it now.' : `${left} days left: start the renewal.`}</p>}</div>
         <button onClick={() => setOpen(!open)} className={light}>{l ? 'Change' : 'Record'}</button>
@@ -78,17 +78,17 @@ function MonthRow({ m, run }: { m: Month; run: Run }) {
     <li>
       <button onClick={toggle} aria-expanded={open} className="flex w-full items-center justify-between gap-3 py-3.5 text-left text-sm">
         <span><span className="block font-semibold" translate="no">{new Date(`${m.month.slice(0, 7)}-01T12:00:00`).toLocaleDateString(document.documentElement.lang === 'fr' ? 'fr-FR' : 'en-GB', { month: 'long', year: 'numeric' })}</span>
-          <span className="block text-xs text-[#64748B]">{`Drivers: ${m.drivers} · rides: ${m.rides} · ${formatXaf(m.fares)}`}</span>
+          <span className="block text-xs text-[#5B6B82]">{`Drivers: ${m.drivers} · rides: ${m.rides} · ${formatXaf(m.fares)}`}</span>
           <span className={`block text-xs font-semibold ${m.paid_on ? 'text-[#047857]' : late ? 'text-[#B91C1C]' : 'text-[#B45309]'}`}>{m.paid_on ? `Paid on ${day(m.paid_on)}` : late ? `Late: it was due on ${day(m.pay_by)}` : `To pay by ${day(m.pay_by)}`}</span></span>
-        <span className="shrink-0 text-right font-semibold tabular-nums">{formatXaf(m.tax)}{m.collected < m.tax && <span className="block text-xs font-normal text-[#64748B]">{`${formatXaf(m.tax - m.collected)} still with drivers`}</span>}</span>
+        <span className="shrink-0 text-right font-semibold tabular-nums">{formatXaf(m.tax)}{m.collected < m.tax && <span className="block text-xs font-normal text-[#5B6B82]">{`${formatXaf(m.tax - m.collected)} still with drivers`}</span>}</span>
       </button>
       {open && (
         <div className="mb-4 space-y-4 rounded-2xl bg-[#F8FAFC] p-4">
-          {!rows ? <Loader2 size={18} className="animate-spin text-[#94A3B8]" /> : (
+          {!rows ? <Loader2 size={18} className="animate-spin text-[#5B6B82]" /> : (
             <>
               <ul className="divide-y divide-[#E2E8F0]">{rows.map((r) => (
                 <li key={r.driver} className="py-2.5 text-sm">
-                  <div className="flex items-start justify-between gap-3"><span className="min-w-0"><span className="block font-semibold" translate="no">{r.name}</span><span className={`block text-xs ${r.tax_id ? 'text-[#64748B]' : 'font-semibold text-[#B91C1C]'}`}>{r.tax_id ? <span translate="no">NIU {r.tax_id}</span> : 'No taxpayer number (NIU)'}</span></span><span className="shrink-0 font-semibold tabular-nums">{formatXaf(r.tax)}</span></div>
+                  <div className="flex items-start justify-between gap-3"><span className="min-w-0"><span className="block font-semibold" translate="no">{r.name}</span><span className={`block text-xs ${r.tax_id ? 'text-[#5B6B82]' : 'font-semibold text-[#B91C1C]'}`}>{r.tax_id ? <span translate="no">NIU {r.tax_id}</span> : 'No taxpayer number (NIU)'}</span></span><span className="shrink-0 font-semibold tabular-nums">{formatXaf(r.tax)}</span></div>
                   {m.paid_on && <div className="mt-2 flex gap-2"><input value={att[r.driver] ?? r.attestation ?? ''} onChange={(e) => setAtt({ ...att, [r.driver]: e.target.value.slice(0, 80) })} placeholder="Attestation number" aria-label="Attestation number" className={field} /><button onClick={() => run(async () => { await job('admin_save_attestation', { p_driver: r.driver, p_month: m.month, p_number: att[r.driver] ?? '' }); await load(); }, 'Attestation saved.')} disabled={!att[r.driver]} className={`${light} bg-white disabled:opacity-50`}>Save</button></div>}
                 </li>
               ))}</ul>
@@ -116,10 +116,10 @@ function CrossingRow({ c, asked, run }: { c: Crossing; asked: number; run: Run }
   return (
     <li className="py-3.5">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><p className="text-sm font-semibold"><span translate="no">{c.place.split(',').pop()} → {c.far_town}</span> <span className="font-normal text-[#64748B]">(<span>{c.far_name}</span>)</span></p>
+        <div className="min-w-0"><p className="text-sm font-semibold"><span translate="no">{c.place.split(',').pop()} → {c.far_town}</span> <span className="font-normal text-[#5B6B82]">(<span>{c.far_name}</span>)</span></p>
           <PostStatus state={c.state} on={c.checked_on} />
-          {(c.source || c.note) && <p className="text-xs text-[#64748B]" translate="no">{[c.note, c.source].filter(Boolean).join(' · ')}</p>}
-          {asked > 0 && <p className="text-xs text-[#64748B]">{`Country asked for ${asked} times in 30 days`}</p>}</div>
+          {(c.source || c.note) && <p className="text-xs text-[#5B6B82]" translate="no">{[c.note, c.source].filter(Boolean).join(' · ')}</p>}
+          {asked > 0 && <p className="text-xs text-[#5B6B82]">{`Country asked for ${asked} times in 30 days`}</p>}</div>
         <button onClick={() => setOpen(!open)} className={light}>Check</button>
       </div>
       {open && (
@@ -129,7 +129,7 @@ function CrossingRow({ c, asked, run }: { c: Crossing; asked: number; run: Run }
           <label><span className={lab}>Note for the team</span><input value={f.note} onChange={set('note')} className={field} /></label>
           <label><span className={lab}>Contact at the post</span><input value={f.contact} onChange={set('contact')} className={field} /></label>
           <label className="sm:col-span-2"><span className={lab}>Licensed partner on the other side (empty: none)</span><input value={f.partner} onChange={set('partner')} className={field} /></label>
-          <p className="text-xs text-[#64748B] sm:col-span-2"><span>Papers of the vehicle there:</span> {c.vehicle_papers.map((x, i) => <span key={x}>{i > 0 && ', '}<span>{x}</span></span>)}</p>
+          <p className="text-xs text-[#5B6B82] sm:col-span-2"><span>Papers of the vehicle there:</span> {c.vehicle_papers.map((x, i) => <span key={x}>{i > 0 && ', '}<span>{x}</span></span>)}</p>
           <button onClick={() => run(async () => { await job('admin_check_crossing', { p_id: c.id, p_status: f.status, p_source: f.source, p_note: f.note, p_contact: f.contact, p_partner: f.partner }); setOpen(false); }, 'Border post updated.')} className={`${dark} sm:col-span-2`}>Save the check</button>
         </div>
       )}
@@ -146,7 +146,7 @@ export function AdminRules() {
   useEffect(() => { void load(); }, [load]);
   if (!r) return <Spinner />;
   const run: Run = async (fn, ok) => { setMsg(null); try { await fn(); setMsg({ ok: true, text: ok }); await load(); } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }); } };
-  const title = (Icon: typeof Landmark, text: string, sub: string) => <><p className="flex items-center gap-2 font-semibold"><Icon size={18} className="shrink-0 text-[#047857]" /> <span>{text}</span></p><p className="mt-1 text-xs text-[#64748B]">{sub}</p></>;
+  const title = (Icon: typeof Landmark, text: string, sub: string) => <><p className="flex items-center gap-2 font-semibold"><Icon size={18} className="shrink-0 text-[#047857]" /> <span>{text}</span></p><p className="mt-1 text-xs text-[#5B6B82]">{sub}</p></>;
   return (
     <>
       <PageHeader title="Rules & licences" subtitle="What the law asks of MboaExpress and its drivers." />
@@ -160,7 +160,7 @@ export function AdminRules() {
           {title(FileCheck2, 'Papers of the drivers', 'In Cameroon: transport licence, blue card, technical inspection and capacity certificate. For the other countries, see Countries & rollout › Driver papers.')}
           <p className={`mt-3 text-sm font-semibold ${r.papers.missing ? 'text-[#B45309]' : 'text-[#047857]'}`}>{`${r.papers.missing} of ${r.papers.drivers} approved drivers still owe a paper`}</p>
           <label className="mt-3 block"><span className={lab}>Drivers without these papers cannot go online from</span><span className="flex gap-2"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={field} /><button disabled={from === r.papers.from} onClick={() => run(() => job('admin_set_papers_date', { p_from: from || null }), 'Date saved.')} className={dark}>Save</button></span></label>
-          <p className="mt-3 text-xs text-[#64748B]">Papers sent by drivers wait for you in Driver verification.</p>
+          <p className="mt-3 text-xs text-[#5B6B82]">Papers sent by drivers wait for you in Driver verification.</p>
         </Card>
         <Card className="p-5">
           <div className="flex items-start justify-between gap-3"><div>{title(Landmark, 'Driver tax', r.tax.enabled ? `${taxPercent(r.tax)}% of each passenger ride, to pay by the 15th of the next month.` : 'Switched off.')}</div><button onClick={() => setTax(tax ? null : r.tax)} className={light}>Change</button></div>
@@ -174,7 +174,7 @@ export function AdminRules() {
               <button onClick={() => run(async () => { await job('admin_set_driver_tax', { p_enabled: tax.enabled, p_rate: tax.rate, p_base: tax.base, p_cac: tax.cac, p_law: tax.law }); setTax(null); }, 'Tax settings saved.')} className={`${dark} col-span-3`}>Save</button>
             </div>
           )}
-          {r.months.length === 0 ? <p className="mt-4 text-sm text-[#64748B]">The first ride completed from now on starts the first month.</p> : <ul className="mt-2 divide-y divide-[#F1F5F9]">{r.months.map((m) => <MonthRow key={`${m.month}-${m.paid_on}`} m={m} run={run} />)}</ul>}
+          {r.months.length === 0 ? <p className="mt-4 text-sm text-[#5B6B82]">The first ride completed from now on starts the first month.</p> : <ul className="mt-2 divide-y divide-[#F1F5F9]">{r.months.map((m) => <MonthRow key={`${m.month}-${m.paid_on}`} m={m} run={run} />)}</ul>}
         </Card>
         <Card className="p-5 xl:col-span-2">
           {title(Clock, 'Waiting at the pickup and missed rides', 'The driver and the passenger see the same countdown. The driver must call or write before leaving.')}

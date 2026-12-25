@@ -100,7 +100,7 @@ export function CourierAlerts({ onOpen }: { onOpen: (view: string) => void }) {
           <div>
             <p id="offer-title" className="flex items-center gap-2 text-xs font-bold text-[#047857]"><BellRing size={15} /> {ride ? 'New ride' : j ? 'New parcel' : 'New delivery'}{offers.length > 1 ? ` · ${offers.length - 1} more waiting` : ''}</p>
             <p className="mt-1 font-display text-3xl font-bold text-[#0F172A]">{xaf((o ?? j!).pay)}</p>
-            <p className="text-xs text-[#64748B]">{ride ? `Fare · ${j!.payment}` : `You earn${o && o.bonus > 0 ? `, including a ${xaf(o.bonus)} bonus` : ''}${o?.cash ? ' · customer pays cash' : ''}`}</p>
+            <p className="text-xs text-[#5B6B82]">{ride ? `Fare · ${j!.payment}` : `You earn${o && o.bonus > 0 ? `, including a ${xaf(o.bonus)} bonus` : ''}${o?.cash ? ' · customer pays cash' : ''}`}</p>
           </div>
           <button onClick={pass} aria-label="Not for me" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#475569]"><X size={18} /></button>
         </div>
@@ -138,7 +138,7 @@ export function PushSwitch({ why, quiet = false }: { why: string; quiet?: boolea
   };
   // Already on: one quiet line, or nothing where the page has something better to say.
   if (state === 'on' && !error) return quiet ? null : (
-    <p className="mb-5 flex items-center gap-2 px-1 text-xs text-[#64748B]"><Bell size={14} className="shrink-0 text-[#047857]" /> <span>Notifications are on</span> <button onClick={flip} disabled={busy} className="px-1 font-semibold text-[#475569] underline underline-offset-2 disabled:opacity-50">Turn off</button></p>
+    <p className="mb-5 flex items-center gap-2 px-1 text-xs text-[#5B6B82]"><Bell size={14} className="shrink-0 text-[#047857]" /> <span>Notifications are on</span> <button onClick={flip} disabled={busy} className="px-1 font-semibold text-[#475569] underline underline-offset-2 disabled:opacity-50">Turn off</button></p>
   );
   return (
     <div className={`mb-5 rounded-2xl border p-4 ${state === 'on' ? 'border-[#E2E8F0] bg-white' : 'border-[#FDE68A] bg-[#FFFBEB]'}`}>

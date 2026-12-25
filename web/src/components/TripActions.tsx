@@ -41,7 +41,7 @@ export function CallButton({ rideId, disabled, label = 'Call', className = '' }:
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Phone size={14} />} {label}
       </button>
       {note && (
-        <p role="status" className="absolute left-0 right-0 top-full z-10 mt-1 rounded-lg bg-[#0F172A] px-2.5 py-1.5 text-[10px] font-medium text-white shadow-card">
+        <p role="status" className="absolute left-0 right-0 top-full z-10 mt-1 rounded-lg bg-[#0F172A] px-2.5 py-1.5 text-[11px] font-medium text-white shadow-card">
           {note} <button onClick={() => setNote('')} className="ml-1 underline">OK</button>
         </p>
       )}
@@ -82,7 +82,7 @@ export function ShareTripButton({ rideId, info, disabled }: { rideId: string; in
       <button onClick={share} disabled={disabled || busy} className={btn}>
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />} Share
       </button>
-      {error && <p className="col-span-3 text-[11px] text-[#DC2626]">{error}</p>}
+      {error && <p className="col-span-3 text-[12px] text-[#DC2626]">{error}</p>}
       {sheet && (
         <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#0F172A]/50 backdrop-blur-sm sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="Share your trip">
           <div className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">

@@ -25,12 +25,12 @@ export function PersonPapers({ userId }: { userId: string }) {
       .then(({ data }) => { const seen = new Set<string>(); setDocs(((data ?? []) as Doc[]).filter((d) => !seen.has(d.document_type) && Boolean(seen.add(d.document_type)))); });
   }, [userId]);
   const open = async (path: string) => { const w = window.open('', '_blank'); const { data } = await supabase.storage.from('driver-documents').createSignedUrl(path, 600); if (data?.signedUrl && w) w.location.href = data.signedUrl; else w?.close(); };
-  if (docs.length === 0) return <p className="text-xs text-[#64748B]">No papers sent from the app yet.</p>;
+  if (docs.length === 0) return <p className="text-xs text-[#5B6B82]">No papers sent from the app yet.</p>;
   return (
     <ul className="grid gap-2 sm:grid-cols-2">{docs.map((d) => (
       <li key={d.id}><button onClick={() => open(d.document_file_path)} className="flex w-full items-center gap-3 rounded-xl border border-[#E2E8F0] p-3 text-left hover:bg-[#F8FAFC]">
         <FileText size={18} className="shrink-0 text-[#047857]" />
-        <span className="min-w-0"><span className="block truncate text-xs font-semibold">{PAPER[d.document_type]?.title ?? d.document_type}</span><span className="block truncate text-[11px] text-[#64748B]">{[d.document_number, d.expiry_date && `until ${new Date(d.expiry_date).toLocaleDateString()}`].filter(Boolean).join(' · ') || 'Open'}</span></span>
+        <span className="min-w-0"><span className="block truncate text-xs font-semibold">{PAPER[d.document_type]?.title ?? d.document_type}</span><span className="block truncate text-[12px] text-[#5B6B82]">{[d.document_number, d.expiry_date && `until ${new Date(d.expiry_date).toLocaleDateString()}`].filter(Boolean).join(' · ') || 'Open'}</span></span>
       </button></li>
     ))}</ul>
   );
@@ -50,7 +50,7 @@ export function AdminPeopleFiles() {
   const buttons = (id: string, yes: () => void, no: () => void) => (
     <div className="mt-3 space-y-2">
       <input value={note[id] ?? ''} onChange={(e) => setNote({ ...note, [id]: e.target.value.slice(0, 300) })} placeholder="What to change (needed to refuse)" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none" />
-      <div className="flex gap-2"><button onClick={yes} className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#047857] text-sm font-semibold text-white"><Check size={15} /> Approve</button><button onClick={no} disabled={(note[id] ?? '').trim().length < 5} className="min-h-[42px] flex-1 rounded-xl border border-[#FED7AA] text-sm font-semibold text-[#C2410C] disabled:opacity-50">Ask to change</button></div>
+      <div className="flex gap-2"><button onClick={yes} className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#047857] text-sm font-semibold text-white"><Check size={15} /> Approve</button><button onClick={no} disabled={(note[id] ?? '').trim().length < 5} className="min-h-[42px] flex-1 rounded-xl border border-[#FDE68A] text-sm font-semibold text-[#B45309] disabled:opacity-50">Ask to change</button></div>
     </div>
   );
   const papers = f.papers ?? [];
@@ -62,8 +62,8 @@ export function AdminPeopleFiles() {
       {f.without_photo > 0 && <p className="flex items-center gap-2 rounded-xl bg-[#FFFBEB] px-4 py-3 text-xs font-semibold text-[#854D0E]"><Camera size={15} className="shrink-0" /> {`${f.without_photo} approved drivers have no photo yet. The app asks them for it on their home page.`}</p>}
       {f.owners.map((o) => (
         <Card key={o.id} className="p-5">
-          <p className="flex items-center gap-2 text-xs font-semibold text-[#64748B]"><CarFront size={15} /> Private owner to check</p>
-          <div className="mt-3 flex items-start gap-4">{f.photos.find((p) => p.id === o.id) ? <Portrait path={f.photos.find((p) => p.id === o.id)!.path} name={o.name} /> : <DriverFace driverId={o.id} name={o.name} size={112} />}<div className="min-w-0"><p className="font-semibold" translate="no">{o.name}</p><p className="text-xs text-[#64748B]" translate="no">{o.phone}</p></div></div>
+          <p className="flex items-center gap-2 text-xs font-semibold text-[#5B6B82]"><CarFront size={15} /> Private owner to check</p>
+          <div className="mt-3 flex items-start gap-4">{f.photos.find((p) => p.id === o.id) ? <Portrait path={f.photos.find((p) => p.id === o.id)!.path} name={o.name} /> : <DriverFace driverId={o.id} name={o.name} size={112} />}<div className="min-w-0"><p className="font-semibold" translate="no">{o.name}</p><p className="text-xs text-[#5B6B82]" translate="no">{o.phone}</p></div></div>
           <div className="mt-3"><PersonPapers userId={o.id} /></div>
           {buttons(o.id, () => decide('admin_review_owner', { p_owner: o.id, p_ok: true }), () => decide('admin_review_owner', { p_owner: o.id, p_ok: false, p_note: note[o.id] }))}
         </Card>
@@ -71,9 +71,9 @@ export function AdminPeopleFiles() {
       {papers.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2">{papers.map((p) => (
           <Card key={p.id} className="p-5">
-            <p className="text-xs font-semibold text-[#64748B]">Paper of an approved driver</p>
+            <p className="text-xs font-semibold text-[#5B6B82]">Paper of an approved driver</p>
             <p className="mt-1 font-semibold">{PAPER[p.type]?.title ?? p.type}</p>
-            <p className="text-xs text-[#64748B]" translate="no">{[p.name, p.plate, p.number, p.expiry && `→ ${new Date(p.expiry).toLocaleDateString('fr-FR')}`].filter(Boolean).join(' · ')}</p>
+            <p className="text-xs text-[#5B6B82]" translate="no">{[p.name, p.plate, p.number, p.expiry && `→ ${new Date(p.expiry).toLocaleDateString('fr-FR')}`].filter(Boolean).join(' · ')}</p>
             <button onClick={() => openPaper(p.path)} className="mt-3 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] text-sm font-semibold"><FileText size={16} className="text-[#047857]" /> Open the paper</button>
             {buttons(p.id, () => decide('admin_review_paper', { p_id: p.id, p_ok: true }), () => decide('admin_review_paper', { p_id: p.id, p_ok: false, p_note: note[p.id] }))}
           </Card>
@@ -82,7 +82,7 @@ export function AdminPeopleFiles() {
       {photos.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2">{photos.map((p) => (
           <Card key={p.id} className="p-5">
-            <div className="flex items-start gap-4"><Portrait path={p.path} name={p.name} /><div className="min-w-0"><p className="font-semibold" translate="no">{p.name}</p><p className="text-xs text-[#64748B]">{ROLE_LABEL[p.role as UserRole] ?? p.role}</p><p className="mt-2 text-xs text-[#475569]">Same person as on the ID card? Face clear, alone, no sunglasses or helmet?</p></div></div>
+            <div className="flex items-start gap-4"><Portrait path={p.path} name={p.name} /><div className="min-w-0"><p className="font-semibold" translate="no">{p.name}</p><p className="text-xs text-[#5B6B82]">{ROLE_LABEL[p.role as UserRole] ?? p.role}</p><p className="mt-2 text-xs text-[#475569]">Same person as on the ID card? Face clear, alone, no sunglasses or helmet?</p></div></div>
             {buttons(p.id, () => decide('admin_review_photo', { p_driver: p.id, p_ok: true }), () => decide('admin_review_photo', { p_driver: p.id, p_ok: false, p_note: note[p.id] }))}
           </Card>
         ))}</div>

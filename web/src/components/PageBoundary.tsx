@@ -14,7 +14,7 @@ export class PageBoundary extends Component<{ children: ReactNode }, { failed: b
         <p className="font-display text-xl font-semibold text-[#0F172A]">{offline ? 'No connection' : 'This page did not open'}</p>
         <p className="mt-2 text-sm text-[#475569]">{offline ? 'This page needs the network the first time. Your current trip and orders stay available.' : 'Try again. If it keeps happening, tell us in Help & support.'}</p>
         <button onClick={() => window.location.reload()} className="mt-5 w-full rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white">Try again</button>
-        <p className="mt-4 text-xs text-[#64748B]"><span>Emergency:</span> <span translate="no">{emergencyLine()}</span></p>
+        <p className="mt-4 text-xs text-[#5B6B82]"><span>Emergency:</span> <span translate="no">{emergencyLine()}</span></p>
       </div>
     );
   }

@@ -6,7 +6,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/(bientot|soon)", "destination": "/bientot.html" },
-    { "source": "/((?!assets/|icons/|sw.js|manifest.webmanifest|favicon.svg).*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|icons/|fonts/|sw.js|manifest.webmanifest|favicon.svg).*)", "destination": "/index.html" }
   ],
   "headers": [
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },

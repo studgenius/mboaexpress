@@ -12,7 +12,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   active: { label: 'Active', cls: 'bg-[#D1FAE5] text-[#065F46]' },
   approved: { label: 'Approved', cls: 'bg-[#D1FAE5] text-[#065F46]' },
   suspended: { label: 'Suspended', cls: 'bg-[#FEE2E2] text-[#991B1B]' },
-  restricted: { label: 'Restricted', cls: 'bg-[#FFEDD5] text-[#9A3412]' },
+  restricted: { label: 'Restricted', cls: 'bg-[#FEF3C7] text-[#92400E]' },
   under_review: { label: 'In verification', cls: 'bg-[#FEF3C7] text-[#92400E]' },
 };
 const statusOf = (s?: string | null) => STATUS[s ?? ''] ?? { label: (s ?? 'pending').replace(/_/g, ' '), cls: 'bg-[#F1F5F9] text-[#475569]' };
@@ -57,15 +57,15 @@ export function AdminDrivers() {
         <Card className="mb-5 overflow-hidden">
           <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-3.5">
             <p className="flex items-center gap-2 text-sm font-semibold"><ShieldAlert size={16} className="text-[#DC2626]" /> Security watch</p>
-            <span className="text-[11px] text-[#94A3B8]">Signals over 30 days. Automatic holds are applied for repeated critical reports or PIN lockouts.</span>
+            <span className="text-[12px] text-[#5B6B82]">Signals over 30 days. Automatic holds are applied for repeated critical reports or PIN lockouts.</span>
           </div>
           <div className="divide-y divide-[#F1F5F9]">
             {risks.map((r) => (
               <div key={r.id} className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <p className="flex items-center gap-2 text-sm font-semibold">{r.name}<span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${LEVEL[r.level]}`}>{r.level}</span><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusOf(r.status).cls}`}>{statusOf(r.status).label}</span></p>
-                  <p className="mt-1 flex flex-wrap gap-1.5 text-[11px]">{Object.entries(r.signals).map(([k, v]) => <span key={k} className="rounded-full bg-[#F8FAFC] px-2 py-0.5 text-[#475569] ring-1 ring-[#E2E8F0]">{k === 'low_rating' ? `${SIGNAL_LABELS[k]} ${v}` : k === 'certificate_expired' ? `${SIGNAL_LABELS[k]} ${new Date(String(v)).toLocaleDateString()}` : `${v} ${SIGNAL_LABELS[k] ?? k}`}</span>)}</p>
-                  <p className="mt-1 text-[11px] font-semibold text-[#047857]">→ {r.action}</p>
+                  <p className="flex items-center gap-2 text-sm font-semibold">{r.name}<span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${LEVEL[r.level]}`}>{r.level}</span><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusOf(r.status).cls}`}>{statusOf(r.status).label}</span></p>
+                  <p className="mt-1 flex flex-wrap gap-1.5 text-[12px]">{Object.entries(r.signals).map(([k, v]) => <span key={k} className="rounded-full bg-[#F8FAFC] px-2 py-0.5 text-[#475569] ring-1 ring-[#E2E8F0]">{k === 'low_rating' ? `${SIGNAL_LABELS[k]} ${v}` : k === 'certificate_expired' ? `${SIGNAL_LABELS[k]} ${new Date(String(v)).toLocaleDateString()}` : `${v} ${SIGNAL_LABELS[k] ?? k}`}</span>)}</p>
+                  <p className="mt-1 text-[12px] font-semibold text-[#047857]">→ {r.action}</p>
                 </div>
                 <button onClick={() => setOpen(drivers.find((d) => d.id === r.id) ?? null)} className="shrink-0 rounded-xl bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white">Review</button>
               </div>
@@ -77,10 +77,10 @@ export function AdminDrivers() {
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2">
           {([['all', `All · ${drivers.length}`], ['online', `Online · ${drivers.filter((d) => d.is_online).length}`], ['held', `Suspended / restricted · ${drivers.filter(held).length}`], ['deluxe', `Deluxe · ${drivers.filter((d) => d.deluxe_approved).length}`]] as const).map(([f, t]) => (
-            <button key={f} onClick={() => setFilter(f)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${filter === f ? 'border-[#047857] bg-[#047857] text-white' : 'border-[#E2E8F0] text-[#64748B] hover:border-[#CBD5E1]'}`}>{t}</button>
+            <button key={f} onClick={() => setFilter(f)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${filter === f ? 'border-[#047857] bg-[#047857] text-white' : 'border-[#E2E8F0] text-[#5B6B82] hover:border-[#CBD5E1]'}`}>{t}</button>
           ))}
         </div>
-        <label className="relative"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, plate or phone" className="w-full rounded-xl border border-[#E2E8F0] bg-white py-2 pl-8 pr-3 text-sm outline-none focus:border-[#047857] sm:w-60" /></label>
+        <label className="relative"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6B82]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, plate or phone" className="w-full rounded-xl border border-[#E2E8F0] bg-white py-2 pl-8 pr-3 text-sm outline-none focus:border-[#047857] sm:w-60" /></label>
       </div>
 
       <Card>
@@ -92,12 +92,12 @@ export function AdminDrivers() {
                   <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]">{d.full_name?.charAt(0).toUpperCase() ?? '?'}{d.is_online && <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#10B981]" />}</div>
                   <div className="min-w-0">
                     <p className="flex items-center gap-1.5 text-sm font-semibold">{d.full_name}{d.deluxe_approved && <Crown size={12} className="text-[#B45309]" />}</p>
-                    <p className="truncate text-[11px] text-[#64748B]">{d.deluxe_vehicle ?? d.vehicle_type ?? 'No vehicle'} · {d.vehicle_plate ?? 'No plate'} · {d.total_trips ?? 0} trips</p>
+                    <p className="truncate text-[12px] text-[#5B6B82]">{d.deluxe_vehicle ?? d.vehicle_type ?? 'No vehicle'} · {d.vehicle_plate ?? 'No plate'} · {d.total_trips ?? 0} trips</p>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
-                  <span className="hidden items-center gap-1 text-xs text-[#64748B] sm:flex"><Star size={12} className="text-[#F59E0B]" fill="currentColor" /> {d.rating?.toFixed(1) ?? '5.0'}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusOf(d.provider_status).cls}`}>{statusOf(d.provider_status).label}</span>
+                  <span className="hidden items-center gap-1 text-xs text-[#5B6B82] sm:flex"><Star size={12} className="text-[#F59E0B]" fill="currentColor" /> {d.rating?.toFixed(1) ?? '5.0'}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusOf(d.provider_status).cls}`}>{statusOf(d.provider_status).label}</span>
                 </div>
               </button>
             ))}
@@ -165,11 +165,11 @@ function DriverDrawer({ driver, risk, onClose, onChanged }: { driver: Profile | 
         )}
         <div className="rounded-2xl border border-[#E2E8F0] p-4">
           <p className="text-sm font-semibold">Account status</p>
-          <p className="mt-0.5 text-[11px] text-[#64748B]">Suspended or restricted drivers go offline and cannot take trips. The reason is logged and visible to the security team.</p>
+          <p className="mt-0.5 text-[12px] text-[#5B6B82]">Suspended or restricted drivers go offline and cannot take trips. The reason is logged and visible to the security team.</p>
           <textarea value={reason} onChange={(e) => setReason(e.target.value.slice(0, 500))} rows={2} placeholder="Reason (required), e.g. Two passengers reported aggressive driving" className="mt-3 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm outline-none focus:border-[#047857]" />
           <div className="mt-2 grid grid-cols-3 gap-2">
             <button onClick={() => setDriverStatus('suspended')} disabled={busy || status === 'suspended'} className="flex items-center justify-center gap-1.5 rounded-xl bg-[#DC2626] py-2.5 text-xs font-semibold text-white disabled:opacity-40"><Ban size={14} /> Suspend</button>
-            <button onClick={() => setDriverStatus('restricted')} disabled={busy || status === 'restricted'} className="rounded-xl border border-[#FDBA74] py-2.5 text-xs font-semibold text-[#9A3412] disabled:opacity-40">Restrict</button>
+            <button onClick={() => setDriverStatus('restricted')} disabled={busy || status === 'restricted'} className="rounded-xl border border-[#FCD34D] py-2.5 text-xs font-semibold text-[#92400E] disabled:opacity-40">Restrict</button>
             <button onClick={() => setDriverStatus('active')} disabled={busy || status === 'active'} className="flex items-center justify-center gap-1.5 rounded-xl bg-[#047857] py-2.5 text-xs font-semibold text-white disabled:opacity-40"><PlayCircle size={14} /> Reactivate</button>
           </div>
         </div>
@@ -184,8 +184,8 @@ function DriverDrawer({ driver, risk, onClose, onChanged }: { driver: Profile | 
         {msg && <p role="status" className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold ${msg.tone === 'error' ? 'bg-[#FEF2F2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{msg.tone === 'error' ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}{msg.text}</p>}
         {log.length > 0 && (
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">History</p>
-            <ul className="mt-2 space-y-2">{log.map((l) => <li key={l.id} className="text-xs"><span className="font-semibold capitalize">{l.action.replace(/_/g, ' ')}</span>{l.to_status && <> → {l.to_status}</>}<span className="text-[#94A3B8]"> · {formatRelative(l.created_at)}</span>{l.notes && !/^[0-9a-f-]{36}$/.test(l.notes) && <p className="text-[#64748B]">{l.notes}</p>}</li>)}</ul>
+            <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">History</p>
+            <ul className="mt-2 space-y-2">{log.map((l) => <li key={l.id} className="text-xs"><span className="font-semibold capitalize">{l.action.replace(/_/g, ' ')}</span>{l.to_status && <> → {l.to_status}</>}<span className="text-[#5B6B82]"> · {formatRelative(l.created_at)}</span>{l.notes && !/^[0-9a-f-]{36}$/.test(l.notes) && <p className="text-[#5B6B82]">{l.notes}</p>}</li>)}</ul>
           </div>
         )}
       </div>
@@ -226,7 +226,7 @@ export function AdminPassengers() {
   return (
     <>
       <PageHeader title="Passengers" subtitle="Find a passenger and reach them. Opening a contact card is logged." />
-      <label className="relative mb-4 block sm:w-72"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name or phone" className="w-full rounded-xl border border-[#E2E8F0] bg-white py-2 pl-8 pr-3 text-sm outline-none focus:border-[#047857]" /></label>
+      <label className="relative mb-4 block sm:w-72"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6B82]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name or phone" className="w-full rounded-xl border border-[#E2E8F0] bg-white py-2 pl-8 pr-3 text-sm outline-none focus:border-[#047857]" /></label>
       <Card>
         {list.length === 0 ? <EmptyState icon={<Users size={24} />} title="No passengers found" subtitle="Registered passengers appear here." /> : (
           <div className="divide-y divide-[#F1F5F9]">
@@ -234,7 +234,7 @@ export function AdminPassengers() {
               <button key={p.id} onClick={() => open(p)} className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-[#F8FAFC] sm:px-6">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#ECFDF5] text-sm font-bold text-[#047857]">{p.full_name?.charAt(0).toUpperCase() ?? '?'}</div>
-                  <div className="min-w-0"><p className="truncate text-sm font-semibold">{p.full_name}</p><p className="truncate text-[11px] text-[#64748B]">{p.city ?? 'City not set'} · joined {p.created_at ? new Date(p.created_at).toLocaleDateString() : '—'}</p></div>
+                  <div className="min-w-0"><p className="truncate text-sm font-semibold">{p.full_name}</p><p className="truncate text-[12px] text-[#5B6B82]">{p.city ?? 'City not set'} · joined {p.created_at ? new Date(p.created_at).toLocaleDateString() : '—'}</p></div>
                 </div>
                 <span className="shrink-0 text-xs font-semibold text-[#047857]">{opening === p.id ? 'Opening…' : 'Contact'}</span>
               </button>
@@ -249,7 +249,7 @@ export function AdminPassengers() {
             <div className="grid grid-cols-3 gap-2">
               <a href={contact.phone ? `tel:${contact.phone}` : undefined} aria-disabled={!contact.phone} className={`flex flex-col items-center gap-1.5 rounded-2xl border border-[#E2E8F0] p-3 text-xs font-semibold ${contact.phone ? 'hover:bg-[#F8FAFC]' : 'pointer-events-none opacity-40'}`}><Phone size={18} className="text-[#047857]" /> Call</a>
               <a href={contact.phone ? wa(contact.phone) : undefined} target="_blank" rel="noreferrer" aria-disabled={!contact.phone} className={`flex flex-col items-center gap-1.5 rounded-2xl border border-[#E2E8F0] p-3 text-xs font-semibold ${contact.phone ? 'hover:bg-[#F8FAFC]' : 'pointer-events-none opacity-40'}`}><MessageCircle size={18} className="text-[#15803D]" /> WhatsApp</a>
-              <a href={contact.email ? `mailto:${contact.email}` : undefined} aria-disabled={!contact.email} className={`flex flex-col items-center gap-1.5 rounded-2xl border border-[#E2E8F0] p-3 text-xs font-semibold ${contact.email ? 'hover:bg-[#F8FAFC]' : 'pointer-events-none opacity-40'}`}><Mail size={18} className="text-[#1D4ED8]" /> Email</a>
+              <a href={contact.email ? `mailto:${contact.email}` : undefined} aria-disabled={!contact.email} className={`flex flex-col items-center gap-1.5 rounded-2xl border border-[#E2E8F0] p-3 text-xs font-semibold ${contact.email ? 'hover:bg-[#F8FAFC]' : 'pointer-events-none opacity-40'}`}><Mail size={18} className="text-[#0F172A]" /> Email</a>
             </div>
             <div className="divide-y divide-[#F1F5F9]">
               <DetailRow label="Phone" value={contact.phone ?? '—'} />
@@ -265,7 +265,7 @@ export function AdminPassengers() {
                 {contact.open_complaints > 0 && <p>{contact.open_complaints} complaint{contact.open_complaints > 1 ? 's' : ''} in progress.</p>}
               </div>
             )}
-            <p className="text-[11px] text-[#94A3B8]">{contact.emergency_contacts ? `${contact.emergency_contacts} trusted contact(s) in their Ubuntu Circle; they are texted only when the passenger presses SOS.` : 'No Ubuntu Circle contacts.'} Personal data is protected under Law No. 2024/017; this view is logged.</p>
+            <p className="text-[12px] text-[#5B6B82]">{contact.emergency_contacts ? `${contact.emergency_contacts} trusted contact(s) in their Ubuntu Circle; they are texted only when the passenger presses SOS.` : 'No Ubuntu Circle contacts.'} Personal data is protected under Law No. 2024/017; this view is logged.</p>
           </div>
         )}
       </Drawer>

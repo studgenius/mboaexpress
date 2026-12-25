@@ -24,7 +24,7 @@ const STATE: Record<PostState, { icon: typeof MapPin; text: string; style: strin
 };
 export const PostStatus = ({ state, on }: { state: PostState; on?: string | null }) => {
   const s = STATE[state];
-  return <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${s.style}`}><s.icon size={14} className="shrink-0" /><span>{s.text}</span>{state === 'open' && on && <span className="font-normal text-[#64748B]" translate="no">{new Date(on).toLocaleDateString('fr-FR')}</span>}</span>;
+  return <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${s.style}`}><s.icon size={14} className="shrink-0" /><span>{s.text}</span>{state === 'open' && on && <span className="font-normal text-[#5B6B82]" translate="no">{new Date(on).toLocaleDateString('fr-FR')}</span>}</span>;
 };
 const postName = (p: Post) => p.place.split(',').pop()!.trim();
 
@@ -58,7 +58,7 @@ export function BorderCard({ plan, onPlace }: { plan: BorderPlan; onPlace: (side
         <p className="mt-1 text-xs text-[#CBD5E1]">{plan.direction === 'abroad' ? 'We do not drive between these two countries yet.' : 'Our drivers stop at the border. You cross with your papers, then ride on from the other side.'}</p>
       </div>
       <ul className="divide-y divide-[#F1F5F9]">{plan.posts.map((p) => <PostRow key={p.id} p={p} label={plan.direction === 'out' ? 'Book the ride to this border post' : 'Book the ride from this border post'} onBook={(x) => onPlace(plan.direction === 'out' ? 'destination' : 'pickup', x.place)} />)}</ul>
-      {plan.direction !== 'abroad' && <p className="border-t border-[#F1F5F9] p-4 text-xs text-[#64748B]">Rules at the border change. Ask the consulate before you leave.</p>}
+      {plan.direction !== 'abroad' && <p className="border-t border-[#F1F5F9] p-4 text-xs text-[#5B6B82]">Rules at the border change. Ask the consulate before you leave.</p>}
     </div>
   );
 }
@@ -80,7 +80,7 @@ export function BordersPage({ onNavigate }: { onNavigate: (v: string) => void })
             <ul className="divide-y divide-[#F1F5F9]">{posts.filter((p) => p.far_name === c).map((p) => <PostRow key={p.id} p={p} onBook={book} label="Book the ride to this border post" />)}</ul>
           </Card>
         ))}
-        <p className="text-xs text-[#64748B]">Rules at the border change. Ask the consulate before you leave.</p>
+        <p className="text-xs text-[#5B6B82]">Rules at the border change. Ask the consulate before you leave.</p>
       </div>
     </>
   );

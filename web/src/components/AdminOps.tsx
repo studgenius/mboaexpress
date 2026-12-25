@@ -14,7 +14,7 @@ import { copyText } from '@/lib/clipboard';
 import { AdminPricingRules } from '@/components/AdminPricingRules';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none focus:border-[#047857] focus:bg-white';
-const lab = 'mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#64748B]';
+const lab = 'mb-1 block text-[12px] font-semibold uppercase tracking-wider text-[#5B6B82]';
 const priceOf = (c: ServiceConfig, km: number, min: number) => Math.max(c.min_fare, c.base_fare + c.per_km_rate * km + c.per_minute_rate * min);
 
 // ===========================================================================
@@ -69,21 +69,21 @@ export function AdminPricing() {
 
       <AdminPricingRules />
       <div className="mb-5 grid gap-4 lg:grid-cols-[1fr_1fr_2fr]">
-        <Card className="p-5"><p className="text-xs text-[#64748B]">Active services</p><p className="mt-1 font-display text-3xl font-bold">{active.length}<span className="text-base font-normal text-[#94A3B8]"> / {configs.length}</span></p></Card>
-        <Card className="p-5"><p className="text-xs text-[#64748B]">Average commission</p><p className="mt-1 font-display text-3xl font-bold">{avgCommission}%</p><p className="text-[11px] text-[#94A3B8]">Drivers keep {100 - avgCommission}% on average</p></Card>
+        <Card className="p-5"><p className="text-xs text-[#5B6B82]">Active services</p><p className="mt-1 font-display text-3xl font-bold">{active.length}<span className="text-base font-normal text-[#5B6B82]"> / {configs.length}</span></p></Card>
+        <Card className="p-5"><p className="text-xs text-[#5B6B82]">Average commission</p><p className="mt-1 font-display text-3xl font-bold">{avgCommission}%</p><p className="text-[12px] text-[#5B6B82]">Drivers keep {100 - avgCommission}% on average</p></Card>
         <Card className="p-5">
           <p className="flex items-center gap-2 text-xs font-semibold text-[#334155]"><Calculator size={14} className="text-[#047857]" /> Price check</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#5B6B82]">
             <input type="number" min={1} max={500} value={km} onChange={(e) => setKm(Math.max(1, Number(e.target.value) || 1))} className="w-20 rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-sm" /> km
             <input type="number" min={1} max={600} value={mins} onChange={(e) => setMins(Math.max(1, Number(e.target.value) || 1))} className="w-20 rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-sm" /> min
           </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">{active.slice(0, 8).map((c) => <span key={c.id} className="rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[11px] ring-1 ring-[#E2E8F0]"><strong>{c.label}</strong> {formatXaf(priceOf(c, km, mins))}</span>)}</div>
-          <p className="mt-2 text-[10px] text-[#94A3B8]">Base + per km + per min, at least the minimum fare. Before any busy-time increase or promotion.</p>
+          <div className="mt-3 flex flex-wrap gap-1.5">{active.slice(0, 8).map((c) => <span key={c.id} className="rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[12px] ring-1 ring-[#E2E8F0]"><strong>{c.label}</strong> {formatXaf(priceOf(c, km, mins))}</span>)}</div>
+          <p className="mt-2 text-[11px] text-[#5B6B82]">Base + per km + per min, at least the minimum fare. Before any busy-time increase or promotion.</p>
         </Card>
       </div>
 
       <Card className="overflow-hidden">
-        <div className="hidden grid-cols-[1.6fr_repeat(5,1fr)_1fr_auto] gap-3 border-b border-[#F1F5F9] bg-[#F8FAFC] px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] lg:grid">
+        <div className="hidden grid-cols-[1.6fr_repeat(5,1fr)_1fr_auto] gap-3 border-b border-[#F1F5F9] bg-[#F8FAFC] px-5 py-3 text-[11px] font-bold uppercase tracking-wider text-[#5B6B82] lg:grid">
           <span>Service</span><span>Base</span><span>Per km</span><span>Per min</span><span>Minimum</span><span>Seats</span><span>Commission</span><span />
         </div>
         <div className="divide-y divide-[#F1F5F9]">
@@ -91,11 +91,11 @@ export function AdminPricing() {
             <div key={c.id} className={`grid grid-cols-2 gap-3 px-5 py-4 text-sm lg:grid-cols-[1.6fr_repeat(5,1fr)_1fr_auto] lg:items-center ${c.is_active ? '' : 'opacity-60'}`}>
               <div className="col-span-2 flex items-center gap-3 lg:col-span-1">
                 <button onClick={() => toggle(c)} role="switch" aria-checked={c.is_active} aria-label={`Turn on or off: ${c.label}`} className={`relative h-5 w-9 shrink-0 rounded-full transition ${c.is_active ? 'bg-[#047857]' : 'bg-[#CBD5E1]'}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${c.is_active ? 'left-[18px]' : 'left-0.5'}`} /></button>
-                <div className="min-w-0"><p className="truncate font-semibold">{c.label}</p><p className="font-mono text-[10px] text-[#94A3B8]">{c.service_type}</p></div>
+                <div className="min-w-0"><p className="truncate font-semibold">{c.label}</p><p className="font-mono text-[11px] text-[#5B6B82]">{c.service_type}</p></div>
               </div>
               <Cell k="Base" v={formatXaf(c.base_fare)} /><Cell k="Per km" v={formatXaf(c.per_km_rate)} /><Cell k="Per min" v={c.per_minute_rate ? formatXaf(c.per_minute_rate) : '—'} />
               <Cell k="Minimum" v={formatXaf(c.min_fare)} /><Cell k="Seats" v={String(c.max_passengers)} />
-              <div><span className="text-[10px] uppercase tracking-wider text-[#94A3B8] lg:hidden">Commission </span><span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-bold text-[#047857]">{c.commission_rate}%</span></div>
+              <div><span className="text-[11px] uppercase tracking-wider text-[#5B6B82] lg:hidden">Commission </span><span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-bold text-[#047857]">{c.commission_rate}%</span></div>
               <button onClick={() => setDraft({ id: c.id, service_type: c.service_type, label: c.label, base_fare: c.base_fare, per_km_rate: c.per_km_rate, per_minute_rate: c.per_minute_rate, min_fare: c.min_fare, max_passengers: c.max_passengers, commission_rate: c.commission_rate, is_active: c.is_active, allows_scheduling: c.allows_scheduling, allows_hourly: c.allows_hourly })} className="justify-self-end rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">Edit</button>
             </div>
           ))}
@@ -108,7 +108,7 @@ export function AdminPricing() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <label className="col-span-2"><span className={lab}>Name shown to passengers</span><input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value.slice(0, 40) })} placeholder="Women only" className={field} /></label>
-              <label className="col-span-2"><span className={lab}>Key {draft.id && '(fixed)'}</span><input value={draft.service_type} disabled={Boolean(draft.id)} onChange={(e) => setDraft({ ...draft, service_type: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 31) })} placeholder="women_only" className={`${field} font-mono disabled:opacity-60`} /><span className="mt-1 block text-[10px] text-[#94A3B8]">A key starting with “moto” is served by motorbikes; others by cars.</span></label>
+              <label className="col-span-2"><span className={lab}>Key {draft.id && '(fixed)'}</span><input value={draft.service_type} disabled={Boolean(draft.id)} onChange={(e) => setDraft({ ...draft, service_type: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 31) })} placeholder="women_only" className={`${field} font-mono disabled:opacity-60`} /><span className="mt-1 block text-[11px] text-[#5B6B82]">A key starting with “moto” is served by motorbikes; others by cars.</span></label>
               <label><span className={lab}>Base fare (FCFA)</span><MoneyInput value={draft.base_fare} onValue={(v) => num('base_fare', v)} className={field} /></label>
               <label><span className={lab}>Per km (FCFA)</span><MoneyInput value={draft.per_km_rate} onValue={(v) => num('per_km_rate', v)} className={field} /></label>
               <label><span className={lab}>Per minute (FCFA)</span><MoneyInput value={draft.per_minute_rate} onValue={(v) => num('per_minute_rate', v)} className={field} /></label>
@@ -124,7 +124,7 @@ export function AdminPricing() {
             <div className="rounded-2xl border border-[#E2E8F0] p-4">
               <p className="text-xs font-semibold">Example: {km} km, {mins} min</p>
               <p className="mt-1 font-display text-2xl font-bold">{formatXaf(priceOf(draft as ServiceConfig, km, mins))}</p>
-              <p className="text-[11px] text-[#64748B]">Driver keeps {formatXaf(Math.round(priceOf(draft as ServiceConfig, km, mins) * (100 - draft.commission_rate) / 100))} · MboaExpress {draft.commission_rate}%</p>
+              <p className="text-[12px] text-[#5B6B82]">Driver keeps {formatXaf(Math.round(priceOf(draft as ServiceConfig, km, mins) * (100 - draft.commission_rate) / 100))} · MboaExpress {draft.commission_rate}%</p>
             </div>
             {msg?.tone === 'error' && <p className="text-xs font-semibold text-[#B91C1C]">{msg.text}</p>}
           </div>
@@ -135,7 +135,7 @@ export function AdminPricing() {
 }
 
 function Cell({ k, v }: { k: string; v: string }) {
-  return <div><span className="text-[10px] uppercase tracking-wider text-[#94A3B8] lg:hidden">{k} </span><span className="font-medium">{v}</span></div>;
+  return <div><span className="text-[11px] uppercase tracking-wider text-[#5B6B82] lg:hidden">{k} </span><span className="font-medium">{v}</span></div>;
 }
 
 // ===========================================================================
@@ -198,20 +198,20 @@ export function AdminPromotions() {
         <div className="relative flex">
           <div className="flex-1 p-5">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#A7F3D0]">{svcLabel(p.service_type)}</p>
-              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${preview ? 'bg-[#10B981] text-white' : st.cls}`}>{preview ? 'Preview' : st.label}</span>
+              <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#A7F3D0]">{svcLabel(p.service_type)}</p>
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${preview ? 'bg-[#10B981] text-white' : st.cls}`}>{preview ? 'Preview' : st.label}</span>
             </div>
             <p className="mt-2 font-display text-lg font-semibold leading-tight">{p.title || 'Promotion title'}</p>
             {p.description && <p className="mt-1 line-clamp-2 text-xs text-[#CBD5E1]">{p.description}</p>}
             <button onClick={() => copy(p.code)} className="mt-3 inline-flex items-center gap-2 rounded-xl border border-dashed border-white/40 px-3 py-1.5 font-mono text-sm font-bold tracking-widest hover:bg-white/10">{p.code || 'CODE'} {copied === p.code ? <CheckCircle2 size={14} className="text-[#FACC15]" /> : <Copy size={13} className="opacity-70" />}</button>
             <div className="mt-4">
-              <div className="flex justify-between text-[10px] text-[#CBD5E1]"><span>{p.redemptions_count} / {p.max_redemptions} used</span><span>{p.valid_until ? `Until ${new Date(p.valid_until).toLocaleDateString()}` : 'No end date'}</span></div>
+              <div className="flex justify-between text-[11px] text-[#CBD5E1]"><span>{p.redemptions_count} / {p.max_redemptions} used</span><span>{p.valid_until ? `Until ${new Date(p.valid_until).toLocaleDateString()}` : 'No end date'}</span></div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#FACC15]" style={{ width: `${used}%` }} /></div>
             </div>
           </div>
           <div className="relative flex w-24 shrink-0 flex-col items-center justify-center border-l-2 border-dashed border-white/25 px-2 text-center">
             <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[#F8FAFC]" /><span className="absolute -bottom-3 -left-3 h-6 w-6 rounded-full bg-[#F8FAFC]" />
-            <p className="font-display text-2xl font-bold text-[#FACC15]">{discount(p)}</p><p className="text-[10px] uppercase tracking-wider text-[#CBD5E1]">off</p>
+            <p className="font-display text-2xl font-bold text-[#FACC15]">{discount(p)}</p><p className="text-[11px] uppercase tracking-wider text-[#CBD5E1]">off</p>
           </div>
         </div>
         {!preview && (
@@ -232,9 +232,9 @@ export function AdminPromotions() {
         <button onClick={() => setOpen(true)} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#1E293B]"><Tag size={16} /> New promotion</button>
       } />
       <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-4">
-        <Card className="p-5"><p className="text-xs text-[#64748B]">Live now</p><p className="mt-1 font-display text-3xl font-bold">{live.length}</p></Card>
-        <Card className="p-5"><p className="text-xs text-[#64748B]">Total redemptions</p><p className="mt-1 font-display text-3xl font-bold">{redemptions}</p></Card>
-        <Card className="p-5"><p className="text-xs text-[#64748B]">Ending within 7 days</p><p className="mt-1 font-display text-3xl font-bold">{soon}</p></Card>
+        <Card className="p-5"><p className="text-xs text-[#5B6B82]">Live now</p><p className="mt-1 font-display text-3xl font-bold">{live.length}</p></Card>
+        <Card className="p-5"><p className="text-xs text-[#5B6B82]">Total redemptions</p><p className="mt-1 font-display text-3xl font-bold">{redemptions}</p></Card>
+        <Card className="p-5"><p className="text-xs text-[#5B6B82]">Ending within 7 days</p><p className="mt-1 font-display text-3xl font-bold">{soon}</p></Card>
       </div>
       {promotions.length > 0 && (
         <div className="mb-4 flex gap-2">{([['all', 'All'], ['live', 'Live'], ['other', 'Paused, scheduled & ended']] as const).map(([k, t]) => <button key={k} onClick={() => setFilter(k)} className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${filter === k ? 'bg-[#0F172A] text-white' : 'bg-white text-[#475569] ring-1 ring-[#E2E8F0]'}`}>{t}</button>)}</div>
@@ -311,15 +311,15 @@ function FinancePanel({ days }: { days: number }) {
     ['Held for others', `${money(held)} ${currency().symbol}`, 'wallets, partner balances, gifts: not revenue'],
   ];
   const ring = (title: string, sub: string, el: React.ReactNode) => (
-    <Card className="p-5"><p className="text-sm font-semibold">{title}</p><p className="mb-3 text-[11px] text-[#94A3B8]">{sub}</p>{el}</Card>
+    <Card className="p-5"><p className="text-sm font-semibold">{title}</p><p className="mb-3 text-[12px] text-[#5B6B82]">{sub}</p>{el}</Card>
   );
   return (
     <section className="mb-5">
       <div className="mb-3 flex items-end justify-between">
-        <div><h2 className="font-display text-lg font-semibold">Financial assessment</h2><p className="text-xs text-[#64748B]">{`Rides, errands and partner shops · last ${f.days} days · amounts in FCFA`}</p></div>
+        <div><h2 className="font-display text-lg font-semibold">Financial assessment</h2><p className="text-xs text-[#5B6B82]">{`Rides, errands and partner shops · last ${f.days} days · amounts in FCFA`}</p></div>
       </div>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {kpis.map(([k, v, sub]) => <Card key={k} className="p-4"><p className="text-[11px] text-[#64748B]">{k}</p><p className="mt-1 truncate font-display text-xl font-bold">{v}</p><p className="mt-0.5 truncate text-[10px] text-[#94A3B8]">{sub}</p></Card>)}
+        {kpis.map(([k, v, sub]) => <Card key={k} className="p-4"><p className="text-[12px] text-[#5B6B82]">{k}</p><p className="mt-1 truncate font-display text-xl font-bold">{v}</p><p className="mt-0.5 truncate text-[11px] text-[#5B6B82]">{sub}</p></Card>)}
       </div>
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {ring('Income by stream', 'What MboaExpress earned', <DonutChart label="Income by stream" centerLabel="income" format={money} slices={[
@@ -437,9 +437,9 @@ export function AdminAnalytics() {
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-6">
         {tiles.map((t) => (
           <Card key={t.label} className="p-4">
-            <p className="text-[11px] text-[#64748B]">{t.label}</p>
+            <p className="text-[12px] text-[#5B6B82]">{t.label}</p>
             <p className="mt-1 truncate font-display text-xl font-bold">{t.value}</p>
-            {t.d !== null ? <p className={`mt-0.5 flex items-center gap-1 text-[11px] font-semibold ${t.d >= 0 ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{t.d >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{t.d >= 0 ? '+' : ''}{t.d}{t.pts ? ' pts' : '%'} <span className="font-normal text-[#94A3B8]">vs previous {days} d</span></p> : <p className="mt-0.5 text-[11px] text-[#94A3B8]">No earlier data</p>}
+            {t.d !== null ? <p className={`mt-0.5 flex items-center gap-1 text-[12px] font-semibold ${t.d >= 0 ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{t.d >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{t.d >= 0 ? '+' : ''}{t.d}{t.pts ? ' pts' : '%'} <span className="font-normal text-[#5B6B82]">vs previous {days} d</span></p> : <p className="mt-0.5 text-[12px] text-[#5B6B82]">No earlier data</p>}
           </Card>
         ))}
       </div>
@@ -447,35 +447,35 @@ export function AdminAnalytics() {
       <div className="mb-5 grid gap-5 xl:grid-cols-[2fr_1fr]">
         <Card className="p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div><p className="text-sm font-semibold">{metric === 'gross' ? 'Gross fares per day' : metric === 'commission' ? 'Commission per day' : 'Completed trips per day'}</p><p className="text-[11px] text-[#94A3B8]">Hover a day for its value</p></div>
+            <div><p className="text-sm font-semibold">{metric === 'gross' ? 'Gross fares per day' : metric === 'commission' ? 'Commission per day' : 'Completed trips per day'}</p><p className="text-[12px] text-[#5B6B82]">Hover a day for its value</p></div>
             <div className="flex flex-wrap gap-1.5">
-              {([['gross', 'Fares'], ['commission', 'Commission'], ['trips', 'Trips']] as const).map(([m, t]) => <button key={m} onClick={() => setMetric(m)} className={`rounded-full px-3 py-1 text-[11px] font-semibold ${metric === m ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#475569]'}`}>{t}</button>)}
-              <button onClick={() => setShowTable((v) => !v)} className="rounded-full bg-[#F1F5F9] px-3 py-1 text-[11px] font-semibold text-[#475569]">{showTable ? 'Chart' : 'Table'}</button>
+              {([['gross', 'Fares'], ['commission', 'Commission'], ['trips', 'Trips']] as const).map(([m, t]) => <button key={m} onClick={() => setMetric(m)} className={`rounded-full px-3 py-1 text-[12px] font-semibold ${metric === m ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#475569]'}`}>{t}</button>)}
+              <button onClick={() => setShowTable((v) => !v)} className="rounded-full bg-[#F1F5F9] px-3 py-1 text-[12px] font-semibold text-[#475569]">{showTable ? 'Chart' : 'Table'}</button>
             </div>
           </div>
           {showTable ? (
-            <div className="max-h-64 overflow-y-auto text-xs"><table className="w-full"><thead className="sticky top-0 bg-white text-left text-[#94A3B8]"><tr><th className="py-1.5">Day</th><th>Trips</th><th>Fares</th><th>Commission</th><th>Cancelled</th></tr></thead>
+            <div className="max-h-64 overflow-y-auto text-xs"><table className="w-full"><thead className="sticky top-0 bg-white text-left text-[#5B6B82]"><tr><th className="py-1.5">Day</th><th>Trips</th><th>Fares</th><th>Commission</th><th>Cancelled</th></tr></thead>
               <tbody>{a.daily.map((d) => <tr key={d.day} className="border-t border-[#F1F5F9]"><td className="py-1.5">{short(d.day)}</td><td>{d.trips}</td><td>{formatXaf(d.gross)}</td><td>{formatXaf(d.commission)}</td><td>{d.cancelled}</td></tr>)}</tbody></table></div>
           ) : metric === 'trips' ? <BarChart data={series} label="Completed trips per day" /> : <LineChart data={series} label={metric === 'gross' ? 'Gross fares per day' : 'Commission per day'} format={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)))} />}
         </Card>
 
         <Card className="flex flex-col p-5">
           <div className="flex items-start justify-between gap-2">
-            <div><p className="flex items-center gap-2 text-sm font-semibold"><Bot size={16} className="text-[#047857]" /> AI insights</p><p className="text-[11px] text-[#94A3B8]">Reads the aggregated numbers above (no personal data).</p></div>
-            <button onClick={askAi} disabled={aiBusy} className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60">{aiBusy ? <RefreshCw size={12} className="animate-spin" /> : <Sparkles size={12} className="text-[#FACC15]" />}{ai ? 'Refresh' : 'Analyse'}</button>
+            <div><p className="flex items-center gap-2 text-sm font-semibold"><Bot size={16} className="text-[#047857]" /> AI insights</p><p className="text-[12px] text-[#5B6B82]">Reads the aggregated numbers above (no personal data).</p></div>
+            <button onClick={askAi} disabled={aiBusy} className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-60">{aiBusy ? <RefreshCw size={12} className="animate-spin" /> : <Sparkles size={12} className="text-[#FACC15]" />}{ai ? 'Refresh' : 'Analyse'}</button>
           </div>
           {!ai ? (
-            <div className="mt-4 flex flex-1 flex-col items-center justify-center rounded-2xl bg-[#F8FAFC] p-5 text-center text-xs text-[#64748B]"><BarChart3 size={22} className="mb-2 text-[#94A3B8]" /><span>{`Ask the assistant what changed in the last ${days} days and what to do about it.`}</span></div>
+            <div className="mt-4 flex flex-1 flex-col items-center justify-center rounded-2xl bg-[#F8FAFC] p-5 text-center text-xs text-[#5B6B82]"><BarChart3 size={22} className="mb-2 text-[#5B6B82]" /><span>{`Ask the assistant what changed in the last ${days} days and what to do about it.`}</span></div>
           ) : (
             <ul className="mt-4 space-y-2.5">
               {ai.insights.map((i) => (
                 <li key={i.title} className={`rounded-2xl p-3 ring-1 ${i.tone === 'good' ? 'bg-[#F0FDF4] ring-[#BBF7D0]' : i.tone === 'risk' ? 'bg-[#FEF2F2] ring-[#FECACA]' : 'bg-[#FFFBEB] ring-[#FDE68A]'}`}>
                   <p className="text-xs font-semibold text-[#0F172A]">{i.tone === 'good' ? '▲ ' : i.tone === 'risk' ? '● ' : '◆ '}{i.title}</p>
-                  {i.detail && <p className="mt-0.5 text-[11px] text-[#475569]">{i.detail}</p>}
-                  <p className="mt-1 text-[11px] font-semibold text-[#047857]">→ {i.action}</p>
+                  {i.detail && <p className="mt-0.5 text-[12px] text-[#475569]">{i.detail}</p>}
+                  <p className="mt-1 text-[12px] font-semibold text-[#047857]">→ {i.action}</p>
                 </li>
               ))}
-              <li className="text-[10px] text-[#94A3B8]">{ai.model === 'rules' ? 'Rule-based analysis (add an Anthropic API key for the AI assistant).' : ai.model === 'none' ? '' : `Written by AI (${ai.model}). Check before acting.`}</li>
+              <li className="text-[11px] text-[#5B6B82]">{ai.model === 'rules' ? 'Rule-based analysis (add an Anthropic API key for the AI assistant).' : ai.model === 'none' ? '' : `Written by AI (${ai.model}). Check before acting.`}</li>
             </ul>
           )}
         </Card>
@@ -486,30 +486,30 @@ export function AdminAnalytics() {
       <div className="mb-5 grid gap-5 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-2">
           <p className="text-sm font-semibold">Demand by hour (Douala time)</p>
-          <p className="mb-2 text-[11px] text-[#94A3B8]">All requests · peak at {String(peak).padStart(2, '0')}:00</p>
+          <p className="mb-2 text-[12px] text-[#5B6B82]">All requests · peak at {String(peak).padStart(2, '0')}:00</p>
           <BarChart data={a.by_hour.map((v, h) => ({ label: `${h}h`, hint: `${String(h).padStart(2, '0')}:00–${String(h).padStart(2, '0')}:59`, value: v }))} label="Requests by hour of day" highlightMax height={160} />
         </Card>
         <Card className="p-5">
           <p className="text-sm font-semibold">Right now</p>
           <ul className="mt-3 space-y-2.5 text-sm">
-            <li className="flex justify-between"><span className="text-[#64748B]">Drivers online</span><strong>{k.active_drivers_now}</strong></li>
-            <li className="flex justify-between"><span className="text-[#64748B]">Open SOS alerts</span><strong className={k.open_sos ? 'text-[#B91C1C]' : ''}>{k.open_sos}</strong></li>
-            <li className="flex justify-between"><span className="text-[#64748B]">Open complaints</span><strong>{k.open_complaints}</strong></li>
-            <li className="flex justify-between"><span className="text-[#64748B]">Tips to drivers ({days} d)</span><strong>{formatXaf(k.tips)}</strong></li>
-            <li className="flex justify-between"><span className="text-[#64748B]">Cancelled requests</span><strong>{k.cancelled}</strong></li>
+            <li className="flex justify-between"><span className="text-[#5B6B82]">Drivers online</span><strong>{k.active_drivers_now}</strong></li>
+            <li className="flex justify-between"><span className="text-[#5B6B82]">Open SOS alerts</span><strong className={k.open_sos ? 'text-[#B91C1C]' : ''}>{k.open_sos}</strong></li>
+            <li className="flex justify-between"><span className="text-[#5B6B82]">Open complaints</span><strong>{k.open_complaints}</strong></li>
+            <li className="flex justify-between"><span className="text-[#5B6B82]">Tips to drivers ({days} d)</span><strong>{formatXaf(k.tips)}</strong></li>
+            <li className="flex justify-between"><span className="text-[#5B6B82]">Cancelled requests</span><strong>{k.cancelled}</strong></li>
           </ul>
-          {a.cancel_reasons.length > 0 && <><p className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">Why trips are cancelled</p><ul className="mt-1.5 space-y-1 text-xs">{a.cancel_reasons.map((c) => <li key={c.reason} className="flex justify-between"><span className="capitalize">{c.reason.replace(/_/g, ' ')}</span><span className="text-[#64748B]">{c.count}</span></li>)}</ul></>}
+          {a.cancel_reasons.length > 0 && <><p className="mt-4 text-[12px] font-semibold uppercase tracking-wider text-[#5B6B82]">Why trips are cancelled</p><ul className="mt-1.5 space-y-1 text-xs">{a.cancel_reasons.map((c) => <li key={c.reason} className="flex justify-between"><span className="capitalize">{c.reason.replace(/_/g, ' ')}</span><span className="text-[#5B6B82]">{c.count}</span></li>)}</ul></>}
         </Card>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="p-5 lg:col-span-2"><p className="text-sm font-semibold">Trip fares by service</p><p className="mb-3 text-[11px] text-[#94A3B8]">Completed trips in the period</p>
+        <Card className="p-5 lg:col-span-2"><p className="text-sm font-semibold">Trip fares by service</p><p className="mb-3 text-[12px] text-[#5B6B82]">Completed trips in the period</p>
           <DonutChart label="Trip fares by service" centerLabel="fares" format={money} slices={[...a.by_service].sort((x, y) => x.label.localeCompare(y.label)).map((x) => ({ key: x.label, label: `${x.label} · ${x.trips} trips`, value: x.gross }))} />
         </Card>
         <Card className="p-5">
           <p className="mb-3 text-sm font-semibold">Top drivers</p>
-          {a.top_drivers.length === 0 ? <p className="text-xs text-[#94A3B8]">No completed trips in this period.</p> : (
-            <ol className="space-y-2.5">{a.top_drivers.map((d, i) => <li key={d.id} className="flex items-center gap-3 text-xs"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0F172A] text-[10px] font-bold text-[#FACC15]">{i + 1}</span><span className="min-w-0 flex-1 truncate font-semibold">{d.name}</span><span className="text-[#64748B]">{d.trips} trips</span><span className="font-semibold">{formatXaf(d.gross)}</span></li>)}</ol>
+          {a.top_drivers.length === 0 ? <p className="text-xs text-[#5B6B82]">No completed trips in this period.</p> : (
+            <ol className="space-y-2.5">{a.top_drivers.map((d, i) => <li key={d.id} className="flex items-center gap-3 text-xs"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-[#FACC15]">{i + 1}</span><span className="min-w-0 flex-1 truncate font-semibold">{d.name}</span><span className="text-[#5B6B82]">{d.trips} trips</span><span className="font-semibold">{formatXaf(d.gross)}</span></li>)}</ol>
           )}
         </Card>
       </div>

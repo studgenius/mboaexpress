@@ -186,10 +186,10 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
 
           <MyVehicleSpace />
           <Card className="p-6">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Lock size={16} className="text-[#64748B]" /> Vehicle on file</h2>
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Lock size={16} className="text-[#5B6B82]" /> Vehicle on file</h2>
             <dl className="mt-4 grid gap-3 sm:grid-cols-3">
               {[['Vehicle', `${vehicleType} · ${vehicleModel}`], ['Number plate', licensePlate], ['Driver', fullName], ['Licence', `${licenseNumber}${licenseExpiry ? ` · exp. ${new Date(licenseExpiry).toLocaleDateString()}` : ''}`], ['Insurance', insuranceProvider], ['Phone', phone]].map(([k, v]) => (
-                <div key={k} className="rounded-xl bg-[#F8FAFC] p-3"><dt className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">{k}</dt><dd className="mt-0.5 text-sm font-semibold text-[#0F172A]">{v || '—'}</dd></div>
+                <div key={k} className="rounded-xl bg-[#F8FAFC] p-3"><dt className="text-[11px] font-semibold uppercase tracking-wider text-[#5B6B82]">{k}</dt><dd className="mt-0.5 text-sm font-semibold text-[#0F172A]">{v || '—'}</dd></div>
               ))}
             </dl>
           </Card>
@@ -197,22 +197,22 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
           <Card className="p-6">
             <div className="flex items-start justify-between gap-3">
               <div><h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Bot size={18} className="text-[#047857]" /> Photo & document check</h2>
-                <p className="mt-1 text-xs text-[#64748B]">{vcase.ai_report?.summary ?? 'Waiting for the check.'}{vcase.ai_report?.model ? ` (${vcase.ai_report.model === 'rules' ? 'rules check' : 'AI assistant'})` : ''}</p></div>
+                <p className="mt-1 text-xs text-[#5B6B82]">{vcase.ai_report?.summary ?? 'Waiting for the check.'}{vcase.ai_report?.model ? ` (${vcase.ai_report.model === 'rules' ? 'rules check' : 'AI assistant'})` : ''}</p></div>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {allFields.map((f) => {
                 const p = saved.find((x) => x.photo_type === f.id);
-                const badge = p?.review_status === 'passed' ? 'bg-[#D1FAE5] text-[#065F46]' : p?.review_status === 'needs_review' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#F1F5F9] text-[#64748B]';
+                const badge = p?.review_status === 'passed' ? 'bg-[#D1FAE5] text-[#065F46]' : p?.review_status === 'needs_review' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#F1F5F9] text-[#5B6B82]';
                 return (
                   <div key={f.id} className="overflow-hidden rounded-2xl border border-[#E2E8F0]">
                     <div className="relative h-28 bg-[#F8FAFC]">
                       {thumbs[f.id] ? <img src={thumbs[f.id]} alt={f.label} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-[#CBD5E1]"><FileCheck2 size={28} /></div>}
-                      <span className={`absolute right-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge}`}>{p?.review_status === 'passed' ? 'Passed' : p?.review_status === 'needs_review' ? 'To check' : p ? 'Queued' : 'Missing'}</span>
+                      <span className={`absolute right-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge}`}>{p?.review_status === 'passed' ? 'Passed' : p?.review_status === 'needs_review' ? 'To check' : p ? 'Queued' : 'Missing'}</span>
                     </div>
                     <div className="p-3">
                       <p className="text-sm font-semibold">{f.label}</p>
-                      <p className="mt-0.5 line-clamp-2 text-[11px] text-[#64748B]">{p?.ai_notes ?? 'Not uploaded'}</p>
-                      {p && <button onClick={() => openOriginal(p.storage_path)} className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-[#047857] hover:underline"><Download size={12} /> Download</button>}
+                      <p className="mt-0.5 line-clamp-2 text-[12px] text-[#5B6B82]">{p?.ai_notes ?? 'Not uploaded'}</p>
+                      {p && <button onClick={() => openOriginal(p.storage_path)} className="mt-2 flex items-center gap-1 text-[12px] font-semibold text-[#047857] hover:underline"><Download size={12} /> Download</button>}
                     </div>
                   </div>
                 );
@@ -222,7 +222,7 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
 
           <Card className="p-6">
             <h2 className="font-display text-lg font-semibold">Need to change something?</h2>
-            <p className="mt-1 text-xs text-[#64748B]">New vehicle, new plate, renewed insurance… Tell the compliance team. They unlock your details, you update them, and the new version goes through verification again.</p>
+            <p className="mt-1 text-xs text-[#5B6B82]">New vehicle, new plate, renewed insurance… Tell the compliance team. They unlock your details, you update them, and the new version goes through verification again.</p>
             {vcase.change_request ? (
               <p className="mt-4 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#334155]"><strong>Requested {vcase.change_requested_at ? new Date(vcase.change_requested_at).toLocaleDateString() : ''}:</strong> {vcase.change_request}. The team will unlock your details.</p>
             ) : (
@@ -244,13 +244,13 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
       <PageHeader title="My vehicle" subtitle="Your vehicle, documents and condition photos. Locked once you submit, so what the authority approves stays the same." />
       <div className="mx-auto max-w-5xl space-y-5">
         {teamNote && (
-          <div className="flex items-start gap-3 rounded-2xl border border-[#FED7AA] bg-[#FFF7ED] p-4">
-            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-[#C2410C]" />
-            <div><p className="text-sm font-semibold text-[#C2410C]">Changes requested by the compliance team</p><p className="mt-0.5 text-xs text-[#9A3412]">{teamNote}</p></div>
+          <div className="flex items-start gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-[#B45309]" />
+            <div><p className="text-sm font-semibold text-[#B45309]">Changes requested by the compliance team</p><p className="mt-0.5 text-xs text-[#92400E]">{teamNote}</p></div>
           </div>
         )}
         <Card className="p-6 sm:p-8">
-          <div className="mb-6 flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#10B981]"><LockKeyhole size={21} /></div><div><h2 className="font-display text-xl font-semibold">Driver & vehicle</h2><p className="text-xs text-[#64748B]">As written on the papers of your vehicle.</p></div></div>
+          <div className="mb-6 flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#10B981]"><LockKeyhole size={21} /></div><div><h2 className="font-display text-xl font-semibold">Driver & vehicle</h2><p className="text-xs text-[#5B6B82]">As written on the papers of your vehicle.</p></div></div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Full name *" value={fullName} onChange={setFullName} placeholder="Your name" />
             <Field label="Phone *" value={phone} onChange={setPhone} placeholder="+237..." />
@@ -264,14 +264,14 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
         </Card>
 
         <Card className="p-6 sm:p-8">
-          <div className="mb-5 flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={21} /></div><div><h2 className="font-display text-xl font-semibold">Safety conditions</h2><p className="text-xs text-[#64748B]">Every driver is reviewed before receiving ride requests.</p></div></div>
+          <div className="mb-5 flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={21} /></div><div><h2 className="font-display text-xl font-semibold">Safety conditions</h2><p className="text-xs text-[#5B6B82]">Every driver is reviewed before receiving ride requests.</p></div></div>
           <div className="space-y-3"><CheckRow checked={backgroundCheck} onChange={setBackgroundCheck}>I consent to a background check and confirm a clean record</CheckRow><CheckRow checked={safetyQuiz} onChange={setSafetyQuiz}>I passed the road safety quiz and will follow all traffic rules</CheckRow><CheckRow checked={termsAccepted} onChange={setTermsAccepted}>I accept the driver terms: valid license, insured vehicle, no reckless driving</CheckRow></div>
         </Card>
 
         <Card className="p-6 sm:p-8">
-          <div className="mb-5 flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFFBEB] text-[#B45309]"><ImagePlus size={21} /></div><div><h2 className="font-display text-xl font-semibold">Vehicle condition photos</h2><p className="text-xs text-[#64748B]">Clear photos in daylight. An AI assistant checks each one (view, damage, cleanliness, readable plate and documents) and flags anything a person should look at.</p></div></div>
+          <div className="mb-5 flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFFBEB] text-[#B45309]"><ImagePlus size={21} /></div><div><h2 className="font-display text-xl font-semibold">Vehicle condition photos</h2><p className="text-xs text-[#5B6B82]">Clear photos in daylight. An AI assistant checks each one (view, damage, cleanliness, readable plate and documents) and flags anything a person should look at.</p></div></div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{photoFields.map((field) => <PhotoPicker key={field.id} field={field} selected={photos[field.id]} existing={saved.find((p) => p.photo_type === field.id)} thumb={thumbs[field.id]} onSelect={(file) => selectPhoto(field.id, file)} onRemove={() => setPhotos((current) => ({ ...current, [field.id]: undefined }))} />)}</div>
-          <div className="mt-4 flex items-start gap-2 rounded-xl bg-[#F8FAFC] p-3 text-[11px] text-[#475569]"><FileCheck2 size={15} className="mt-0.5 shrink-0 text-[#047857]" /> After the AI check and the MboaExpress review, your dossier is sent automatically to the transport authority for approval. Approval is never granted from the app alone.</div>
+          <div className="mt-4 flex items-start gap-2 rounded-xl bg-[#F8FAFC] p-3 text-[12px] text-[#475569]"><FileCheck2 size={15} className="mt-0.5 shrink-0 text-[#047857]" /> After the AI check and the MboaExpress review, your dossier is sent automatically to the transport authority for approval. Approval is never granted from the app alone.</div>
         </Card>
 
         <button onClick={submit} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#047857] py-4 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(8,174,122,.2)] transition hover:bg-[#065F46] disabled:opacity-60">{busy ? <><Loader2 size={17} className="animate-spin" /> Saving and checking…</> : <><CheckCircle2 size={17} /> Save and submit for verification</>}</button>
@@ -292,7 +292,7 @@ function Message({ message, onNavigate }: { message: { tone: 'ok' | 'error'; tex
 }
 
 function Field({ label, value, onChange, placeholder, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; type?: string }) {
-  return <label className="block"><span className="mb-1.5 block text-sm font-semibold">{label}</span><span className="relative block">{type === 'date' && <CalendarDays size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />}<input type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className={`w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pr-3 text-sm outline-none transition focus:border-[#047857] ${type === 'date' ? 'pl-10' : 'pl-3'}`} /></span></label>;
+  return <label className="block"><span className="mb-1.5 block text-sm font-semibold">{label}</span><span className="relative block">{type === 'date' && <CalendarDays size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6B82]" />}<input type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className={`w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pr-3 text-sm outline-none transition focus:border-[#047857] ${type === 'date' ? 'pl-10' : 'pl-3'}`} /></span></label>;
 }
 
 function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: string[] }) {
@@ -305,5 +305,5 @@ function CheckRow({ checked, onChange, children }: { checked: boolean; onChange:
 
 function PhotoPicker({ field, selected, existing, thumb, onSelect, onRemove }: { field: typeof allFields[number]; selected?: PhotoFile; existing?: DriverVehiclePhoto; thumb?: string; onSelect: (file: File) => void; onRemove: () => void }) {
   const bg = selected?.file.type.startsWith('image/') ? selected.preview : !selected ? thumb : undefined;
-  return <label className="relative flex min-h-[150px] cursor-pointer flex-col justify-end overflow-hidden rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 transition hover:border-[#10B981] hover:bg-[#ECFDF5]">{bg && <img src={bg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}<input type="file" accept="image/*,.pdf" onChange={(event) => { const file = event.target.files?.[0]; if (file) onSelect(file); }} className="sr-only" />{selected ? <><button type="button" onClick={(event) => { event.preventDefault(); onRemove(); }} className="absolute right-2 top-2 rounded-full bg-white/90 p-1.5 text-[#334155] shadow-sm"><X size={14} /></button><span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-[#10B981] text-white"><CheckCircle2 size={18} /></span><span className="relative mt-3 text-sm font-semibold">{field.label} added</span><span className="relative mt-1 truncate text-[11px] text-[#475569]">{selected.file.name}</span></> : existing ? <><span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#047857] shadow-sm"><CheckCircle2 size={18} /></span><span className="relative mt-3 text-sm font-semibold">{field.label} on file</span><span className="relative mt-1 line-clamp-2 text-[11px] text-[#475569]">{existing.ai_notes} · tap to replace</span></> : <><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#047857] shadow-sm"><Upload size={18} /></span><span className="mt-3 text-sm font-semibold">{field.label}</span><span className="mt-1 text-[11px] text-[#64748B]">{field.hint}</span></>}</label>;
+  return <label className="relative flex min-h-[150px] cursor-pointer flex-col justify-end overflow-hidden rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-4 transition hover:border-[#10B981] hover:bg-[#ECFDF5]">{bg && <img src={bg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}<input type="file" accept="image/*,.pdf" onChange={(event) => { const file = event.target.files?.[0]; if (file) onSelect(file); }} className="sr-only" />{selected ? <><button type="button" onClick={(event) => { event.preventDefault(); onRemove(); }} className="absolute right-2 top-2 rounded-full bg-white/90 p-1.5 text-[#334155] shadow-sm"><X size={14} /></button><span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-[#10B981] text-white"><CheckCircle2 size={18} /></span><span className="relative mt-3 text-sm font-semibold">{field.label} added</span><span className="relative mt-1 truncate text-[12px] text-[#475569]">{selected.file.name}</span></> : existing ? <><span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#047857] shadow-sm"><CheckCircle2 size={18} /></span><span className="relative mt-3 text-sm font-semibold">{field.label} on file</span><span className="relative mt-1 line-clamp-2 text-[12px] text-[#475569]">{existing.ai_notes} · tap to replace</span></> : <><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#047857] shadow-sm"><Upload size={18} /></span><span className="mt-3 text-sm font-semibold">{field.label}</span><span className="mt-1 text-[12px] text-[#5B6B82]">{field.hint}</span></>}</label>;
 }

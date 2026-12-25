@@ -63,13 +63,13 @@ export function DriverAccident({ onNavigate }: { onNavigate: (view: string) => v
 
   return (
     <>
-      <PageHeader tone="rose" title="Road accident" subtitle="Stay calm. Protect people first, then use this page to record the accident and send it to your insurer and the police." />
+      <PageHeader title="Road accident" subtitle="Stay calm. Protect people first, then use this page to record the accident and send it to your insurer and the police." />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         {emergency.contacts.filter((c) => ['police', 'gendarmerie', 'fire', 'medical'].includes(c.kind)).slice(0, 3).map((c) => (
           <a key={c.id} href={`tel:${c.dial}`} className="flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#B91C1C] to-[#DC2626] p-4 text-white shadow-[0_12px_30px_-16px_rgba(185,28,28,0.8)] transition hover:brightness-105">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/20"><Phone size={20} /></span>
-            <span><span className="block text-xs text-[#FECACA]">{c.label}</span><span className="block font-display text-2xl font-bold">{c.number}</span></span>
+            <span><span className="block text-xs text-white">{c.label}</span><span className="block font-display text-2xl font-bold">{c.number}</span></span>
           </a>
         ))}
       </div>
@@ -85,7 +85,7 @@ export function DriverAccident({ onNavigate }: { onNavigate: (view: string) => v
               <p className="text-sm font-semibold">The accident</p>
               <label className="block"><span className="mb-1 block text-xs font-semibold text-[#334155]">Where</span>
                 <input value={f.location_text} onChange={(e) => setF({ ...f, location_text: e.target.value.slice(0, 300) })} placeholder="Junction, road, landmark" className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
-                <span className="mt-1 flex items-center gap-1 text-[11px] text-[#64748B]"><MapPin size={12} /> {f.lat != null ? `GPS position saved (${f.lat.toFixed(4)}, ${f.lng?.toFixed(4)})` : 'Allow location access to add your GPS position'}</span>
+                <span className="mt-1 flex items-center gap-1 text-[12px] text-[#5B6B82]"><MapPin size={12} /> {f.lat != null ? `GPS position saved (${f.lat.toFixed(4)}, ${f.lng?.toFixed(4)})` : 'Allow location access to add your GPS position'}</span>
               </label>
               <div><span className="mb-1 block text-xs font-semibold text-[#334155]">Injuries</span>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{(Object.keys(INJ) as (keyof typeof INJ)[]).map((k) => <button key={k} onClick={() => setF({ ...f, injuries: k })} className={`rounded-xl border-2 px-2 py-2.5 text-xs font-semibold ${f.injuries === k ? (k === 'serious' ? 'border-[#DC2626] bg-[#FEF2F2] text-[#B91C1C]' : 'border-[#047857] bg-[#ECFDF5]') : 'border-[#E2E8F0]'}`}>{INJ[k]}</button>)}</div>
@@ -96,7 +96,7 @@ export function DriverAccident({ onNavigate }: { onNavigate: (view: string) => v
               </div>
               {f.police_called && <input value={f.police_reference} onChange={(e) => setF({ ...f, police_reference: e.target.value.slice(0, 100) })} placeholder="Police report number or station (if you have it)" className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />}
               <div>
-                <p className="mb-1 text-xs font-semibold text-[#334155]">Other vehicle or person <span className="font-normal text-[#94A3B8]">(if any)</span></p>
+                <p className="mb-1 text-xs font-semibold text-[#334155]">Other vehicle or person <span className="font-normal text-[#5B6B82]">(if any)</span></p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {([['name', 'Name'], ['phone', 'Phone'], ['plate', 'Number plate'], ['insurer', 'Their insurer'], ['policy', 'Their policy number']] as const).map(([k, l]) => (
                     <input key={k} value={f.other[k]} onChange={(e) => setF({ ...f, other: { ...f.other, [k]: e.target.value.slice(0, 100) } })} placeholder={l} className="rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
@@ -122,7 +122,7 @@ export function DriverAccident({ onNavigate }: { onNavigate: (view: string) => v
               </ul>
             </Card>
             <Card className="overflow-hidden">
-              <div className="bg-gradient-to-r from-[#EFF6FF] to-[#F0FDFA] px-5 py-4"><p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck size={16} className="text-[#047857]" /> Added to your report automatically</p></div>
+              <div className="bg-gradient-to-r from-[#F1F5F9] to-[#F0FDFA] px-5 py-4"><p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck size={16} className="text-[#047857]" /> Added to your report automatically</p></div>
               <div className="space-y-3 p-5 text-sm">
                 <Row icon={<UserRound size={15} />} label="Driver" value={`${ctx.driver.name ?? '—'}${ctx.driver.licence ? ` · licence ${ctx.driver.licence}` : ''}`} />
                 <Row icon={<CarFront size={15} />} label="Vehicle" value={[ctx.vehicle.plate, ctx.vehicle.make, ctx.vehicle.model, ctx.vehicle.color].filter(Boolean).join(' · ') || '—'} />
@@ -138,8 +138,8 @@ export function DriverAccident({ onNavigate }: { onNavigate: (view: string) => v
                 <ul className="divide-y divide-[#F1F5F9]">
                   {past.map((p) => (
                     <li key={p.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
-                      <span className="min-w-0"><span className="block font-semibold text-[#0F172A]">{new Date(p.occurred_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{p.location_text ? ` · ${p.location_text}` : ''}</span><span className="text-[#64748B]">{INJ[p.injuries as keyof typeof INJ]} · sent {p.shares.length}×</span></span>
-                      {new Date(p.share_expires_at) > new Date() ? <a href={link(p.share_token)} target="_blank" rel="noreferrer" className="shrink-0 font-semibold text-[#047857] hover:underline">Open</a> : <span className="shrink-0 text-[#94A3B8]">Link expired</span>}
+                      <span className="min-w-0"><span className="block font-semibold text-[#0F172A]">{new Date(p.occurred_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{p.location_text ? ` · ${p.location_text}` : ''}</span><span className="text-[#5B6B82]">{INJ[p.injuries as keyof typeof INJ]} · sent {p.shares.length}×</span></span>
+                      {new Date(p.share_expires_at) > new Date() ? <a href={link(p.share_token)} target="_blank" rel="noreferrer" className="shrink-0 font-semibold text-[#047857] hover:underline">Open</a> : <span className="shrink-0 text-[#5B6B82]">Link expired</span>}
                     </li>
                   ))}
                 </ul>
@@ -153,7 +153,7 @@ export function DriverAccident({ onNavigate }: { onNavigate: (view: string) => v
 }
 
 function Row({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return <div className="flex items-start gap-3"><span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F1F5F9] text-[#334155]">{icon}</span><div className="min-w-0"><p className="text-[11px] text-[#64748B]">{label}</p><p className="text-sm font-semibold text-[#0F172A]">{value}</p></div></div>;
+  return <div className="flex items-start gap-3"><span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F1F5F9] text-[#334155]">{icon}</span><div className="min-w-0"><p className="text-[12px] text-[#5B6B82]">{label}</p><p className="text-sm font-semibold text-[#0F172A]">{value}</p></div></div>;
 }
 
 function SharePanel({ created, ctx, onDone }: { created: Created; ctx: Ctx | null; onDone: () => void }) {
@@ -196,18 +196,18 @@ function SharePanel({ created, ctx, onDone }: { created: Created; ctx: Ctx | nul
       <Card className="space-y-4 p-6">
         <div className="rounded-2xl border border-[#E2E8F0] p-4">
           <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck size={16} className="text-[#047857]" /> Your insurer{ctx?.insurance.provider ? `: ${ctx.insurance.provider}` : ''}</p>
-          <p className="mt-1 text-xs text-[#64748B]">{claims ? `Sends the report to ${[ctx?.insurance.claims_phone, ctx?.insurance.claims_email].filter(Boolean).join(' and ')}.` : 'We do not have your insurer’s claims contact yet: use the fields below or WhatsApp.'}</p>
+          <p className="mt-1 text-xs text-[#5B6B82]">{claims ? `Sends the report to ${[ctx?.insurance.claims_phone, ctx?.insurance.claims_email].filter(Boolean).join(' and ')}.` : 'We do not have your insurer’s claims contact yet: use the fields below or WhatsApp.'}</p>
           <button onClick={() => send('insurer')} disabled={!claims || sending !== null} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#047857] py-2.5 text-sm font-semibold text-white disabled:opacity-40">{sending === 'insurer' ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Send to my insurer</button>
           {results.insurer && <Result {...results.insurer} />}
         </div>
         <div className="rounded-2xl border border-[#E2E8F0] p-4">
-          <p className="flex items-center gap-2 text-sm font-semibold"><ShieldAlert size={16} className="text-[#1D4ED8]" /> Police station, other driver, anyone</p>
+          <p className="flex items-center gap-2 text-sm font-semibold"><ShieldAlert size={16} className="text-[#0F172A]" /> Police station, other driver, anyone</p>
           <div className="mt-3 flex gap-2"><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+\s]/g, ''))} placeholder="Phone number" inputMode="tel" className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm outline-none focus:border-[#047857]" /><button onClick={() => send('phone')} disabled={phone.replace(/\D/g, '').length < 8 || sending !== null} className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] px-3 text-xs font-semibold text-white disabled:opacity-40">{sending === 'phone' ? <Loader2 size={13} className="animate-spin" /> : <Phone size={13} />} SMS</button></div>
           {results.phone && <Result {...results.phone} />}
           <div className="mt-2 flex gap-2"><input value={email} onChange={(e) => setEmail(e.target.value.trim())} placeholder="Email address" type="email" className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm outline-none focus:border-[#047857]" /><button onClick={() => send('email')} disabled={!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || sending !== null} className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] px-3 text-xs font-semibold text-white disabled:opacity-40">{sending === 'email' ? <Loader2 size={13} className="animate-spin" /> : <Mail size={13} />} Email</button></div>
           {results.email && <Result {...results.email} />}
         </div>
-        <p className="text-[11px] leading-relaxed text-[#64748B]">Tell your insurer within the time your policy sets (often a few working days), even if the other driver is at fault. Keep the police report number.</p>
+        <p className="text-[12px] leading-relaxed text-[#5B6B82]">Tell your insurer within the time your policy sets (often a few working days), even if the other driver is at fault. Keep the police report number.</p>
       </Card>
     </div>
   );
@@ -227,18 +227,18 @@ interface PublicReport {
 export function AccidentPublic({ token }: { token: string }) {
   const [r, setR] = useState<PublicReport | null | undefined>(undefined);
   useEffect(() => { supabase.rpc('accident_report_public', { p_token: token }).then(({ data }) => setR((data as PublicReport | null) ?? null)); }, [token]);
-  if (r === undefined) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="animate-spin text-[#94A3B8]" /></div>;
+  if (r === undefined) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="animate-spin text-[#5B6B82]" /></div>;
   if (r === null) return (
     <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] p-6 text-center">
-      <div><XCircle size={36} className="mx-auto text-[#94A3B8]" /><p className="mt-3 font-display text-xl font-semibold">This report is not available</p><p className="mt-1 text-sm text-[#64748B]">The link is wrong, or it has expired (links last 30 days).</p></div>
+      <div><XCircle size={36} className="mx-auto text-[#5B6B82]" /><p className="mt-3 font-display text-xl font-semibold">This report is not available</p><p className="mt-1 text-sm text-[#5B6B82]">The link is wrong, or it has expired (links last 30 days).</p></div>
     </div>
   );
-  const kv = (k: string, v: React.ReactNode) => <div className="flex justify-between gap-4 border-b border-[#F1F5F9] py-2 text-sm"><span className="text-[#64748B]">{k}</span><span className="text-right font-semibold text-[#0F172A]">{v || '—'}</span></div>;
+  const kv = (k: string, v: React.ReactNode) => <div className="flex justify-between gap-4 border-b border-[#F1F5F9] py-2 text-sm"><span className="text-[#5B6B82]">{k}</span><span className="text-right font-semibold text-[#0F172A]">{v || '—'}</span></div>;
   return (
     <div className="min-h-screen bg-[#F8FAFC] px-4 py-8 print:bg-white">
       <div className="mx-auto max-w-2xl rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#E2E8F0] sm:p-8 print:shadow-none print:ring-0">
         <div className="flex items-start justify-between gap-4 border-b-4 border-[#B91C1C] pb-4">
-          <div><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B91C1C]"><Siren size={14} /> Déclaration d'accident · Accident report</p><h1 className="mt-1 font-display text-2xl font-bold">Ref. {r.reference}</h1><p className="text-sm text-[#64748B]">{new Date(r.occurred_at).toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' })}</p></div>
+          <div><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B91C1C]"><Siren size={14} /> Déclaration d'accident · Accident report</p><h1 className="mt-1 font-display text-2xl font-bold">Ref. {r.reference}</h1><p className="text-sm text-[#5B6B82]">{new Date(r.occurred_at).toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' })}</p></div>
           <button onClick={() => window.print()} className="flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold print:hidden"><Printer size={14} /> Print</button>
         </div>
         <h2 className="mt-5 text-xs font-bold uppercase tracking-wider text-[#047857]">Lieu · Place</h2>
@@ -252,10 +252,10 @@ export function AccidentPublic({ token }: { token: string }) {
         {kv('Véhicule / Vehicle', [r.vehicle.plate, r.vehicle.make, r.vehicle.model, r.vehicle.color].filter(Boolean).join(' · '))}
         {kv('Assureur / Insurer', r.insurance.provider)}{kv('Police n° / Policy no.', r.insurance.policy)}{kv("Validité / Valid until", r.insurance.expiry ? new Date(r.insurance.expiry).toLocaleDateString('fr-FR') : null)}
         <h2 className="mt-5 text-xs font-bold uppercase tracking-wider text-[#047857]">Autre partie · Other party</h2>
-        {Object.keys(r.other_party).length === 0 ? <p className="py-2 text-sm text-[#64748B]">Aucune / None recorded</p> : <>{kv('Nom / Name', r.other_party.name)}{kv('Téléphone / Phone', r.other_party.phone)}{kv('Plaque / Plate', r.other_party.plate)}{kv('Assureur / Insurer', r.other_party.insurer)}{kv('Police n° / Policy', r.other_party.policy)}</>}
+        {Object.keys(r.other_party).length === 0 ? <p className="py-2 text-sm text-[#5B6B82]">Aucune / None recorded</p> : <>{kv('Nom / Name', r.other_party.name)}{kv('Téléphone / Phone', r.other_party.phone)}{kv('Plaque / Plate', r.other_party.plate)}{kv('Assureur / Insurer', r.other_party.insurer)}{kv('Police n° / Policy', r.other_party.policy)}</>}
         <h2 className="mt-5 text-xs font-bold uppercase tracking-wider text-[#047857]">Circonstances · What happened</h2>
         <p className="whitespace-pre-line py-2 text-sm text-[#334155]">{r.description || '—'}</p>
-        <p className="mt-6 text-[11px] text-[#94A3B8]">Déclaration faite par le conducteur via MboaExpress ; elle ne remplace pas le constat amiable ni le procès-verbal de police. · Statement made by the driver through MboaExpress; it does not replace the joint accident report or the police report. Lien valable jusqu'au / Link valid until {new Date(r.expires_at).toLocaleDateString('fr-FR')}.</p>
+        <p className="mt-6 text-[12px] text-[#5B6B82]">Déclaration faite par le conducteur via MboaExpress ; elle ne remplace pas le constat amiable ni le procès-verbal de police. · Statement made by the driver through MboaExpress; it does not replace the joint accident report or the police report. Lien valable jusqu'au / Link valid until {new Date(r.expires_at).toLocaleDateString('fr-FR')}.</p>
       </div>
     </div>
   );

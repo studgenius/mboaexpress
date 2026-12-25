@@ -59,8 +59,8 @@ export function LegalContent({ doc }: { doc: LegalDoc }) {
         <select value={code} onChange={(e) => setPicked(e.target.value)} className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3 text-base sm:text-sm">
           {Object.keys(LEGAL).map((k) => <option key={k} value={k} translate="no">{countryName({ code: k, name: NAMES[k] })}</option>)}
         </select></label>
-      {code === 'CM' ? <p className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]">Version {PRIVACY_NOTICE_VERSION} · Applies in Cameroon. Plain-language summary; the French version prevails where both exist.</p>
-        : <p className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]"><span translate="no">{noticeVersion(PRIVACY_NOTICE_VERSION, code)}</span> · {legal.prevails === 'fr' ? <span>Plain-language summary; the French version prevails.</span> : <span>Plain-language summary; the English version prevails.</span>}</p>}
+      {code === 'CM' ? <p className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-[12px] text-[#5B6B82]">Version {PRIVACY_NOTICE_VERSION} · Applies in Cameroon. Plain-language summary; the French version prevails where both exist.</p>
+        : <p className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-[12px] text-[#5B6B82]"><span translate="no">{noticeVersion(PRIVACY_NOTICE_VERSION, code)}</span> · {legal.prevails === 'fr' ? <span>Plain-language summary; the French version prevails.</span> : <span>Plain-language summary; the English version prevails.</span>}</p>}
       {!legal.reviewed && <p className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#854D0E]">Draft: a lawyer of this country still has to check this text.</p>}
       {sections.map((s) => (
         <section key={s.h}>
@@ -89,10 +89,10 @@ export function LegalModal({ doc: initial, onClose }: { doc: LegalDoc; onClose: 
       <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 border-b border-[#F1F5F9] px-5 py-4">
           <div className="flex rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
-            <button onClick={() => setDoc('terms')} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 ${doc === 'terms' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}><FileText size={13} /> Terms of use</button>
-            <button onClick={() => setDoc('privacy')} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 ${doc === 'privacy' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}><Lock size={13} /> Privacy policy</button>
+            <button onClick={() => setDoc('terms')} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 ${doc === 'terms' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82]'}`}><FileText size={13} /> Terms of use</button>
+            <button onClick={() => setDoc('privacy')} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 ${doc === 'privacy' ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82]'}`}><Lock size={13} /> Privacy policy</button>
           </div>
-          <button onClick={onClose} aria-label="Close" className="text-[#94A3B8] hover:text-[#0F172A]"><X size={20} /></button>
+          <button onClick={onClose} aria-label="Close" className="text-[#5B6B82] hover:text-[#0F172A]"><X size={20} /></button>
         </div>
         <div className="overflow-y-auto px-5 py-5"><LegalContent doc={doc} /></div>
       </div>
@@ -212,7 +212,7 @@ export function PhoneGate() {
         />
         {error && <p role="alert" className="mt-2 text-xs font-semibold text-[#B91C1C]">{error}</p>}
         <button onClick={save} disabled={busy} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={15} className="animate-spin" />} Save</button>
-        <button onClick={() => setLater(true)} className="mt-2 w-full py-2 text-xs font-semibold text-[#64748B] hover:text-[#0F172A]">Later</button>
+        <button onClick={() => setLater(true)} className="mt-2 w-full py-2 text-xs font-semibold text-[#5B6B82] hover:text-[#0F172A]">Later</button>
       </div>
     </div>
   );

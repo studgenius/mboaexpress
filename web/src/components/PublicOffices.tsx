@@ -104,7 +104,7 @@ export function OfficesCard({ role, category, country, wide = false }: { role: U
           </div>
         ))}
       </div>
-      <p className="border-t border-[#F1F5F9] px-5 py-3 text-[11px] text-[#94A3B8] sm:px-6">We do not list phone numbers we have not confirmed. Our team can give you the right contact in the chat.</p>
+      <p className="border-t border-[#F1F5F9] px-5 py-3 text-[12px] text-[#5B6B82] sm:px-6">We do not list phone numbers we have not confirmed. Our team can give you the right contact in the chat.</p>
     </Card>
   );
 }
@@ -127,28 +127,28 @@ export function LegalTeamCard() {
   return (
     <Card className="p-5">
       <div className="mb-3 flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4338CA]"><Scale size={18} /></span>
-        <div><p className="text-sm font-semibold">MboaExpress legal team</p><p className="text-xs text-[#64748B]">Contracts, disputes, formal notices and personal data requests</p></div>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#047857]"><Scale size={18} /></span>
+        <div><p className="text-sm font-semibold">MboaExpress legal team</p><p className="text-xs text-[#5B6B82]">Contracts, disputes, formal notices and personal data requests</p></div>
       </div>
       {set ? (
         <div className="space-y-1.5">
-          {l.team_name && line(<Building2 size={13} className="mt-0.5 shrink-0 text-[#94A3B8]" />, <b>{l.team_name}</b>)}
-          {l.email && line(<Mail size={13} className="mt-0.5 shrink-0 text-[#94A3B8]" />, <a href={`mailto:${l.email}`} className="font-semibold text-[#047857] hover:underline">{l.email}</a>)}
-          {l.phone && line(<Phone size={13} className="mt-0.5 shrink-0 text-[#94A3B8]" />, <a href={`tel:${l.phone.replace(/\s/g, '')}`} className="font-semibold text-[#047857] hover:underline">{l.phone}</a>)}
-          {l.address && line(<MapPin size={13} className="mt-0.5 shrink-0 text-[#94A3B8]" />, l.address)}
-          {l.hours && line(<Clock size={13} className="mt-0.5 shrink-0 text-[#94A3B8]" />, l.hours)}
+          {l.team_name && line(<Building2 size={13} className="mt-0.5 shrink-0 text-[#5B6B82]" />, <b>{l.team_name}</b>)}
+          {l.email && line(<Mail size={13} className="mt-0.5 shrink-0 text-[#5B6B82]" />, <a href={`mailto:${l.email}`} className="font-semibold text-[#047857] hover:underline">{l.email}</a>)}
+          {l.phone && line(<Phone size={13} className="mt-0.5 shrink-0 text-[#5B6B82]" />, <a href={`tel:${l.phone.replace(/\s/g, '')}`} className="font-semibold text-[#047857] hover:underline">{l.phone}</a>)}
+          {l.address && line(<MapPin size={13} className="mt-0.5 shrink-0 text-[#5B6B82]" />, l.address)}
+          {l.hours && line(<Clock size={13} className="mt-0.5 shrink-0 text-[#5B6B82]" />, l.hours)}
         </div>
       ) : (
         <div className="space-y-2.5">
-          {line(<Mail size={13} className="mt-0.5 shrink-0 text-[#94A3B8]" />, <a translate="no" href={`mailto:${CONTACT_EMAIL}`} className="break-all font-semibold text-[#047857] hover:underline">{CONTACT_EMAIL}</a>)}
+          {line(<Mail size={13} className="mt-0.5 shrink-0 text-[#5B6B82]" />, <a translate="no" href={`mailto:${CONTACT_EMAIL}`} className="break-all font-semibold text-[#047857] hover:underline">{CONTACT_EMAIL}</a>)}
           <p className="rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-xs text-[#475569]">Our legal team is being set up. Until then, write to this address or in the chat on this page. Never send a password or a PIN.</p>
         </div>
       )}
       {(l.dpo_name || l.dpo_email) && (
         <div className="mt-3 border-t border-[#F1F5F9] pt-3">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Data protection officer</p>
+          <p className="text-[12px] font-bold uppercase tracking-wide text-[#5B6B82]">Data protection officer</p>
           <p className="mt-1 text-xs text-[#334155]">{l.dpo_name}{l.dpo_email && <> · <a href={`mailto:${l.dpo_email}`} className="font-semibold text-[#047857] hover:underline">{l.dpo_email}</a></>}</p>
-          <p className="mt-1 text-[11px] text-[#94A3B8]">Access, correction, deletion of your data. You can also use Settings › Privacy.</p>
+          <p className="mt-1 text-[12px] text-[#5B6B82]">Access, correction, deletion of your data. You can also use Settings › Privacy.</p>
         </div>
       )}
     </Card>
@@ -161,7 +161,7 @@ export function LegalSettingsCard() {
   const [msg, setMsg] = useState('');
   if (!l) return null;
   const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none focus:border-[#047857] focus:bg-white';
-  const lab = 'mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
+  const lab = 'mb-1 block text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]';
   const f = (k: keyof Legal, label: string, ph = '') => <label key={k} className="block"><span className={lab}>{label}</span><input value={l[k]} placeholder={ph} onChange={(e) => setL({ ...l, [k]: e.target.value })} className={field} /></label>;
   const save = async () => {
     setMsg('');

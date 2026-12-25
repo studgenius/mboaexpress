@@ -62,7 +62,7 @@ export function FeedbackForm({ rideId, errandId, driverName, onSent, onLater }: 
           </button>
         ))}
       </div>
-      {rating === 0 && <p className="text-center text-sm text-[#64748B]">Tap the stars to rate.</p>}
+      {rating === 0 && <p className="text-center text-sm text-[#5B6B82]">Tap the stars to rate.</p>}
       {rating > 0 && (
         <>
           {!rated && <textarea value={comment} onChange={(e) => setComment(e.target.value.slice(0, 500))} rows={2} placeholder={rating <= 2 ? 'What went wrong? (optional, helps us act)' : 'What went well? (optional)'} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-base outline-none focus:border-[#047857]" />}
@@ -172,7 +172,7 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
           {step === 'done' && (
             <div className="text-center">
               <p className="font-display text-xl font-semibold">Thank you!</p>
-              <p className="mt-1 text-sm text-[#64748B]">Your review helps keep MboaExpress safe and reliable.</p>
+              <p className="mt-1 text-sm text-[#5B6B82]">Your review helps keep MboaExpress safe and reliable.</p>
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button onClick={onClose} className="rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#475569]">Close</button>
                 <button onClick={onBookAgain} className="rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white">Book another ride</button>

@@ -52,7 +52,7 @@ export function ConnectivityBanner() {
       ) : back ? (
         <div role="status" className="sticky top-0 z-40 flex items-center gap-2 bg-[#047857] px-4 py-2 text-sm font-semibold text-white"><Wifi size={16} /> {back}</div>
       ) : saver.on ? (
-        <div className="flex items-center gap-2 bg-[#ECFDF5] px-4 py-1.5 text-[11px] font-semibold text-[#065F46]"><Leaf size={13} /> Data saver on ({saver.reason}): fewer refreshes, smaller photos.</div>
+        <div className="flex items-center gap-2 bg-[#ECFDF5] px-4 py-1.5 text-[12px] font-semibold text-[#065F46]"><Leaf size={13} /> Data saver on ({saver.reason}): fewer refreshes, smaller photos.</div>
       ) : null}
       {failed.length > 0 && net.online && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 bg-[#FEF2F2] px-4 py-2 text-xs text-[#991B1B]">
@@ -88,7 +88,7 @@ function OfflineSheet({ onClose, countryCode, emergency, countryName }: { onClos
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-modal="true" aria-label="What still works without connection">
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 sm:rounded-3xl">
         <div className="mb-4 flex items-start justify-between gap-3">
-          <div><h2 className="font-display text-lg font-bold">Without connection</h2><p className="text-xs text-[#64748B]">These work with no mobile data, as long as your phone has a signal or battery.</p></div>
+          <div><h2 className="font-display text-lg font-bold">Without connection</h2><p className="text-xs text-[#5B6B82]">These work with no mobile data, as long as your phone has a signal or battery.</p></div>
           <button onClick={onClose} aria-label="Close" className="rounded-full p-1.5 hover:bg-[#F1F5F9]"><X size={18} /></button>
         </div>
         <div className="space-y-3">
@@ -101,7 +101,7 @@ function OfflineSheet({ onClose, countryCode, emergency, countryName }: { onClos
                 sosHref
                   ? <a href={sosHref} className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#B91C1C] py-3 text-sm font-bold text-white"><MessageSquareText size={16} /> Send SOS by SMS to {circle.length} trusted contact{circle.length > 1 ? 's' : ''}</a>
                   : <button onClick={prepareSos} className="mt-2 w-full rounded-xl border border-[#FECACA] py-2.5 text-sm font-semibold text-[#B91C1C]">Prepare an SOS text with my position</button>
-              ) : <p className="mt-2 text-[11px] text-[#64748B]">Add trusted contacts in Safety › Ubuntu Circle (while online) to text them an SOS without internet.</p>}
+              ) : <p className="mt-2 text-[12px] text-[#5B6B82]">Add trusted contacts in Safety › Ubuntu Circle (while online) to text them an SOS without internet.</p>}
             </>
           ))}
           {trip && block(<KeyRound size={16} className="text-[#047857]" />, 'Your current trip', (
@@ -109,16 +109,16 @@ function OfflineSheet({ onClose, countryCode, emergency, countryName }: { onClos
               {trip.pin && trip.status !== 'in_progress' && <p className="mb-1">Trip PIN: <span className="font-mono text-2xl font-bold tracking-[0.3em] text-[#0F172A]">{trip.pin}</span></p>}
               <p className="text-xs text-[#475569]">{trip.driver ?? 'Driver'}{trip.vehicle ? ` · ${trip.vehicle}` : ''}{trip.plate ? ` · ${trip.plate}` : ''}</p>
               <p className="text-xs text-[#475569]">{trip.pickup} → {trip.destination}</p>
-              <p className="mt-1 text-[11px] text-[#94A3B8]">Check the plate before you get in. The PIN was also sent to you by SMS.</p>
+              <p className="mt-1 text-[12px] text-[#5B6B82]">Check the plate before you get in. The PIN was also sent to you by SMS.</p>
             </div>
           ))}
-          {codes.length > 0 && block(<KeyRound size={16} className="text-[#7C3AED]" />, 'Delivery codes', (
+          {codes.length > 0 && block(<KeyRound size={16} className="text-[#047857]" />, 'Delivery codes', (
             <ul className="space-y-1.5 text-sm">{codes.map((c) => <li key={c.errandId} className="flex items-center justify-between"><span className="text-xs text-[#475569]">{c.ref} · {c.address.split(',')[0]}</span><span className="font-mono text-lg font-bold tracking-[0.25em]">{c.code}</span></li>)}</ul>
           ))}
           {channels && (channels.sms || channels.ussd) && block(<Hash size={16} className="text-[#B45309]" />, 'Book without internet', (
             <div className="grid grid-cols-2 gap-2 text-sm">
               {channels.ussd && <a href={`tel:${encodeURIComponent(channels.ussd)}`} className="rounded-xl bg-[#FFFBEB] px-3 py-2.5 text-center font-semibold text-[#92400E]">USSD {channels.ussd}</a>}
-              {channels.sms && <a href={`sms:${channels.sms}?&body=${encodeURIComponent('Hi')}`} className="rounded-xl bg-[#EFF6FF] px-3 py-2.5 text-center font-semibold text-[#1D4ED8]">SMS {channels.sms}</a>}
+              {channels.sms && <a href={`sms:${channels.sms}?&body=${encodeURIComponent('Hi')}`} className="rounded-xl bg-[#F1F5F9] px-3 py-2.5 text-center font-semibold text-[#0F172A]">SMS {channels.sms}</a>}
             </div>
           ))}
           {(readOffline<unknown[]>(uid, 'outbox')?.length ?? 0) > 0 && block(<CloudUpload size={16} className="text-[#047857]" />, 'Saved for later', (

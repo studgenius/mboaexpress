@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
 interface Item { id: string; kind: 'card' | 'faq'; countries: string[]; city: string | null; role: 'customer' | 'driver' | 'partner'; audience: 'all' | 'new' | 'local' | 'abroad'; title_en: string; title_fr: string; body_en: string; body_fr: string; action: string | null; position: number; starts_on: string | null; ends_on: string | null; status: 'draft' | 'published' }
 interface Country { code: string; name: string; flag: string | null }
 const field = 'mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]';
-const lab = 'text-[11px] font-semibold text-[#475569]';
+const lab = 'text-[12px] font-semibold text-[#475569]';
 const ACTIONS: [string, string][] = [['book', 'Book a ride'], ['coaches', 'Intercity buses'], ['buses', 'Buses'], ['coride', 'Find a co-ride'], ['errands', 'Errands'], ['shops', 'Shops'], ['parcels', 'Parcels from abroad'], ['wallet', 'Wallet'], ['channels', 'WhatsApp / SMS'], ['borders', 'Neighbouring countries'], ['safety', 'Safety'], ['support', 'Help & support']];
 const AUDIENCE = { all: 'Everyone', new: 'New accounts (14 days)', local: 'People in the country', abroad: 'Family abroad' } as const;
 
@@ -24,7 +24,7 @@ export function AdminContent() {
   const flags = (i: Item) => (i.countries.length ? i.countries.map((c) => data.countries.find((k) => k.code === c)?.flag ?? c).join(' ') : '🌍');
   return (
     <>
-      <PageHeader title="Content by country" subtitle="Suggestions on the home page and answers in Help & support, for the right country and the right people." tone="amber"
+      <PageHeader title="Content by country" subtitle="Suggestions on the home page and answers in Help & support, for the right country and the right people."
         action={<button onClick={() => setOpen({ id: '', kind: 'faq', countries: only ? [only] : [], city: '', role: 'customer', audience: 'all', title_en: '', title_fr: '', body_en: '', body_fr: '', action: '', position: 10, starts_on: null, ends_on: null, status: 'draft' })} className="flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white"><Plus size={16} /> Add content</button>} />
       <select aria-label="Country" value={only} onChange={(e) => setOnly(e.target.value)} className="mb-4 min-h-[48px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm font-semibold sm:w-72">
         <option value="">All countries</option>{data.countries.map((c) => <option key={c.code} value={c.code} translate="no">{c.flag} {c.name}</option>)}
@@ -33,8 +33,8 @@ export function AdminContent() {
         <Card className="divide-y divide-[#F1F5F9]">{list.map((i) => (
           <button key={i.id} onClick={() => setOpen(i)} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[#F8FAFC] sm:px-5">
             <span translate="no" className="w-10 shrink-0 text-center text-xl">{flags(i)}</span>
-            <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{i.title_en}</span><span className="block text-xs text-[#64748B]"><span>{i.kind === 'card' ? 'Suggestion' : 'Answer'}</span> · <span>{i.role === 'driver' ? 'Drivers' : i.role === 'partner' ? 'Businesses' : AUDIENCE[i.audience]}</span></span></span>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${i.status === 'published' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{i.status === 'published' ? 'Published' : 'Draft'}</span>
+            <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{i.title_en}</span><span className="block text-xs text-[#5B6B82]"><span>{i.kind === 'card' ? 'Suggestion' : 'Answer'}</span> · <span>{i.role === 'driver' ? 'Drivers' : i.role === 'partner' ? 'Businesses' : AUDIENCE[i.audience]}</span></span></span>
+            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${i.status === 'published' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{i.status === 'published' ? 'Published' : 'Draft'}</span>
           </button>
         ))}</Card>
       )}

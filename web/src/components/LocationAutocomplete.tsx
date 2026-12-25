@@ -95,7 +95,7 @@ export function LocationAutocomplete({
 
   return (
     <div className="relative" ref={containerRef}>
-      <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">{label}</span>
+      <span className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]">{label}</span>
       {icon === 'pickup' ? (
         <Navigation size={16} className="absolute left-3 top-[33px] text-[#047857]" />
       ) : (
@@ -123,7 +123,7 @@ export function LocationAutocomplete({
       {value && !showGeolocate && (
         <button
           onClick={() => onChange('')}
-          className="absolute right-3 top-[31px] flex h-7 w-7 items-center justify-center rounded-lg text-[#94A3B8] transition hover:bg-[#F1F5F9]"
+          className="absolute right-3 top-[31px] flex h-7 w-7 items-center justify-center rounded-lg text-[#5B6B82] transition hover:bg-[#F1F5F9]"
         >
           <X size={14} />
         </button>
@@ -141,27 +141,27 @@ export function LocationAutocomplete({
               onMouseDown={() => { onChange(formatLocation(loc)); setShowSuggestions(false); }}
               className="flex w-full items-center gap-2.5 border-b border-[#F1F5F9] px-4 py-3 text-left transition last:border-0 hover:bg-[#F8FAFC]"
             >
-              <MapPin size={14} className="shrink-0 text-[#94A3B8]" />
+              <MapPin size={14} className="shrink-0 text-[#5B6B82]" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-[#0F172A]">{loc.name}</p>
-                <p className="truncate text-[10px] text-[#64748B]">{loc.city}, {loc.region}</p>
+                <p className="truncate text-[11px] text-[#5B6B82]">{loc.city}, {loc.region}</p>
               </div>
-              {loc.is_popular && <span className="shrink-0 rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[9px] font-bold text-[#047857]">POPULAR</span>}
+              {loc.is_popular && <span className="shrink-0 rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-bold text-[#047857]">POPULAR</span>}
             </button>
           ))}
           {!loading && showPopular && filteredPopular.length > 0 && (
             <>
-              <div className="px-4 py-2 text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Popular locations</div>
+              <div className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[#5B6B82]">Popular locations</div>
               {filteredPopular.map((loc) => (
                 <button
                   key={loc.id}
                   onMouseDown={() => { onChange(formatLocation(loc)); setShowSuggestions(false); }}
                   className="flex w-full items-center gap-2.5 border-b border-[#F1F5F9] px-4 py-3 text-left transition last:border-0 hover:bg-[#F8FAFC]"
                 >
-                  <MapPin size={14} className="shrink-0 text-[#94A3B8]" />
+                  <MapPin size={14} className="shrink-0 text-[#5B6B82]" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-semibold text-[#0F172A]">{loc.name}</p>
-                    <p className="truncate text-[10px] text-[#64748B]">{loc.city}, {loc.region}</p>
+                    <p className="truncate text-[11px] text-[#5B6B82]">{loc.city}, {loc.region}</p>
                   </div>
                 </button>
               ))}

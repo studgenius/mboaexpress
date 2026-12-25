@@ -77,14 +77,14 @@ export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void })
 
           <div className="grid grid-cols-3 gap-3">
             {[{ label: 'Trips today', value: String(today.trips), icon: <Route size={16} /> }, { label: 'Earned today', value: formatXaf(today.earned), icon: <TrendingUp size={16} /> }, { label: 'Tips today', value: formatXaf(today.tips), icon: <Coins size={16} /> }].map((t) => (
-              <Card key={t.label} className="p-4"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ECFDF5] text-[#047857]">{t.icon}</span><p className="mt-2 text-[11px] text-[#64748B]">{t.label}</p><p className="truncate font-display text-lg font-bold">{t.value}</p></Card>
+              <Card key={t.label} className="p-4"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ECFDF5] text-[#047857]">{t.icon}</span><p className="mt-2 text-[12px] text-[#5B6B82]">{t.label}</p><p className="truncate font-display text-lg font-bold">{t.value}</p></Card>
             ))}
           </div>
 
           {(cash.length > 0 || cashTips.length > 0) && (
             <Card className="p-5">
               <p className="flex items-center gap-2 text-sm font-semibold"><Banknote size={16} className="text-[#B45309]" /> Cash to confirm</p>
-              <p className="mt-0.5 text-[11px] text-[#64748B]">Confirm only what you received. Unconfirmed cash appears on the security watch after 24 hours.</p>
+              <p className="mt-0.5 text-[12px] text-[#5B6B82]">Confirm only what you received. Unconfirmed cash appears on the security watch after 24 hours.</p>
               <div className="mt-3 divide-y divide-[#F1F5F9]">
                 {cash.map((r) => (
                   <div key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
@@ -104,9 +104,9 @@ export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void })
 
           {last && (
             <Card className="p-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Last trip · {formatRelative(last.completed_at ?? last.created_at)}</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#5B6B82]">Last trip · {formatRelative(last.completed_at ?? last.created_at)}</p>
               <p className="mt-1.5 text-sm font-semibold">{last.pickup.split(',')[0]} → {last.destination.split(',')[0]}</p>
-              <p className="text-[11px] text-[#64748B]">{formatXaf(last.fare)} · {last.payment_method} · {last.payment_status === 'paid' ? 'paid' : 'payment pending'}{last.completed_by === 'auto' ? ' · completed automatically' : ''}</p>
+              <p className="text-[12px] text-[#5B6B82]">{formatXaf(last.fare)} · {last.payment_method} · {last.payment_status === 'paid' ? 'paid' : 'payment pending'}{last.completed_by === 'auto' ? ' · completed automatically' : ''}</p>
               <button onClick={() => go('earnings')} className="mt-3 flex items-center gap-1 text-xs font-semibold text-[#047857] hover:underline">Details and receipt in Earnings <ChevronRight size={13} /></button>
             </Card>
           )}
@@ -124,18 +124,18 @@ export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void })
           </Card>
           <button onClick={() => go('plan')} className="flex w-full items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left hover:bg-[#F8FAFC]">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><BadgePercent size={18} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{plan?.plan ? `${plan.plan === 'day' ? 'Day' : 'Week'} pass active` : 'Pay as you go'}</span><span className="block text-[11px] text-[#64748B]">{plan?.plan && plan.expires_at ? `5% commission until ${new Date(plan.expires_at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'A pass lowers commission to 5%'}</span></span>
-            <ChevronRight size={16} className="text-[#94A3B8]" />
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{plan?.plan ? `${plan.plan === 'day' ? 'Day' : 'Week'} pass active` : 'Pay as you go'}</span><span className="block text-[12px] text-[#5B6B82]">{plan?.plan && plan.expires_at ? `5% commission until ${new Date(plan.expires_at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'A pass lowers commission to 5%'}</span></span>
+            <ChevronRight size={16} className="text-[#5B6B82]" />
           </button>
           <button onClick={() => go('pquality')} className="flex w-full items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left hover:bg-[#F8FAFC]">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#854D0E]"><Award size={18} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Quality score {quality ? quality.score : '—'}</span><span className="block text-[11px] capitalize text-[#64748B]">{quality?.tier ?? 'Calculated from your trips'}</span></span>
-            <ChevronRight size={16} className="text-[#94A3B8]" />
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Quality score {quality ? quality.score : '—'}</span><span className="block text-[12px] capitalize text-[#5B6B82]">{quality?.tier ?? 'Calculated from your trips'}</span></span>
+            <ChevronRight size={16} className="text-[#5B6B82]" />
           </button>
           <button onClick={() => go('tips')} className="flex w-full items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left hover:bg-[#F8FAFC]">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#6D28D9]"><Coins size={18} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Tips & savings</span><span className="block text-[11px] text-[#64748B]">Put tips to work: a pass, a savings goal</span></span>
-            <ChevronRight size={16} className="text-[#94A3B8]" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Coins size={18} /></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Tips & savings</span><span className="block text-[12px] text-[#5B6B82]">Put tips to work: a pass, a savings goal</span></span>
+            <ChevronRight size={16} className="text-[#5B6B82]" />
           </button>
         </div>
       </div>

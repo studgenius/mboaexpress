@@ -30,7 +30,7 @@ import { ForwarderParcels } from '@/components/Parcels';
 import { HoldNotice, clock, useNow } from '@/components/OrderTracker';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
-const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
+const label = 'mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]';
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
 export const CATEGORY_ICON: Record<VendorCategory, typeof Store> = { supermarket: ShoppingBasket, bakery: Croissant, restaurant: UtensilsCrossed, bar: Wine, pharmacy: Pill, grocery: Apple, forwarder: Package, other: Store };
@@ -57,7 +57,7 @@ export function BusinessProfileFields({ category, value, onChange }: { category:
         if (f.kind === 'bool') return (
           <label key={f.key} className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm">
             <input type="checkbox" checked={Boolean(value[f.key])} onChange={(e) => set(f.key, e.target.checked)} className="h-4 w-4 accent-[#047857]" />
-            <span>{f.label}{f.hint && <span className="block text-[11px] text-[#94A3B8]">{f.hint}</span>}</span>
+            <span>{f.label}{f.hint && <span className="block text-[12px] text-[#5B6B82]">{f.hint}</span>}</span>
           </label>
         );
         if (f.kind === 'multi') {
@@ -119,7 +119,7 @@ export function PartnerHub({ onNavigate }: { onNavigate?: (v: string) => void })
   };
   useEffect(() => { load(); }, [profile?.id]);
 
-  if (vendor === undefined) return <div className="p-10"><Loader2 className="mx-auto animate-spin text-[#94A3B8]" /></div>;
+  if (vendor === undefined) return <div className="p-10"><Loader2 className="mx-auto animate-spin text-[#5B6B82]" /></div>;
   if (!vendor) return <>{onNavigate && <StartReminder onNavigate={onNavigate} />}<ApplyForm onDone={load} /></>;
   if (vendor.status === 'active' || vendor.status === 'paused') return <VendorDashboard vendor={vendor} onChange={load} />;
   return <>{onNavigate && <StartReminder onNavigate={onNavigate} />}<ApplicationStatus vendor={vendor} onChange={load} /></>;
@@ -168,21 +168,21 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
     <Card className="p-5 sm:p-6">
       <div className="mb-4 flex items-start gap-3">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-xs font-bold text-[#FACC15]">{n}</span>
-        <div><h3 className="font-display text-base font-semibold text-[#0F172A]">{title}</h3><p className="text-xs text-[#64748B]">{sub}</p></div>
+        <div><h3 className="font-display text-base font-semibold text-[#0F172A]">{title}</h3><p className="text-xs text-[#5B6B82]">{sub}</p></div>
       </div>
       {children}
     </Card>
   );
   return (
     <>
-      <PageHeader title={profile?.role === 'partner' ? 'Set up your business' : 'Become a partner'} subtitle="Sell through MboaExpress: our couriers deliver, you are paid to mobile money. Nothing is charged before you accept your contract." tone="violet" />
+      <PageHeader title={profile?.role === 'partner' ? 'Set up your business' : 'Become a partner'} subtitle="Sell through MboaExpress: our couriers deliver, you are paid to mobile money. Nothing is charged before you accept your contract." />
 
       {/* How it works: one slim row */}
       <ol className="mb-6 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {steps.map(([StepIcon, t, d], i) => (
-          <li key={t} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${i === 0 ? 'border-[#C4B5FD] bg-[#F5F3FF]' : 'border-[#E2E8F0] bg-white'}`}>
-            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${i === 0 ? 'bg-[#7C3AED] text-white' : 'bg-[#F1F5F9] text-[#64748B]'}`}><StepIcon size={17} /></span>
-            <span className="min-w-0"><span className="block text-sm font-semibold text-[#0F172A]">{i + 1}. {t}</span><span className="block truncate text-[11px] text-[#64748B]">{d}</span></span>
+          <li key={t} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${i === 0 ? 'border-[#A7F3D0] bg-[#ECFDF5]' : 'border-[#E2E8F0] bg-white'}`}>
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${i === 0 ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}><StepIcon size={17} /></span>
+            <span className="min-w-0"><span className="block text-sm font-semibold text-[#0F172A]">{i + 1}. {t}</span><span className="block truncate text-[12px] text-[#5B6B82]">{d}</span></span>
           </li>
         ))}
       </ol>
@@ -198,10 +198,10 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
                   const on = f.category === c;
                   return (
                     <button key={c} type="button" aria-pressed={on} onClick={() => { setF({ ...f, category: c }); setBp({}); }}
-                      className={`rounded-2xl border p-3 text-left transition ${on ? 'border-[#7C3AED] bg-[#F5F3FF] ring-2 ring-[#DDD6FE]' : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'}`}>
-                      <CIcon size={20} className={on ? 'text-[#7C3AED]' : 'text-[#64748B]'} />
+                      className={`rounded-2xl border p-3 text-left transition ${on ? 'border-[#047857] bg-[#ECFDF5] ring-2 ring-[#A7F3D0]' : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'}`}>
+                      <CIcon size={20} className={on ? 'text-[#047857]' : 'text-[#5B6B82]'} />
                       <span className="mt-1.5 block text-sm font-semibold text-[#0F172A]">{CATEGORY_LABEL[c]}</span>
-                      <span className="block text-[10px] leading-tight text-[#64748B]">{CATEGORY_HINT[c]}</span>
+                      <span className="block text-[11px] leading-tight text-[#5B6B82]">{CATEGORY_HINT[c]}</span>
                     </button>
                   );
                 })}
@@ -231,7 +231,7 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
               <div className="sm:col-span-2">
                 <span className={label}>Contract language</span>
                 <div className="inline-flex gap-1 rounded-xl bg-[#F1F5F9] p-1 text-sm font-semibold">
-                  {([['fr', 'Français'], ['en', 'English']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setF({ ...f, contract_language: k })} className={`rounded-lg px-4 py-1.5 ${f.contract_language === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>)}
+                  {([['fr', 'Français'], ['en', 'English']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setF({ ...f, contract_language: k })} className={`rounded-lg px-4 py-1.5 ${f.contract_language === k ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{l}</button>)}
                 </div>
               </div>
             </div>
@@ -245,33 +245,33 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
         {/* Live preview, checklist and send: stays in view */}
         <div className="lg:sticky lg:top-4 lg:self-start">
           <Card className="overflow-hidden">
-            <div className="bg-gradient-to-br from-[#F5F3FF] to-white p-5">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#7C3AED]">How customers will see you</p>
+            <div className="bg-gradient-to-br from-[#ECFDF5] to-white p-5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#047857]">How customers will see you</p>
               <div className="mt-3 flex items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-sm">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#7C3AED]"><Icon size={22} /></span>
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Icon size={22} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{f.name.trim() || 'Your business name'}</span>
-                  <span className="block truncate text-xs text-[#64748B]">{CATEGORY_LABEL[f.category]} · {f.address.split(',')[0] || 'Neighbourhood'}</span>
+                  <span className="block truncate text-xs text-[#5B6B82]">{CATEGORY_LABEL[f.category]} · {f.address.split(',')[0] || 'Neighbourhood'}</span>
                   <span className="mt-1 flex flex-wrap gap-1">
-                    <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#166534]">Open · ~20 min</span>
-                    {badges.slice(0, 2).map((b) => <span key={b} className="rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9]">{b}</span>)}
+                    <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[11px] font-bold text-[#166534]">Open · ~20 min</span>
+                    {badges.slice(0, 2).map((b) => <span key={b} className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">{b}</span>)}
                   </span>
                 </span>
               </div>
               {f.description.trim() && <p className="mt-2 line-clamp-2 text-xs text-[#475569]">{f.description}</p>}
             </div>
             <div className="border-t border-[#F1F5F9] p-5">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Before you send</p>
+              <p className="mb-2 text-[12px] font-bold uppercase tracking-wide text-[#5B6B82]">Before you send</p>
               <ul className="space-y-1.5">
                 {checks.map(([k, ok]) => (
-                  <li key={k} className={`flex items-center gap-2 text-sm ${ok ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>
+                  <li key={k} className={`flex items-center gap-2 text-sm ${ok ? 'text-[#0F172A]' : 'text-[#5B6B82]'}`}>
                     <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${ok ? 'bg-[#047857] text-white' : 'border border-[#CBD5E1]'}`}>{ok && <CheckCircle2 size={12} />}</span>{k}
                   </li>
                 ))}
               </ul>
               {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
               <button onClick={submit} disabled={busy || !ready} className={`${primary} mt-4 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Store size={16} />} Send my application</button>
-              <p className="mt-2 text-center text-[11px] text-[#94A3B8]">No fee to apply · commission only on delivered orders</p>
+              <p className="mt-2 text-center text-[12px] text-[#5B6B82]">No fee to apply · commission only on delivered orders</p>
             </div>
           </Card>
         </div>
@@ -288,10 +288,10 @@ function ApplicationStatus({ vendor, onChange }: { vendor: Vendor; onChange: () 
   }, [vendor.id, vendor.status]);
   return (
     <>
-      <PageHeader title={vendor.name} subtitle={`Partner application · ${VENDOR_STATUS_TEXT[vendor.status]}`} tone="violet" />
-      {contractId === undefined ? <Loader2 className="mx-auto animate-spin text-[#94A3B8]" /> : !contractId ? (
+      <PageHeader title={vendor.name} subtitle={`Partner application · ${VENDOR_STATUS_TEXT[vendor.status]}`} />
+      {contractId === undefined ? <Loader2 className="mx-auto animate-spin text-[#5B6B82]" /> : !contractId ? (
         <div className="space-y-5">
-          <Card className="flex items-center gap-3 p-6 text-sm text-[#475569]"><Clock size={18} className="text-[#7C3AED]" /> {vendor.status === 'contract_draft'
+          <Card className="flex items-center gap-3 p-6 text-sm text-[#475569]"><Clock size={18} className="text-[#047857]" /> {vendor.status === 'contract_draft'
             ? 'Thank you. We are preparing a new version of your offer. You will get an SMS when it is ready to read here.'
             : 'Thank you. We are reviewing your application and preparing your partnership offer. You will get an SMS when it is ready to read here.'}</Card>
           <ProfileEditor vendor={vendor} onChange={onChange} />
@@ -314,7 +314,7 @@ function ContractOffer({ contractId, vendor, onChange }: { contractId: string; v
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (loadError) return <Card className="p-6 text-sm text-[#B91C1C]">{loadError}</Card>;
-  if (!doc) return <Loader2 className="mx-auto animate-spin text-[#94A3B8]" />;
+  if (!doc) return <Loader2 className="mx-auto animate-spin text-[#5B6B82]" />;
   const expired = Boolean(doc.offer_expires_at && new Date(doc.offer_expires_at).getTime() < Date.now());
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true); setError('');
@@ -325,7 +325,7 @@ function ContractOffer({ contractId, vendor, onChange }: { contractId: string; v
     if (kind === 'refuse' && !window.confirm(`Decline the partnership with MboaExpress? Your application will be closed; you can apply again later.`)) return;
     act(() => rpc('decline_vendor_contract', { p_contract: doc.id, p_reason: reason, p_kind: kind }));
   };
-  const tab = (m: 'approve' | 'decline', label: string) => <button onClick={() => setMode(m)} aria-pressed={mode === m} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${mode === m ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{label}</button>;
+  const tab = (m: 'approve' | 'decline', label: string) => <button onClick={() => setMode(m)} aria-pressed={mode === m} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${mode === m ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{label}</button>;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="space-y-3">
@@ -351,18 +351,18 @@ function ContractOffer({ contractId, vendor, onChange }: { contractId: string; v
                 <button disabled={busy || !agree || signature.trim().length < 3 || name.trim().length < 3} onClick={approve} className={`${primary} w-full`}>
                   {busy ? <Loader2 size={16} className="animate-spin" /> : <FileSignature size={16} />} Approve and sign
                 </button>
-                <p className="text-[11px] text-[#94A3B8]">Your shop opens as soon as you sign. The signed document stays in My business › Shop.</p>
+                <p className="text-[12px] text-[#5B6B82]">Your shop opens as soon as you sign. The signed document stays in My business › Shop.</p>
               </div>
             ) : (
               <div className="space-y-3">
                 <div className="space-y-2">
                   <label className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${kind === 'changes' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}>
                     <input type="radio" checked={kind === 'changes'} onChange={() => setKind('changes')} className="mt-1 accent-[#047857]" />
-                    <span><b>Ask for changes</b><span className="block text-xs text-[#64748B]">MboaExpress prepares a new version with your remarks.</span></span>
+                    <span><b>Ask for changes</b><span className="block text-xs text-[#5B6B82]">MboaExpress prepares a new version with your remarks.</span></span>
                   </label>
                   <label className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${kind === 'refuse' ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#E2E8F0]'}`}>
                     <input type="radio" checked={kind === 'refuse'} onChange={() => setKind('refuse')} className="mt-1 accent-[#B91C1C]" />
-                    <span><b>Decline the partnership</b><span className="block text-xs text-[#64748B]">Your application is closed. You can apply again later.</span></span>
+                    <span><b>Decline the partnership</b><span className="block text-xs text-[#5B6B82]">Your application is closed. You can apply again later.</span></span>
                   </label>
                 </div>
                 <label className="block"><span className={label}>{kind === 'changes' ? 'What would you like changed? *' : 'Reason (optional)'}</span>
@@ -401,7 +401,7 @@ function VendorDashboard({ vendor, onChange }: { vendor: Vendor; onChange: () =>
   const openSwitch = <StatusSwitch on={vendor.is_open} labels={{ on: 'Shop open', off: 'Shop closed' }} hints={{ on: 'Customers can order', off: 'Slide to open the shop' }} onFlip={flipShop} />;
   return (
     <>
-      <PageHeader title={vendor.name} subtitle={forwarder ? `${CATEGORY_LABEL[vendor.category]} · ${vendor.status === 'paused' ? 'Paused by MboaExpress' : 'Diaspora parcels: register arrivals, MboaExpress delivers'}` : `${CATEGORY_LABEL[vendor.category]} · ${vendor.status === 'paused' ? 'Paused by MboaExpress' : vendor.is_open ? 'Open: customers can order' : 'Closed'} · commission ${vendor.commission_pct}%`} tone="violet"
+      <PageHeader title={vendor.name} subtitle={forwarder ? `${CATEGORY_LABEL[vendor.category]} · ${vendor.status === 'paused' ? 'Paused by MboaExpress' : 'Diaspora parcels: register arrivals, MboaExpress delivers'}` : `${CATEGORY_LABEL[vendor.category]} · ${vendor.status === 'paused' ? 'Paused by MboaExpress' : vendor.is_open ? 'Open: customers can order' : 'Closed'} · commission ${vendor.commission_pct}%`}
         action={vendor.status === 'active' && !forwarder ? openSwitch : undefined} />
       {!forwarder && vendor.auto_closed_at && !vendor.is_open && vendor.status === 'active' && (
         <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm text-[#92400E]">
@@ -409,12 +409,12 @@ function VendorDashboard({ vendor, onChange }: { vendor: Vendor; onChange: () =>
           <span className="w-full sm:w-auto">{openSwitch}</span>
         </div>
       )}
-      {!forwarder && <p className="mb-3 text-[11px] text-[#94A3B8]">Keep this page open on a charged phone while the shop is open: if this device stays silent for 30 minutes (power cut, no network), the shop closes on its own so customers are not left waiting.</p>}
+      {!forwarder && <p className="mb-3 text-[12px] text-[#5B6B82]">Keep this page open on a charged phone while the shop is open: if this device stays silent for 30 minutes (power cut, no network), the shop closes on its own so customers are not left waiting.</p>}
       <div role="tablist" className="mb-5 inline-flex flex-wrap gap-1 rounded-2xl bg-[#E2E8F0]/70 p-1">
         {(forwarder
           ? [['parcels', 'Parcels'], ['shop', 'Business'], ['money', 'Money']] as [typeof tab, string][]
           : [['orders', 'Orders'], ['products', 'Products'], ['shop', 'Shop'], ['money', 'Money']] as [typeof tab, string][]).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{l}</button>
         ))}
       </div>
       {tab === 'parcels' && <ForwarderParcels vendor={vendor} />}
@@ -473,7 +473,7 @@ function VendorOrders({ vendor }: { vendor: Vendor }) {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="font-semibold">{o.code} · {xaf(o.estimate)}</p>
-              <p className="text-xs text-[#64748B]">{new Date(o.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · {o.vendor_status ? VENDOR_STATUS_LABEL[o.vendor_status] : ''} · {STATUS_LABEL[o.status]}</p>
+              <p className="text-xs text-[#5B6B82]">{new Date(o.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · {o.vendor_status ? VENDOR_STATUS_LABEL[o.vendor_status] : ''} · {STATUS_LABEL[o.status]}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               {o.vendor_status === 'pending' && <button onClick={() => act(o.id, 'accept')} className={primary}><CheckCircle2 size={15} /> Accept</button>}
@@ -481,7 +481,7 @@ function VendorOrders({ vendor }: { vendor: Vendor }) {
               {(o.vendor_status === 'pending' || o.vendor_status === 'accepted') && !o.picked_up_at && <button onClick={() => act(o.id, 'reject')} className={`${ghost} text-[#B91C1C]`}><XCircle size={14} /> Can't do it</button>}
             </div>
           </div>
-          <ul className="mt-3 space-y-1 text-sm">{(items[o.id] ?? []).map((i) => <li key={i.id}>• {i.qty} × {i.name}{i.note ? <span className="text-xs text-[#64748B]"> ({i.note})</span> : null}</li>)}</ul>
+          <ul className="mt-3 space-y-1 text-sm">{(items[o.id] ?? []).map((i) => <li key={i.id}>• {i.qty} × {i.name}{i.note ? <span className="text-xs text-[#5B6B82]"> ({i.note})</span> : null}</li>)}</ul>
           {o.note && <p className="mt-2 text-xs text-[#475569]">Note: {o.note}</p>}
           {o.vendor_status === 'ready' && !o.picked_up_at && o.vendor_hold_until && (
             <div className="mt-3"><HoldNotice until={o.vendor_hold_until} now={now}>{(left) => `Keep it until ${clock(o.vendor_hold_until!)} (${left} min left). ${o.driver_id ? 'A courier is coming.' : 'We are looking for a courier.'} After that the order is cancelled and the items go back on the shelves.`}</HoldNotice></div>
@@ -532,22 +532,22 @@ function ProductsEditor({ vendor }: { vendor: Vendor }) {
       <div className="space-y-2">
         {rows.map((r) => (
           <div key={r.id} className="grid grid-cols-[48px_1fr] items-center gap-2 rounded-xl border border-[#F1F5F9] p-2 sm:grid-cols-[48px_120px_1fr_100px_80px_auto]">
-            <button onClick={() => { setPhotoFor(r.id); fileRef.current?.click(); }} className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg bg-[#F1F5F9] text-[#94A3B8]" aria-label="Photo">{r.photo_path ? <img src={mediaUrl(r.photo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Camera size={16} />}</button>
+            <button onClick={() => { setPhotoFor(r.id); fileRef.current?.click(); }} className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg bg-[#F1F5F9] text-[#5B6B82]" aria-label="Photo">{r.photo_path ? <img src={mediaUrl(r.photo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Camera size={16} />}</button>
             <input value={r.section} onChange={(e) => set(r.id, { section: e.target.value })} placeholder="Section" className={field} />
             <input value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} placeholder="Product" className={field} />
             <MoneyInput value={r.price || ''} onValue={(v) => set(r.id, { price: Number(v) })} placeholder="Price" className={field} aria-label="Price (FCFA)" />
             <input value={r.unit} onChange={(e) => set(r.id, { unit: e.target.value })} placeholder="Unit" className={field} />
             <div className="flex items-center gap-2">
-              <label className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={r.is_available} onChange={(e) => set(r.id, { is_available: e.target.checked })} className="accent-[#047857]" /> Available</label>
-              <label className="flex items-center gap-1 text-[11px]" title="Menu of the day"><input type="checkbox" checked={r.is_daily_special} onChange={(e) => set(r.id, { is_daily_special: e.target.checked })} className="accent-[#B45309]" /> Today</label>
-              {flags.ageRestricted && <label className="flex items-center gap-1 text-[11px]" title="Alcohol, tobacco: the customer confirms 18+ and the courier checks ID"><input type="checkbox" checked={Boolean(r.age_restricted)} onChange={(e) => set(r.id, { age_restricted: e.target.checked })} className="accent-[#B91C1C]" /> 18+</label>}
-              {flags.prescription && <label className="flex items-center gap-1 text-[11px]" title="Prescription medicine: shown, but sold at the pharmacy only"><input type="checkbox" checked={Boolean(r.prescription)} onChange={(e) => set(r.id, { prescription: e.target.checked })} className="accent-[#1D4ED8]" /> Rx</label>}
+              <label className="flex items-center gap-1 text-[12px]"><input type="checkbox" checked={r.is_available} onChange={(e) => set(r.id, { is_available: e.target.checked })} className="accent-[#047857]" /> Available</label>
+              <label className="flex items-center gap-1 text-[12px]" title="Menu of the day"><input type="checkbox" checked={r.is_daily_special} onChange={(e) => set(r.id, { is_daily_special: e.target.checked })} className="accent-[#B45309]" /> Today</label>
+              {flags.ageRestricted && <label className="flex items-center gap-1 text-[12px]" title="Alcohol, tobacco: the customer confirms 18+ and the courier checks ID"><input type="checkbox" checked={Boolean(r.age_restricted)} onChange={(e) => set(r.id, { age_restricted: e.target.checked })} className="accent-[#B91C1C]" /> 18+</label>}
+              {flags.prescription && <label className="flex items-center gap-1 text-[12px]" title="Prescription medicine: shown, but sold at the pharmacy only"><input type="checkbox" checked={Boolean(r.prescription)} onChange={(e) => set(r.id, { prescription: e.target.checked })} className="accent-[#0F172A]" /> Rx</label>}
               <button onClick={() => save(r)} disabled={r.name.trim().length < 2 || r.price <= 0} className={ghost} aria-label="Save"><Save size={13} /></button>
               <button onClick={() => remove(r)} className={ghost} aria-label="Remove"><Trash2 size={13} /></button>
             </div>
           </div>
         ))}
-        {rows.length === 0 && <p className="text-sm text-[#64748B]">Add your first products: name, price and a photo.</p>}
+        {rows.length === 0 && <p className="text-sm text-[#5B6B82]">Add your first products: name, price and a photo.</p>}
       </div>
       {msg && <p className="mt-3 text-sm text-[#475569]">{msg}</p>}
     </Card>
@@ -569,8 +569,8 @@ function ShopSettings({ vendor, onChange }: { vendor: Vendor; onChange: () => vo
       <Card className="p-5">
         <SectionHeader title="Shop details" />
         <div className="mb-4 flex items-center gap-3">
-          <button onClick={() => logoRef.current?.click()} className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-[#F1F5F9] text-[#94A3B8]" aria-label="Logo">{vendor.logo_path ? <img src={mediaUrl(vendor.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Camera size={18} />}</button>
-          <span className="text-xs text-[#64748B]">Tap to change your logo</span>
+          <button onClick={() => logoRef.current?.click()} className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-[#F1F5F9] text-[#5B6B82]" aria-label="Logo">{vendor.logo_path ? <img src={mediaUrl(vendor.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Camera size={18} />}</button>
+          <span className="text-xs text-[#5B6B82]">Tap to change your logo</span>
           <input ref={logoRef} type="file" accept="image/*" hidden onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { try { await save({ logo_path: await uploadVendorMedia(vendor.id, file, 'logo') }); } catch (x) { setMsg(x instanceof Error ? x.message : String(x)); } } }} />
         </div>
         <div className="space-y-3">
@@ -583,7 +583,7 @@ function ShopSettings({ vendor, onChange }: { vendor: Vendor; onChange: () => vo
           </div>
           {vendor.category !== 'forwarder' && (
             <label className="block"><span className={label}>Keep a ready order for (min)</span><input type="number" min={15} max={240} value={hold} placeholder={usualHold ? String(usualHold) : ''} onChange={(e) => setHold(e.target.value)} className={field} />
-              <span className="mt-1 block text-[11px] text-[#64748B]">If no courier collects it in this time, the order is cancelled, the customer is refunded and you put the items back. Leave empty for the usual time.</span></label>
+              <span className="mt-1 block text-[12px] text-[#5B6B82]">If no courier collects it in this time, the order is cancelled, the customer is refunded and you put the items back. Leave empty for the usual time.</span></label>
           )}
         </div>
         <button onClick={() => save()} className={`${primary} mt-4`}><Save size={15} /> Save</button>
@@ -616,7 +616,7 @@ function ProfileEditor({ vendor, onChange }: { vendor: Vendor; onChange: () => v
     <Card className="p-5">
       <SectionHeader title={`Business profile · ${CATEGORY_LABEL[vendor.category]}`} subtitle="What customers see about your business, and what your contract relies on." />
       <BusinessProfileFields category={vendor.category} value={bp} onChange={setBp} />
-      {badges.length > 0 && <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">Customers see: {badges.map((b) => <span key={b} className="rounded-full bg-[#F5F3FF] px-2 py-0.5 font-semibold text-[#6D28D9]">{b}</span>)}</p>}
+      {badges.length > 0 && <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px] text-[#5B6B82]">Customers see: {badges.map((b) => <span key={b} className="rounded-full bg-[#ECFDF5] px-2 py-0.5 font-semibold text-[#047857]">{b}</span>)}</p>}
       <button onClick={save} className={`${primary} mt-4`}><Save size={15} /> Save the profile</button>
       {msg && <p className="mt-2 text-sm text-[#475569]">{msg}</p>}
     </Card>
@@ -630,7 +630,7 @@ function AcceptedContract({ vendorId }: { vendorId: string }) {
   if (!c) return null;
   return (
     <div className="mt-3">
-      <p className="text-xs text-[#64748B]">{(c as VendorContract & { reference?: string }).reference ?? `Version ${c.version}`} · signed by {c.accept_name} on {c.accepted_at ? new Date(c.accepted_at).toLocaleString('fr-FR') : ''}.</p>
+      <p className="text-xs text-[#5B6B82]">{(c as VendorContract & { reference?: string }).reference ?? `Version ${c.version}`} · signed by {c.accept_name} on {c.accepted_at ? new Date(c.accepted_at).toLocaleString('fr-FR') : ''}.</p>
       <button onClick={() => setOpen(!open)} className={`${ghost} mt-2`}><FileSignature size={13} /> {open ? 'Hide' : 'Open'} the signed contract</button>
       {open && <div className="mt-3"><ContractDocumentById id={c.id} /></div>}
     </div>
@@ -665,7 +665,7 @@ function VendorMoney({ vendor, onChange }: { vendor: Vendor; onChange: () => voi
           <SectionHeader title="Withdraw to mobile money" subtitle="Processed by MboaExpress, usually within a working day." />
           <div className="space-y-3">
             <MoneyInput value={amount} onValue={setAmount} placeholder="Amount (FCFA)" className={field} />
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">{(['mtn', 'orange'] as const).map((o) => <button key={o} onClick={() => setOperator(o)} className={`rounded-lg py-2 ${operator === o ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{o === 'mtn' ? 'MTN MoMo' : 'Orange Money'}</button>)}</div>
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">{(['mtn', 'orange'] as const).map((o) => <button key={o} onClick={() => setOperator(o)} className={`rounded-lg py-2 ${operator === o ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{o === 'mtn' ? 'MTN MoMo' : 'Orange Money'}</button>)}</div>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" className={field} />
           </div>
           <button onClick={request} disabled={!(Number(amount) > 0)} className={`${primary} mt-3 w-full`}>Request payout</button>
@@ -677,9 +677,9 @@ function VendorMoney({ vendor, onChange }: { vendor: Vendor; onChange: () => voi
         <SectionHeader title="Statement" />
         <div className="divide-y divide-[#F1F5F9] text-sm">
           {ledger.map((l) => (
-            <div key={l.id} className="flex justify-between gap-3 py-2"><span className="min-w-0"><span className="block truncate">{l.description}</span><span className="text-[11px] text-[#94A3B8]">{new Date(l.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span></span><span className={`shrink-0 font-semibold ${l.direction === 'credit' ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{l.direction === 'credit' ? '+' : '−'}{xaf(l.amount)}</span></div>
+            <div key={l.id} className="flex justify-between gap-3 py-2"><span className="min-w-0"><span className="block truncate">{l.description}</span><span className="text-[12px] text-[#5B6B82]">{new Date(l.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span></span><span className={`shrink-0 font-semibold ${l.direction === 'credit' ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{l.direction === 'credit' ? '+' : '−'}{xaf(l.amount)}</span></div>
           ))}
-          {ledger.length === 0 && <p className="py-4 text-[#64748B]">Your earnings appear here after each delivered order.</p>}
+          {ledger.length === 0 && <p className="py-4 text-[#5B6B82]">Your earnings appear here after each delivered order.</p>}
         </div>
       </Card>
     </div>
@@ -706,7 +706,7 @@ export function Shops() {
   if (open) return <VendorStore vendor={open} onBack={() => setOpen(null)} onOrdered={(id) => { setOpen(null); setOrderId(id); }} />;
   return (
     <>
-      <PageHeader title="Shops" subtitle="Supermarkets, bakeries, restaurants and bars near you, delivered by MboaExpress drivers." tone="violet" />
+      <PageHeader title="Shops" subtitle="Supermarkets, bakeries, restaurants and bars near you, delivered by MboaExpress drivers." />
       {specials.length > 0 && (
         <Card className="mb-5 p-4">
           <SectionHeader title="Today's specials" />
@@ -714,14 +714,14 @@ export function Shops() {
             {specials.map((p) => (
               <button key={p.id} onClick={() => setOpen(vendors.find((v) => v.id === p.vendor_id) ?? null)} className="w-40 shrink-0 rounded-xl border border-[#F1F5F9] p-2 text-left hover:bg-[#F8FAFC]">
                 {p.photo_path ? <img src={mediaUrl(p.photo_path) ?? ''} alt="" className="mb-2 h-24 w-full rounded-lg object-cover" /> : <div className="mb-2 flex h-24 items-center justify-center rounded-lg bg-[#FFFBEB] text-[#B45309]"><Star size={20} /></div>}
-                <p className="truncate text-sm font-semibold">{p.name}</p><p className="truncate text-xs text-[#64748B]">{p.vendor} · {xaf(p.price)}</p>
+                <p className="truncate text-sm font-semibold">{p.name}</p><p className="truncate text-xs text-[#5B6B82]">{p.vendor} · {xaf(p.price)}</p>
               </button>
             ))}
           </div>
         </Card>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="relative"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a shop" className="rounded-xl border border-[#E2E8F0] bg-white py-2 pl-8 pr-3 text-sm" /></span>
+        <span className="relative"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6B82]" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a shop" className="rounded-xl border border-[#E2E8F0] bg-white py-2 pl-8 pr-3 text-sm" /></span>
         {(['all', ...cats] as const).map((c) => (
           <button key={c} onClick={() => setCat(c)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${cat === c ? 'bg-[#0F172A] text-white' : 'bg-white text-[#475569] ring-1 ring-[#E2E8F0]'}`}>{c === 'all' ? 'All' : CATEGORY_LABEL[c]}</button>
         ))}
@@ -732,13 +732,13 @@ export function Shops() {
             const Icon = CATEGORY_ICON[v.category];
             return (
               <button key={v.id} onClick={() => setOpen(v)} className={`flex items-center gap-3 rounded-2xl border bg-white p-4 text-left transition hover:border-[#CBD5E1] ${v.featured ? 'border-[#FDE68A]' : 'border-[#E2E8F0]'}`}>
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#F5F3FF] text-[#7C3AED]">{v.logo_path ? <img src={mediaUrl(v.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Icon size={22} />}</span>
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#ECFDF5] text-[#047857]">{v.logo_path ? <img src={mediaUrl(v.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Icon size={22} />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{v.name}{v.featured && <Star size={12} className="ml-1 inline text-[#F59E0B]" />}</span>
-                  <span className="block truncate text-xs text-[#64748B]">{CATEGORY_LABEL[v.category]} · {v.address.split(',')[0]}</span>
+                  <span className="block truncate text-xs text-[#5B6B82]">{CATEGORY_LABEL[v.category]} · {v.address.split(',')[0]}</span>
                   <span className="mt-1 flex flex-wrap gap-1">
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${v.is_open ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{v.is_open ? `Open · ~${v.prep_minutes} min` : 'Closed'}</span>
-                    {profileBadges(v.category, v.profile as BusinessProfile).slice(0, 2).map((b) => <span key={b} className="rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9]">{b}</span>)}
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${v.is_open ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}>{v.is_open ? `Open · ~${v.prep_minutes} min` : 'Closed'}</span>
+                    {profileBadges(v.category, v.profile as BusinessProfile).slice(0, 2).map((b) => <span key={b} className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">{b}</span>)}
                   </span>
                 </span>
               </button>
@@ -790,12 +790,12 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
     <>
       <button onClick={onBack} className={`${ghost} mb-4`}><ChevronLeft size={14} /> All shops</button>
       <Card className="mb-5 flex items-center gap-4 p-5">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#F5F3FF] text-[#7C3AED]">{vendor.logo_path ? <img src={mediaUrl(vendor.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Icon size={26} />}</span>
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#ECFDF5] text-[#047857]">{vendor.logo_path ? <img src={mediaUrl(vendor.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Icon size={26} />}</span>
         <div className="min-w-0">
           <h2 className="font-display text-xl font-bold">{vendor.name}</h2>
-          <p className="text-xs text-[#64748B]">{CATEGORY_LABEL[vendor.category]} · <MapPin size={11} className="inline" /> {vendor.address.split(',').slice(0, 2).join(',')}{vendor.opening_hours ? ` · ${vendor.opening_hours}` : ''}</p>
+          <p className="text-xs text-[#5B6B82]">{CATEGORY_LABEL[vendor.category]} · <MapPin size={11} className="inline" /> {vendor.address.split(',').slice(0, 2).join(',')}{vendor.opening_hours ? ` · ${vendor.opening_hours}` : ''}</p>
           {vendor.description && <p className="mt-1 text-sm text-[#475569]">{vendor.description}</p>}
-          {profileBadges(vendor.category, vendor.profile as BusinessProfile).length > 0 && <p className="mt-1.5 flex flex-wrap gap-1">{profileBadges(vendor.category, vendor.profile as BusinessProfile).map((b) => <span key={b} className="rounded-full bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-semibold text-[#6D28D9]">{b}</span>)}</p>}
+          {profileBadges(vendor.category, vendor.profile as BusinessProfile).length > 0 && <p className="mt-1.5 flex flex-wrap gap-1">{profileBadges(vendor.category, vendor.profile as BusinessProfile).map((b) => <span key={b} className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">{b}</span>)}</p>}
           {!vendor.is_open && <p className="mt-1 text-xs font-semibold text-[#B45309]">Closed right now: you can look, but ordering opens when the shop does.</p>}
         </div>
       </Card>
@@ -808,7 +808,7 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
                 {list.map((p) => (
                   <div key={p.id} className={`flex items-center gap-3 py-2.5 ${p.is_available ? '' : 'opacity-50'}`}>
                     {p.photo_path ? <img src={mediaUrl(p.photo_path) ?? ''} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <span className="h-14 w-14 rounded-lg bg-[#F8FAFC]" />}
-                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.name}{p.is_daily_special && <span className="ml-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-bold text-[#92400E]">TODAY</span>}{p.age_restricted && <span className="ml-1 rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[9px] font-bold text-[#991B1B]">18+</span>}</p><p className="text-xs text-[#64748B]">{xaf(p.price)}{p.unit ? ` / ${p.unit}` : ''}{p.is_available ? '' : ' · unavailable'}{p.prescription ? ' · with a prescription, at the pharmacy only' : ''}</p></div>
+                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.name}{p.is_daily_special && <span className="ml-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-bold text-[#92400E]">TODAY</span>}{p.age_restricted && <span className="ml-1 rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</p><p className="text-xs text-[#5B6B82]">{xaf(p.price)}{p.unit ? ` / ${p.unit}` : ''}{p.is_available ? '' : ' · unavailable'}{p.prescription ? ' · with a prescription, at the pharmacy only' : ''}</p></div>
                     {p.is_available && vendor.is_open && !p.prescription && (
                       <span className="flex items-center gap-1.5">
                         {(cart[p.id] ?? 0) > 0 && <><button onClick={() => add(p.id, -1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0]" aria-label={`Less ${p.name}`}><Minus size={13} /></button><span className="w-5 text-center text-sm font-semibold">{cart[p.id]}</span></>}
@@ -820,11 +820,11 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
               </div>
             </Card>
           ))}
-          {products.length === 0 && <Card className="p-6 text-sm text-[#64748B]">This shop has not added products yet.</Card>}
+          {products.length === 0 && <Card className="p-6 text-sm text-[#5B6B82]">This shop has not added products yet.</Card>}
         </div>
         <Card className="p-5 lg:sticky lg:top-4 lg:self-start">
           <SectionHeader title="Your basket" subtitle="Paid from your wallet; delivered by an MboaExpress driver with a 4-digit code." />
-          {lines.length === 0 ? <p className="text-sm text-[#64748B]">Add products to order.</p> : (
+          {lines.length === 0 ? <p className="text-sm text-[#5B6B82]">Add products to order.</p> : (
             <>
               <div className="mb-3 space-y-1 text-sm">{lines.map((p) => <div key={p.id} className="flex justify-between"><span>{cart[p.id]} × {p.name}</span><span>{xaf(p.price * cart[p.id])}</span></div>)}</div>
               <LocationAutocomplete label="Deliver to" value={address} onChange={setAddress} placeholder="Neighbourhood or landmark" />
@@ -845,7 +845,7 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
             </>
           )}
           {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
-          <p className="mt-3 text-[11px] text-[#94A3B8]">Wallet balance: {xaf(profile?.wallet_balance ?? 0)}</p>
+          <p className="mt-3 text-[12px] text-[#5B6B82]">Wallet balance: {xaf(profile?.wallet_balance ?? 0)}</p>
         </Card>
       </div>
     </>

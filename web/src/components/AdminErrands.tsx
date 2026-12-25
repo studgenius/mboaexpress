@@ -31,10 +31,10 @@ export function AdminErrands() {
   const [tab, setTab] = useState<'errands' | 'shifts' | 'parcels' | 'settings' | 'catalog' | 'prices'>('errands');
   return (
     <>
-      <PageHeader title="Errands" subtitle="Market baskets, gas and water, gifts and moves: follow them, set the fees and keep the reference prices up to date." tone="lime" />
+      <PageHeader title="Errands" subtitle="Market baskets, gas and water, gifts and moves: follow them, set the fees and keep the reference prices up to date." />
       <div role="tablist" className="mb-5 inline-flex flex-wrap gap-1 rounded-2xl bg-[#E2E8F0]/70 p-1">
         {([['errands', 'Errands'], ['shifts', 'Courier shifts'], ['parcels', 'Diaspora parcels'], ['settings', 'Fees & settings'], ['catalog', 'Gas & water'], ['prices', 'Market prices']] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{l}</button>
         ))}
       </div>
       {tab === 'errands' && <><PushSwitch why="Be told on this phone when an order has waited 10 minutes without a courier." /><WaitingOrders /><ErrandsTable /></>}
@@ -63,13 +63,13 @@ function WaitingOrders() {
   return (
     <Card className="mb-5 p-5">
       <SectionHeader title="Looking for a courier" subtitle={`${w.online} courier${w.online === 1 ? '' : 's'} online, ${w.reachable} more reachable by notification`} />
-      {w.orders.length === 0 ? <p className="text-sm text-[#64748B]">Every order has a courier.</p> : (
+      {w.orders.length === 0 ? <p className="text-sm text-[#5B6B82]">Every order has a courier.</p> : (
         <ul className="divide-y divide-[#F1F5F9]">
           {w.orders.map((o) => (
             <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
               <div>
                 <p className="font-semibold">{o.code} · {o.from ? `${o.from} → ` : ''}{o.to}{o.late && <span className="ml-2 rounded-full bg-[#FEF2F2] px-2 py-0.5 text-xs font-bold text-[#B91C1C]">Needs help</span>}</p>
-                <p className="text-xs text-[#64748B]">Waiting {o.minutes} min · {o.alerted} alerted, {o.declined} declined{o.bonus ? ` · bonus ${xaf(o.bonus)}` : ''}</p>
+                <p className="text-xs text-[#5B6B82]">Waiting {o.minutes} min · {o.alerted} alerted, {o.declined} declined{o.bonus ? ` · bonus ${xaf(o.bonus)}` : ''}</p>
               </div>
               <button onClick={() => again(o.id, o.code)} className={ghost}><BellRing size={14} /> Alert everyone again</button>
             </li>
@@ -114,18 +114,18 @@ function ErrandsTable() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#F8FAFC] text-[11px] uppercase tracking-wide text-[#64748B]"><tr><th className="px-4 py-2">Errand</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Where</th><th className="px-4 py-2 text-right">Amount</th><th className="px-4 py-2" /></tr></thead>
+            <thead className="bg-[#F8FAFC] text-[12px] uppercase tracking-wide text-[#5B6B82]"><tr><th className="px-4 py-2">Errand</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Where</th><th className="px-4 py-2 text-right">Amount</th><th className="px-4 py-2" /></tr></thead>
             <tbody className="divide-y divide-[#F1F5F9]">
               {rows.map((e) => (
                 <tr key={e.id}>
-                  <td className="px-4 py-2.5"><span className="font-semibold">{e.code}</span><span className="block text-xs text-[#64748B]">{KIND_LABEL[e.kind]} · {e.channel}{e.for_someone_else ? ' · gift' : ''} · {new Date(e.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span></td>
+                  <td className="px-4 py-2.5"><span className="font-semibold">{e.code}</span><span className="block text-xs text-[#5B6B82]">{KIND_LABEL[e.kind]} · {e.channel}{e.for_someone_else ? ' · gift' : ''} · {new Date(e.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span></td>
                   <td className="px-4 py-2.5 text-xs">{STATUS_LABEL[e.status]}</td>
                   <td className="px-4 py-2.5 text-xs text-[#475569]">{e.market_name ? `${e.market_name.split(',')[0]} → ` : ''}{e.address.split(',')[0]}</td>
-                  <td className="px-4 py-2.5 text-right text-xs">{xaf(e.charged_amount ?? e.estimate + e.delivery_fee + e.service_fee)}<span className="block text-[#94A3B8]">{e.payment_method} · {e.payment_status}</span></td>
+                  <td className="px-4 py-2.5 text-right text-xs">{xaf(e.charged_amount ?? e.estimate + e.delivery_fee + e.service_fee)}<span className="block text-[#5B6B82]">{e.payment_method} · {e.payment_status}</span></td>
                   <td className="px-4 py-2.5 text-right">{ACTIVE.includes(e.status) && <button onClick={() => cancel(e)} className="text-[#B91C1C]" aria-label={`Cancel ${e.code}`}><XCircle size={16} /></button>}</td>
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-[#94A3B8]">No errands.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-[#5B6B82]">No errands.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -139,7 +139,7 @@ function SettingsForm() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { rpc<Settings>('errand_public_settings', {}).then(setS).catch((e) => setMsg(e.message)); }, []);
-  if (!s) return <Card className="p-6"><Loader2 className="mx-auto animate-spin text-[#94A3B8]" /></Card>;
+  if (!s) return <Card className="p-6"><Loader2 className="mx-auto animate-spin text-[#5B6B82]" /></Card>;
   const save = async () => {
     setBusy(true); setMsg('');
     try { setS(await rpc<Settings>('admin_errand_settings', { p_value: s })); setMsg('Saved.'); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }

@@ -136,7 +136,7 @@ const scoreWord = (s: number) => (s >= 90 ? 'Good' : s >= 70 ? 'Fair' : s >= 50 
 
 function SeverityChip({ severity }: { severity: Severity }) {
   const s = SEVERITY_STYLE[severity] ?? SEVERITY_STYLE.low;
-  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${s.chip}`}><span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />{s.label}</span>;
+  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${s.chip}`}><span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />{s.label}</span>;
 }
 
 function ScoreRing({ score }: { score: number }) {
@@ -151,7 +151,7 @@ function ScoreRing({ score }: { score: number }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="font-display text-3xl font-semibold" style={{ color: tone }}>{score}</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">{scoreWord(score)}</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5B6B82]">{scoreWord(score)}</span>
       </div>
     </div>
   );
@@ -165,7 +165,7 @@ function DarkScore({ score }: { score: number }) {
         <circle cx="55" cy="55" r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="9" />
         <circle cx="55" cy="55" r={r} fill="none" stroke={scoreTone(score) === '#047857' ? '#10B981' : scoreTone(score)} strokeWidth="9" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - score / 100)} style={{ transition: 'stroke-dashoffset 1s ease' }} />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="font-display text-3xl font-bold">{score}</span><span className="text-[10px] uppercase tracking-wider text-[#94A3B8]">{scoreWord(score)}</span></div>
+      <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="font-display text-3xl font-bold">{score}</span><span className="text-[11px] uppercase tracking-wider text-[#94A3B8]">{scoreWord(score)}</span></div>
     </div>
   );
 }
@@ -175,11 +175,11 @@ function Tile({ label, value, hint, icon, tone = 'slate' }: { label: string; val
   return (
     <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-card">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-[#64748B]">{label}</span>
+        <span className="text-xs font-medium text-[#5B6B82]">{label}</span>
         <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${tones[tone]}`}>{icon}</span>
       </div>
       <p className="mt-3 font-display text-2xl font-semibold tracking-tight">{value}</p>
-      {hint && <p className="mt-1 text-[11px] text-[#94A3B8]">{hint}</p>}
+      {hint && <p className="mt-1 text-[12px] text-[#5B6B82]">{hint}</p>}
     </div>
   );
 }
@@ -317,7 +317,7 @@ export function SiemDashboard() {
   const openCritical = (openSev.critical ?? 0) + (openSev.high ?? 0);
   const threat = (openSev.critical ?? 0) > 0 ? { label: 'Severe', cls: 'bg-[#DC2626]', text: 'Critical issues are open. Act now.' }
     : (openSev.high ?? 0) > 0 ? { label: 'Elevated', cls: 'bg-[#EA580C]', text: 'High-severity issues need review today.' }
-    : (openSev.medium ?? 0) > 0 ? { label: 'Guarded', cls: 'bg-[#F59E0B]', text: 'A few medium issues to review this week.' }
+    : (openSev.medium ?? 0) > 0 ? { label: 'Guarded', cls: 'bg-[#B45309]', text: 'A few medium issues to review this week.' }
     : { label: 'Low', cls: 'bg-[#10B981]', text: 'No open issue above low severity.' };
   const typeRows = Object.entries(timeline?.by_type ?? report.events.by_type)
     .filter(([t]) => t !== 'admin_action')
@@ -348,13 +348,13 @@ export function SiemDashboard() {
           <div className="flex items-center gap-5">
             <DarkScore score={report.score} />
             <div>
-              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
+              <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
                 <span className="relative flex h-2.5 w-2.5"><span className={`absolute inline-flex h-full w-full rounded-full bg-[#10B981] ${pulse ? 'animate-ping' : ''}`} /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#10B981]" /></span>
                 Live{timeline?.last_event_at ? ` · last event ${formatRelative(timeline.last_event_at)}` : ''}
               </p>
               <p className="mt-2 flex items-center gap-2 font-display text-2xl font-bold">Threat level <span className={`rounded-full px-3 py-0.5 text-sm ${threat.cls}`}>{threat.label}</span></p>
               <p className="mt-1 text-sm text-[#CBD5E1]">{threat.text}</p>
-              <p className="mt-1 text-[11px] text-[#64748B]">{report.last_scan ? `Last scan ${formatRelative(report.last_scan.at)}` : 'No scan yet. Run one now.'}</p>
+              <p className="mt-1 text-[12px] text-[#94A3B8]">{report.last_scan ? `Last scan ${formatRelative(report.last_scan.at)}` : 'No scan yet. Run one now.'}</p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -365,14 +365,14 @@ export function SiemDashboard() {
               { label: 'Payment success', value: report.payments.success_rate_pct == null ? '–' : `${report.payments.success_rate_pct}%`, hint: `${report.payments.failed} failed · ${report.payments.pending} pending`, alert: (report.payments.success_rate_pct ?? 100) < 80 },
             ].map((t) => (
               <div key={t.label} className={`rounded-2xl p-4 ring-1 ${t.alert ? 'bg-[#DC2626]/10 ring-[#DC2626]/40' : 'bg-white/[0.04] ring-white/10'}`}>
-                <p className="text-[11px] text-[#94A3B8]">{t.label}</p>
+                <p className="text-[12px] text-[#94A3B8]">{t.label}</p>
                 <p className="mt-1 font-display text-2xl font-bold">{t.value}</p>
-                <p className="text-[10px] text-[#64748B]">{t.hint}</p>
+                <p className="text-[11px] text-[#94A3B8]">{t.hint}</p>
               </div>
             ))}
           </div>
         </div>
-        <div className="relative mt-5 flex flex-wrap gap-2 text-[11px]">
+        <div className="relative mt-5 flex flex-wrap gap-2 text-[12px]">
           {(['critical', 'high', 'medium', 'low'] as const).map((sv) => (
             <button key={sv} onClick={() => { setSeverity(sv); setView('open'); document.getElementById('siem-events')?.scrollIntoView({ behavior: 'smooth' }); }} className="flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 font-semibold ring-1 ring-white/10 hover:bg-white/10">
               <span className={`h-2 w-2 rounded-full ${SEVERITY_STYLE[sv].dot}`} />{SEVERITY_STYLE[sv].label} open · {openSev[sv] ?? 0}
@@ -384,24 +384,24 @@ export function SiemDashboard() {
 
       <div className="mb-5 grid gap-5 xl:grid-cols-[2fr_1fr]">
         <Card className="p-5">
-          <div className="mb-2 flex items-baseline justify-between"><p className="text-sm font-semibold">Security events per day</p><span className="text-[11px] text-[#94A3B8]">by severity · hover a day</span></div>
+          <div className="mb-2 flex items-baseline justify-between"><p className="text-sm font-semibold">Security events per day</p><span className="text-[12px] text-[#5B6B82]">by severity · hover a day</span></div>
           {timeline?.daily?.length ? (
             <StackedBars label="Security events per day by severity" data={timeline.daily.map((d) => ({ label: new Date(d.day).toLocaleDateString([], { day: '2-digit', month: 'short' }), hint: new Date(d.day).toLocaleDateString([], { weekday: 'short', day: '2-digit', month: 'short' }), values: { critical: d.critical, high: d.high, medium: d.medium, low: d.low } }))}
               keys={[{ key: 'critical', label: 'Critical', color: '#DC2626' }, { key: 'high', label: 'High', color: '#EA580C' }, { key: 'medium', label: 'Medium', color: '#F59E0B' }, { key: 'low', label: 'Low', color: '#94A3B8' }]} />
-          ) : <p className="py-10 text-center text-xs text-[#94A3B8]">No events in this period.</p>}
+          ) : <p className="py-10 text-center text-xs text-[#5B6B82]">No events in this period.</p>}
         </Card>
         <Card className="p-5">
           <p className="mb-3 text-sm font-semibold">Where the risk comes from</p>
-          {Object.keys(typeRows).length ? <RankBars rows={Object.entries(typeRows).sort((x, y) => y[1] - x[1]).map(([g, n]) => ({ label: g, value: n }))} format={(v) => String(v)} /> : <p className="text-xs text-[#94A3B8]">No events in this period.</p>}
-          <p className="mt-4 text-[11px] text-[#94A3B8]">{`Events by category over the last ${report.period_days} days (admin actions excluded).`}</p>
+          {Object.keys(typeRows).length ? <RankBars rows={Object.entries(typeRows).sort((x, y) => y[1] - x[1]).map(([g, n]) => ({ label: g, value: n }))} format={(v) => String(v)} /> : <p className="text-xs text-[#5B6B82]">No events in this period.</p>}
+          <p className="mt-4 text-[12px] text-[#5B6B82]">{`Events by category over the last ${report.period_days} days (admin actions excluded).`}</p>
         </Card>
       </div>
 
       <div className="mb-5 grid gap-5 lg:grid-cols-[1fr_1.4fr]">
         <Card className="p-5">
-          <div className="mb-2 flex items-baseline justify-between"><p className="text-sm font-semibold">Activity by hour</p><span className="text-[11px] text-[#94A3B8]">Douala time{peakHour >= 0 && hours[peakHour] > 0 ? ` · peak ${String(peakHour).padStart(2, '0')}:00` : ''}</span></div>
-          {hours.some((h) => h > 0) ? <BarChart data={hours.map((v, h) => ({ label: `${h}h`, hint: `${String(h).padStart(2, '0')}:00–${String(h).padStart(2, '0')}:59`, value: v }))} label="Security events by hour" highlightMax height={150} /> : <p className="py-8 text-center text-xs text-[#94A3B8]">No events in this period.</p>}
-          <p className="mt-2 text-[11px] text-[#64748B]">Night-time spikes often mean automated attacks; daytime ones, fraud attempts during trips.</p>
+          <div className="mb-2 flex items-baseline justify-between"><p className="text-sm font-semibold">Activity by hour</p><span className="text-[12px] text-[#5B6B82]">Douala time{peakHour >= 0 && hours[peakHour] > 0 ? ` · peak ${String(peakHour).padStart(2, '0')}:00` : ''}</span></div>
+          {hours.some((h) => h > 0) ? <BarChart data={hours.map((v, h) => ({ label: `${h}h`, hint: `${String(h).padStart(2, '0')}:00–${String(h).padStart(2, '0')}:59`, value: v }))} label="Security events by hour" highlightMax height={150} /> : <p className="py-8 text-center text-xs text-[#5B6B82]">No events in this period.</p>}
+          <p className="mt-2 text-[12px] text-[#5B6B82]">Night-time spikes often mean automated attacks; daytime ones, fraud attempts during trips.</p>
         </Card>
         <Card>
           <SectionHeader title="Analyst briefing" subtitle={briefing ? `${briefing.ai_model === 'rules' ? 'Rule-based (add an AI key for deeper analysis)' : `AI analysis · ${briefing.ai_model}`} · ${formatRelative(briefing.started_at)}` : 'Not generated yet'} />
@@ -412,10 +412,10 @@ export function SiemDashboard() {
                 <ol className="mt-4 space-y-2.5">
                   {(briefing.findings ?? []).map((p, i) => (
                     <li key={i} className="flex gap-3 rounded-xl bg-[#F8FAFC] p-3">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-white">{i + 1}</span>
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[12px] font-bold text-white">{i + 1}</span>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold">{p.title}</p>{p.severity && <SeverityChip severity={p.severity as Severity} />}</div>
-                        {p.why && <p className="mt-0.5 text-xs text-[#64748B]">{p.why}</p>}
+                        {p.why && <p className="mt-0.5 text-xs text-[#5B6B82]">{p.why}</p>}
                         {p.action && <p className="mt-1 text-xs font-semibold text-[#047857]">→ {p.action}</p>}
                       </div>
                     </li>
@@ -423,7 +423,7 @@ export function SiemDashboard() {
                 </ol>
               </>
             ) : (
-              <div className="flex items-center gap-3 rounded-2xl bg-[#F8FAFC] p-4 text-sm text-[#64748B]"><Sparkles size={18} className="shrink-0 text-[#B45309]" /> Click <b>AI briefing</b> for a plain-language summary of what needs attention, in priority order.</div>
+              <div className="flex items-center gap-3 rounded-2xl bg-[#F8FAFC] p-4 text-sm text-[#5B6B82]"><Sparkles size={18} className="shrink-0 text-[#B45309]" /> Click <b>AI briefing</b> for a plain-language summary of what needs attention, in priority order.</div>
             )}
           </div>
         </Card>
@@ -442,7 +442,7 @@ export function SiemDashboard() {
             const on = group === g;
             return (
               <button key={g} onClick={() => setGroup(g)} aria-pressed={on} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition hover:-translate-y-px ${on ? `${st.on} ring-transparent shadow-sm` : `${st.off} hover:shadow-sm`}`}>
-                <GIcon size={13} />{g}{g !== 'All' && groupCounts[g] ? <span className={`ml-0.5 rounded-full px-1.5 text-[10px] ${on ? 'bg-white/25 text-white' : 'bg-white text-[#0F172A]'}`}>{groupCounts[g]}</span> : null}
+                <GIcon size={13} />{g}{g !== 'All' && groupCounts[g] ? <span className={`ml-0.5 rounded-full px-1.5 text-[11px] ${on ? 'bg-white/25 text-white' : 'bg-white text-[#0F172A]'}`}>{groupCounts[g]}</span> : null}
               </button>
             );
           })}
@@ -450,19 +450,19 @@ export function SiemDashboard() {
         <div className="flex flex-wrap items-center gap-2 border-b border-[#F1F5F9] px-5 pb-3 sm:px-6">
           <div className="flex rounded-xl bg-[#F1F5F9] p-0.5">
             {(['open', 'resolved', 'all'] as const).map((v) => (
-              <button key={v} onClick={() => setView(v)} className={`rounded-lg px-3 py-1 text-[11px] font-semibold capitalize transition ${view === v ? 'bg-white text-[#047857] shadow-sm' : 'text-[#64748B]'}`}>{v}</button>
+              <button key={v} onClick={() => setView(v)} className={`rounded-lg px-3 py-1 text-[12px] font-semibold capitalize transition ${view === v ? 'bg-white text-[#047857] shadow-sm' : 'text-[#5B6B82]'}`}>{v}</button>
             ))}
           </div>
           <span className="mx-1 h-4 w-px bg-[#E2E8F0]" />
           {(['all', 'critical', 'high', 'medium', 'low'] as const).map((sv) => (
-            <button key={sv} onClick={() => setSeverity(sv)} className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize transition ${severity === sv ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F8FAFC]'}`}>{sv !== 'all' && <span className={`h-2 w-2 rounded-full ${SEVERITY_STYLE[sv].dot}`} />}{sv}</button>
+            <button key={sv} onClick={() => setSeverity(sv)} className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold capitalize transition ${severity === sv ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F8FAFC]'}`}>{sv !== 'all' && <span className={`h-2 w-2 rounded-full ${SEVERITY_STYLE[sv].dot}`} />}{sv}</button>
           ))}
         </div>
         {shown.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-12 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#10B981] to-[#047857] text-white shadow-[0_10px_30px_rgba(4,120,87,0.3)]"><ShieldCheck size={28} /></span>
             <p className="mt-4 font-display text-base font-bold">{view === 'open' ? 'All clear' : 'Nothing matches'}</p>
-            <p className="mt-1 max-w-sm text-xs text-[#64748B]">{view === 'open' ? `No open ${group === 'All' ? '' : group.toLowerCase() + ' '}issues${severity !== 'all' ? ` at ${severity} severity` : ''}. Detectors keep watching in real time.` : 'Try another category, severity or search.'}</p>
+            <p className="mt-1 max-w-sm text-xs text-[#5B6B82]">{view === 'open' ? `No open ${group === 'All' ? '' : group.toLowerCase() + ' '}issues${severity !== 'all' ? ` at ${severity} severity` : ''}. Detectors keep watching in real time.` : 'Try another category, severity or search.'}</p>
             {(group !== 'All' || severity !== 'all' || search) && <button onClick={() => { setGroup('All'); setSeverity('all'); setSearch(''); }} className="mt-4 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">Clear filters</button>}
           </div>
         ) : (
@@ -480,21 +480,21 @@ export function SiemDashboard() {
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold">{m.label}</p>
                         <SeverityChip severity={e.severity} />
-                        {e.occurrences > 1 && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#475569]">×{e.occurrences}</span>}
-                        {e.status === 'investigating' && <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">Investigating</span>}
+                        {e.occurrences > 1 && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#475569]">×{e.occurrences}</span>}
+                        {e.status === 'investigating' && <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">Investigating</span>}
                       </div>
                       <p className="mt-1 text-xs text-[#334155]">{e.description}</p>
                       {e.recommended_action && open && <p className="mt-1 text-xs font-medium text-[#047857]">→ {e.recommended_action}</p>}
-                      <p className="mt-1.5 text-[10px] text-[#94A3B8]">{formatRelative(e.last_seen_at)}{e.user_email ? ` · ${e.user_email}` : ''} · {e.source}</p>
+                      <p className="mt-1.5 text-[11px] text-[#5B6B82]">{formatRelative(e.last_seen_at)}{e.user_email ? ` · ${e.user_email}` : ''} · {e.source}</p>
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1.5 sm:justify-end">
-                    {open && e.status === 'logged' && <button onClick={() => setStatus(e.id, 'investigating')} className="rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-[11px] font-semibold hover:bg-[#F8FAFC]">Investigate</button>}
-                    {open && <button onClick={() => setStatus(e.id, 'resolved')} className="rounded-lg bg-[#ECFDF5] px-2.5 py-1.5 text-[11px] font-semibold text-[#047857] hover:bg-[#D1FAE5]">Resolve</button>}
+                    {open && e.status === 'logged' && <button onClick={() => setStatus(e.id, 'investigating')} className="rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-[12px] font-semibold hover:bg-[#F8FAFC]">Investigate</button>}
+                    {open && <button onClick={() => setStatus(e.id, 'resolved')} className="rounded-lg bg-[#ECFDF5] px-2.5 py-1.5 text-[12px] font-semibold text-[#047857] hover:bg-[#D1FAE5]">Resolve</button>}
                     {open && e.user_id && !isolatedIds.has(e.user_id) && e.event_type !== 'admin_action' && (
-                      <button onClick={() => isolateAndRefresh(e.user_id as string, e.user_email ?? 'this account')} className="rounded-lg bg-[#FEF2F2] px-2.5 py-1.5 text-[11px] font-semibold text-[#B91C1C] hover:bg-[#FECACA]">Isolate</button>
+                      <button onClick={() => isolateAndRefresh(e.user_id as string, e.user_email ?? 'this account')} className="rounded-lg bg-[#FEF2F2] px-2.5 py-1.5 text-[12px] font-semibold text-[#B91C1C] hover:bg-[#FECACA]">Isolate</button>
                     )}
-                    {!open && <button onClick={() => setStatus(e.id, 'logged')} className="rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-[11px] font-semibold text-[#64748B] hover:bg-[#F8FAFC]">Reopen</button>}
+                    {!open && <button onClick={() => setStatus(e.id, 'logged')} className="rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-[12px] font-semibold text-[#5B6B82] hover:bg-[#F8FAFC]">Reopen</button>}
                   </div>
                 </div>
               );
@@ -507,22 +507,22 @@ export function SiemDashboard() {
         <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-card">
           <div className="flex items-center gap-3 bg-gradient-to-r from-[#7F1D1D] to-[#DC2626] px-5 py-4 text-white">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15"><Users size={18} /></span>
-            <div><p className="font-display text-base font-bold">Accounts to watch</p><p className="text-[11px] text-white/75">Highest risk from open events</p></div>
+            <div><p className="font-display text-base font-bold">Accounts to watch</p><p className="text-[12px] text-white/75">Highest risk from open events</p></div>
             <span className="ml-auto rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold">{report.riskiest_accounts.length}</span>
           </div>
           {report.riskiest_accounts.length === 0 ? (
-            <div className="flex flex-col items-center px-6 py-10 text-center"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={22} /></span><p className="mt-3 text-sm font-semibold">No risky accounts</p><p className="mt-1 text-xs text-[#64748B]">Open events are not tied to any account.</p></div>
+            <div className="flex flex-col items-center px-6 py-10 text-center"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={22} /></span><p className="mt-3 text-sm font-semibold">No risky accounts</p><p className="mt-1 text-xs text-[#5B6B82]">Open events are not tied to any account.</p></div>
           ) : (
             <div className="divide-y divide-[#F1F5F9]">
               {report.riskiest_accounts.map((a) => (
                 <div key={a.user_id} className="px-5 py-3 transition hover:bg-[#FEF2F2]/40">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0"><p className="truncate text-sm font-semibold">{a.account}</p><p className="text-[11px] capitalize text-[#64748B]">{a.role ?? 'user'} · {a.open_events} open</p></div>
-                    {a.isolated ? <span className="rounded-lg bg-[#F1F5F9] px-2 py-1 text-[10px] font-semibold text-[#475569]">Isolated</span>
-                      : <button onClick={() => isolateAndRefresh(a.user_id, a.account)} className="rounded-lg bg-[#DC2626] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[#B91C1C]">Isolate</button>}
+                    <div className="min-w-0"><p className="truncate text-sm font-semibold">{a.account}</p><p className="text-[12px] capitalize text-[#5B6B82]">{a.role ?? 'user'} · {a.open_events} open</p></div>
+                    {a.isolated ? <span className="rounded-lg bg-[#F1F5F9] px-2 py-1 text-[11px] font-semibold text-[#475569]">Isolated</span>
+                      : <button onClick={() => isolateAndRefresh(a.user_id, a.account)} className="rounded-lg bg-[#DC2626] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#B91C1C]">Isolate</button>}
                   </div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#F1F5F9]"><div className="h-full rounded-full" style={{ width: `${a.risk}%`, background: a.risk >= 40 ? '#DC2626' : a.risk >= 20 ? '#EA580C' : '#F59E0B' }} /></div>
-                  <p className="mt-1 text-right text-[10px] font-semibold text-[#64748B]">risk {a.risk}/100</p>
+                  <p className="mt-1 text-right text-[11px] font-semibold text-[#5B6B82]">risk {a.risk}/100</p>
                 </div>
               ))}
             </div>
@@ -530,9 +530,9 @@ export function SiemDashboard() {
         </div>
 
         <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-card">
-          <div className="flex items-center gap-3 bg-gradient-to-r from-[#4C1D95] to-[#7C3AED] px-5 py-4 text-white">
+          <div className="flex items-center gap-3 bg-gradient-to-r from-[#0F172A] to-[#334155] px-5 py-4 text-white">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15"><Scale size={18} /></span>
-            <div><p className="font-display text-base font-bold">Personal data</p><p className="text-[11px] text-white/75">Law No. 2024/017 compliance</p></div>
+            <div><p className="font-display text-base font-bold">Personal data</p><p className="text-[12px] text-white/75">Law No. 2024/017 compliance</p></div>
           </div>
           <div className="grid grid-cols-2 gap-3 p-5">
             {[
@@ -544,8 +544,8 @@ export function SiemDashboard() {
               <div key={t.label} className={`rounded-2xl p-3 ring-1 ${t.warn ? 'bg-[#FEF2F2] ring-[#FECACA]' : 'bg-[#F5F3FF] ring-[#EDE9FE]'}`}>
                 <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${t.warn ? 'bg-[#DC2626] text-white' : 'bg-white text-[#6D28D9]'}`}>{t.icon}</span>
                 <p className="mt-2 font-display text-2xl font-bold">{t.value}</p>
-                <p className="text-[11px] font-semibold text-[#334155]">{t.label}</p>
-                <p className={`text-[10px] ${t.warn ? 'font-semibold text-[#B91C1C]' : 'text-[#64748B]'}`}>{t.sub}</p>
+                <p className="text-[12px] font-semibold text-[#334155]">{t.label}</p>
+                <p className={`text-[11px] ${t.warn ? 'font-semibold text-[#B91C1C]' : 'text-[#5B6B82]'}`}>{t.sub}</p>
               </div>
             ))}
           </div>
@@ -554,7 +554,7 @@ export function SiemDashboard() {
         <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-card">
           <div className="flex items-center gap-3 bg-gradient-to-r from-[#0F172A] to-[#047857] px-5 py-4 text-white">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15"><KeyRound size={18} /></span>
-            <div><p className="font-display text-base font-bold">Access & settings</p><p className="text-[11px] text-white/75">Who can do what</p></div>
+            <div><p className="font-display text-base font-bold">Access & settings</p><p className="text-[12px] text-white/75">Who can do what</p></div>
           </div>
           <ul className="space-y-2 p-5">
             {[
@@ -565,7 +565,7 @@ export function SiemDashboard() {
             ].map((r) => (
               <li key={r.label} className={`flex items-center gap-3 rounded-2xl p-3 ring-1 transition hover:shadow-sm ${r.warn ? 'bg-[#FEF2F2] ring-[#FECACA]' : 'bg-[#F8FAFC] ring-[#F1F5F9]'}`}>
                 <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${r.tone}`}>{r.icon}</span>
-                <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-[#0F172A]">{r.label}</span><span className={`block text-[10px] ${r.warn ? 'font-semibold text-[#B91C1C]' : 'text-[#64748B]'}`}>{r.hint}</span></span>
+                <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-[#0F172A]">{r.label}</span><span className={`block text-[11px] ${r.warn ? 'font-semibold text-[#B91C1C]' : 'text-[#5B6B82]'}`}>{r.hint}</span></span>
                 <span className={`font-display text-lg font-bold ${r.warn ? 'text-[#B91C1C]' : 'text-[#0F172A]'}`}>{r.value}</span>
               </li>
             ))}
@@ -580,7 +580,7 @@ export function SiemDashboard() {
 function Row({ label, value, warn, extra }: { label: string; value: number | string; warn?: boolean; extra?: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <dt className="text-[#64748B]">{label}</dt>
+      <dt className="text-[#5B6B82]">{label}</dt>
       <dd className={`font-semibold ${warn ? 'text-[#B91C1C]' : 'text-[#0F172A]'}`}>{value}{extra && <span className="ml-1.5 font-normal text-[#B91C1C]">({extra})</span>}</dd>
     </div>
   );
@@ -649,10 +649,10 @@ export function AiSecurityScanner() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold">{u.user_name ?? u.user_email}</p><SeverityChip severity={u.severity} /></div>
                       <p className="mt-0.5 text-xs text-[#475569]">{u.reason}</p>
-                      <p className="mt-1 text-[10px] text-[#94A3B8]">{formatRelative(u.isolated_at)} · by {u.isolated_by === 'ai' ? 'automatic rule' : 'admin'}{u.user_email ? ` · ${u.user_email}` : ''}</p>
+                      <p className="mt-1 text-[11px] text-[#5B6B82]">{formatRelative(u.isolated_at)} · by {u.isolated_by === 'ai' ? 'automatic rule' : 'admin'}{u.user_email ? ` · ${u.user_email}` : ''}</p>
                     </div>
                   </div>
-                  <button onClick={() => release(u)} className="shrink-0 rounded-lg bg-[#ECFDF5] px-3 py-1.5 text-[11px] font-semibold text-[#047857] hover:bg-[#D1FAE5]">Release</button>
+                  <button onClick={() => release(u)} className="shrink-0 rounded-lg bg-[#ECFDF5] px-3 py-1.5 text-[12px] font-semibold text-[#047857] hover:bg-[#D1FAE5]">Release</button>
                 </div>
               ))}
             </div>
@@ -672,12 +672,12 @@ export function AiSecurityScanner() {
                       <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${s.scan_type === 'ai_analysis' ? 'bg-[#FEF9C3] text-[#854D0E]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{s.scan_type === 'ai_analysis' ? <Sparkles size={16} /> : <Scan size={16} />}</span>
                       <div>
                         <p className="text-sm font-semibold">{s.scan_type === 'ai_analysis' ? 'Analyst briefing' : 'Security scan'}</p>
-                        <p className="text-[11px] text-[#94A3B8]">{formatRelative(s.started_at)}{s.score != null ? ` · score ${s.score}/100` : ''}</p>
+                        <p className="text-[12px] text-[#5B6B82]">{formatRelative(s.started_at)}{s.score != null ? ` · score ${s.score}/100` : ''}</p>
                       </div>
                     </div>
-                    <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold text-[#475569]">{s.anomalies_found} item(s)</span>
+                    <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#475569]">{s.anomalies_found} item(s)</span>
                   </div>
-                  {s.ai_summary && <p className="mt-2 rounded-lg bg-[#F8FAFC] p-2.5 text-[11px] leading-relaxed text-[#475569]"><Sentences text={s.ai_summary} /></p>}
+                  {s.ai_summary && <p className="mt-2 rounded-lg bg-[#F8FAFC] p-2.5 text-[12px] leading-relaxed text-[#475569]"><Sentences text={s.ai_summary} /></p>}
                 </div>
               ))}
             </div>
@@ -694,7 +694,7 @@ export function AiSecurityScanner() {
                 <div>
                   <p className="text-sm font-semibold">{f.title}</p>
                   <p className="mt-0.5 text-xs text-[#475569]">{f.description}</p>
-                  {f.action && <p className="mt-1 text-[11px] font-semibold text-[#047857]">→ {f.action}</p>}
+                  {f.action && <p className="mt-1 text-[12px] font-semibold text-[#047857]">→ {f.action}</p>}
                 </div>
                 {f.severity && <SeverityChip severity={f.severity as Severity} />}
               </div>
@@ -767,34 +767,34 @@ function DeviceMonitor() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
             {([['recent', 'Last 30 days'], ['new', 'New (24 h)'], ['shared', 'Shared by accounts'], ['blocked', 'Blocked']] as [typeof filter, string][]).map(([k, l]) => (
-              <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`rounded-lg px-3 py-1.5 ${filter === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
+              <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`rounded-lg px-3 py-1.5 ${filter === k ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{l}</button>
             ))}
           </span>
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, email or phone" aria-label="Search devices" className="ml-auto w-56 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs" />
         </div>
-        <p className="text-xs text-[#64748B]">{list.length} devices shown · {counts.phones} phones · {counts.computers} computers · {counts.shared} used by several accounts · {counts.blocked} blocked</p>
+        <p className="text-xs text-[#5B6B82]">{list.length} devices shown · {counts.phones} phones · {counts.computers} computers · {counts.shared} used by several accounts · {counts.blocked} blocked</p>
         {notice && <p role="status" className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#0F172A]">{notice}</p>}
         {list.length === 0 ? <EmptyState icon={<Shield size={22} />} title="No devices here" subtitle="Devices appear when people sign in with the current app version." /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="text-[#64748B]"><tr><th className="py-2 pr-3">Account</th><th className="pr-3">Device</th><th className="pr-3">Approximate area</th><th className="pr-3">Last used</th><th className="pr-3">Accounts on it</th><th className="text-right">Action</th></tr></thead>
+              <thead className="text-[#5B6B82]"><tr><th className="py-2 pr-3">Account</th><th className="pr-3">Device</th><th className="pr-3">Approximate area</th><th className="pr-3">Last used</th><th className="pr-3">Accounts on it</th><th className="text-right">Action</th></tr></thead>
               <tbody className="divide-y divide-[#F1F5F9]">
                 {list.map((d) => (
                   <tr key={d.id} className={d.status === 'blocked' ? 'bg-[#FEF2F2]/60' : ''}>
-                    <td className="py-2.5 pr-3"><span className="font-semibold">{d.user_name ?? 'Unknown'}</span>{d.user_isolated && <span className="ml-1 rounded-full bg-[#FEE2E2] px-1.5 text-[10px] font-semibold text-[#B91C1C]">isolated</span>}<span className="block text-[#64748B]">{d.user_email}</span></td>
-                    <td className="pr-3">{d.label}<span className="block text-[#64748B]">{d.app_version ?? ''} · first seen {new Date(d.first_seen).toLocaleDateString()}</span></td>
-                    <td className="pr-3">{approxArea(d.approx_lat, d.approx_lng) ?? <span className="text-[#94A3B8]">not shared</span>}{d.country_code ? <span className="block text-[#64748B]">account country {d.country_code}</span> : null}</td>
-                    <td className="pr-3">{formatRelative(d.last_seen)}<span className="block text-[#64748B]">{d.seen_count} visits</span></td>
+                    <td className="py-2.5 pr-3"><span className="font-semibold">{d.user_name ?? 'Unknown'}</span>{d.user_isolated && <span className="ml-1 rounded-full bg-[#FEE2E2] px-1.5 text-[11px] font-semibold text-[#B91C1C]">isolated</span>}<span className="block text-[#5B6B82]">{d.user_email}</span></td>
+                    <td className="pr-3">{d.label}<span className="block text-[#5B6B82]">{d.app_version ?? ''} · first seen {new Date(d.first_seen).toLocaleDateString()}</span></td>
+                    <td className="pr-3">{approxArea(d.approx_lat, d.approx_lng) ?? <span className="text-[#5B6B82]">not shared</span>}{d.country_code ? <span className="block text-[#5B6B82]">account country {d.country_code}</span> : null}</td>
+                    <td className="pr-3">{formatRelative(d.last_seen)}<span className="block text-[#5B6B82]">{d.seen_count} visits</span></td>
                     <td className={`pr-3 font-semibold ${d.accounts_on_device >= 3 ? 'text-[#B91C1C]' : d.accounts_on_device === 2 ? 'text-[#B45309]' : ''}`}>{d.accounts_on_device}</td>
                     <td className="text-right">
                       {d.status === 'blocked' ? (
-                        <div className="flex flex-col items-end gap-1"><span className="text-[11px] font-semibold text-[#B91C1C]">Blocked{d.block_scope === 'all_accounts' ? ' (all accounts)' : ''}: {d.blocked_reason}</span>
-                          <button onClick={() => unblock(d)} className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold">Unblock</button></div>
+                        <div className="flex flex-col items-end gap-1"><span className="text-[12px] font-semibold text-[#B91C1C]">Blocked{d.block_scope === 'all_accounts' ? ' (all accounts)' : ''}: {d.blocked_reason}</span>
+                          <button onClick={() => unblock(d)} className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[12px] font-semibold">Unblock</button></div>
                       ) : (
                         <div className="flex flex-wrap justify-end gap-1">
-                          <button onClick={() => block(d, 'account')} className="flex items-center gap-1 rounded-lg bg-[#B91C1C] px-2.5 py-1 text-[11px] font-semibold text-white"><Ban size={11} /> Block device</button>
-                          {d.accounts_on_device >= 2 && <button onClick={() => block(d, 'all_accounts')} className="rounded-lg border border-[#FECACA] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#B91C1C]">On all {d.accounts_on_device} accounts</button>}
-                          {!d.user_isolated && <button onClick={() => isolateUser(d)} className="flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold"><UserX size={11} /> Isolate account</button>}
+                          <button onClick={() => block(d, 'account')} className="flex items-center gap-1 rounded-lg bg-[#B91C1C] px-2.5 py-1 text-[12px] font-semibold text-white"><Ban size={11} /> Block device</button>
+                          {d.accounts_on_device >= 2 && <button onClick={() => block(d, 'all_accounts')} className="rounded-lg border border-[#FECACA] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#B91C1C]">On all {d.accounts_on_device} accounts</button>}
+                          {!d.user_isolated && <button onClick={() => isolateUser(d)} className="flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[12px] font-semibold"><UserX size={11} /> Isolate account</button>}
                         </div>
                       )}
                     </td>
@@ -804,7 +804,7 @@ function DeviceMonitor() {
             </table>
           </div>
         )}
-        <p className="text-[11px] text-[#94A3B8]">Blocking a device signs it out and refuses its actions, without touching the account's other devices. Isolating an account stops it on every device. The device ID is a random number made by the app, stored only as a hash: someone who resets the app gets a new one, so use isolation for repeat cases.</p>
+        <p className="text-[12px] text-[#5B6B82]">Blocking a device signs it out and refuses its actions, without touching the account's other devices. Isolating an account stops it on every device. The device ID is a random number made by the app, stored only as a hash: someone who resets the app gets a new one, so use isolation for repeat cases.</p>
       </div>
     </Card>
   );

@@ -62,7 +62,7 @@ function Payouts() {
           <ul className="divide-y divide-[#F1F5F9]">
             {open.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
-                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{names[p.driver_id] ?? 'Driver'} · {formatXaf(p.amount)}</p><p className="text-[11px] text-[#64748B]">{p.operator === 'mtn' ? 'MTN MoMo' : 'Orange Money'} {p.phone} · {formatRelative(p.created_at)}</p></div>
+                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{names[p.driver_id] ?? 'Driver'} · {formatXaf(p.amount)}</p><p className="text-[12px] text-[#5B6B82]">{p.operator === 'mtn' ? 'MTN MoMo' : 'Orange Money'} {p.phone} · {formatRelative(p.created_at)}</p></div>
                 <input value={refs[p.id] ?? ''} onChange={(e) => setRefs({ ...refs, [p.id]: e.target.value })} placeholder="Transaction reference" className="w-48 rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm outline-none focus:border-[#047857]" />
                 <button onClick={() => process(p, true)} disabled={busy === p.id} className="rounded-xl bg-[#047857] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === p.id ? <Loader2 size={13} className="animate-spin" /> : 'Mark paid'}</button>
                 <button onClick={() => process(p, false)} disabled={busy === p.id} className="rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#B91C1C]">Reject (refund)</button>
@@ -75,7 +75,7 @@ function Payouts() {
         <p className="border-b border-[#F1F5F9] px-5 py-3 text-sm font-semibold">History</p>
         <ul className="max-h-96 divide-y divide-[#F1F5F9] overflow-y-auto">
           {rows.filter((p) => p.status !== 'requested').map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-xs"><span>{names[p.driver_id] ?? 'Driver'} · {formatXaf(p.amount)} · {p.operator.toUpperCase()} {p.phone}</span><span className="text-[#64748B]">{p.status}{p.reference ? ` · ${p.reference}` : ''} · {p.processed_at ? formatRelative(p.processed_at) : ''}</span></li>
+            <li key={p.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-xs"><span>{names[p.driver_id] ?? 'Driver'} · {formatXaf(p.amount)} · {p.operator.toUpperCase()} {p.phone}</span><span className="text-[#5B6B82]">{p.status}{p.reference ? ` · ${p.reference}` : ''} · {p.processed_at ? formatRelative(p.processed_at) : ''}</span></li>
           ))}
         </ul>
       </Card>
@@ -105,8 +105,8 @@ function Insurers() {
           <ul className="divide-y divide-[#F1F5F9]">
             {rows.map((r) => (
               <li key={r.id}><button onClick={() => setDraft(r)} className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left hover:bg-[#F8FAFC]">
-                <span><span className="block text-sm font-semibold">{r.name}</span><span className="text-[11px] text-[#64748B]">{[r.claims_phone, r.claims_email].filter(Boolean).join(' · ') || 'No claims contact'}</span></span>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${r.verified_at ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#FEF3C7] text-[#B45309]'}`}>{r.verified_at ? 'Confirmed' : 'To confirm'}</span>
+                <span><span className="block text-sm font-semibold">{r.name}</span><span className="text-[12px] text-[#5B6B82]">{[r.claims_phone, r.claims_email].filter(Boolean).join(' · ') || 'No claims contact'}</span></span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${r.verified_at ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#FEF3C7] text-[#B45309]'}`}>{r.verified_at ? 'Confirmed' : 'To confirm'}</span>
               </button></li>
             ))}
           </ul>
@@ -123,8 +123,8 @@ function Insurers() {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(draft.verified_at)} onChange={(e) => setDraft({ ...draft, verified_at: e.target.checked ? new Date().toISOString() : null })} className="accent-[#047857]" /> Contacts confirmed with the insurer</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_active} onChange={(e) => setDraft({ ...draft, is_active: e.target.checked })} className="accent-[#047857]" /> Active</label>
           {msg && <p className="text-xs font-semibold text-[#B91C1C]">{msg}</p>}
-          <div className="flex gap-2"><button onClick={save} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#047857] py-2.5 text-sm font-semibold text-white"><Save size={14} /> Save</button><button onClick={() => setDraft(null)} className="rounded-xl px-3 text-sm font-semibold text-[#64748B]">Cancel</button></div>
-          <p className="text-[11px] text-[#64748B]">Only enter contacts confirmed with the insurer: drivers' accident reports are sent there.</p>
+          <div className="flex gap-2"><button onClick={save} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#047857] py-2.5 text-sm font-semibold text-white"><Save size={14} /> Save</button><button onClick={() => setDraft(null)} className="rounded-xl px-3 text-sm font-semibold text-[#5B6B82]">Cancel</button></div>
+          <p className="text-[12px] text-[#5B6B82]">Only enter contacts confirmed with the insurer: drivers' accident reports are sent there.</p>
         </Card>
       )}
     </div>
@@ -156,15 +156,15 @@ function Training() {
       <ul className="divide-y divide-[#F1F5F9]">
         {rows.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-            <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${m.video_url ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#94A3B8]'}`}><Video size={16} /></span>
-            <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{m.title}</p><p className="text-[11px] text-[#64748B]">{counts[m.id] ?? 0} driver{counts[m.id] === 1 ? '' : 's'} certified · {m.duration_min} min</p></div>
+            <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${m.video_url ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}><Video size={16} /></span>
+            <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{m.title}</p><p className="text-[12px] text-[#5B6B82]">{counts[m.id] ?? 0} driver{counts[m.id] === 1 ? '' : 's'} certified · {m.duration_min} min</p></div>
             <input value={edit[m.id] ?? m.video_url ?? ''} onChange={(e) => setEdit({ ...edit, [m.id]: e.target.value })} placeholder="https://www.youtube.com/watch?v=… or .mp4" className="w-72 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs outline-none focus:border-[#047857]" />
             <button onClick={() => save(m, { video_url: (edit[m.id] ?? m.video_url ?? '').trim() || null })} className="rounded-xl bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white">{saved === m.id ? 'Saved' : 'Save video'}</button>
             <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={m.is_active} onChange={(e) => save(m, { is_active: e.target.checked })} className="accent-[#047857]" /> Active</label>
           </li>
         ))}
       </ul>
-      <p className="border-t border-[#F1F5F9] px-5 py-3 text-[11px] text-[#64748B]">Videos must be https links (YouTube, Vimeo or an .mp4). Use videos MboaExpress has the right to show: your own, or official road-safety material whose licence allows it.</p>
+      <p className="border-t border-[#F1F5F9] px-5 py-3 text-[12px] text-[#5B6B82]">Videos must be https links (YouTube, Vimeo or an .mp4). Use videos MboaExpress has the right to show: your own, or official road-safety material whose licence allows it.</p>
     </Card>
   );
 }

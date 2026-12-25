@@ -12,7 +12,7 @@ interface Data { ready: boolean; rules: Rules | null; papers: Paper[] }
 const SCOPE: Record<Paper['scope'], string> = { base: 'Every driver', transport: 'To carry passengers', optional: 'Optional', business: 'Shops' };
 const KINDS: Record<string, string> = { transport_card: 'Transport card of the vehicle', road_tax: 'Road tax', transport_authorization: 'Licence or permit of the vehicle', psv_licence: 'Professional licence of the driver', technical_inspection: 'Vehicle inspection', police_certificate: 'Police certificate', medical_certificate: 'Medical certificate', trade_register: 'Business registration', tax_card: 'Tax registration', business_licence: 'Licence for the activity' };
 const field = 'mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]';
-const lab = 'text-[11px] font-semibold text-[#475569]';
+const lab = 'text-[12px] font-semibold text-[#475569]';
 const main = 'flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 text-sm font-semibold text-white disabled:opacity-60';
 
 export function CountryPapers({ code }: { code: string }) {
@@ -52,9 +52,9 @@ export function CountryPapers({ code }: { code: string }) {
       <ul className="space-y-2">{d.papers.map((p) => (
         <li key={p.paper} className="rounded-xl border border-[#E2E8F0]">
           <button onClick={() => setOpen(open === p.paper ? null : p.paper)} aria-expanded={open === p.paper} className="flex min-h-[56px] w-full items-center gap-3 px-3.5 py-2 text-left">
-            <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{say({ en: p.title_en, fr: p.title_fr })}</span>{p.basis && <span className="block text-[11px] text-[#64748B]">{p.basis}</span>}</span>
-            <span className="shrink-0 rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[11px] font-bold text-[#475569]">{SCOPE[p.scope]}</span>
-            <ChevronDown size={16} className={`shrink-0 text-[#94A3B8] transition ${open === p.paper ? 'rotate-180' : ''}`} />
+            <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{say({ en: p.title_en, fr: p.title_fr })}</span>{p.basis && <span className="block text-[12px] text-[#5B6B82]">{p.basis}</span>}</span>
+            <span className="shrink-0 rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[12px] font-bold text-[#475569]">{SCOPE[p.scope]}</span>
+            <ChevronDown size={16} className={`shrink-0 text-[#5B6B82] transition ${open === p.paper ? 'rotate-180' : ''}`} />
           </button>
           {open === p.paper && <Edit code={code} p={p} onSaved={() => { setOpen(null); void load(); }} />}
         </li>))}

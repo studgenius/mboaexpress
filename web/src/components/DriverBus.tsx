@@ -50,7 +50,7 @@ export function DriverBus() {
   const line = run && data.lines.find((l) => l.id === run.line_id);
   return (
     <>
-      <PageHeader title="My bus line" subtitle="Put your bus on the map. Passengers see where it is and if there are seats, not who drives." tone="sky" />
+      <PageHeader title="My bus line" subtitle="Put your bus on the map. Passengers see where it is and if there are seats, not who drives." />
       <div className="mx-auto max-w-2xl space-y-4">
         {error && <p role="alert" className="rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{error}</p>}
         {run ? (
@@ -58,7 +58,7 @@ export function DriverBus() {
             <Card className="p-5">
               <div className="flex items-center gap-4">
                 <span translate="no" className="flex h-14 min-w-14 items-center justify-center rounded-xl bg-[#1D4ED8] px-2 font-display text-2xl font-bold text-white">{line?.code ?? '–'}</span>
-                <p className="min-w-0"><span className="block text-[11px] text-[#64748B]">Towards</span><b translate="no" className="block font-display text-lg text-[#0F172A]">{run.direction ? line?.from : line?.to}</b></p>
+                <p className="min-w-0"><span className="block text-[12px] text-[#5B6B82]">Towards</span><b translate="no" className="block font-display text-lg text-[#0F172A]">{run.direction ? line?.from : line?.to}</b></p>
               </div>
               <p role="status" className={`mt-4 flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold ${SHARE[share].tone}`}><MapPin size={14} className="mt-0.5 shrink-0" /> <span>{SHARE[share].text}</span></p>
             </Card>
@@ -90,7 +90,7 @@ export function DriverBus() {
             </div>
           </Card>
         )}
-        <p className="px-1 text-xs text-[#64748B]">Your position is only used while you drive the line. It is erased when you end it.</p>
+        <p className="px-1 text-xs text-[#5B6B82]">Your position is only used while you drive the line. It is erased when you end it.</p>
       </div>
     </>
   );

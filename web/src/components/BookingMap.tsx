@@ -46,10 +46,10 @@ export function BookingMap({ pickup, destination, stage, distanceKm, durationMin
       <div className="pointer-events-none absolute left-3 right-16 top-3 z-[500] flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 shadow-card backdrop-blur">
           <span className={`h-2 w-2 rounded-full ${stage === 'ready' ? 'bg-[#16A34A]' : 'animate-pulse bg-[#F59E0B]'}`} />
-          <span className="text-[11px] font-semibold text-[#0F172A]">{STAGE_LABEL[stage]}</span>
+          <span className="text-[12px] font-semibold text-[#0F172A]">{STAGE_LABEL[stage]}</span>
         </div>
         {vehicles.length > 0 && (
-          <div className="flex items-center gap-2.5 rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[11px] font-semibold text-white shadow-card backdrop-blur">
+          <div className="flex items-center gap-2.5 rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[12px] font-semibold text-white shadow-card backdrop-blur">
             {cars > 0 && <span className="flex items-center gap-1"><CarFront size={13} className="text-[#FACC15]" />{cars}</span>}
             {motos > 0 && <span className="flex items-center gap-1"><Bike size={13} className="text-[#FACC15]" />{motos}</span>}
             <span className="text-white/70">nearby</span>
@@ -82,7 +82,7 @@ export function BookingMap({ pickup, destination, stage, distanceKm, durationMin
             <p className="truncate text-xs font-semibold text-[#0F172A]">{destination.trim() || 'Where are you going?'}</p>
           </div>
           {(distanceKm || duration) && (
-            <div className="shrink-0 space-y-1 text-right text-[10px] font-semibold text-[#334155]">
+            <div className="shrink-0 space-y-1 text-right text-[11px] font-semibold text-[#334155]">
               {distanceKm ? <p className="flex items-center justify-end gap-1"><Route size={11} className="text-[#047857]" />~{distanceKm} km</p> : null}
               {duration ? <p className="flex items-center justify-end gap-1"><Clock size={11} className="text-[#047857]" />~{duration}</p> : null}
             </div>

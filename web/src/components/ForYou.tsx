@@ -18,7 +18,7 @@ export function ForYou({ onNavigate }: { onNavigate: (v: string) => void }) {
   if (cards.length === 0) return null;
   return (
     <section aria-label="For you" className="mb-7">
-      <p className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#64748B]"><MapPin size={13} /> <span>For you</span> <span translate="no" className="font-semibold normal-case tracking-normal">· {c?.country.flag} {c && countryName(c.country)}</span></p>
+      <p className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#5B6B82]"><MapPin size={13} /> <span>For you</span> <span translate="no" className="font-semibold normal-case tracking-normal">· {c?.country.flag} {c && countryName(c.country)}</span></p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((i) => {
           const Icon = ICON[i.action ?? ''] ?? HeartHandshake;
@@ -53,7 +53,7 @@ export function CountryAnswers({ c, onNavigate }: { c: Content; onNavigate?: (v:
       <SectionHeader title={`${c.country.flag ?? ''} ${countryName(c.country)}`.trim()} subtitle="Questions about this country" />
       <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">{list.map((i) => (
         <div key={i.id}>
-          <button onClick={() => setOpen(open === i.id ? null : i.id)} aria-expanded={open === i.id} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left sm:px-6"><span translate="no" className="text-sm font-semibold text-[#0F172A]">{say(i.title)}</span><ChevronRight size={16} className={`shrink-0 text-[#94A3B8] transition-transform ${open === i.id ? 'rotate-90' : ''}`} /></button>
+          <button onClick={() => setOpen(open === i.id ? null : i.id)} aria-expanded={open === i.id} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left sm:px-6"><span translate="no" className="text-sm font-semibold text-[#0F172A]">{say(i.title)}</span><ChevronRight size={16} className={`shrink-0 text-[#5B6B82] transition-transform ${open === i.id ? 'rotate-90' : ''}`} /></button>
           {open === i.id && <div className="px-5 pb-4 sm:px-6"><p translate="no" className="text-sm leading-relaxed text-[#475569]">{say(i.body)}</p>{i.action && onNavigate && viewOpen(c, i.action) && <button onClick={() => onNavigate(i.action!)} className="mt-2 flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[#047857]">Open <ArrowRight size={14} /></button>}</div>}
         </div>
       ))}</div>

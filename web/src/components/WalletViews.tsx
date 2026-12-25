@@ -100,7 +100,7 @@ function FlipCard({ card, onTopUp }: { card: MethodCard; onTopUp: () => void }) 
           <div className="pointer-events-none absolute -bottom-14 -left-6 h-36 w-36 rounded-full bg-black/10" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] opacity-80">{card.tagline}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] opacity-80">{card.tagline}</p>
               <p className="mt-1 text-lg font-bold leading-tight">{card.name}</p>
             </div>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 backdrop-blur">{card.icon}</span>
@@ -108,7 +108,7 @@ function FlipCard({ card, onTopUp }: { card: MethodCard; onTopUp: () => void }) 
           <div className="relative mt-6 h-7 w-10 rounded-md bg-gradient-to-br from-[#FDE68A] to-[#D4A017] opacity-90 shadow-inner" aria-hidden />
           <div className="relative mt-3 flex items-end justify-between">
             <p className="font-mono text-sm tracking-[0.2em] opacity-90">{card.chip}</p>
-            <p className="flex items-center gap-1 text-[10px] font-semibold opacity-80"><RotateCw size={11} /> Turn over</p>
+            <p className="flex items-center gap-1 text-[11px] font-semibold opacity-80"><RotateCw size={11} /> Turn over</p>
           </div>
         </div>
         {/* Back */}
@@ -116,15 +116,15 @@ function FlipCard({ card, onTopUp }: { card: MethodCard; onTopUp: () => void }) 
           <p className="flex items-center gap-2 text-xs font-bold text-[#0F172A]"><span className={`h-2.5 w-2.5 rounded-full bg-gradient-to-br ${card.gradient}`} /> How {card.name} works</p>
           <ol className="mt-2 space-y-1">
             {card.steps.map((st, i) => (
-              <li key={i} className="flex gap-2 text-[11px] leading-snug text-[#475569]"><span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[9px] font-bold text-[#0F172A]">{i + 1}</span>{st}</li>
+              <li key={i} className="flex gap-2 text-[12px] leading-snug text-[#475569]"><span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[11px] font-bold text-[#0F172A]">{i + 1}</span>{st}</li>
             ))}
           </ol>
           <div className="mt-auto flex items-end justify-between gap-2 pt-2">
             <dl className="min-w-0 space-y-0.5">
-              {card.facts.map((f) => <div key={f.label} className="truncate text-[10px] text-[#64748B]"><dt className="inline font-semibold text-[#334155]">{f.label}: </dt><dd className="inline">{f.value}</dd></div>)}
+              {card.facts.map((f) => <div key={f.label} className="truncate text-[11px] text-[#5B6B82]"><dt className="inline font-semibold text-[#334155]">{f.label}: </dt><dd className="inline">{f.value}</dd></div>)}
             </dl>
             {card.topUp && (
-              <button onClick={(e) => { e.stopPropagation(); onTopUp(); }} className="flex shrink-0 items-center gap-1 rounded-lg bg-[#0F172A] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1E293B]"><Plus size={12} /> Add money</button>
+              <button onClick={(e) => { e.stopPropagation(); onTopUp(); }} className="flex shrink-0 items-center gap-1 rounded-lg bg-[#0F172A] px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-[#1E293B]"><Plus size={12} /> Add money</button>
             )}
           </div>
         </div>
@@ -185,7 +185,7 @@ export function WalletCenter() {
             <div className="relative bg-[#0F172A] p-6 text-white">
               <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#FACC15]/10" />
               <div className="pointer-events-none absolute -bottom-16 -right-4 h-48 w-48 rounded-full bg-[#047857]/25" />
-              <div className="relative flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#CBD5E1]"><Wallet size={14} /> MboaExpress Wallet</div>
+              <div className="relative flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-[#CBD5E1]"><Wallet size={14} /> MboaExpress Wallet</div>
               <p className="relative mt-3 font-display text-4xl font-semibold tracking-tight">{formatCurrency(balance)}</p>
               <p className="relative mt-1 text-xs text-[#94A3B8]">Available balance</p>
               {!europe && <button onClick={() => setTopUpOpen(topUpMethods[0] ?? '')} className="relative mt-5 flex items-center gap-2 rounded-xl bg-[#FACC15] px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#EAB308]"><Plus size={16} /> Add money</button>}
@@ -194,7 +194,7 @@ export function WalletCenter() {
 
         {/* Transactions */}
         <div>
-          <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Recent activity</h3>
+          <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#5B6B82]">Recent activity</h3>
           <Card className="p-0">
             {loading ? (
               <div className="p-8"><Spinner /></div>
@@ -206,14 +206,14 @@ export function WalletCenter() {
                   const credit = t.direction === 'credit';
                   return (
                     <li key={t.id} className="flex items-center gap-3 px-4 py-3">
-                      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${credit ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEF2F2] text-[#DC2626]'}`}>
+                      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${credit ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#FEF2F2] text-[#DC2626]'}`}>
                         {credit ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-[#0F172A]">{t.description ?? (credit ? 'Top-up' : 'Payment')}</p>
-                        <p className="text-[11px] text-[#94A3B8]">{new Date(t.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                        <p className="text-[12px] text-[#5B6B82]">{new Date(t.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
                       </div>
-                      <span className={`shrink-0 text-sm font-semibold ${credit ? 'text-[#16A34A]' : 'text-[#DC2626]'}`}>{credit ? '+' : '−'}{formatCurrency(t.amount)}</span>
+                      <span className={`shrink-0 text-sm font-semibold ${credit ? 'text-[#15803D]' : 'text-[#DC2626]'}`}>{credit ? '+' : '−'}{formatCurrency(t.amount)}</span>
                     </li>
                   );
                 })}
@@ -235,15 +235,15 @@ export function WalletCenter() {
           {/* Payment methods */}
           <div className="mt-6">
             <div className="mb-3 flex items-baseline justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Payment methods</h3>
-              <p className="text-[10px] text-[#94A3B8]">Hover or tap a card to turn it over</p>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#5B6B82]">Payment methods</h3>
+              <p className="text-[11px] text-[#5B6B82]">Hover or tap a card to turn it over</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {methodCards.map((c) => (
                 <FlipCard key={c.name} card={c} onTopUp={() => setTopUpOpen(c.topUp && !/wallet/i.test(c.name) ? c.name : topUpMethods[0] ?? '')} />
               ))}
             </div>
-            <div className="mt-3 flex items-center gap-2 text-[10px] text-[#64748B]"><ShieldCheck size={13} className="text-[#047857]" /> Every payment is protected. Your wallet balance can only change through a confirmed transaction.</div>
+            <div className="mt-3 flex items-center gap-2 text-[11px] text-[#5B6B82]"><ShieldCheck size={13} className="text-[#047857]" /> Every payment is protected. Your wallet balance can only change through a confirmed transaction.</div>
           </div>
 
       {topUpOpen !== null && <TopUpDrawer methods={topUpMethods} initial={topUpOpen} onClose={() => setTopUpOpen(null)} onDone={onTopUpDone} formatCurrency={formatCurrency} />}
@@ -298,28 +298,28 @@ function TopUpDrawer({ methods, initial, onClose, onDone, formatCurrency }: { me
       <div className="w-full max-w-md overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-4">
           <h3 className="font-display text-lg font-semibold text-[#0F172A]">Add money</h3>
-          <button onClick={onClose} className="text-[#94A3B8] hover:text-[#0F172A]"><X size={20} /></button>
+          <button onClick={onClose} className="text-[#5B6B82] hover:text-[#0F172A]"><X size={20} /></button>
         </div>
 
         {step === 'done' ? (
           <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#DCFCE7] text-[#16A34A]"><Check size={28} strokeWidth={3} /></div>
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D]"><Check size={28} strokeWidth={3} /></div>
             {pending ? (
               <>
                 <p className="text-base font-semibold text-[#0F172A]">{formatCurrency(effectiveAmount)} top-up requested</p>
-                <p className="text-sm text-[#64748B]">Approve the payment on your phone. Your balance updates as soon as {method} confirms it.</p>
+                <p className="text-sm text-[#5B6B82]">Approve the payment on your phone. Your balance updates as soon as {method} confirms it.</p>
               </>
             ) : (
               <>
                 <p className="text-base font-semibold text-[#0F172A]">{formatCurrency(effectiveAmount)} added</p>
-                <p className="text-sm text-[#64748B]">Your MboaExpress Wallet has been topped up successfully.</p>
+                <p className="text-sm text-[#5B6B82]">Your MboaExpress Wallet has been topped up successfully.</p>
               </>
             )}
           </div>
         ) : (
           <div className="space-y-5 p-5">
             <div>
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Amount</p>
+              <p className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Amount</p>
               <div className="flex flex-wrap gap-2">
                 {QUICK_AMOUNTS.map((a) => (
                   <button key={a} onClick={() => { setAmount(a); setCustom(''); }} className={`rounded-xl border-2 px-3 py-2 text-sm font-semibold transition ${!custom && amount === a ? 'border-[#047857] bg-[#ECFDF5] text-[#0F172A]' : 'border-[#E2E8F0] text-[#334155] hover:border-[#CBD5E1]'}`}>{formatCurrency(a)}</button>
@@ -329,7 +329,7 @@ function TopUpDrawer({ methods, initial, onClose, onDone, formatCurrency }: { me
             </div>
 
             <div>
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Pay with</p>
+              <p className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Pay with</p>
               <div className="space-y-2">
                 {methods.map((m) => {
                   const s = methodStyle(m);
@@ -345,9 +345,9 @@ function TopUpDrawer({ methods, initial, onClose, onDone, formatCurrency }: { me
             </div>
 
             <div>
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">{isCard ? 'Phone number (for your receipt)' : 'Mobile money number'}</p>
+              <p className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">{isCard ? 'Phone number (for your receipt)' : 'Mobile money number'}</p>
               <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] px-3 focus-within:border-[#047857]">
-                <Phone size={15} className="text-[#94A3B8]" />
+                <Phone size={15} className="text-[#5B6B82]" />
                 <span className="text-sm font-medium text-[#334155]">{country.dial_code}</span>
                 <input value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d\s]/g, ''))} inputMode="tel" placeholder="6 12 34 56 78" className="flex-1 bg-transparent py-2.5 text-sm outline-none" />
               </div>
@@ -358,7 +358,7 @@ function TopUpDrawer({ methods, initial, onClose, onDone, formatCurrency }: { me
             <button onClick={confirm} disabled={!canConfirm || step === 'processing'} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-50">
               {step === 'processing' ? <><Loader2 size={16} className="animate-spin" /> {isCard ? 'Opening secure card page…' : `Confirming with ${method}...`}</> : <>Add {effectiveAmount >= 100 ? formatCurrency(effectiveAmount) : 'money'} <ChevronRight size={16} /></>}
             </button>
-            <p className="text-center text-[10px] text-[#94A3B8]">{isCard ? 'You will enter your card on our payment partner\'s secure page. MboaExpress never sees your card number.' : `You will approve this payment on your phone via ${method}.`}</p>
+            <p className="text-center text-[11px] text-[#5B6B82]">{isCard ? 'You will enter your card on our payment partner\'s secure page. MboaExpress never sees your card number.' : `You will approve this payment on your phone via ${method}.`}</p>
           </div>
         )}
       </div>

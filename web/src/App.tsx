@@ -14,7 +14,7 @@ import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { pendingPayLink } from '@/lib/abroad';
 import { chosenLanguage, loadAdminFrench, setLanguage } from '@/i18n';
 import { PageBoundary } from '@/components/PageBoundary';
-import { Spinner } from '@/components/ui';
+import { PageTitle, Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
 import { useShareBusPosition } from '@/lib/bus';
 import { isTourRole } from '@/lib/tour';
@@ -241,6 +241,7 @@ function Dashboard() {
 
   // A role can only open its own pages; anything else shows its home page.
   const view = canOpen(role, activeView) ? activeView : 'home';
+  const barTitle = view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : pageTitle(role, view);
   const renderView = () => {
     // Closed in this country: said clearly, whatever link led here.
     if (content && !viewOpen(content, view)) return <ServiceClosed c={content} onNavigate={setActiveView} />;
@@ -321,12 +322,12 @@ function Dashboard() {
       {menuOpen && <div className="fixed inset-0 z-[1055] bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} />}
       <main className="lg:ml-[248px]">
         <ConnectivityBanner />
-        <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] flex min-h-[60px] items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[78px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]">
+        <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] flex min-h-[60px] items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[64px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]">
           <div className="flex items-center gap-4">
             <button className="rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
             <div>
-              <p className="hidden text-xs font-medium text-[#64748B] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-              <h1 className="mt-0.5 font-display text-base font-semibold tracking-tight sm:text-xl">{view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : pageTitle(role, view)}</h1>
+              <p className="hidden text-sm font-medium text-[#475569] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+              <h1 className="font-display text-base font-semibold tracking-tight sm:hidden">{barTitle}</h1>
             </div>
             <span className="hidden sm:block"><WeatherTrafficChip /></span>
           </div>
@@ -335,22 +336,22 @@ function Dashboard() {
             <div ref={notifRef} className="relative">
               <button onClick={() => { setNotifOpen(!notifOpen); if (!notifOpen) window.setTimeout(bell.markSeen, 1500); }} aria-label="Notifications" className="relative rounded-xl border border-[#E2E8F0] p-2.5 text-[#334155] hover:bg-[#F8FAFC]">
                 <Bell size={18} />
-                {bell.unread > 0 && <span className="absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F97316] px-1 text-[9px] font-bold text-white">{bell.unread}</span>}
+                {bell.unread > 0 && <span className="absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#B91C1C] px-1 text-[11px] font-bold text-white">{bell.unread}</span>}
               </button>
               {notifOpen && (
                 <div className="absolute right-0 top-full z-50 mt-2 w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl">
                   <div className="flex items-center justify-between border-b border-[#F1F5F9] p-4">
                     <p className="text-sm font-semibold">Notifications</p>
-                    <button onClick={() => setNotifOpen(false)} className="text-[#94A3B8] hover:text-[#334155]"><X size={16} /></button>
+                    <button onClick={() => setNotifOpen(false)} className="text-[#5B6B82] hover:text-[#334155]"><X size={16} /></button>
                   </div>
                   <div className="max-h-80 overflow-y-auto">
-                    {bell.items.length === 0 && <p className="p-5 text-center text-xs text-[#64748B]">Nothing needs your attention right now.</p>}
+                    {bell.items.length === 0 && <p className="p-5 text-center text-xs text-[#5B6B82]">Nothing needs your attention right now.</p>}
                     {bell.items.map((n) => (
                       <button key={n.id} onClick={() => { if (n.view) setActiveView(n.view); setNotifOpen(false); }} className={`flex w-full items-start gap-3 border-b border-[#F1F5F9] p-4 text-left transition hover:bg-[#F8FAFC] ${!bell.seen.includes(n.id) ? 'bg-[#ECFDF5]' : ''}`}>
-                        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.urgent ? 'bg-[#F97316]' : 'bg-[#047857]'}`} />
+                        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.urgent ? 'bg-[#B91C1C]' : 'bg-[#047857]'}`} />
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-semibold">{n.title}</span>
-                          <span className="mt-0.5 block text-xs text-[#64748B]">{n.desc}</span>
+                          <span className="mt-0.5 block text-xs text-[#5B6B82]">{n.desc}</span>
                         </span>
                       </button>
                     ))}
@@ -366,15 +367,15 @@ function Dashboard() {
             <div ref={dropdownRef} className="relative">
               <button onClick={() => setDropdownOpen(!dropdownOpen)} className="flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-[#F8FAFC]">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E2E8F0] text-xs font-semibold text-[#064E3B]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
-                <span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{profile.full_name}</span><span className="block text-[10px] text-[#64748B]">{roleLabel(role)}</span></span>
-                <ChevronDown size={15} className={`text-[#64748B] transition ${dropdownOpen ? 'rotate-180' : ''}`} />
+                <span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{profile.full_name}</span><span className="block text-[11px] text-[#5B6B82]">{roleLabel(role)}</span></span>
+                <ChevronDown size={15} className={`text-[#5B6B82] transition ${dropdownOpen ? 'rotate-180' : ''}`} />
               </button>
               {dropdownOpen && (
                 <div className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl">
                   <div className="border-b border-[#F1F5F9] p-4">
                     <div className="flex items-center gap-3">
                       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E2E8F0] text-sm font-semibold text-[#064E3B]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
-                      <div className="min-w-0"><p className="truncate text-sm font-semibold">{profile.full_name}</p><p className="text-[10px] text-[#64748B]">{roleLabel(role)}</p></div>
+                      <div className="min-w-0"><p className="truncate text-sm font-semibold">{profile.full_name}</p><p className="text-[11px] text-[#5B6B82]">{roleLabel(role)}</p></div>
                     </div>
                   </div>
                   <div className="p-2">
@@ -389,11 +390,11 @@ function Dashboard() {
             </div>
           </div>
         </header>
-        <div className={`mx-auto max-w-[1450px] px-4 py-5 sm:px-8 sm:py-7 lg:px-10 lg:py-9 ${VIEWS_WITH_OWN_BAR.includes(view) ? '' : 'pb-28 lg:pb-9'}`}>
+        <div className={`mx-auto max-w-[1450px] px-4 py-5 sm:px-8 sm:py-7 lg:px-10 lg:py-8 ${VIEWS_WITH_OWN_BAR.includes(view) ? '' : 'pb-28 lg:pb-9'}`}>
           {role === 'driver' && profile.is_online && locationProblem && (
             <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]">{locationProblem}</p>
           )}
-          <PageBoundary key={view}><Suspense fallback={<Spinner />}>{renderView()}</Suspense></PageBoundary>
+          <PageTitle.Provider value={barTitle}><PageBoundary key={view}><Suspense fallback={<Spinner />}>{renderView()}</Suspense></PageBoundary></PageTitle.Provider>
         </div>
       </main>
       {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}

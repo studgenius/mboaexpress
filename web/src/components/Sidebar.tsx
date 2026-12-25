@@ -153,6 +153,19 @@ export function pageTitle(role: UserRole, view: string): string {
   return [...primary, ...secondary].find((i) => i.id === view)?.label ?? ACCOUNT_PAGES[view] ?? 'Home';
 }
 
+// The long menus read in three short parts; an entry not listed here stays at the top.
+const GROUPS: Partial<Record<UserRole, [string, string[]][]>> = {
+  customer: [
+    ['Travel', ['book', 'journey', 'coride', 'coaches', 'buses', 'deluxe', 'history']],
+    ['Send and buy', ['shops', 'errands', 'parcels']],
+    ['My account', ['wallet', 'messages', 'channels']],
+  ],
+  driver: [
+    ['Work', ['navigation', 'mybus', 'derrands', 'shifts', 'messages', 'dhistory']],
+    ['My money', ['earnings', 'wallet', 'tips', 'plan', 'dfinances']],
+  ],
+};
+
 export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuOpen, onSignOut }: { unread?: number; activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
   const { profile } = useAuth();
   const role = profile?.role ?? 'customer';
@@ -176,10 +189,16 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
   const activeInSecondary = secondary.some((i) => i.id === activeView);
   const showSecondary = moreOpen || activeInSecondary;
 
+  const groups = (GROUPS[role] ?? []).map(([name, ids]) => [name, ids.map((id) => primary.find((i) => i.id === id)).filter((i): i is NavItem => Boolean(i))] as const).filter(([, items]) => items.length > 0);
+  const grouped = groups.flatMap(([, items]) => items.map((i) => i.id));
+  const loose = primary.filter((i) => !grouped.includes(i.id));
+  const label = 'px-3 text-[12px] font-semibold text-[#94A3B8]';
+  const entry = (item: NavItem) => <NavButton key={item.id} item={item.id === 'messages' && unread > 0 ? { ...item, badge: String(unread) } : item} active={activeView === item.id} onClick={() => onNavigate(item.id)} />;
+
   return (
     <aside className={`fixed inset-y-0 left-0 z-[1060] flex w-[248px] flex-col overflow-y-auto bg-[#0F172A] px-5 py-6 text-white transition-transform no-scrollbar lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className="mb-8 flex items-center justify-between px-2">
-        <Logo size={36} mode="once" tone="dark" textClassName="text-[20px]" />
+        <Logo size={34} mode="once" tone="dark" />
         <button onClick={() => setMenuOpen(false)} className="lg:hidden"><X size={20} /></button>
       </div>
 
@@ -189,15 +208,19 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
         </div>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{profile?.full_name ?? 'User'}</p>
-          <p className="text-[10px] text-[#CBD5E1]">{roleLabel}</p>
+          <p className="text-[11px] text-[#CBD5E1]">{roleLabel}</p>
         </div>
       </div>
 
-      <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#94A3B8]">Menu</p>
-      <nav className="mt-3 space-y-1">
-        {primary.map((item) => <NavButton key={item.id} item={item.id === 'messages' && unread > 0 ? { ...item, badge: String(unread) } : item} active={activeView === item.id} onClick={() => onNavigate(item.id)} />)}
-      </nav>
-      <button onClick={() => setMoreOpen(!moreOpen)} className="mt-7 flex w-full items-center justify-between rounded-lg px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#94A3B8] transition hover:text-[#CBD5E1]">
+      {!groups.length && <p className={label}>Menu</p>}
+      <nav className={`space-y-1 ${groups.length ? '' : 'mt-3'}`}>{loose.map(entry)}</nav>
+      {groups.map(([name, items]) => (
+        <div key={name} className="mt-6">
+          <p className={label}>{name}</p>
+          <nav className="mt-2 space-y-0.5">{items.map(entry)}</nav>
+        </div>
+      ))}
+      <button onClick={() => setMoreOpen(!moreOpen)} className="mt-7 flex w-full items-center justify-between rounded-lg px-3 py-1 text-[12px] font-semibold text-[#94A3B8] transition hover:text-[#CBD5E1]">
         <span>{role === 'admin' ? 'Settings & tools' : role === 'driver' ? 'Account & tools' : 'More'}</span>
         <ChevronDown size={14} className={`transition-transform ${showSecondary ? 'rotate-180' : ''}`} />
       </button>
@@ -208,7 +231,7 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
       </nav>
 
       <div className="mt-auto space-y-1 pb-20 lg:pb-0">
-        <p className="px-3 pt-6 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#94A3B8]">Account</p>
+        <p className="px-3 pt-6 text-[12px] font-semibold text-[#94A3B8]">Account</p>
         <nav className="space-y-1">
           <NavButton item={{ id: 'profile', label: 'Profile', icon: UserRound }} active={activeView === 'profile'} onClick={() => onNavigate('profile')} />
           <NavButton item={{ id: 'settings', label: 'Settings', icon: Settings }} active={activeView === 'settings'} onClick={() => onNavigate('settings')} />
@@ -225,9 +248,9 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
 function NavButton({ item, active, onClick }: { item: NavItem; active: boolean; onClick: () => void }) {
   const Icon = item.icon;
   return (
-    <button onClick={onClick} className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm transition ${active ? 'bg-[#FACC15] font-semibold text-[#0F172A] shadow-[0_4px_14px_rgba(233,245,91,0.25)]' : 'text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white'}`}>
+    <button onClick={onClick} className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm transition ${active ? 'bg-[#FACC15] font-semibold text-[#0F172A]' : 'text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white'}`}>
       <span className="flex min-w-0 items-center gap-3 text-left"><Icon size={18} className={`shrink-0 ${active ? '' : 'text-[#94A3B8] transition group-hover:text-white'}`} /><span className="truncate">{item.label}</span></span>
-      {item.badge && <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-[#0F172A] text-white' : item.id === 'messages' ? 'bg-[#F97316] text-white' : 'bg-white/10 text-[#E2E8F0]'}`}>{item.badge}</span>}
+      {item.badge && <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${active ? 'bg-[#0F172A] text-white' : item.id === 'messages' ? 'bg-[#B91C1C] text-white' : 'bg-white/10 text-[#E2E8F0]'}`}>{item.badge}</span>}
     </button>
   );
 }

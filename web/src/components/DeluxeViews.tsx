@@ -72,10 +72,10 @@ export function DeluxePage({ onNavigate }: { onNavigate: (v: string) => void }) 
         const on = plan === p;
         return (
           <button key={p} type="button" onClick={() => setPlan(p)} aria-pressed={on} className={`relative rounded-2xl border-2 p-4 text-left transition ${on ? 'border-[#FACC15] bg-white/10' : 'border-white/15 hover:border-white/30'}`}>
-            {p === 'yearly' && yearlySaving > 0 && <span className="absolute right-3 top-3 rounded-full bg-[#FACC15] px-2 py-0.5 text-[10px] font-bold text-[#0F172A]">Save {yearlySaving}%</span>}
+            {p === 'yearly' && yearlySaving > 0 && <span className="absolute right-3 top-3 rounded-full bg-[#FACC15] px-2 py-0.5 text-[11px] font-bold text-[#0F172A]">Save {yearlySaving}%</span>}
             <p className="text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">{p === 'monthly' ? 'Monthly' : 'Yearly'}</p>
             <p className="mt-1 font-display text-2xl font-bold text-white">{formatXaf(p === 'monthly' ? prices.monthly : prices.yearly)}</p>
-            <p className="text-[11px] text-[#94A3B8]">{p === 'monthly' ? 'per month' : 'per year'}</p>
+            <p className="text-[12px] text-[#CBD5E1]">{p === 'monthly' ? 'per month' : 'per year'}</p>
           </button>
         );
       })}
@@ -102,7 +102,7 @@ export function DeluxePage({ onNavigate }: { onNavigate: (v: string) => void }) 
             <div className="rounded-2xl bg-white/[0.06] p-5 ring-1 ring-white/10">
               <p className="mb-3 text-sm font-semibold">Choose your plan</p>
               {planCards}
-              <p className="mt-4 text-[11px] text-[#94A3B8]">Membership unlocks Deluxe booking; each ride is paid separately at its fixed price. Paid from your MboaExpress Wallet. No automatic renewal.</p>
+              <p className="mt-4 text-[12px] text-[#94A3B8]">Membership unlocks Deluxe booking; each ride is paid separately at its fixed price. Paid from your MboaExpress Wallet. No automatic renewal.</p>
               <div className="mt-4 flex items-center justify-between text-xs text-[#CBD5E1]"><span>Wallet balance</span><span className="font-semibold text-white">{formatXaf(balance)}</span></div>
               {balance >= price ? (
                 <button onClick={join} disabled={busy} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#FACC15] py-3.5 text-sm font-bold text-[#0F172A] transition hover:bg-[#EAB308] disabled:opacity-60">
@@ -117,12 +117,12 @@ export function DeluxePage({ onNavigate }: { onNavigate: (v: string) => void }) 
             {Object.entries(DELUXE_CLASSES).map(([id, c]) => (
               <div key={id} className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10">
                 <p className="text-sm font-semibold">{c.label}</p>
-                <p className="mt-0.5 text-[11px] text-[#94A3B8]">{c.examples}</p>
-                <p className="mt-2 flex items-center gap-3 text-[11px] text-[#CBD5E1]"><span className="flex items-center gap-1"><Users size={12} /> {c.seats}</span><span className="flex items-center gap-1"><Briefcase size={12} /> {c.bags}</span></p>
+                <p className="mt-0.5 text-[12px] text-[#94A3B8]">{c.examples}</p>
+                <p className="mt-2 flex items-center gap-3 text-[12px] text-[#CBD5E1]"><span className="flex items-center gap-1"><Users size={12} /> {c.seats}</span><span className="flex items-center gap-1"><Briefcase size={12} /> {c.bags}</span></p>
               </div>
             ))}
           </div>
-          <p className="relative mt-4 text-[11px] text-[#94A3B8]">Vehicles depend on the Deluxe chauffeurs available in your city, starting with Douala.</p>
+          <p className="relative mt-4 text-[12px] text-[#94A3B8]">Vehicles depend on the Deluxe chauffeurs available in your city, starting with Douala.</p>
         </section>
       ) : (
         <>
@@ -252,7 +252,7 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
           <h3 className="font-display text-base font-semibold">Occasion</h3>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {OCCASIONS.map(({ id, label: l, icon: Icon }) => (
-              <button key={id} type="button" aria-pressed={occasion === id} onClick={() => setOccasion(id)} className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 text-[11px] font-semibold transition ${occasion === id ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] text-[#334155] hover:bg-[#F8FAFC]'}`}>
+              <button key={id} type="button" aria-pressed={occasion === id} onClick={() => setOccasion(id)} className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 text-[12px] font-semibold transition ${occasion === id ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] text-[#334155] hover:bg-[#F8FAFC]'}`}>
                 <Icon size={18} className={occasion === id ? 'text-[#FACC15]' : 'text-[#B45309]'} />{l}
               </button>
             ))}
@@ -265,16 +265,16 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
           {stops.map((s, i) => (
             <div key={i} className="flex items-end gap-2">
               <div className="flex-1"><LocationAutocomplete label={`STOP ${i + 1}`} value={s} onChange={(v) => setStops((list) => list.map((x, j) => (j === i ? v : x)))} icon="pickup" placeholder="Extra stop" /></div>
-              <button type="button" onClick={() => setStops((list) => list.filter((_, j) => j !== i))} className="mb-1 flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0] text-[#64748B] hover:bg-[#FEF2F2] hover:text-[#B91C1C]" aria-label={`Remove stop ${i + 1}`}><Trash2 size={16} /></button>
+              <button type="button" onClick={() => setStops((list) => list.filter((_, j) => j !== i))} className="mb-1 flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0] text-[#5B6B82] hover:bg-[#FEF2F2] hover:text-[#B91C1C]" aria-label={`Remove stop ${i + 1}`}><Trash2 size={16} /></button>
             </div>
           ))}
           {stops.length < 3 && <button type="button" onClick={() => setStops((l) => [...l, ''])} className="flex items-center gap-1.5 text-xs font-semibold text-[#047857] hover:underline"><Plus size={14} /> Add a stop ({formatXaf(stopFee)} each)</button>}
           <LocationAutocomplete label="DESTINATION" value={destination} onChange={setDestination} icon="destination" placeholder="Where to?" />
           <label className="block"><span className={label}>Pickup date and time</span>
-            <span className="relative block"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+            <span className="relative block"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6B82]" />
               <input type="datetime-local" value={when} min={toLocalInput(earliest)} onChange={(e) => setWhen(e.target.value)} className={`${field} pl-9`} />
             </span>
-            {tooSoon && <span className="mt-1 block text-[11px] text-[#B91C1C]">Book at least {leadMinutes} minutes ahead.</span>}
+            {tooSoon && <span className="mt-1 block text-[12px] text-[#B91C1C]">Book at least {leadMinutes} minutes ahead.</span>}
           </label>
           {occasion === 'airport' && (
             <label className="block"><span className={label}>Flight number (optional)</span>
@@ -302,7 +302,7 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
           {amenities.includes('meet_greet') && (
             <label className="block"><span className={label}>Name on the sign</span><input value={signName} onChange={(e) => setSignName(e.target.value.slice(0, 60))} className={field} /></label>
           )}
-          <label className="block"><span className={label}>Note for your chauffeur <span className="font-normal text-[#94A3B8]">(optional)</span></span>
+          <label className="block"><span className={label}>Note for your chauffeur <span className="font-normal text-[#5B6B82]">(optional)</span></span>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value.slice(0, 500))} rows={2} placeholder="Dress code, gate code, flowers on the car…" className={field} />
           </label>
         </Card>
@@ -311,8 +311,8 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
       <div className="space-y-4 lg:sticky lg:top-6 lg:self-start">
         <Card className="p-5">
           <h3 className="mb-3 font-display text-base font-semibold">Vehicle</h3>
-          {!coords ? <p className="rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#64748B]">Enter pickup and destination to see fixed prices.</p>
-            : quoting ? <p className="flex items-center gap-2 text-xs text-[#64748B]"><Loader2 size={14} className="animate-spin" /> Getting prices…</p>
+          {!coords ? <p className="rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#5B6B82]">Enter pickup and destination to see fixed prices.</p>
+            : quoting ? <p className="flex items-center gap-2 text-xs text-[#5B6B82]"><Loader2 size={14} className="animate-spin" /> Getting prices…</p>
             : quotes.length === 0 ? <p className="rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#B45309]">No Deluxe vehicle for {passengers} passengers on this route.</p>
             : (
               <div className="space-y-2">
@@ -323,14 +323,14 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
                     <button key={q.service_type} type="button" onClick={() => setChosen(q.service_type)} aria-pressed={on} className={`flex w-full items-center justify-between gap-3 rounded-2xl border-2 p-3 text-left transition ${on ? 'border-[#0F172A] bg-[#F8FAFC]' : 'border-[#E2E8F0] hover:border-[#CBD5E1]'}`}>
                       <span className="min-w-0">
                         <span className="block text-sm font-semibold">{c?.label ?? q.service_type}</span>
-                        <span className="block truncate text-[11px] text-[#64748B]">{c?.examples}</span>
-                        <span className="mt-1 flex items-center gap-3 text-[11px] text-[#475569]"><span className="flex items-center gap-1"><Users size={12} /> {q.capacity}</span><span className="flex items-center gap-1"><Briefcase size={12} /> {c?.bags ?? '-'}</span></span>
+                        <span className="block truncate text-[12px] text-[#5B6B82]">{c?.examples}</span>
+                        <span className="mt-1 flex items-center gap-3 text-[12px] text-[#475569]"><span className="flex items-center gap-1"><Users size={12} /> {q.capacity}</span><span className="flex items-center gap-1"><Briefcase size={12} /> {c?.bags ?? '-'}</span></span>
                       </span>
                       <span className="shrink-0 font-display text-base font-bold">{formatXaf(q.total)}</span>
                     </button>
                   );
                 })}
-                {quote && <p className="flex items-center gap-2 pt-1 text-[11px] text-[#64748B]"><Route size={12} /> ~{quote.distance_km} km <Clock size={12} /> ~{quote.duration_min} min</p>}
+                {quote && <p className="flex items-center gap-2 pt-1 text-[12px] text-[#5B6B82]"><Route size={12} /> ~{quote.distance_km} km <Clock size={12} /> ~{quote.duration_min} min</p>}
               </div>
             )}
         </Card>
@@ -349,7 +349,7 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
             {busy ? <Loader2 size={18} className="animate-spin" /> : <Crown size={18} className="text-[#FACC15]" />} Book Deluxe ride
           </button>
           {status && <p role="status" className="mt-3 text-xs font-semibold text-[#334155]">{status}</p>}
-          <p className="mt-3 flex items-start gap-1.5 text-[11px] text-[#94A3B8]"><MapPin size={12} className="mt-0.5 shrink-0" /> Door-to-door. Your chauffeur's name and vehicle appear in Current ride once assigned.</p>
+          <p className="mt-3 flex items-start gap-1.5 text-[12px] text-[#5B6B82]"><MapPin size={12} className="mt-0.5 shrink-0" /> Door-to-door. Your chauffeur's name and vehicle appear in Current ride once assigned.</p>
         </Card>
       </div>
     </div>
@@ -362,7 +362,7 @@ export function DeluxeDetails({ details }: { details: { occasion?: string; ameni
   const occ = OCCASIONS.find((o) => o.id === details.occasion)?.label;
   const am = (details.amenities ?? []).map((a) => AMENITIES.find((x) => x.id === a)?.label ?? a);
   return (
-    <div className="space-y-1.5 rounded-xl bg-[#FFFBEB] p-3 text-[11px] text-[#854D0E] ring-1 ring-[#FDE68A]">
+    <div className="space-y-1.5 rounded-xl bg-[#FFFBEB] p-3 text-[12px] text-[#854D0E] ring-1 ring-[#FDE68A]">
       <p className="flex items-center gap-1.5 font-semibold"><Crown size={13} /> Deluxe{occ ? ` · ${occ}` : ''}</p>
       {details.sign_name && <p>Sign: <strong>{details.sign_name}</strong></p>}
       {(details.stops ?? []).length > 0 && <p>Stops: {(details.stops ?? []).join(' → ')}</p>}

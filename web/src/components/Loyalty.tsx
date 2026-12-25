@@ -10,7 +10,7 @@ interface Loyalty {
   min_rating: number; max_cancel_pct: number; tiers: Tier[]; rates: Record<string, { normal: number; yours: number }>;
 }
 export const TIER_NAME: Record<string, string> = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
-const TINT: Record<string, string> = { bronze: 'bg-[#FFEDD5] text-[#9A3412]', silver: 'bg-[#E2E8F0] text-[#334155]', gold: 'bg-[#FEF3C7] text-[#92400E]', platinum: 'bg-[#0F172A] text-[#FACC15]' };
+const TINT: Record<string, string> = { bronze: 'bg-[#FEF3C7] text-[#92400E]', silver: 'bg-[#E2E8F0] text-[#334155]', gold: 'bg-[#FEF3C7] text-[#92400E]', platinum: 'bg-[#0F172A] text-[#FACC15]' };
 
 export function LoyaltyCard() {
   const [l, setL] = useState<Loyalty | null>(null);
@@ -29,10 +29,10 @@ export function LoyaltyCard() {
       <div className="flex items-center gap-3">
         <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${TINT[l.tier]}`}><Award size={23} /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-[#64748B]">Your loyalty tier</p>
+          <p className="text-xs text-[#5B6B82]">Your loyalty tier</p>
           <p className="font-display text-lg font-semibold">{TIER_NAME[l.tier]}</p>
         </div>
-        {r && <div className="text-right"><p className="font-display text-2xl font-bold text-[#047857]">{r.yours}%</p><p className="text-[11px] text-[#64748B]">{r.yours < r.normal ? `instead of ${r.normal}%` : 'commission'}</p></div>}
+        {r && <div className="text-right"><p className="font-display text-2xl font-bold text-[#047857]">{r.yours}%</p><p className="text-[12px] text-[#5B6B82]">{r.yours < r.normal ? `instead of ${r.normal}%` : 'commission'}</p></div>}
       </div>
       {next ? (
         <div className="mt-4">
@@ -41,7 +41,7 @@ export function LoyaltyCard() {
         </div>
       ) : <p className="mt-4 text-sm font-semibold text-[#047857]">You are at the highest tier. Thank you!</p>}
       <ul className="mt-4 space-y-1.5 text-xs">{rules.map(([t, ok]) => <li key={t} className={`flex items-center gap-2 ${ok ? 'text-[#475569]' : 'font-semibold text-[#B45309]'}`}><Check size={14} className={ok ? 'text-[#047857]' : 'opacity-0'} />{t}</li>)}</ul>
-      <p className="mt-3 text-xs text-[#64748B]">{l.until ? `Your tier is kept until ${new Date(l.until).toLocaleDateString([], { day: 'numeric', month: 'long' })} at least, even after a quiet month.` : 'Rides, errands and parcels all count.'}</p>
+      <p className="mt-3 text-xs text-[#5B6B82]">{l.until ? `Your tier is kept until ${new Date(l.until).toLocaleDateString([], { day: 'numeric', month: 'long' })} at least, even after a quiet month.` : 'Rides, errands and parcels all count.'}</p>
     </Card>
   );
 }

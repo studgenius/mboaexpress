@@ -20,7 +20,7 @@ export function RiderFields({ rider, onChange, known = [] }: { rider: Rider; onC
     <div className="rounded-xl border border-[#E2E8F0] p-3.5">
       <div className="flex gap-1 rounded-xl bg-[#F1F5F9] p-1" role="radiogroup" aria-label="Who is travelling?">
         {([[false, 'For me'], [true, 'For someone else']] as const).map(([on, text]) => (
-          <button key={text} type="button" role="radio" aria-checked={rider.on === on} onClick={() => onChange({ ...rider, on })} className={`min-h-[40px] flex-1 rounded-lg text-xs font-semibold ${rider.on === on ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>{text}</button>
+          <button key={text} type="button" role="radio" aria-checked={rider.on === on} onClick={() => onChange({ ...rider, on })} className={`min-h-[40px] flex-1 rounded-lg text-xs font-semibold ${rider.on === on ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82]'}`}>{text}</button>
         ))}
       </div>
       {rider.on && (
@@ -28,7 +28,7 @@ export function RiderFields({ rider, onChange, known = [] }: { rider: Rider; onC
           {known.length > 0 && <div className="flex flex-wrap gap-2 sm:col-span-2">{known.map((k) => <button key={k.phone} type="button" translate="no" onClick={() => onChange({ on: true, name: k.name, phone: k.phone })} className={`min-h-[36px] rounded-full px-3 text-xs font-semibold ${rider.phone === k.phone ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#334155]'}`}>{k.name}</button>)}</div>}
           <label><span className="mb-1 block text-xs font-semibold text-[#475569]">Their name</span><input value={rider.name} onChange={(e) => onChange({ ...rider, name: e.target.value.slice(0, 60) })} placeholder="Mama Rose" autoComplete="off" className={field} /></label>
           <label><span className="mb-1 block text-xs font-semibold text-[#475569]">Their phone</span><input value={rider.phone} onChange={(e) => onChange({ ...rider, phone: e.target.value.slice(0, 20) })} placeholder="6XX XX XX XX" inputMode="tel" autoComplete="off" className={field} /></label>
-          <p className="text-xs text-[#64748B] sm:col-span-2">Tell them you are sharing their number. They receive the driver, the plate and the PIN by SMS. You follow the trip here, wherever you are.</p>
+          <p className="text-xs text-[#5B6B82] sm:col-span-2">Tell them you are sharing their number. They receive the driver, the plate and the PIN by SMS. You follow the trip here, wherever you are.</p>
         </div>
       )}
     </div>
@@ -87,7 +87,7 @@ export function AfterTrip({ rideId, cash }: { rideId: string; cash: boolean }) {
         : !openChange ? <button onClick={() => setOpenChange(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#047857]"><Wallet size={16} /> No coins? Send the change to their wallet</button> : (
           <div className="rounded-xl bg-[#F8FAFC] p-4">
             <p className="text-sm font-semibold">Change for {name}</p>
-            <p className="mt-0.5 text-xs text-[#64748B]">You keep the cash. The amount goes from your wallet to theirs.</p>
+            <p className="mt-0.5 text-xs text-[#5B6B82]">You keep the cash. The amount goes from your wallet to theirs.</p>
             <div className="mt-3 flex gap-2"><MoneyInput value={amount} onValue={setAmount} placeholder="Amount (FCFA)" aria-label="Change in FCFA" className={field} />
               <button disabled={busy || Number(amount) < 25} onClick={() => run(() => job('give_change', { p_ride: rideId, p_amount: Number(amount) }), () => setSent(Number(amount)))} className="shrink-0 rounded-xl bg-[#047857] px-5 text-sm font-semibold text-white disabled:opacity-50">Send</button></div>
           </div>

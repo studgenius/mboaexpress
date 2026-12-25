@@ -27,7 +27,7 @@ import { shareOrCopy } from '@/lib/clipboard';
 import { OrderTracker, RateCourier } from '@/components/OrderTracker';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
-const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
+const label = 'mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]';
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
 
@@ -62,7 +62,7 @@ export function CustomerErrands() {
 
   return (
     <>
-      <PageHeader title="Errands" subtitle="Market shopping, gas and water, gifts for family, and moving: handled by verified drivers, paid from your wallet." tone="lime" />
+      <PageHeader title="Errands" subtitle="Market shopping, gas and water, gifts for family, and moving: handled by verified drivers, paid from your wallet." />
       {due.map((c) => (
         <Card key={c.kind} className="mb-4 flex flex-wrap items-center gap-3 border-[#FDE68A] bg-[#FFFBEB] p-4">
           <Bell size={18} className="text-[#B45309]" />
@@ -72,7 +72,7 @@ export function CustomerErrands() {
       ))}
       <div role="tablist" className="mb-5 inline-grid grid-cols-2 rounded-2xl bg-[#E2E8F0]/70 p-1">
         {(['new', 'mine'] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-xl px-5 py-2 text-sm font-semibold transition ${tab === t ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>
+          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-xl px-5 py-2 text-sm font-semibold transition ${tab === t ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82]'}`}>
             {t === 'new' ? 'New errand' : `My errands${active.length ? ` (${active.length})` : ''}`}
           </button>
         ))}
@@ -94,12 +94,12 @@ function ErrandList({ errands, onOpen }: { errands: Errand[]; onOpen: (id: strin
         const Icon = KIND_ICON[e.kind];
         return (
           <button key={e.id} onClick={() => onOpen(e.id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-[#F8FAFC]">
-            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${ACTIVE.includes(e.status) ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#64748B]'}`}><Icon size={18} /></span>
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${ACTIVE.includes(e.status) ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}><Icon size={18} /></span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">{KIND_LABEL[e.kind]} · {e.code}{e.for_someone_else && <Gift size={13} className="text-[#B45309]" />}</span>
-              <span className="block truncate text-xs text-[#64748B]">{STATUS_LABEL[e.status]} · {e.for_someone_else ? `for ${e.recipient_name.split(' ')[0]}, ` : ''}{e.address.split(',')[0]} · {new Date(e.created_at).toLocaleDateString('fr-FR')}</span>
+              <span className="block truncate text-xs text-[#5B6B82]">{STATUS_LABEL[e.status]} · {e.for_someone_else ? `for ${e.recipient_name.split(' ')[0]}, ` : ''}{e.address.split(',')[0]} · {new Date(e.created_at).toLocaleDateString('fr-FR')}</span>
             </span>
-            <span className="text-right text-sm font-semibold text-[#0F172A]">{xaf(e.charged_amount ?? e.estimate + e.delivery_fee + e.service_fee)}{e.status === 'awaiting_approval' && <span className="mt-0.5 block rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">Your OK needed</span>}</span>
+            <span className="text-right text-sm font-semibold text-[#0F172A]">{xaf(e.charged_amount ?? e.estimate + e.delivery_fee + e.service_fee)}{e.status === 'awaiting_approval' && <span className="mt-0.5 block rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-bold text-[#92400E]">Your OK needed</span>}</span>
             <ChevronRight size={16} className="text-[#CBD5E1]" />
           </button>
         );
@@ -115,7 +115,7 @@ function Reminders({ cycles, onChange }: { cycles: HouseholdCycle[]; onChange: (
       <div className="space-y-2">
         {cycles.map((c) => (
           <div key={c.kind} className="flex items-center justify-between rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-sm">
-            <span><span className="font-semibold">{c.kind === 'gas' ? 'Gas' : c.kind === 'water' ? 'Drinking water' : 'Other'}</span><span className="text-[#64748B]"> · every ~{Math.round(c.avg_days ?? 0)} days · next around {c.next_due ? new Date(c.next_due).toLocaleDateString('fr-FR') : '—'}</span></span>
+            <span><span className="font-semibold">{c.kind === 'gas' ? 'Gas' : c.kind === 'water' ? 'Drinking water' : 'Other'}</span><span className="text-[#5B6B82]"> · every ~{Math.round(c.avg_days ?? 0)} days · next around {c.next_due ? new Date(c.next_due).toLocaleDateString('fr-FR') : '—'}</span></span>
             <button onClick={async () => { await rpc('set_household_reminder', { p_kind: c.kind, p_remind: !c.remind }); onChange(); }} className={ghost}>
               {c.remind ? <><Bell size={13} /> On</> : <><BellOff size={13} /> Off</>}
             </button>
@@ -243,7 +243,7 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
               <button key={k} onClick={() => setKind(k)} aria-pressed={on} className={`rounded-2xl border p-4 lg:px-3 xl:px-4 text-left transition ${on ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'}`}>
                 <Icon size={20} className={on ? 'text-[#FACC15]' : 'text-[#047857]'} />
                 <span className="mt-2 block text-sm font-semibold">{KIND_LABEL[k]}</span>
-                <span className={`mt-0.5 block text-[11px] leading-snug ${on ? 'text-white/70' : 'text-[#64748B]'}`}>{KIND_HELP[k]}</span>
+                <span className={`mt-0.5 block text-[12px] leading-snug ${on ? 'text-white/70' : 'text-[#5B6B82]'}`}>{KIND_HELP[k]}</span>
               </button>
             );
           })}
@@ -268,7 +268,7 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
                     <input value={it.name} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className={field} aria-label="Item" />
                     <input type="number" min={0.1} step={0.5} value={it.qty} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, qty: Number(e.target.value) || 1 } : x)))} className={field} aria-label="Quantity" />
                     <input value={it.unit} placeholder="unit" onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} className={field} aria-label="Unit" />
-                    <button onClick={() => setItems(items.filter((_, j) => j !== i))} className="flex h-9 w-8 items-center justify-center rounded-lg text-[#94A3B8] hover:bg-[#FEF2F2] hover:text-[#B91C1C]" aria-label="Remove"><Trash2 size={15} /></button>
+                    <button onClick={() => setItems(items.filter((_, j) => j !== i))} className="flex h-9 w-8 items-center justify-center rounded-lg text-[#5B6B82] hover:bg-[#FEF2F2] hover:text-[#B91C1C]" aria-label="Remove"><Trash2 size={15} /></button>
                   </div>
                 ))}
               </div>
@@ -286,11 +286,11 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
         {kind === 'essentials' && (
           <Card className="p-5">
             <SectionHeader title="Gas and water" subtitle="Fixed prices. The driver collects the refill and brings it to your door." />
-            {catalog.length === 0 && <p className="text-sm text-[#64748B]">No products yet. MboaExpress adds them in the admin console.</p>}
+            {catalog.length === 0 && <p className="text-sm text-[#5B6B82]">No products yet. MboaExpress adds them in the admin console.</p>}
             <div className="grid gap-2 sm:grid-cols-2">
               {catalog.map((c) => (
                 <div key={c.id} className={`flex items-center justify-between rounded-xl border p-3 ${(qty[c.id] ?? 0) > 0 ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}>
-                  <span><span className="block text-sm font-semibold">{c.name}</span><span className="text-xs text-[#64748B]">{xaf(c.price)} / {c.unit}</span></span>
+                  <span><span className="block text-sm font-semibold">{c.name}</span><span className="text-xs text-[#5B6B82]">{xaf(c.price)} / {c.unit}</span></span>
                   <span className="flex items-center gap-1.5">
                     <button onClick={() => setQty({ ...qty, [c.id]: Math.max(0, (qty[c.id] ?? 0) - 1) })} className="h-8 w-8 rounded-lg border border-[#E2E8F0] bg-white font-bold" aria-label={`Less ${c.name}`}>−</button>
                     <span className="w-5 text-center text-sm font-semibold">{qty[c.id] ?? 0}</span>
@@ -301,7 +301,7 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
             </div>
             {!forOther && (
               <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
-                {(['wallet', 'cash'] as const).map((p) => <button key={p} onClick={() => setPay(p)} className={`rounded-lg py-2 ${pay === p ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{p === 'wallet' ? 'Pay from wallet' : 'Cash at delivery'}</button>)}
+                {(['wallet', 'cash'] as const).map((p) => <button key={p} onClick={() => setPay(p)} className={`rounded-lg py-2 ${pay === p ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{p === 'wallet' ? 'Pay from wallet' : 'Cash at delivery'}</button>)}
               </div>
             )}
           </Card>
@@ -325,11 +325,11 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
             {moving && (
               <div className="mt-4 rounded-xl bg-[#F8FAFC] p-3 text-sm">
                 <p className="font-semibold">{moving.summary}</p>
-                {moving.items.length > 0 && <p className="mt-1 text-xs text-[#64748B]">{moving.items.map((i) => `${i.qty > 1 ? `${i.qty}× ` : ''}${i.name}`).join(', ')}</p>}
+                {moving.items.length > 0 && <p className="mt-1 text-xs text-[#5B6B82]">{moving.items.map((i) => `${i.qty > 1 ? `${i.qty}× ` : ''}${i.name}`).join(', ')}</p>}
                 <label className="mt-3 flex items-center gap-2 text-xs"><span className="font-semibold text-[#475569]">Volume (m³)</span>
                   <input type="number" min={0.5} max={80} step={0.5} value={volume} onChange={(e) => setVolume(Number(e.target.value))} className="w-24 rounded-lg border border-[#E2E8F0] px-2 py-1.5" />
                 </label>
-                <p className="mt-1 text-[11px] text-[#94A3B8]">The mover checks the volume on arrival; a big difference is settled with support.</p>
+                <p className="mt-1 text-[12px] text-[#5B6B82]">The mover checks the volume on arrival; a big difference is settled with support.</p>
               </div>
             )}
           </Card>
@@ -340,8 +340,8 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
         <Card className="p-5">
           <SectionHeader title={kind === 'moving' ? 'New address' : 'Delivery'} />
           <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
-            <button onClick={() => setForOther(false)} className={`rounded-lg py-2 ${!forOther ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>For me</button>
-            <button onClick={() => { setForOther(true); setPay('wallet'); }} className={`flex items-center justify-center gap-1.5 rounded-lg py-2 ${forOther ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}><Gift size={13} /> For someone else</button>
+            <button onClick={() => setForOther(false)} className={`rounded-lg py-2 ${!forOther ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>For me</button>
+            <button onClick={() => { setForOther(true); setPay('wallet'); }} className={`flex items-center justify-center gap-1.5 rounded-lg py-2 ${forOther ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}><Gift size={13} /> For someone else</button>
           </div>
           {forOther && (
             <div className="mb-3 rounded-xl bg-[#FFFBEB] p-3">
@@ -368,7 +368,7 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
               {quote.items.length > 0 && (
                 <div className="mb-3 max-h-48 space-y-1 overflow-y-auto text-xs">
                   {quote.items.map((i, k) => (
-                    <div key={k} className="flex justify-between gap-2"><span className="truncate">{i.qty !== 1 || i.unit ? `${i.qty} ${i.unit} ` : ''}{i.name}</span><span className="shrink-0 text-[#64748B]">~{xaf(i.est_price)}{i.source === 'default' && ' *'}</span></div>
+                    <div key={k} className="flex justify-between gap-2"><span className="truncate">{i.qty !== 1 || i.unit ? `${i.qty} ${i.unit} ` : ''}{i.name}</span><span className="shrink-0 text-[#5B6B82]">~{xaf(i.est_price)}{i.source === 'default' && ' *'}</span></div>
                   ))}
                 </div>
               )}
@@ -377,13 +377,13 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
               {quote.service_fee > 0 && <DetailRow label="Service" value={xaf(quote.service_fee)} />}
               <DetailRow label="Estimated total" value={xaf(quote.total_estimate)} strong />
               {pay === 'wallet' && <DetailRow label={kind === 'market' ? 'Held now from your wallet' : 'Held now'} value={xaf(quote.hold)} />}
-              {quote.items.some((i) => i.source === 'default') && <p className="mt-1 text-[11px] text-[#94A3B8]">* No usual price known: rough estimate. The shopper shows you the real price before buying.</p>}
+              {quote.items.some((i) => i.source === 'default') && <p className="mt-1 text-[12px] text-[#5B6B82]">* No usual price known: rough estimate. The shopper shows you the real price before buying.</p>}
               {low && <p className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">Your wallet has {xaf(quote.wallet_balance)}. Top up {xaf(need - quote.wallet_balance)} in Wallet first.</p>}
               <button onClick={place} disabled={Boolean(busy) || low} className={`${primary} mt-4 w-full`}>{busy === 'place' ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} {forOther ? `Send to ${recipientName.split(' ')[0] || 'them'}` : 'Place the errand'}</button>
             </>
           )}
           {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
-          <p className="mt-4 flex items-start gap-2 text-[11px] text-[#64748B]"><ShieldCheck size={14} className="mt-0.5 shrink-0 text-[#047857]" /> Verified drivers. A 4-digit delivery code is needed at the door. Wallet balance: {xaf(profile?.wallet_balance ?? 0)}.</p>
+          <p className="mt-4 flex items-start gap-2 text-[12px] text-[#5B6B82]"><ShieldCheck size={14} className="mt-0.5 shrink-0 text-[#047857]" /> Verified drivers. A 4-digit delivery code is needed at the door. Wallet balance: {xaf(profile?.wallet_balance ?? 0)}.</p>
         </Card>
       </div>
     </div>
@@ -446,7 +446,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
   }, [id, canRate]);
   const basketTotal = useMemo(() => items.filter((i) => i.status === 'found' || i.status === 'substituted').reduce((s, i) => s + (i.actual_price ?? 0), 0), [items]);
 
-  if (!e) return <Drawer open onClose={onClose} title="Errand"><Loader2 className="mx-auto animate-spin text-[#94A3B8]" /></Drawer>;
+  if (!e) return <Drawer open onClose={onClose} title="Errand"><Loader2 className="mx-auto animate-spin text-[#5B6B82]" /></Drawer>;
   const canCancel = ['searching', 'accepted', 'shopping', 'awaiting_approval'].includes(e.status) && !(e.kind !== 'market' && e.picked_up_at)
     && (e.kind !== 'vendor' || e.vendor_status === 'pending');
   const dest = e.lat != null && e.lng != null ? { lat: e.lat, lng: e.lng } : null;
@@ -471,7 +471,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
       {e.kind === 'vendor' && e.market_name && ACTIVE.includes(e.status) && (
         <div className="mb-4 flex items-center gap-3 rounded-2xl border border-[#E2E8F0] p-3.5">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#475569]"><Store size={20} /></span>
-          <div className="min-w-0 flex-1"><p className="text-xs text-[#64748B]">Shop</p><p className="truncate text-sm font-semibold">{e.market_name.split(',')[0]}</p></div>
+          <div className="min-w-0 flex-1"><p className="text-xs text-[#5B6B82]">Shop</p><p className="truncate text-sm font-semibold">{e.market_name.split(',')[0]}</p></div>
           {shopPhone && <a href={`tel:${shopPhone}`} aria-label={`Call ${e.market_name.split(',')[0]}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><Phone size={18} /></a>}
         </div>
       )}
@@ -484,7 +484,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
         </div>
       )}
       {e.status === 'searching' && (
-        <p className="mb-4 flex items-center gap-2 rounded-xl bg-[#F8FAFC] px-3 py-2 text-xs text-[#475569]"><KeyRound size={14} className="text-[#94A3B8]" /> Your 4-digit delivery code appears here as soon as a courier accepts{e.for_someone_else ? `, and ${e.recipient_name.split(' ')[0]} receives it by SMS` : ''}.</p>
+        <p className="mb-4 flex items-center gap-2 rounded-xl bg-[#F8FAFC] px-3 py-2 text-xs text-[#475569]"><KeyRound size={14} className="text-[#5B6B82]" /> Your 4-digit delivery code appears here as soon as a courier accepts{e.for_someone_else ? `, and ${e.recipient_name.split(' ')[0]} receives it by SMS` : ''}.</p>
       )}
       {code && ['accepted', 'shopping', 'awaiting_approval', 'approved', 'delivering'].includes(e.status) && (
         <div className="mb-4 flex items-center gap-3 rounded-2xl bg-[#0F172A] px-4 py-3 text-white">
@@ -504,7 +504,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
       {e.kind === 'moving' && (
         <div className="mb-4 rounded-xl bg-[#F8FAFC] p-3 text-sm">
           <p><span className="font-semibold">{e.details.volume_m3} m³</span> · {e.details.helpers} helpers · from {e.market_name?.split(',')[0]}{e.details.floors_from ? ` (floor ${e.details.floors_from})` : ''}</p>
-          {e.details.ai_summary && <p className="mt-1 text-xs text-[#64748B]">{e.details.ai_summary}</p>}
+          {e.details.ai_summary && <p className="mt-1 text-xs text-[#5B6B82]">{e.details.ai_summary}</p>}
         </div>
       )}
       <div className="divide-y divide-[#F1F5F9]">
@@ -540,7 +540,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
         <div className="mt-4"><TipPicker errandId={e.id} driverName={driverName ?? 'your driver'} /></div>
       )}
       {e.vendor_status === 'returned' && <p className="mt-4 rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-sm text-[#334155]">No courier could collect this order in time, so the shop puts the items back on the shelves. The full amount is back in your wallet.</p>}
-      {e.cancel_reason && e.vendor_status !== 'returned' && <p className="mt-4 text-xs text-[#64748B]">Cancelled: {e.cancel_reason}</p>}
+      {e.cancel_reason && e.vendor_status !== 'returned' && <p className="mt-4 text-xs text-[#5B6B82]">Cancelled: {e.cancel_reason}</p>}
       {profile?.id === e.customer_id && <SummaryActions kind="errand" id={e.id} className="mt-4" />}
       {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
     </Drawer>
@@ -548,19 +548,19 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
 }
 
 function BasketLine({ item: i, canDecline, onDecline }: { item: ErrandItem; canDecline: boolean; onDecline: () => void }) {
-  const state = i.status === 'found' ? 'text-[#047857]' : i.status === 'substituted' ? 'text-[#B45309]' : i.status === 'unavailable' || i.status === 'declined' ? 'text-[#94A3B8] line-through' : 'text-[#0F172A]';
+  const state = i.status === 'found' ? 'text-[#047857]' : i.status === 'substituted' ? 'text-[#B45309]' : i.status === 'unavailable' || i.status === 'declined' ? 'text-[#5B6B82] line-through' : 'text-[#0F172A]';
   return (
     <div className="flex items-center gap-3 rounded-xl border border-[#F1F5F9] p-2.5">
       <ItemPhoto path={i.photo_path} alt={i.name} />
       <div className="min-w-0 flex-1">
         <p className={`truncate text-sm font-semibold ${state}`}>{i.qty !== 1 || i.unit ? `${i.qty} ${i.unit} ` : ''}{i.name}</p>
         {i.substitution && <p className="truncate text-xs text-[#B45309]">Replaced by: {i.substitution}</p>}
-        <p className="text-[11px] text-[#64748B]">
+        <p className="text-[12px] text-[#5B6B82]">
           {i.status === 'pending' ? `Estimate ${xaf(i.est_price)}` : i.status === 'unavailable' ? 'Not available' : i.status === 'declined' ? 'Removed by you' : `${xaf(i.actual_price)}${i.ref_price ? ` · usual ${xaf(i.ref_price)}` : ''}`}
         </p>
-        {i.price_flag && <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[#B45309]"><AlertTriangle size={11} /> Above the usual price</p>}
+        {i.price_flag && <p className="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-[#B45309]"><AlertTriangle size={11} /> Above the usual price</p>}
       </div>
-      {canDecline && i.status !== 'unavailable' && <button onClick={onDecline} className="rounded-lg px-2 py-1 text-[11px] font-semibold text-[#B91C1C] hover:bg-[#FEF2F2]">Remove</button>}
+      {canDecline && i.status !== 'unavailable' && <button onClick={onDecline} className="rounded-lg px-2 py-1 text-[12px] font-semibold text-[#B91C1C] hover:bg-[#FEF2F2]">Remove</button>}
     </div>
   );
 }
@@ -587,8 +587,8 @@ export function PublicErrand({ token }: { token: string }) {
   return (
     <div className="min-h-screen bg-[#F8FAFC] px-4 py-8">
       <div className="mx-auto max-w-md">
-        <Logo size={40} mode="static" tone="light" textClassName="text-xl" />
-        {state === 'loading' && <Loader2 className="mx-auto mt-10 animate-spin text-[#94A3B8]" />}
+        <Logo size={40} mode="static" tone="light" />
+        {state === 'loading' && <Loader2 className="mx-auto mt-10 animate-spin text-[#5B6B82]" />}
         {state === 'gone' && <Card className="mt-6 p-6 text-sm text-[#475569]">Ce lien n’est plus valide. / This link is no longer valid.</Card>}
         {d && (
           <Card className="mt-6 overflow-hidden">
@@ -601,11 +601,11 @@ export function PublicErrand({ token }: { token: string }) {
               {d.status === 'cancelled'
                 ? <p className="flex items-center gap-2 text-base font-semibold text-[#0F172A]"><XCircle size={18} className="text-[#B91C1C]" /> Commande annulée</p>
                 : <OrderTracker lang="fr" info={{ kind: d.kind, status: d.status, shopStatus: d.shop_status, shop: d.shop, courier: d.driver, slotFrom: d.slot_from, slotTo: d.slot_to, holdUntil: d.hold_until, atDoor: d.at_door }} />}
-              {d.status !== 'delivered' && d.status !== 'cancelled' && <p className="text-sm text-[#64748B]">Livraison à {d.address}</p>}
+              {d.status !== 'delivered' && d.status !== 'cancelled' && <p className="text-sm text-[#5B6B82]">Livraison à {d.address}</p>}
               {d.at_door && d.status === 'delivering' && (
                 <p role="status" className="mt-3 rounded-xl border-2 border-[#047857] bg-[#ECFDF5] p-3 text-sm font-semibold text-[#065F46]">Votre livreur est à la porte. Vérifiez les articles, puis donnez-lui le code de livraison reçu par SMS.</p>
               )}
-              {d.items && <ul className="mt-4 space-y-1 text-sm">{d.items.map((i, k) => <li key={k} className={i.status === 'unavailable' ? 'text-[#94A3B8] line-through' : ''}>• {i.qty !== 1 || i.unit ? `${i.qty} ${i.unit} ` : ''}{i.name}</li>)}</ul>}
+              {d.items && <ul className="mt-4 space-y-1 text-sm">{d.items.map((i, k) => <li key={k} className={i.status === 'unavailable' ? 'text-[#5B6B82] line-through' : ''}>• {i.qty !== 1 || i.unit ? `${i.qty} ${i.unit} ` : ''}{i.name}</li>)}</ul>}
               <p className="mt-5 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#475569]">Donnez le code de livraison reçu par SMS au livreur seulement quand vous avez les articles. Ne communiquez jamais un code Mobile Money.</p>
             </div>
           </Card>
@@ -627,13 +627,13 @@ export function PublicReview({ token }: { token: string }) {
   return (
     <div className="min-h-screen bg-[#F8FAFC] px-4 py-8">
       <div className="mx-auto max-w-md">
-        <Logo size={40} mode="static" tone="light" textClassName="text-xl" />
+        <Logo size={40} mode="static" tone="light" />
         <Card className="mt-6 p-5">
-          {loading ? <Loader2 className="mx-auto animate-spin text-[#94A3B8]" />
+          {loading ? <Loader2 className="mx-auto animate-spin text-[#5B6B82]" />
             : !d ? <p className="text-sm text-[#475569]">Ce lien n’est plus valide. / This link is no longer valid.</p>
             : d.done ? <p className="text-sm font-semibold text-[#065F46]">Votre avis est déjà enregistré. Merci !</p>
             : <>
-                <p className="mb-3 text-xs text-[#64748B]">Commande {d.code}</p>
+                <p className="mb-3 text-xs text-[#5B6B82]">Commande {d.code}</p>
                 <RateCourier lang="fr" courier={d.courier ?? 'votre livreur'} onSend={async (r, c) => { await rpc('rate_errand_link', { p_token: token, p_rating: r, p_comment: c || null }); }} />
               </>}
         </Card>

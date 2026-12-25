@@ -62,18 +62,18 @@ export function SummaryPage({ token }: { token: string }) {
     <div className="min-h-screen bg-[#F8FAFC] px-4 py-8 print:bg-white print:py-0">
       <div className="mx-auto max-w-xl">
         <div className="flex items-center justify-between">
-          <Logo size={40} mode="static" tone="light" textClassName="text-xl" />
+          <Logo size={40} mode="static" tone="light" />
           {s && <button onClick={() => window.print()} className="flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] print:hidden"><Printer size={14} /> Print / PDF</button>}
         </div>
-        {state === 'loading' && <Loader2 className="mx-auto mt-10 animate-spin text-[#94A3B8]" />}
+        {state === 'loading' && <Loader2 className="mx-auto mt-10 animate-spin text-[#5B6B82]" />}
         {state === 'gone' && (
           <div className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-6 text-center">
             <p className="font-display text-lg font-semibold">This summary is not available</p>
-            <p className="mt-1 text-sm text-[#64748B]">The link is wrong or has expired. The customer can open a new one from the app. / Ce lien n’est plus valide.</p>
+            <p className="mt-1 text-sm text-[#5B6B82]">The link is wrong or has expired. The customer can open a new one from the app. / Ce lien n’est plus valide.</p>
           </div>
         )}
         {s && (s.kind === 'trip' ? <TripSummary s={s} /> : <ErrandSummary s={s} />)}
-        <p className="mt-4 text-center text-[11px] text-[#94A3B8]">Anyone with this link can see this summary{s?.expires_at ? ` until ${new Date(s.expires_at).toLocaleDateString()}` : ''}. Names are first names only; phone numbers are never shown.</p>
+        <p className="mt-4 text-center text-[12px] text-[#5B6B82]">Anyone with this link can see this summary{s?.expires_at ? ` until ${new Date(s.expires_at).toLocaleDateString()}` : ''}. Names are first names only; phone numbers are never shown.</p>
       </div>
     </div>
   );
@@ -86,21 +86,21 @@ function StatusLine({ s, label }: { s: Summary; label: string }) {
     <p className={`flex items-center gap-2 text-sm font-semibold ${done ? 'text-[#047857]' : off ? 'text-[#B91C1C]' : 'text-[#0F172A]'}`}>
       {done ? <CheckCircle2 size={18} /> : off ? <XCircle size={18} /> : <Clock size={18} className="text-[#B45309]" />}
       {label}
-      {!done && !off && <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E] print:hidden"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#F59E0B]" /> LIVE</span>}
+      {!done && !off && <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-bold text-[#92400E] print:hidden"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#F59E0B]" /> LIVE</span>}
     </p>
   );
 }
 
 function Row({ k, v, strong = false }: { k: string; v: React.ReactNode; strong?: boolean }) {
-  return <div className="flex justify-between gap-4 py-1.5 text-sm"><span className="text-[#64748B]">{k}</span><span className={`text-right ${strong ? 'font-bold text-[#0F172A]' : 'text-[#0F172A]'}`}>{v}</span></div>;
+  return <div className="flex justify-between gap-4 py-1.5 text-sm"><span className="text-[#5B6B82]">{k}</span><span className={`text-right ${strong ? 'font-bold text-[#0F172A]' : 'text-[#0F172A]'}`}>{v}</span></div>;
 }
 
 function Hero({ s, title, icon }: { s: Summary; title: string; icon: React.ReactNode }) {
   return (
     <div className="bg-[#0F172A] px-5 py-5 text-white print:bg-white print:text-[#0F172A]">
-      <p className="flex items-center gap-1.5 text-xs text-white/60 print:text-[#64748B]">{icon} {title} · {s.ref}</p>
+      <p className="flex items-center gap-1.5 text-xs text-white/60 print:text-[#94A3B8]">{icon} {title} · {s.ref}</p>
       <p className="mt-2 font-display text-3xl font-bold">{xaf(summaryTotal(s))}</p>
-      <p className="mt-1 text-xs text-white/70 print:text-[#64748B]">{s.customer ? `${s.customer} · ` : ''}{when(s.created_at)}</p>
+      <p className="mt-1 text-xs text-white/70 print:text-[#94A3B8]">{s.customer ? `${s.customer} · ` : ''}{when(s.created_at)}</p>
     </div>
   );
 }
@@ -176,9 +176,9 @@ function ErrandSummary({ s }: { s: Summary }) {
         </div>
         {items.length > 0 && (
           <div className="rounded-xl bg-[#F8FAFC] p-3">
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Items</p>
+            <p className="mb-1 text-[12px] font-bold uppercase tracking-wide text-[#5B6B82]">Items</p>
             {items.map((i, k) => (
-              <div key={k} className={`flex justify-between gap-3 py-1 text-sm ${i.status === 'unavailable' ? 'text-[#94A3B8] line-through' : ''}`}>
+              <div key={k} className={`flex justify-between gap-3 py-1 text-sm ${i.status === 'unavailable' ? 'text-[#5B6B82] line-through' : ''}`}>
                 <span>{i.qty}{i.unit ? ` ${i.unit}` : ''} × {i.name}{i.substitution ? <span className="text-xs text-[#B45309]"> → {i.substitution}</span> : null}</span>
                 <span className="shrink-0">{i.status === 'unavailable' ? 'unavailable' : xaf(i.price ?? i.estimate)}{i.price == null && i.status !== 'unavailable' ? ' est.' : ''}</span>
               </div>
@@ -196,9 +196,9 @@ function ErrandSummary({ s }: { s: Summary }) {
         </div>
         {(s.events?.length ?? 0) > 0 && (
           <div>
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Timeline</p>
+            <p className="mb-2 text-[12px] font-bold uppercase tracking-wide text-[#5B6B82]">Timeline</p>
             <ol className="space-y-1.5 border-l-2 border-[#E2E8F0] pl-3">
-              {s.events!.map((e, k) => <li key={k} className="text-xs"><span className="font-semibold text-[#0F172A]">{EVENT[e.kind] ?? e.kind.replace(/_/g, ' ')}</span> <span className="text-[#94A3B8]">{when(e.at)}</span></li>)}
+              {s.events!.map((e, k) => <li key={k} className="text-xs"><span className="font-semibold text-[#0F172A]">{EVENT[e.kind] ?? e.kind.replace(/_/g, ' ')}</span> <span className="text-[#5B6B82]">{when(e.at)}</span></li>)}
             </ol>
           </div>
         )}
@@ -270,7 +270,7 @@ export function EmailSummariesSetting() {
     <div className="flex items-center justify-between px-5 py-4 sm:px-6">
       <div>
         <p className="text-sm font-semibold">Summary emails</p>
-        <p className="mt-0.5 text-xs text-[#64748B]">{st.email ? `A backup of each completed trip and delivered order, sent to ${st.email}.` : 'Your account has no email address (signed up with a phone number), so no summary emails are sent. You can still open each summary page.'}</p>
+        <p className="mt-0.5 text-xs text-[#5B6B82]">{st.email ? `A backup of each completed trip and delivered order, sent to ${st.email}.` : 'Your account has no email address (signed up with a phone number), so no summary emails are sent. You can still open each summary page.'}</p>
       </div>
       <button onClick={toggle} disabled={!st.email} aria-pressed={st.on} aria-label="Summary emails" className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-40 ${st.on && st.email ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`}>
         <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${st.on && st.email ? 'left-[22px]' : 'left-0.5'}`} />

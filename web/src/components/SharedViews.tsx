@@ -67,7 +67,7 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
   };
 
   const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
-  const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
+  const label = 'mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]';
 
   return (
     <>
@@ -85,30 +85,30 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
             {/* Drivers see their rating; passengers their trips and wallet; admins their account security. */}
             {isProvider ? (
               <div className="mt-5 grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="flex items-center gap-1.5 text-lg font-semibold"><Star size={15} className="text-[#FACC15]" fill="currentColor" />{profile?.rating?.toFixed(1) ?? '5.0'}</p><p className="text-[11px] text-white/70">Rating from passengers</p></div>
-                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{profile?.total_trips ?? 0}</p><p className="text-[11px] text-white/70">Trips completed</p></div>
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="flex items-center gap-1.5 text-lg font-semibold"><Star size={15} className="text-[#FACC15]" fill="currentColor" />{profile?.rating?.toFixed(1) ?? '5.0'}</p><p className="text-[12px] text-white/70">Rating from passengers</p></div>
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{profile?.total_trips ?? 0}</p><p className="text-[12px] text-white/70">Trips completed</p></div>
               </div>
             ) : isBusiness ? (
               <button onClick={() => onNavigate?.('home')} className="mt-5 flex w-full items-center justify-between rounded-xl bg-white/10 px-3 py-2.5 text-left hover:bg-white/15">
-                <span><span className="flex items-center gap-1.5 text-sm font-semibold"><Building2 size={14} className="text-[#FACC15]" /> My business</span><span className="text-[11px] text-white/70">Shop profile, products, orders and payouts</span></span>
+                <span><span className="flex items-center gap-1.5 text-sm font-semibold"><Building2 size={14} className="text-[#FACC15]" /> My business</span><span className="text-[12px] text-white/70">Shop profile, products, orders and payouts</span></span>
                 <ChevronRight size={16} className="text-white/60" />
               </button>
             ) : profile?.role === 'admin' ? (
               <button onClick={() => onNavigate?.('settings')} className="mt-5 flex w-full items-center justify-between rounded-xl bg-white/10 px-3 py-2.5 text-left hover:bg-white/15">
-                <span><span className="flex items-center gap-1.5 text-sm font-semibold"><Lock size={14} className="text-[#FACC15]" /> Account security</span><span className="text-[11px] text-white/70">Set up 2-step verification in Settings</span></span>
+                <span><span className="flex items-center gap-1.5 text-sm font-semibold"><Lock size={14} className="text-[#FACC15]" /> Account security</span><span className="text-[12px] text-white/70">Set up 2-step verification in Settings</span></span>
                 <ChevronRight size={16} className="text-white/60" />
               </button>
             ) : (
               <div className="mt-5 grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{tripCount ?? '—'}</p><p className="text-[11px] text-white/70">Trips</p></div>
-                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{formatMoney(profile?.wallet_balance)}</p><p className="text-[11px] text-white/70">Wallet</p></div>
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{tripCount ?? '—'}</p><p className="text-[12px] text-white/70">Trips</p></div>
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{formatMoney(profile?.wallet_balance)}</p><p className="text-[12px] text-white/70">Wallet</p></div>
               </div>
             )}
           </div>
           <div className="space-y-4 p-6">
             <label className="block"><span className={label}>{isBusiness ? 'Contact person' : 'Full name'}</span><input value={fullName} onChange={(e) => setFullName(e.target.value)} className={field} autoComplete="name" /></label>
             <label className="block"><span className={label}>Phone (Mobile Money)</span><input value={phone} onChange={(e) => setPhone(e.target.value)} className={field} inputMode="tel" autoComplete="tel" placeholder="6XX XX XX XX" /></label>
-            <div><span className={label}>Email</span><p className="rounded-xl border border-[#F1F5F9] bg-white px-3 py-3 text-sm text-[#64748B]">{user?.email ?? '—'}</p></div>
+            <div><span className={label}>Email</span><p className="rounded-xl border border-[#F1F5F9] bg-white px-3 py-3 text-sm text-[#5B6B82]">{user?.email ?? '—'}</p></div>
             {isProvider && (
               <div className="rounded-2xl border border-[#E2E8F0] p-4">
                 <p className="mb-3 text-sm font-semibold">Vehicle</p>
@@ -118,7 +118,7 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
                   ))}
                 </div>
                 <label className="block"><span className={label}>Plate number</span><input value={vehiclePlate} onChange={(e) => setVehiclePlate(e.target.value)} placeholder="LT 1234 AB" className={field} /></label>
-                <p className="mt-2 text-[11px] text-[#64748B]">Motorbike requests go only to motorbike drivers, car requests only to car drivers.</p>
+                <p className="mt-2 text-[12px] text-[#5B6B82]">Motorbike requests go only to motorbike drivers, car requests only to car drivers.</p>
               </div>
             )}
           </div>
@@ -131,14 +131,14 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
         {isProvider && onNavigate && (
           <button onClick={() => onNavigate('start')} className="flex w-full items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-card transition hover:bg-[#F8FAFC]">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><IdCard size={18} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">My papers</span><span className="block text-xs text-[#64748B]">ID, licence, registration and insurance</span></span>
-            <ChevronRight size={18} className="text-[#94A3B8]" />
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">My papers</span><span className="block text-xs text-[#5B6B82]">ID, licence, registration and insurance</span></span>
+            <ChevronRight size={18} className="text-[#5B6B82]" />
           </button>
         )}
         {onNavigate && (
           <button onClick={() => onNavigate('settings')} className="flex w-full items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-card transition hover:bg-[#F8FAFC]">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Bell size={18} /></span>
-            <span className="flex-1"><span className="block text-sm font-semibold">Notifications, language and privacy</span><span className="block text-xs text-[#64748B]">Managed in Settings</span></span>
+            <span className="flex-1"><span className="block text-sm font-semibold">Notifications, language and privacy</span><span className="block text-xs text-[#5B6B82]">Managed in Settings</span></span>
             <ChevronRight size={18} className="text-[#CBD5E1]" />
           </button>
         )}
@@ -233,20 +233,20 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
   const isDriver = profile?.role === 'driver';
   const customerTools = [
     { key: 'share', icon: <Navigation size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Share my trip', text: 'Send your live trip to family or friends from the Current ride screen.', action: 'Open current ride', go: () => onNavigate('journey') },
-    { key: 'circle', icon: <Users size={22} />, tint: 'bg-[#F5F3FF] text-[#7C3AED]', title: 'Ubuntu Circle', text: circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} looking out for you.` : 'Add trusted people to contact first if you need help.', action: 'Manage my circle', go: () => onNavigate('circle') },
-    { key: 'call', icon: <Phone size={22} />, tint: 'bg-[#FFF7ED] text-[#C2410C]', title: 'Call driver', text: 'Reach your driver from the Current ride screen once a driver accepts.', action: 'Open current ride', go: () => onNavigate('journey') },
+    { key: 'circle', icon: <Users size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Ubuntu Circle', text: circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} looking out for you.` : 'Add trusted people to contact first if you need help.', action: 'Manage my circle', go: () => onNavigate('circle') },
+    { key: 'call', icon: <Phone size={22} />, tint: 'bg-[#FFFBEB] text-[#B45309]', title: 'Call driver', text: 'Reach your driver from the Current ride screen once a driver accepts.', action: 'Open current ride', go: () => onNavigate('journey') },
   ];
 
   const driverTools = [
     { key: 'pin', icon: <Lock size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Verify every passenger', text: 'Start a trip only with the 4-digit PIN from the passenger’s app. No PIN, no trip.', action: 'Open current trip', go: () => onNavigate('navigation') },
-    { key: 'circle', icon: <Users size={22} />, tint: 'bg-[#F5F3FF] text-[#7C3AED]', title: 'Ubuntu Circle', text: circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} texted if you press SOS.` : 'Add family or a colleague to text if you press SOS on a shift.', action: 'Manage my circle', go: () => onNavigate('circle') },
-    { key: 'report', icon: <AlertCircle size={22} />, tint: 'bg-[#FFF7ED] text-[#C2410C]', title: 'Report an incident', text: 'Aggression, unpaid fare, accident or damage: report it below so the team can act.', action: 'Report now', go: () => document.getElementById('driver-incident')?.scrollIntoView({ behavior: 'smooth' }) },
+    { key: 'circle', icon: <Users size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Ubuntu Circle', text: circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} texted if you press SOS.` : 'Add family or a colleague to text if you press SOS on a shift.', action: 'Manage my circle', go: () => onNavigate('circle') },
+    { key: 'report', icon: <AlertCircle size={22} />, tint: 'bg-[#FFFBEB] text-[#B45309]', title: 'Report an incident', text: 'Aggression, unpaid fare, accident or damage: report it below so the team can act.', action: 'Report now', go: () => document.getElementById('driver-incident')?.scrollIntoView({ behavior: 'smooth' }) },
   ];
   const isOwner = profile?.role === 'owner';
   const ownerTools = [
     { key: 'bookings', icon: <Users size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Know who rides with you', text: 'Check the names and seats booked before you leave, and wait at the agreed meeting point.', action: 'Open bookings', go: () => onNavigate('bookings') },
     driverTools[1],
-    { key: 'help', icon: <Phone size={22} />, tint: 'bg-[#FFF7ED] text-[#C2410C]', title: 'Something went wrong?', text: 'An aggressive passenger, an accident or damage: tell our team from Help & support.', action: 'Open Help & support', go: () => onNavigate('support') },
+    { key: 'help', icon: <Phone size={22} />, tint: 'bg-[#FFFBEB] text-[#B45309]', title: 'Something went wrong?', text: 'An aggressive passenger, an accident or damage: tell our team from Help & support.', action: 'Open Help & support', go: () => onNavigate('support') },
   ];
   const tools = isDriver ? driverTools : isOwner ? ownerTools : customerTools;
 
@@ -278,7 +278,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
         <div className="relative mt-6 grid gap-2.5 sm:grid-cols-3">
           {quickDial.map((c) => (
             <a key={c.id} href={`tel:${c.dial}`} className="flex items-center justify-between rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/15 transition hover:bg-white/15">
-              <span><span className="block text-xs text-[#CBD5E1]">{c.label}</span>{c.note && <span className="block text-[10px] text-[#94A3B8]">{c.note}</span>}</span>
+              <span><span className="block text-xs text-[#CBD5E1]">{c.label}</span>{c.note && <span className="block text-[11px] text-[#E2E8F0]">{c.note}</span>}</span>
               <span className="flex items-center gap-2 font-display text-2xl font-bold">{c.number}<Phone size={16} className="text-[#FACC15]" /></span>
             </a>
           ))}
@@ -291,7 +291,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
           <button key={t.key} onClick={t.go} className="group flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-5 text-left shadow-card transition hover:-translate-y-0.5 hover:border-[#CBD5E1]">
             <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${t.tint}`}>{t.icon}</div>
             <h3 className="font-display text-base font-semibold text-[#0F172A]">{t.title}</h3>
-            <p className="mt-1 flex-1 text-xs leading-relaxed text-[#64748B]">{t.text}</p>
+            <p className="mt-1 flex-1 text-xs leading-relaxed text-[#5B6B82]">{t.text}</p>
             <span className="mt-4 flex items-center gap-1 text-xs font-semibold text-[#047857]">{t.action} <ChevronRight size={14} className="transition group-hover:translate-x-0.5" /></span>
           </button>
         ))}
@@ -301,12 +301,12 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
         <Card className="p-5 sm:p-6">
           <div className="mb-4 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><ShieldCheck size={20} /></div>
-            <div><h3 className="font-display text-base font-semibold">{isDriver || isOwner ? 'Every trip you drive' : 'Before every ride'}</h3><p className="text-xs text-[#64748B]">{isDriver ? 'Habits that prevent most incidents' : 'Four checks that take ten seconds'}</p></div>
+            <div><h3 className="font-display text-base font-semibold">{isDriver || isOwner ? 'Every trip you drive' : 'Before every ride'}</h3><p className="text-xs text-[#5B6B82]">{isDriver ? 'Habits that prevent most incidents' : 'Four checks that take ten seconds'}</p></div>
           </div>
           <ol className="space-y-2.5">
             {checklist.map((item, i) => (
               <li key={item} className="flex items-start gap-3 rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-sm text-[#334155]">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-[#FACC15]">{i + 1}</span>{item}
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[12px] font-bold text-[#FACC15]">{i + 1}</span>{item}
               </li>
             ))}
           </ol>
@@ -325,10 +325,10 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
                     <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${a.status === 'active' ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#D1FAE5] text-[#065F46]'}`}><Siren size={16} /></div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{a.location_name}</p>
-                      <p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(a.created_at)} · {a.notified_stations || 'MboaExpress safety team'}</p>
+                      <p className="mt-0.5 text-[12px] text-[#5B6B82]">{formatRelative(a.created_at)} · {a.notified_stations || 'MboaExpress safety team'}</p>
                     </div>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${a.status === 'active' ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#D1FAE5] text-[#065F46]'}`}>{a.status}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${a.status === 'active' ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#D1FAE5] text-[#065F46]'}`}>{a.status}</span>
                 </div>
               ))}
             </div>
@@ -345,7 +345,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
             </div>
             <h2 className="font-display text-xl font-semibold">SOS</h2>
             <p className="mt-2 text-sm text-[#475569]" role="status" aria-live="polite">{sosStatus}</p>
-            {sosActive && <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[#C2410C]"><MapPin size={14} className="animate-pulse" /> Using your phone's location</div>}
+            {sosActive && <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[#B45309]"><MapPin size={14} className="animate-pulse" /> Using your phone's location</div>}
             <div className="mt-5 grid gap-2">
               {sosSms && <a href={sosSms} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-bold text-white"><MessageSquareText size={16} /> Text my Ubuntu Circle (SMS)</a>}
               {quickDial.slice(0, 2).map((c) => (
@@ -419,7 +419,7 @@ function FaqList({ list, firstOpen = false }: { list: { q: string; a: string }[]
         <div key={f.q}>
           <button onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left sm:px-6">
             <span translate="no" className="text-sm font-semibold text-[#0F172A]">{fillAnswer(f.q, place)}</span>
-            <ChevronRight size={16} className={`shrink-0 text-[#94A3B8] transition-transform ${open === i ? 'rotate-90' : ''}`} />
+            <ChevronRight size={16} className={`shrink-0 text-[#5B6B82] transition-transform ${open === i ? 'rotate-90' : ''}`} />
           </button>
           {open === i && <p translate="no" className="px-5 pb-4 text-sm leading-relaxed text-[#475569] sm:px-6">{fillAnswer(f.a, place)}</p>}
         </div>
@@ -494,13 +494,13 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
                 <a key={c.id} href={`tel:${c.dial}`} className="flex items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-[#F8FAFC] sm:px-6">
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-[#0F172A]">{c.label}</span>
-                    {c.note && <span className="block text-[11px] text-[#64748B]">{c.note}</span>}
+                    {c.note && <span className="block text-[12px] text-[#5B6B82]">{c.note}</span>}
                   </span>
                   <span className="flex shrink-0 items-center gap-2 rounded-xl bg-[#FEF2F2] px-3 py-1.5 font-display text-sm font-bold text-[#B91C1C]"><Phone size={14} /> {c.number}</span>
                 </a>
               ))}
             </div>
-            {emergency.medicalNote && <p className="border-t border-[#F1F5F9] px-5 py-3 text-[11px] leading-relaxed text-[#64748B] sm:px-6">{emergency.medicalNote}</p>}
+            {emergency.medicalNote && <p className="border-t border-[#F1F5F9] px-5 py-3 text-[12px] leading-relaxed text-[#5B6B82] sm:px-6">{emergency.medicalNote}</p>}
           </Card>
           )}
           <SupportBot faqs={[...(c?.items ?? []).filter((i) => i.kind === 'faq').map((i) => ({ q: i.title.en, a: i.body.en })), ...(isDriver || isBusiness || !parcels ? faqs : [...faqs, ...PARCEL_FAQS])].map((f) => ({ q: fillAnswer(f.q, c?.country), a: fillAnswer(f.a, c?.country) }))} isDriver={isDriver} />
@@ -519,7 +519,7 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
                 <li><strong className="text-[#0F172A]">Your insurer</strong><br />Report any accident to them as soon as possible (policies usually set 5 working days), with the police report if there is one.</li>
                 <li><strong className="text-[#0F172A]">Commissariat or gendarmerie nearest the incident</strong><br />For a theft, an attack or an accident with injuries (call 117 / 113 first).</li>
               </ul>
-              <p className="mt-3 text-[11px] text-[#94A3B8]">We do not list phone numbers we have not confirmed. Our team can give you the right contact in the chat.</p>
+              <p className="mt-3 text-[12px] text-[#5B6B82]">We do not list phone numbers we have not confirmed. Our team can give you the right contact in the chat.</p>
             </Card>
           )}
           </div>
@@ -570,12 +570,12 @@ export function Promotions() {
               <div className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-[11px] text-[#64748B]">Use code</p>
+                    <p className="text-[12px] text-[#5B6B82]">Use code</p>
                     <p className="font-mono text-lg font-bold text-[#047857]">{p.code}</p>
                   </div>
                   <button onClick={() => copyCode(p.code)} className="rounded-lg bg-[#047857] px-4 py-2 text-xs font-semibold text-white hover:bg-[#065F46]">{copiedCode === p.code ? 'Copied!' : 'Copy code'}</button>
                 </div>
-                <div className="mt-3 flex items-center justify-between text-[11px] text-[#64748B]">
+                <div className="mt-3 flex items-center justify-between text-[12px] text-[#5B6B82]">
                   <span>{p.redemptions_count}/{p.max_redemptions} used</span>
                   {p.valid_until && <span>Expires {new Date(p.valid_until).toLocaleDateString()}</span>}
                 </div>
@@ -606,7 +606,7 @@ const COMPLAINT_CATEGORIES: { id: Complaint['category']; label: string; hint: st
   { id: 'general', label: 'Other', hint: 'Lost item, app, other', icon: MessageSquare },
 ];
 const COMPLAINT_STATUS: Record<Complaint['status'], { label: string; cls: string; step: number }> = {
-  open: { label: 'Received', cls: 'bg-[#FFF7ED] text-[#C2410C]', step: 0 },
+  open: { label: 'Received', cls: 'bg-[#FFFBEB] text-[#B45309]', step: 0 },
   investigating: { label: 'In review', cls: 'bg-[#FFFBEB] text-[#B45309]', step: 1 },
   resolved: { label: 'Resolved', cls: 'bg-[#D1FAE5] text-[#065F46]', step: 2 },
   closed: { label: 'Closed', cls: 'bg-[#F1F5F9] text-[#475569]', step: 2 },
@@ -677,8 +677,8 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
 
       <details open={complaints.length === 0} className="group mb-5 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-card">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
-          <span className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]"><FileText size={17} /></span><span><span className="block text-sm font-semibold">How we handle your complaint</span><span className="block text-[11px] text-[#64748B]">What to include, who reads it, and how your information is used</span></span></span>
-          <ChevronRight size={16} className="text-[#94A3B8] transition group-open:rotate-90" />
+          <span className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#0F172A]"><FileText size={17} /></span><span><span className="block text-sm font-semibold">How we handle your complaint</span><span className="block text-[12px] text-[#5B6B82]">What to include, who reads it, and how your information is used</span></span></span>
+          <ChevronRight size={16} className="text-[#5B6B82] transition group-open:rotate-90" />
         </summary>
         <div className="grid gap-4 border-t border-[#F1F5F9] px-5 py-4 text-xs leading-relaxed text-[#475569] md:grid-cols-3">
           <div><p className="mb-1 font-semibold text-[#0F172A]">1 · What to write</p><ul className="list-disc space-y-1 pl-4"><li>What happened, when and where</li><li>The trip concerned (select it), the plate or the person's first name</li><li>What you would like us to do (refund, call back, action)</li><li><strong>Never</strong> card numbers, Mobile Money PINs or passwords</li></ul></div>
@@ -690,7 +690,7 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
       {showForm && (
         <Card className="mb-6 overflow-hidden">
           <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-4 sm:px-6">
-            <div><h3 className="font-display text-base font-semibold">New complaint</h3><p className="text-xs text-[#64748B]">Takes about a minute</p></div>
+            <div><h3 className="font-display text-base font-semibold">New complaint</h3><p className="text-xs text-[#5B6B82]">Takes about a minute</p></div>
             <button onClick={() => { setShowForm(false); reset(); }} className="rounded-full bg-[#F1F5F9] p-2 text-[#475569] hover:bg-[#E2E8F0]" aria-label="Close"><X size={16} /></button>
           </div>
           <div className="space-y-5 p-5 sm:p-6">
@@ -702,7 +702,7 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
                   return (
                     <button key={id} type="button" aria-pressed={on} onClick={() => setCategory(id)} className={`flex items-start gap-3 rounded-2xl border p-3 text-left transition ${on ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'}`}>
                       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${on ? 'bg-[#FACC15] text-[#0F172A]' : id === 'safety' ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#ECFDF5] text-[#047857]'}`}><Icon size={17} /></span>
-                      <span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className={`block text-[11px] ${on ? 'text-white/70' : 'text-[#64748B]'}`}>{hint}</span></span>
+                      <span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className={`block text-[12px] ${on ? 'text-white/70' : 'text-[#5B6B82]'}`}>{hint}</span></span>
                     </button>
                   );
                 })}
@@ -719,7 +719,7 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
             {category && (
               <>
                 {trips.length > 0 && (
-                  <label className="block"><span className={fieldLabel}>Which trip? <span className="font-normal text-[#94A3B8]">(optional)</span></span>
+                  <label className="block"><span className={fieldLabel}>Which trip? <span className="font-normal text-[#5B6B82]">(optional)</span></span>
                     <select value={rideId} onChange={(e) => setRideId(e.target.value)} className={field}>
                       <option value="">Not about a specific trip</option>
                       {trips.map((t) => <option key={t.id} value={t.id}>{shortRoute(t.pickup, t.destination)} · {new Date(t.created_at).toLocaleDateString()}</option>)}
@@ -731,7 +731,7 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
                 </label>
                 <label className="block"><span className={fieldLabel}>What happened?</span>
                   <textarea value={description} onChange={(e) => setDescription(e.target.value.slice(0, 2000))} rows={4} placeholder={isDriver ? 'When and where it happened, the passenger’s first name or the trip, and what you would like us to do.' : 'When and where it happened, the plate number if you have it, and what you would like us to do.'} className={field} />
-                  <span className="mt-1 flex justify-between text-[11px] text-[#94A3B8]"><span>Never include card numbers or your Mobile Money PIN.</span><span>{description.length}/2000</span></span>
+                  <span className="mt-1 flex justify-between text-[12px] text-[#5B6B82]"><span>Never include card numbers or your Mobile Money PIN.</span><span>{description.length}/2000</span></span>
                 </label>
                 <button onClick={submit} disabled={busy || !subject.trim() || description.trim().length < 10} className="w-full rounded-xl bg-[#047857] py-3.5 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50">{busy ? 'Sending…' : 'Send complaint'}</button>
               </>
@@ -763,12 +763,12 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-sm font-semibold text-[#0F172A]">{c.subject}</p>
-                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${st.cls}`}>{st.label}</span>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${st.cls}`}>{st.label}</span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-[#64748B]">{cat.label} · {formatRelative(c.created_at)}</p>
+                    <p className="mt-0.5 text-[12px] text-[#5B6B82]">{cat.label} · {formatRelative(c.created_at)}</p>
                     {c.ai_nature ? (
-                      <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#F5F3FF] px-2.5 py-0.5 text-[10px] font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE]"><Cpu size={11} /> Sorted as {c.ai_nature}{c.ai_priority && c.ai_priority !== 'normal' ? ` · ${c.ai_priority} priority` : ''}</p>
-                    ) : c.status === 'open' ? <p className="mt-1.5 inline-flex items-center gap-1.5 text-[10px] text-[#94A3B8]"><Loader2 size={11} className="animate-spin" /> Being sorted…</p> : null}
+                      <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#047857] ring-1 ring-[#A7F3D0]"><Cpu size={11} /> Sorted as {c.ai_nature}{c.ai_priority && c.ai_priority !== 'normal' ? ` · ${c.ai_priority} priority` : ''}</p>
+                    ) : c.status === 'open' ? <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-[#5B6B82]"><Loader2 size={11} className="animate-spin" /> Being sorted…</p> : null}
                   </div>
                 </div>
                 <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#475569]">{c.description}</p>
@@ -776,14 +776,14 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
                   {['Received', 'In review', 'Resolved'].map((label, i) => (
                     <li key={label}>
                       <span className={`block h-1.5 rounded-full ${i <= st.step ? (st.step === 2 ? 'bg-[#047857]' : 'bg-[#F59E0B]') : 'bg-[#E2E8F0]'}`} />
-                      <span className={`mt-1 block text-[10px] ${i <= st.step ? 'font-semibold text-[#334155]' : 'text-[#94A3B8]'}`}>{label}</span>
+                      <span className={`mt-1 block text-[11px] ${i <= st.step ? 'font-semibold text-[#334155]' : 'text-[#5B6B82]'}`}>{label}</span>
                     </li>
                   ))}
                 </ol>
                 {c.admin_response && (
                   <div className="mt-4 flex gap-2.5 rounded-2xl bg-[#F8FAFC] p-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[10px] font-bold text-[#FACC15]">ME</span>
-                    <div><p className="text-[11px] font-semibold text-[#0F172A]">MboaExpress support</p><p className="mt-0.5 text-xs leading-relaxed text-[#334155]">{c.admin_response}</p></div>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-[#FACC15]">ME</span>
+                    <div><p className="text-[12px] font-semibold text-[#0F172A]">MboaExpress support</p><p className="mt-0.5 text-xs leading-relaxed text-[#334155]">{c.admin_response}</p></div>
                   </div>
                 )}
               </Card>
@@ -861,7 +861,7 @@ export function SettingsView() {
   const sectionTitle = (icon: React.ReactNode, title: string, sub: string) => (
     <div className="flex items-center gap-3 border-b border-[#F1F5F9] p-5">
       <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]">{icon}</div>
-      <div><h3 className="font-display text-base font-semibold">{title}</h3><p className="text-xs text-[#64748B]">{sub}</p></div>
+      <div><h3 className="font-display text-base font-semibold">{title}</h3><p className="text-xs text-[#5B6B82]">{sub}</p></div>
     </div>
   );
 
@@ -875,7 +875,7 @@ export function SettingsView() {
           <div className="divide-y divide-[#F1F5F9]">
             {prefItems.filter((i) => !i.providerOnly || isProvider).map((item) => (
               <div key={item.key} className="flex items-center justify-between px-5 py-4 sm:px-6">
-                <div><p className="text-sm font-semibold">{item.label}</p><p className="mt-0.5 text-xs text-[#64748B]">{item.desc}</p></div>
+                <div><p className="text-sm font-semibold">{item.label}</p><p className="mt-0.5 text-xs text-[#5B6B82]">{item.desc}</p></div>
                 <button onClick={() => togglePref(item.key)} aria-pressed={Boolean(prefs?.[item.key] ?? true)} aria-label={item.label} className={`relative h-6 w-11 shrink-0 rounded-full transition ${(prefs?.[item.key] ?? true) ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`}>
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${(prefs?.[item.key] ?? true) ? 'left-[22px]' : 'left-0.5'}`} />
                 </button>
@@ -891,7 +891,7 @@ export function SettingsView() {
               {languages.map((lang) => (
                 <button key={lang.code} onClick={() => setSelectedLang(lang.code)} className={`flex items-center gap-2 rounded-xl border p-3 text-left transition ${selectedLang === lang.code ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0] hover:bg-[#F8FAFC]'}`}>
                   <span className="text-xl">{lang.flag_emoji ?? '🌐'}</span>
-                  <div className="min-w-0"><p className="truncate text-xs font-semibold">{lang.native_name}</p><p className="truncate text-[10px] text-[#64748B]">{lang.name}</p></div>
+                  <div className="min-w-0"><p className="truncate text-xs font-semibold">{lang.native_name}</p><p className="truncate text-[11px] text-[#5B6B82]">{lang.name}</p></div>
                 </button>
               ))}
             </div>
@@ -923,8 +923,8 @@ export function SettingsView() {
         <Card>
           {sectionTitle(<Tag size={20} />, 'Account', 'Fixed for your account')}
           <div className="divide-y divide-[#F1F5F9]">
-            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Account type</p><p className="text-xs text-[#64748B]">{roleLabel(profile?.role)}</p></div>
-            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Currency</p><p className="text-xs text-[#64748B]">{isCfa() ? 'FCFA (CFA franc)' : `${currency().symbol} (${currency().code})`}</p></div>
+            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Account type</p><p className="text-xs text-[#5B6B82]">{roleLabel(profile?.role)}</p></div>
+            <div className="flex items-center justify-between px-5 py-4 sm:px-6"><p className="text-sm font-semibold">Currency</p><p className="text-xs text-[#5B6B82]">{isCfa() ? 'FCFA (CFA franc)' : `${currency().symbol} (${currency().code})`}</p></div>
           </div>
         </Card>
       </div>
@@ -936,12 +936,12 @@ export function SettingsView() {
 // complaint; an admin assigns it to a team or records a referral to an
 // authority. Nothing is sent to an authority automatically.
 const TEAMS: Record<string, { label: string; tint: string }> = {
-  support: { label: 'Customer support', tint: 'bg-[#EFF6FF] text-[#1D4ED8]' },
+  support: { label: 'Customer support', tint: 'bg-[#F1F5F9] text-[#0F172A]' },
   safety_team: { label: 'Safety team', tint: 'bg-[#FEF2F2] text-[#B91C1C]' },
   payments_team: { label: 'Payments team', tint: 'bg-[#FFFBEB] text-[#B45309]' },
   driver_quality: { label: 'Driver quality', tint: 'bg-[#ECFDF5] text-[#047857]' },
-  compliance: { label: 'Compliance', tint: 'bg-[#F5F3FF] text-[#6D28D9]' },
-  partners_team: { label: 'Partner shops', tint: 'bg-[#FDF2F8] text-[#BE185D]' },
+  compliance: { label: 'Compliance', tint: 'bg-[#ECFDF5] text-[#047857]' },
+  partners_team: { label: 'Partner shops', tint: 'bg-[#ECFDF5] text-[#047857]' },
   police_report_advised: { label: 'Police report advised', tint: 'bg-[#0F172A] text-white' },
 };
 const AUTHORITIES: { id: string; name: string }[] = [
@@ -954,8 +954,8 @@ const AUTHORITIES: { id: string; name: string }[] = [
 ];
 const PRIO: Record<string, { label: string; rail: string; chip: string; rank: number }> = {
   urgent: { label: 'Urgent', rail: 'bg-[#DC2626]', chip: 'bg-[#DC2626] text-white', rank: 0 },
-  high: { label: 'High', rail: 'bg-[#EA580C]', chip: 'bg-[#FFF7ED] text-[#C2410C]', rank: 1 },
-  normal: { label: 'Normal', rail: 'bg-[#3B82F6]', chip: 'bg-[#EFF6FF] text-[#1D4ED8]', rank: 2 },
+  high: { label: 'High', rail: 'bg-[#D97706]', chip: 'bg-[#FFFBEB] text-[#B45309]', rank: 1 },
+  normal: { label: 'Normal', rail: 'bg-[#64748B]', chip: 'bg-[#F1F5F9] text-[#0F172A]', rank: 2 },
   low: { label: 'Low', rail: 'bg-[#94A3B8]', chip: 'bg-[#F1F5F9] text-[#475569]', rank: 3 },
 };
 
@@ -1031,8 +1031,8 @@ export function AiComplaintRouter() {
     .sort(([a], [b]) => a.localeCompare(b));
   const kpis: [string, number, string][] = [
     ['Urgent', openList.filter((c) => c.ai_priority === 'urgent').length, 'text-[#B91C1C] bg-[#FEF2F2]'],
-    ['High', openList.filter((c) => c.ai_priority === 'high').length, 'text-[#C2410C] bg-[#FFF7ED]'],
-    ['Not sorted', complaints.filter((c) => !c.triaged_at).length, 'text-[#6D28D9] bg-[#F5F3FF]'],
+    ['High', openList.filter((c) => c.ai_priority === 'high').length, 'text-[#B45309] bg-[#FFFBEB]'],
+    ['Not sorted', complaints.filter((c) => !c.triaged_at).length, 'text-[#047857] bg-[#ECFDF5]'],
     ['Open', openList.length, 'text-[#0F172A] bg-[#F1F5F9]'],
     ['Referred to authorities', routes.filter((r) => r.routed_to !== 'internal_review').length, 'text-[#0F172A] bg-[#F1F5F9]'],
   ];
@@ -1050,7 +1050,7 @@ export function AiComplaintRouter() {
       <div className="mb-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {kpis.map(([label, value, tone]) => (
-            <div key={label} className={`rounded-2xl p-4 ${tone}`}><p className="text-[11px] font-semibold opacity-80">{label}</p><p className="mt-1 font-display text-3xl font-bold">{value}</p></div>
+            <div key={label} className={`rounded-2xl p-4 ${tone}`}><p className="text-[12px] font-semibold opacity-80">{label}</p><p className="mt-1 font-display text-3xl font-bold">{value}</p></div>
           ))}
         </div>
         <Card className="p-4">
@@ -1067,7 +1067,7 @@ export function AiComplaintRouter() {
           <div className="space-y-3 border-b border-[#F1F5F9] p-3">
             <div className="flex rounded-xl bg-[#F1F5F9] p-1">
               {([['open', 'To route'], ['routed', 'In progress'], ['all', 'All']] as const).map(([k, t]) => (
-                <button key={k} onClick={() => setStatus(k)} className={`flex-1 rounded-lg py-1.5 text-xs font-semibold ${status === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{t} <span className="text-[#94A3B8]">{counts[k]}</span></button>
+                <button key={k} onClick={() => setStatus(k)} className={`flex-1 rounded-lg py-1.5 text-xs font-semibold ${status === k ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{t} <span className="text-[#5B6B82]">{counts[k]}</span></button>
               ))}
             </div>
             <div className="flex gap-2">
@@ -1087,9 +1087,9 @@ export function AiComplaintRouter() {
                     <button onClick={() => { setOpen(c.id); setNote(''); setReply(''); }} className={`relative flex w-full gap-3 px-4 py-3 text-left transition ${on ? 'bg-[#F8FAFC]' : 'hover:bg-[#F8FAFC]'}`}>
                       <span className={`absolute inset-y-2 left-0 w-1 rounded-r ${pr.rail}`} aria-hidden="true" />
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2"><span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${pr.chip}`}>{pr.label}</span><span className="truncate text-sm font-semibold">{c.subject}</span></span>
-                        <span className="mt-0.5 block truncate text-[11px] text-[#64748B]">{c.user_name} · {(c.ai_nature || c.category).replace(/_/g, ' ')} · {formatRelative(c.created_at)}</span>
-                        {routed.has(c.id) && <span className="mt-1 inline-block rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[9px] font-semibold text-[#047857]">✓ {routed.get(c.id)![0].board_name}</span>}
+                        <span className="flex items-center gap-2"><span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${pr.chip}`}>{pr.label}</span><span className="truncate text-sm font-semibold">{c.subject}</span></span>
+                        <span className="mt-0.5 block truncate text-[12px] text-[#5B6B82]">{c.user_name} · {(c.ai_nature || c.category).replace(/_/g, ' ')} · {formatRelative(c.created_at)}</span>
+                        {routed.has(c.id) && <span className="mt-1 inline-block rounded-full bg-[#ECFDF5] px-1.5 py-0.5 text-[11px] font-semibold text-[#047857]">✓ {routed.get(c.id)![0].board_name}</span>}
                       </span>
                       {on && <ChevronRight size={15} className="mt-1 shrink-0 text-[#047857]" />}
                     </button>
@@ -1107,45 +1107,45 @@ export function AiComplaintRouter() {
             <div className="p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="flex items-center gap-2"><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.chip}`}>{p.label}</span><span className="text-[11px] capitalize text-[#64748B]">{sel.status} · {sel.category}</span></p>
+                  <p className="flex items-center gap-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${p.chip}`}>{p.label}</span><span className="text-[12px] capitalize text-[#5B6B82]">{sel.status} · {sel.category}</span></p>
                   <h3 className="mt-1 font-display text-lg font-semibold">{sel.subject}</h3>
-                  <p className="text-xs text-[#64748B]">{sel.user_name} · {new Date(sel.created_at).toLocaleString()}</p>
+                  <p className="text-xs text-[#5B6B82]">{sel.user_name} · {new Date(sel.created_at).toLocaleString()}</p>
                 </div>
-                <button onClick={() => retriage(sel)} disabled={busy === sel.id} className="flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#6D28D9] hover:bg-[#F5F3FF]">{busy === sel.id ? <Loader2 size={12} className="animate-spin" /> : <Cpu size={12} />} {sel.triaged_at ? 'Sort again' : 'Sort now'}</button>
+                <button onClick={() => retriage(sel)} disabled={busy === sel.id} className="flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#047857] hover:bg-[#ECFDF5]">{busy === sel.id ? <Loader2 size={12} className="animate-spin" /> : <Cpu size={12} />} {sel.triaged_at ? 'Sort again' : 'Sort now'}</button>
               </div>
               <p className="mt-4 whitespace-pre-line rounded-xl bg-[#F8FAFC] p-4 text-sm leading-relaxed text-[#334155]">{sel.description}</p>
 
               {sel.triaged_at && (
-                <div className="mt-4 rounded-xl border border-[#EDE9FE] bg-[#FAF5FF] p-4">
-                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6D28D9]"><Cpu size={12} /> Assistant’s reading</p>
+                <div className="mt-4 rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-4">
+                  <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[#047857]"><Cpu size={12} /> Assistant’s reading</p>
                   {sel.ai_summary && <p className="mt-1.5 text-sm text-[#334155]"><Sentences text={sel.ai_summary} /></p>}
-                  <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
-                    {sel.ai_nature && <span className="rounded-full bg-white px-2 py-0.5 text-[#6D28D9]">{sel.ai_nature.replace(/_/g, ' ')}</span>}
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                    {sel.ai_nature && <span className="rounded-full bg-white px-2 py-0.5 text-[#047857]">{sel.ai_nature.replace(/_/g, ' ')}</span>}
                     {sel.ai_sentiment && <span className="rounded-full bg-white px-2 py-0.5 capitalize text-[#BE123C]">{sel.ai_sentiment}</span>}
                   </div>
                   {team && (
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-2.5">
-                      <span className="text-xs"><span className="text-[#64748B]">Suggested:</span> <b>{team.label}</b>{sel.ai_confidence ? <span className="ml-2 inline-flex items-center gap-1 text-[10px] text-[#64748B]"><span className="h-1.5 w-16 overflow-hidden rounded-full bg-[#EDE9FE]"><span className="block h-full rounded-full bg-[#7C3AED]" style={{ width: `${Math.min(100, sel.ai_confidence)}%` }} /></span>{sel.ai_confidence}%</span> : null}</span>
-                      {sel.ai_route !== 'police_report_advised' && <button onClick={() => record(sel, 'internal_review', `MboaExpress ${team.label}`, sel.ai_summary ?? '')} disabled={busy === sel.id} className="rounded-lg bg-[#7C3AED] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Accept suggestion</button>}
+                      <span className="text-xs"><span className="text-[#5B6B82]">Suggested:</span> <b>{team.label}</b>{sel.ai_confidence ? <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-[#5B6B82]"><span className="h-1.5 w-16 overflow-hidden rounded-full bg-[#D1FAE5]"><span className="block h-full rounded-full bg-[#047857]" style={{ width: `${Math.min(100, sel.ai_confidence)}%` }} /></span>{sel.ai_confidence}%</span> : null}</span>
+                      {sel.ai_route !== 'police_report_advised' && <button onClick={() => record(sel, 'internal_review', `MboaExpress ${team.label}`, sel.ai_summary ?? '')} disabled={busy === sel.id} className="rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Accept suggestion</button>}
                     </div>
                   )}
-                  <p className="mt-2 text-[10px] text-[#94A3B8]">{sel.ai_model === 'rules' ? 'Sorted by rules (add an AI key for deeper analysis).' : sel.ai_model ? `Sorted by AI (${sel.ai_model}). A person decides.` : ''}</p>
+                  <p className="mt-2 text-[11px] text-[#5B6B82]">{sel.ai_model === 'rules' ? 'Sorted by rules (add an AI key for deeper analysis).' : sel.ai_model ? `Sorted by AI (${sel.ai_model}). A person decides.` : ''}</p>
                 </div>
               )}
 
               <div className="mt-4 grid gap-4 xl:grid-cols-2">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Assign to a team</p>
+                  <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Assign to a team</p>
                   <div className="mt-2 grid grid-cols-2 gap-1.5">
                     {Object.entries(TEAMS).filter(([k]) => k !== 'police_report_advised').map(([k, t]) => (
                       <button key={k} onClick={() => record(sel, 'internal_review', `MboaExpress ${t.label}`, sel.ai_summary ?? '')} disabled={busy === sel.id}
-                        className={`rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition hover:brightness-95 disabled:opacity-50 ${t.tint} ${sel.ai_route === k ? 'ring-2 ring-[#7C3AED]' : ''}`}>{t.label}</button>
+                        className={`rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition hover:brightness-95 disabled:opacity-50 ${t.tint} ${sel.ai_route === k ? 'ring-2 ring-[#047857]' : ''}`}>{t.label}</button>
                     ))}
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#F8FAFC] p-3">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Refer to an authority</p>
-                  <p className="mt-1 text-[10px] text-[#64748B]">Records the referral. Contact the authority through its official channel, with the complainant’s agreement unless the law requires it.</p>
+                  <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Refer to an authority</p>
+                  <p className="mt-1 text-[11px] text-[#5B6B82]">Records the referral. Contact the authority through its official channel, with the complainant’s agreement unless the law requires it.</p>
                   <select value={authority} onChange={(e) => setAuthority(e.target.value)} className="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs">{AUTHORITIES.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
                   <input value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} placeholder="Reason / reference (required)" className="mt-2 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-2 text-xs" />
                   <button onClick={() => record(sel, authority, AUTHORITIES.find((a) => a.id === authority)?.name ?? authority, note)} disabled={busy === sel.id || note.trim().length < 5} className="mt-2 w-full rounded-lg bg-[#0F172A] py-2 text-xs font-semibold text-white disabled:opacity-50">Record the referral</button>
@@ -1154,7 +1154,7 @@ export function AiComplaintRouter() {
 
               {isOpen(sel) && (
                 <div className="mt-4 rounded-xl border border-[#D1FAE5] bg-[#F0FDF4] p-3">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#065F46]">Close with a reply</p>
+                  <p className="text-[12px] font-bold uppercase tracking-wider text-[#065F46]">Close with a reply</p>
                   <textarea value={reply} onChange={(e) => setReply(e.target.value.slice(0, 1000))} rows={2} placeholder="What was done, shown to the complainant" className="mt-2 w-full rounded-lg border border-[#D1FAE5] bg-white px-2.5 py-2 text-xs" />
                   <button onClick={() => resolve(sel)} disabled={busy === sel.id || reply.trim().length < 5} className="mt-2 flex items-center gap-1.5 rounded-lg bg-[#047857] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><CheckCircle2 size={13} /> Mark resolved</button>
                 </div>
@@ -1163,9 +1163,9 @@ export function AiComplaintRouter() {
 
               {history.length > 0 && (
                 <div className="mt-4">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Routing history</p>
+                  <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Routing history</p>
                   <ol className="mt-2 space-y-1.5 border-l-2 border-[#E2E8F0] pl-3">
-                    {history.map((r) => <li key={r.id} className="text-xs"><b>{r.board_name}</b> <span className="text-[#94A3B8]">{formatRelative(r.routed_at)}</span>{r.ai_analysis && r.routed_to !== 'internal_review' ? <span className="block text-[11px] text-[#64748B]">{r.ai_analysis}</span> : null}</li>)}
+                    {history.map((r) => <li key={r.id} className="text-xs"><b>{r.board_name}</b> <span className="text-[#5B6B82]">{formatRelative(r.routed_at)}</span>{r.ai_analysis && r.routed_to !== 'internal_review' ? <span className="block text-[12px] text-[#5B6B82]">{r.ai_analysis}</span> : null}</li>)}
                   </ol>
                 </div>
               )}
@@ -1183,11 +1183,11 @@ function DataSaverSetting() {
   return (
     <div className="px-5 py-4 sm:px-6">
       <p className="text-sm font-semibold">Data saver</p>
-      <p className="mt-0.5 text-xs text-[#64748B]">Fewer refreshes, smaller photos, position shared less often. Automatic turns it on with a weak connection, when your phone asks to save data, or below 20% battery.</p>
+      <p className="mt-0.5 text-xs text-[#5B6B82]">Fewer refreshes, smaller photos, position shared less often. Automatic turns it on with a weak connection, when your phone asks to save data, or below 20% battery.</p>
       <div className="mt-3 inline-flex gap-1 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
-        {([['auto', 'Automatic'], ['on', 'Always on'], ['off', 'Off']] as const).map(([k, l]) => <button key={k} onClick={() => pick(k)} aria-pressed={choice === k} className={`rounded-lg px-3 py-1.5 ${choice === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>)}
+        {([['auto', 'Automatic'], ['on', 'Always on'], ['off', 'Off']] as const).map(([k, l]) => <button key={k} onClick={() => pick(k)} aria-pressed={choice === k} className={`rounded-lg px-3 py-1.5 ${choice === k ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{l}</button>)}
       </div>
-      <p className="mt-3 text-[11px] text-[#94A3B8]">Without connection, the bar at the top shows what still works: emergency calls, SOS by SMS, your trip PIN and delivery codes, booking by SMS or USSD.</p>
+      <p className="mt-3 text-[12px] text-[#5B6B82]">Without connection, the bar at the top shows what still works: emergency calls, SOS by SMS, your trip PIN and delivery codes, booking by SMS or USSD.</p>
     </div>
   );
 }
@@ -1214,20 +1214,20 @@ function MyDevices() {
   };
   return (
     <div className="px-5 py-4 sm:px-6">
-      {list.length === 0 ? <p className="text-xs text-[#64748B]">No device recorded yet.</p> : (
+      {list.length === 0 ? <p className="text-xs text-[#5B6B82]">No device recorded yet.</p> : (
         <ul className="divide-y divide-[#F1F5F9]">
           {list.map((d) => (
             <li key={d.id} className="flex flex-wrap items-center gap-3 py-2.5">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{d.label}{d.id === current && <span className="ml-2 rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#047857]">This device</span>}{d.status === 'blocked' && <span className="ml-2 rounded-full bg-[#FEF2F2] px-2 py-0.5 text-[10px] font-semibold text-[#B91C1C]">Blocked</span>}</p>
-                <p className="text-xs text-[#64748B]">Last used {new Date(d.last_seen).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}{approxArea(d.approx_lat, d.approx_lng) ? ` · ${approxArea(d.approx_lat, d.approx_lng)}` : ''} · first seen {new Date(d.first_seen).toLocaleDateString()}</p>
+                <p className="text-sm font-semibold">{d.label}{d.id === current && <span className="ml-2 rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">This device</span>}{d.status === 'blocked' && <span className="ml-2 rounded-full bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-semibold text-[#B91C1C]">Blocked</span>}</p>
+                <p className="text-xs text-[#5B6B82]">Last used {new Date(d.last_seen).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}{approxArea(d.approx_lat, d.approx_lng) ? ` · ${approxArea(d.approx_lat, d.approx_lng)}` : ''} · first seen {new Date(d.first_seen).toLocaleDateString()}</p>
               </div>
               {d.status === 'active' && <button disabled={busy === d.id} onClick={() => signOutDevice(d)} className="rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC] disabled:opacity-50">Sign out</button>}
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-3 text-[11px] text-[#94A3B8]">A device you don't recognise? Sign it out, change your password and tell support. We keep only the device type, browser and an area of about 10 km, never your exact position or IP address, and delete unused devices after 180 days.</p>
+      <p className="mt-3 text-[12px] text-[#5B6B82]">A device you don't recognise? Sign it out, change your password and tell support. We keep only the device type, browser and an area of about 10 km, never your exact position or IP address, and delete unused devices after 180 days.</p>
     </div>
   );
 }

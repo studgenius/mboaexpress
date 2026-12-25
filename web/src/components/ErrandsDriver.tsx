@@ -62,7 +62,7 @@ export function DriverErrands({ onNavigate }: { onNavigate?: (v: string) => void
 
   return (
     <>
-      <PageHeader title="Errands" subtitle="Shopping, gas, water and moves between rides. You advance the goods; they come back to your wallet at delivery with your share of the fee." tone="lime"
+      <PageHeader title="Errands" subtitle="Shopping, gas, water and moves between rides. You advance the goods; they come back to your wallet at delivery with your share of the fee."
         action={approved ? (
           <StatusSwitch on={enabled} labels={{ on: 'Errands on', off: 'Errands off' }} hints={{ on: 'You receive errands', off: 'Slide to receive errands' }} onFlip={toggle} />
         ) : undefined} />
@@ -90,7 +90,7 @@ export function DriverErrands({ onNavigate }: { onNavigate?: (v: string) => void
           <div className="divide-y divide-[#F1F5F9]">
             {history.map((e) => (
               <div key={e.id} className="flex items-center justify-between py-2.5 text-sm">
-                <span>{KIND_LABEL[e.kind]} · {e.code}<span className="block text-xs text-[#64748B]">{new Date(e.delivered_at ?? e.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · {e.payment_method === 'cash' ? 'cash' : 'wallet'}</span></span>
+                <span>{KIND_LABEL[e.kind]} · {e.code}<span className="block text-xs text-[#5B6B82]">{new Date(e.delivered_at ?? e.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · {e.payment_method === 'cash' ? 'cash' : 'wallet'}</span></span>
                 <span className="font-semibold text-[#047857]">+{xaf(e.driver_earning)}</span>
               </div>
             ))}
@@ -110,7 +110,7 @@ function OpenErrand({ e, busy, onAccept }: { e: Errand; busy: boolean; onAccept:
       <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Icon size={20} /></span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{KIND_LABEL[e.kind]}{e.kind !== 'moving' && count != null ? ` · ${count} item${count > 1 ? 's' : ''}` : ''}{e.kind === 'moving' ? ` · ${e.details.volume_m3} m³` : ''}</p>
-        <p className="truncate text-xs text-[#64748B]">
+        <p className="truncate text-xs text-[#5B6B82]">
           {e.market_name ? `${e.market_name.split(',')[0]} → ` : ''}{e.address.split(',')[0]} · {e.distance_km} km{e.scheduled_for ? ` · ${new Date(e.scheduled_for).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
         </p>
         <p className="mt-0.5 text-xs text-[#475569]">{e.kind === 'vendor' ? `Paid order · pick up at the shop${e.vendor_status === 'ready' ? ` (ready now${e.vendor_hold_until ? `, collect before ${clock(e.vendor_hold_until)}` : ''})` : ''} · ` : ''}{e.kind === 'market' ? `Goods ~${xaf(e.estimate)} (you advance, reimbursed) · ` : ''}Fee {xaf(e.delivery_fee)}{e.courier_bonus ? ` + ${xaf(e.courier_bonus)} bonus` : ''}{e.payment_method === 'cash' ? ` · collect ${xaf(e.estimate + e.delivery_fee + e.service_fee)} cash` : ''}</p>
@@ -147,7 +147,7 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
     setBusy(what); setError('');
     try { await fn(); reload(); onChange(); refreshProfile(); } catch (x) { setError(x instanceof Error ? x.message : String(x)); } finally { setBusy(null); }
   };
-  if (!e) return <Card className="p-6"><Loader2 className="mx-auto animate-spin text-[#94A3B8]" /></Card>;
+  if (!e) return <Card className="p-6"><Loader2 className="mx-auto animate-spin text-[#5B6B82]" /></Card>;
   const found = items.filter((i) => i.status === 'found' || i.status === 'substituted').reduce((s, i) => s + (i.actual_price ?? 0), 0);
   const pending = items.filter((i) => i.status === 'pending').length;
   const maps = (lat: number | null, lng: number | null, text: string) => (lat != null && lng != null ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(text)}`);
@@ -161,7 +161,7 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
         )}
         {e.kind === 'market' && ['shopping', 'awaiting_approval'].includes(e.status) && (
           <>
-            <p className="mb-3 text-xs text-[#64748B]">For each item: photo, price for the whole line (e.g. 2 kg = one price), or mark it replaced / unavailable. Do not pay the sellers before the customer approves.</p>
+            <p className="mb-3 text-xs text-[#5B6B82]">For each item: photo, price for the whole line (e.g. 2 kg = one price), or mark it replaced / unavailable. Do not pay the sellers before the customer approves.</p>
             <div className="space-y-3">{items.map((i) => <ShopLine key={i.id} errandId={e.id} item={i} onDone={reload} />)}</div>
             {e.status === 'shopping' ? (
               <button disabled={Boolean(busy) || pending > 0} onClick={() => act('submit', () => rpc('submit_errand_basket', { p_errand: e.id }))} className={`${primary} mt-4 w-full`}>
@@ -179,7 +179,7 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
           <>
             {e.kind === 'market' && <p className="mb-3 rounded-xl bg-[#ECFDF5] px-3 py-2.5 text-sm text-[#065F46]">Approved: pay the sellers {xaf(e.goods_total)}, take a photo of the receipt if you have one, and go.</p>}
             {e.details?.age_check && <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#FEF2F2] px-3 py-2.5 text-sm font-semibold text-[#991B1B]">18+ order: check the customer's ID before handing it over. If they are under 18 or have no ID, do not deliver: cancel with the reason.</p>}
-            {e.kind === 'vendor' && e.vendor_status !== 'ready' && <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#F0F9FF] px-3 py-2.5 text-sm text-[#075985]"><Clock size={15} /> The shop is preparing the order. Go to {e.market_name?.split(',')[0]}; you can pick up once it is marked ready.</p>}
+            {e.kind === 'vendor' && e.vendor_status !== 'ready' && <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#F8FAFC] px-3 py-2.5 text-sm text-[#334155]"><Clock size={15} /> The shop is preparing the order. Go to {e.market_name?.split(',')[0]}; you can pick up once it is marked ready.</p>}
             {e.kind === 'vendor' && e.vendor_status === 'ready' && e.vendor_hold_until && (
               <div className="mb-3"><HoldNotice until={e.vendor_hold_until} now={now}>{(left) => `Collect it before ${clock(e.vendor_hold_until!)} (${left} min left). If you do not reach the shop within about 20 minutes, the order goes to another courier. Cannot make it? Give it back now.`}</HoldNotice></div>
             )}
@@ -195,14 +195,14 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
             <button disabled={Boolean(busy)} onClick={() => act('door', () => rpc('errand_at_door', { p_errand: e.id }))} className={`${primary} w-full`}>
               {busy === 'door' ? <Loader2 size={16} className="animate-spin" /> : <MapPin size={16} />} I'm at the door (ask for the code)
             </button>
-            <p className="text-[11px] text-[#64748B]">{e.recipient_name.split(' ')[0]} is then asked for the 4-digit code, in the app and by SMS. You can type the code after this step.</p>
+            <p className="text-[12px] text-[#5B6B82]">{e.recipient_name.split(' ')[0]} is then asked for the 4-digit code, in the app and by SMS. You can type the code after this step.</p>
           </div>
         )}
         {e.status === 'delivering' && (e.arrived_at || !navigator.onLine) && (
           <div className="space-y-3">
             <p className="text-sm text-[#475569]">At the door, ask <span className="font-semibold">{e.recipient_name.split(' ')[0]}</span> for the 4-digit delivery code{e.payment_method === 'cash' ? <> and collect <span className="font-semibold">{xaf(e.estimate + e.delivery_fee + e.service_fee)}</span> in cash</> : ''}.</p>
             <div className="flex gap-2">
-              <span className="relative flex-1"><KeyRound size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+              <span className="relative flex-1"><KeyRound size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6B82]" />
                 <input value={code} onChange={(ev) => setCode(ev.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="Code" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-9 pr-3 font-display text-lg tracking-[0.4em] outline-none focus:border-[#047857]" />
               </span>
               <button onClick={() => proofRef.current?.click()} className={ghost} aria-label="Delivery photo">{proofUrl ? <img src={proofUrl} alt="" className="h-8 w-8 rounded object-cover" /> : <Camera size={16} />}</button>
@@ -240,7 +240,7 @@ function ActiveErrand({ id, onChange }: { id: string; onChange: () => void }) {
           {Boolean(e.courier_bonus) && <DetailRow label="Bonus for you" value={xaf(e.courier_bonus)} />}
         </div>
         {e.kind === 'moving' && e.details.inventory && e.details.inventory.length > 0 && (
-          <p className="mt-3 text-xs text-[#64748B]">{e.details.inventory.map((x) => `${x.qty > 1 ? `${x.qty}× ` : ''}${x.name}`).join(', ')}</p>
+          <p className="mt-3 text-xs text-[#5B6B82]">{e.details.inventory.map((x) => `${x.qty > 1 ? `${x.qty}× ` : ''}${x.name}`).join(', ')}</p>
         )}
       </Card>
     </div>
@@ -255,7 +255,7 @@ function ShopLine({ errandId, item: i, onDone }: { errandId: string; item: Erran
   const [error, setError] = useState('');
   const photo = useErrandPhoto(i.photo_path);
   const ref = useRef<HTMLInputElement>(null);
-  if (i.status === 'declined') return <div className="rounded-xl bg-[#F8FAFC] p-3 text-sm text-[#94A3B8] line-through">{i.name} (removed by the customer)</div>;
+  if (i.status === 'declined') return <div className="rounded-xl bg-[#F8FAFC] p-3 text-sm text-[#5B6B82] line-through">{i.name} (removed by the customer)</div>;
 
   const save = async (status: 'found' | 'substituted' | 'unavailable', photoPath?: string) => {
     setBusy(true); setError('');
@@ -268,7 +268,7 @@ function ShopLine({ errandId, item: i, onDone }: { errandId: string; item: Erran
   return (
     <div className={`rounded-xl border p-3 ${done ? (i.status === 'unavailable' ? 'border-[#E2E8F0] bg-[#F8FAFC]' : 'border-[#A7F3D0] bg-[#F0FDF4]') : 'border-[#E2E8F0]'}`}>
       <div className="flex items-start gap-3">
-        <button onClick={() => ref.current?.click()} className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F1F5F9] text-[#64748B]" aria-label={`Photo of ${i.name}`}>
+        <button onClick={() => ref.current?.click()} className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F1F5F9] text-[#5B6B82]" aria-label={`Photo of ${i.name}`}>
           {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : busy ? <Loader2 size={16} className="animate-spin" /> : <Camera size={18} />}
         </button>
         <input ref={ref} type="file" accept="image/*" capture="environment" hidden onChange={async (ev) => {
@@ -280,22 +280,22 @@ function ShopLine({ errandId, item: i, onDone }: { errandId: string; item: Erran
         }} />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{i.qty !== 1 || i.unit ? `${i.qty} ${i.unit} ` : ''}{i.name}</p>
-          <p className="text-[11px] text-[#64748B]">Estimate {xaf(i.est_price)}{i.ref_price ? ` · usual ${xaf(i.ref_price)}` : ''}{i.note ? ` · ${i.note}` : ''}</p>
-          {i.status === 'unavailable' ? <p className="mt-1 text-xs font-semibold text-[#64748B]">Marked unavailable</p> : (
+          <p className="text-[12px] text-[#5B6B82]">Estimate {xaf(i.est_price)}{i.ref_price ? ` · usual ${xaf(i.ref_price)}` : ''}{i.note ? ` · ${i.note}` : ''}</p>
+          {i.status === 'unavailable' ? <p className="mt-1 text-xs font-semibold text-[#5B6B82]">Marked unavailable</p> : (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <MoneyInput value={price} onValue={setPrice} placeholder="Price (FCFA)" className="w-28 rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-sm" />
               {mode === 'substituted' && <input value={sub} onChange={(ev) => setSub(ev.target.value)} placeholder="What you found instead" className="min-w-0 flex-1 rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-sm" />}
               <button disabled={busy || !(Number(price) > 0) || (mode === 'substituted' && !sub.trim())} onClick={() => save(mode)} className={ghost}>{done ? 'Update' : mode === 'substituted' ? 'Save replacement' : 'Found'}</button>
             </div>
           )}
-          <div className="mt-1.5 flex gap-3 text-[11px] font-semibold">
+          <div className="mt-1.5 flex gap-3 text-[12px] font-semibold">
             {i.status !== 'unavailable' && <button onClick={() => setMode(mode === 'found' ? 'substituted' : 'found')} className="text-[#B45309]">{mode === 'found' ? 'Replace with…' : 'Same item'}</button>}
             {i.status === 'unavailable'
               ? <button disabled={busy} onClick={async () => { await rpc('update_errand_item', { p_item: i.id, p_status: 'pending' }).catch(() => null); onDone(); }} className="text-[#047857]">Found it after all</button>
-              : <button disabled={busy} onClick={() => save('unavailable')} className="text-[#64748B]">Not available</button>}
+              : <button disabled={busy} onClick={() => save('unavailable')} className="text-[#5B6B82]">Not available</button>}
           </div>
-          {i.price_flag && <p className="mt-1 text-[11px] font-semibold text-[#B45309]">Above the usual price: the customer will see it.</p>}
-          {error && <p className="mt-1 text-[11px] font-semibold text-[#B91C1C]">{error}</p>}
+          {i.price_flag && <p className="mt-1 text-[12px] font-semibold text-[#B45309]">Above the usual price: the customer will see it.</p>}
+          {error && <p className="mt-1 text-[12px] font-semibold text-[#B91C1C]">{error}</p>}
         </div>
       </div>
     </div>

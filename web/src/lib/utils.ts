@@ -36,3 +36,6 @@ export function rideTypeLabel(vehicleType: string | null | undefined, serviceTyp
   if (/moto|bike/.test(v)) return 'Moto';
   return 'Car';
 }
+
+const STATUS_LABEL: Record<string, string> = { pending: 'Waiting', searching: 'Searching', accepted: 'Driver on the way', arrived: 'Driver at pickup', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled' };
+export const statusLabel = (s: string | null | undefined) => STATUS_LABEL[s ?? ''] ?? (s ?? '').replace(/_/g, ' ');

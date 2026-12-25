@@ -57,11 +57,11 @@ export function OwnerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
                   <div className="flex items-center justify-between">
                     <div>
                       <RouteLine pickup={cr.pickup} destination={cr.destination} />
-                      <p className="mt-0.5 text-[11px] text-[#64748B]"><Clock3 size={11} className="mr-1 inline" />{timeUntil(cr.departure_time)}</p>
+                      <p className="mt-0.5 text-[12px] text-[#5B6B82]"><Clock3 size={11} className="mr-1 inline" />{timeUntil(cr.departure_time)}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-xs font-semibold">{formatXaf(cr.price_per_seat)}/seat</p>
-                      <p className="mt-0.5 text-[10px] text-[#64748B]">{cr.available_seats}/{cr.total_seats} available</p>
+                      <p className="mt-0.5 text-[11px] text-[#5B6B82]">{cr.available_seats}/{cr.total_seats} available</p>
                     </div>
                   </div>
                 </div>
@@ -81,10 +81,10 @@ export function OwnerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
                     <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FEF9C3] text-[#854D0E]"><Users size={15} /></div>
                     <div>
                       <p className="text-xs font-semibold">{b.passenger_name}</p>
-                      <p className="text-[10px] text-[#94A3B8]">{b.seats_booked} seat(s) · {b.payment_method} · {formatRelative(b.created_at)}</p>
+                      <p className="text-[11px] text-[#5B6B82]">{b.seats_booked} seat(s) · {b.payment_method} · {formatRelative(b.created_at)}</p>
                     </div>
                   </div>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${b.status === 'confirmed' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{b.status}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${b.status === 'confirmed' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}>{b.status}</span>
                 </div>
               ))}
             </div>
@@ -129,17 +129,17 @@ export function MyCoRides() {
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]"><CarFront size={18} /></div>
                     <div>
                       <RouteLine pickup={cr.pickup} destination={cr.destination} />
-                      <p className="mt-0.5 text-[11px] text-[#64748B]">{formatTime(cr.departure_time)} · {cr.vehicle_info}</p>
+                      <p className="mt-0.5 text-[12px] text-[#5B6B82]">{formatTime(cr.departure_time)} · {cr.vehicle_info}</p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-semibold">{formatXaf(cr.price_per_seat)}<span className="text-[11px] font-normal text-[#94A3B8]"> /seat</span></p>
-                    <p className="mt-0.5 text-[11px] text-[#64748B]">{cr.available_seats}/{cr.total_seats} available</p>
+                    <p className="text-sm font-semibold">{formatXaf(cr.price_per_seat)}<span className="text-[12px] font-normal text-[#5B6B82]"> /seat</span></p>
+                    <p className="mt-0.5 text-[12px] text-[#5B6B82]">{cr.available_seats}/{cr.total_seats} available</p>
                   </div>
                 </div>
                 <div className="mt-3 flex items-center justify-between">
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${cr.status === 'open' ? 'bg-[#D1FAE5] text-[#065F46]' : cr.status === 'full' ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{cr.status}</span>
-                  {cr.status === 'open' && <button onClick={() => cancel(cr.id)} className="text-xs font-semibold text-[#C2410C] hover:underline">Cancel offer</button>}
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${cr.status === 'open' ? 'bg-[#D1FAE5] text-[#065F46]' : cr.status === 'full' ? 'bg-[#FFFBEB] text-[#B45309]' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}>{cr.status}</span>
+                  {cr.status === 'open' && <button onClick={() => cancel(cr.id)} className="text-xs font-semibold text-[#B45309] hover:underline">Cancel offer</button>}
                 </div>
               </div>
             ))}
@@ -181,29 +181,29 @@ export function CreateCoRide() {
         <Card className="p-6">
           <div className="space-y-3">
             <div>
-              <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">PICKUP LOCATION</span>
+              <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">PICKUP LOCATION</span>
               <input value={pickup} onChange={(e) => setPickup(e.target.value)} placeholder="e.g. Bastos" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
             </div>
             <div>
-              <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">DESTINATION</span>
+              <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">DESTINATION</span>
               <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="e.g. Douala (Akwa)" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
             </div>
             <div>
-              <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">DEPARTURE TIME</span>
+              <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">DEPARTURE TIME</span>
               <input type="datetime-local" value={departure} onChange={(e) => setDeparture(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">TOTAL SEATS</span>
+                <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">TOTAL SEATS</span>
                 <NumberStepper compact label="Seats" value={seats} min={1} max={8} onChange={setSeats} />
               </div>
               <div>
-                <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">PRICE / SEAT (FCFA)</span>
+                <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">PRICE / SEAT (FCFA)</span>
                 <MoneyInput value={price} onValue={(v) => setPrice(Number(v))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
               </div>
             </div>
             <div>
-              <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">VEHICLE INFO</span>
+              <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">VEHICLE INFO</span>
               <input value={vehicleInfo} onChange={(e) => setVehicleInfo(e.target.value)} placeholder="e.g. Toyota Corolla, grey" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
             </div>
           </div>
@@ -255,12 +255,12 @@ export function OwnerBookings() {
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FEF9C3] text-[#854D0E]"><Users size={18} /></div>
                     <div>
                       <p className="text-sm font-semibold">{b.passenger_name}</p>
-                      <p className="mt-0.5 text-[11px] text-[#64748B]">{cr ? shortRoute(cr.pickup, cr.destination) : 'Co-ride'} · {b.seats_booked} seat(s) · {b.payment_method} · {formatRelative(b.created_at)}</p>
+                      <p className="mt-0.5 text-[12px] text-[#5B6B82]">{cr ? shortRoute(cr.pickup, cr.destination) : 'Co-ride'} · {b.seats_booked} seat(s) · {b.payment_method} · {formatRelative(b.created_at)}</p>
                     </div>
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-semibold">{cr ? formatXaf(cr.price_per_seat * b.seats_booked) : '--'}</p>
-                    <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${b.status === 'confirmed' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#F1F5F9] text-[#64748B]'}`}>{b.status}</span>
+                    <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${b.status === 'confirmed' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}>{b.status}</span>
                   </div>
                 </div>
               );

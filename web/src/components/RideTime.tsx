@@ -32,21 +32,21 @@ export function RideTime({ rideId, time, onMoved }: { rideId: string; time: stri
     setOpen(false); setPick(''); onMoved();
   };
   return (
-    <div className="mb-4 rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] p-4">
+    <div className="mb-4 rounded-2xl border border-[#CBD5E1] bg-[#F1F5F9] p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] text-white"><CalendarClock size={19} /></span>
-        <p className="min-w-[150px] flex-1"><span className="block text-xs text-[#1E3A8A]">Pickup planned</span><b translate="no" className="block text-sm text-[#0F172A]">{showTripTime(time)}</b></p>
-        {plan && plan.moves_left > 0 && !open && <button onClick={() => setOpen(true)} className="min-h-[44px] grow rounded-xl border border-[#93C5FD] bg-white px-3.5 text-xs font-semibold text-[#1D4ED8]">Change the time</button>}
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F172A] text-white"><CalendarClock size={19} /></span>
+        <p className="min-w-[150px] flex-1"><span className="block text-xs text-[#334155]">Pickup planned</span><b translate="no" className="block text-sm text-[#0F172A]">{showTripTime(time)}</b></p>
+        {plan && plan.moves_left > 0 && !open && <button onClick={() => setOpen(true)} className="min-h-[44px] grow rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-xs font-semibold text-[#0F172A]">Change the time</button>}
       </div>
       {open && (
         <div className="mt-3">
           <p className="text-xs text-[#334155]">Bus or plane late? Same price, up to 3 hours earlier or later, twice at most. Your driver is told.</p>
           <div className="mt-2 flex gap-2">
-            <select aria-label="New pickup time" value={pick} onChange={(e) => setPick(e.target.value)} className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[#BFDBFE] bg-white px-3 text-base font-semibold sm:text-sm">
+            <select aria-label="New pickup time" value={pick} onChange={(e) => setPick(e.target.value)} className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3 text-base font-semibold sm:text-sm">
               <option value="">New pickup time</option>
               {times.map((t) => <option key={t} value={t} translate="no">{showTripTime(t)}</option>)}
             </select>
-            <button onClick={save} disabled={!pick || busy} className="flex min-h-[48px] items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={15} className="animate-spin" />} OK</button>
+            <button onClick={save} disabled={!pick || busy} className="flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0F172A] px-5 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={15} className="animate-spin" />} OK</button>
           </div>
           <button onClick={() => { setOpen(false); setMsg(''); }} className="mt-1 min-h-[40px] text-xs font-semibold text-[#475569]">Keep the time</button>
         </div>

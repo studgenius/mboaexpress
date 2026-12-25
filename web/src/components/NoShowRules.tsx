@@ -18,15 +18,15 @@ export function NoShowRules({ run }: { run: (fn: () => Promise<unknown>, ok: str
   const [n, setN] = useState<NoShow | null>(null);
   useEffect(() => { void loadNoShow().then(setN); }, []);
   if (!n) return null;
-  const input = ([k, t]: [Key, string]) => <label key={k} className="flex flex-col justify-end"><span className="mb-1 block text-xs font-semibold text-[#64748B]">{t}</span>{t.includes('(FCFA)') ? <MoneyInput value={n[k]} onValue={(v) => setN({ ...n, [k]: Number(v) })} className={field} /> : <input type="number" min={0} value={n[k]} onChange={(e) => setN({ ...n, [k]: Number(e.target.value) })} className={field} />}</label>;
+  const input = ([k, t]: [Key, string]) => <label key={k} className="flex flex-col justify-end"><span className="mb-1 block text-xs font-semibold text-[#5B6B82]">{t}</span>{t.includes('(FCFA)') ? <MoneyInput value={n[k]} onValue={(v) => setN({ ...n, [k]: Number(v) })} className={field} /> : <input type="number" min={0} value={n[k]} onChange={(e) => setN({ ...n, [k]: Number(e.target.value) })} className={field} />}</label>;
   return (
     <div className="mt-4 space-y-5">
       <div><p className="mb-2 text-sm font-semibold">Free waiting time (minutes)</p><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{WAIT.map(input)}</div></div>
       <div className="rounded-2xl bg-[#F8FAFC] p-4">
         <label className="flex min-h-[44px] items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={n.enabled} onChange={(e) => setN({ ...n, enabled: e.target.checked })} className="h-5 w-5 accent-[#047857]" /> <span>Charge a fee when the passenger does not come</span></label>
         <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-5">{FEE.map(input)}</div>
-        <p className="mt-3 text-xs text-[#64748B]">{`Example: a ride of ${formatXaf(4000)} paid in advance costs ${formatXaf(feeFor({ ...n, enabled: true }, 4000))}. The driver receives all of it.`}</p>
-        <p className="mt-1 text-xs text-[#64748B]">A ride in cash cannot be charged: after the number of missed rides above, the passenger pays in advance for 30 days.</p>
+        <p className="mt-3 text-xs text-[#5B6B82]">{`Example: a ride of ${formatXaf(4000)} paid in advance costs ${formatXaf(feeFor({ ...n, enabled: true }, 4000))}. The driver receives all of it.`}</p>
+        <p className="mt-1 text-xs text-[#5B6B82]">A ride in cash cannot be charged: after the number of missed rides above, the passenger pays in advance for 30 days.</p>
       </div>
       <button onClick={() => run(() => job('admin_set_no_show', { p: n }), 'Waiting rules saved.')} className="min-h-[44px] rounded-xl bg-[#0F172A] px-6 text-sm font-semibold text-white">Save</button>
     </div>

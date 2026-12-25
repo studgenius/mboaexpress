@@ -55,10 +55,10 @@ const done = (s: State) => s === 'sent' || s === 'approved';
 const left = (s: Start) => s.documents.filter((d) => !d.optional && !done(d.status)).length + (done(s.photo.status) ? 0 : 1);
 
 const BADGE: Record<State, [string, string]> = {
-  missing: ['To send', 'bg-[#F1F5F9] text-[#475569]'], sent: ['Received', 'bg-[#EFF6FF] text-[#1D4ED8]'],
+  missing: ['To send', 'bg-[#F1F5F9] text-[#475569]'], sent: ['Received', 'bg-[#F1F5F9] text-[#0F172A]'],
   approved: ['Approved', 'bg-[#D1FAE5] text-[#065F46]'], rejected: ['To send again', 'bg-[#FEF2F2] text-[#B91C1C]'], expired: ['Expired', 'bg-[#FEF2F2] text-[#B91C1C]'],
 };
-const Badge = ({ s }: { s: State }) => <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${BADGE[s][1]}`}>{BADGE[s][0]}</span>;
+const Badge = ({ s }: { s: State }) => <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${BADGE[s][1]}`}>{BADGE[s][0]}</span>;
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-sm outline-none focus:border-[#047857] focus:ring-4 focus:ring-[#047857]/10';
 
 /** The driver's portrait: taken now with the front camera, or chosen. */
@@ -81,7 +81,7 @@ export function PortraitCard({ status, note, onSent }: { status: State; note?: s
         <DriverFace driverId={status === 'missing' ? null : user?.id} name={profile?.full_name} size={76} version={version} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold">Your photo</p><Badge s={status} /></div>
-          <p className="mt-1 text-xs text-[#64748B]">Face clearly visible, no sunglasses or helmet, plain background. Passengers see it when you pick them up.</p>
+          <p className="mt-1 text-xs text-[#5B6B82]">Face clearly visible, no sunglasses or helmet, plain background. Passengers see it when you pick them up.</p>
         </div>
       </div>
       {note && <p className="mt-3 rounded-xl bg-[#FEF2F2] p-3 text-xs font-semibold text-[#B91C1C]" translate="no">{note}</p>}
@@ -113,8 +113,8 @@ function PaperRow({ d, locked, onSent }: { d: Paper; locked: boolean; onSent: ()
     <li>
       <button onClick={() => setOpen(!open)} disabled={locked} aria-expanded={open} className="flex w-full items-center gap-3 px-5 py-4 text-left disabled:cursor-default">
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${done(d.status) ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#475569]'}`}>{done(d.status) ? <Check size={16} /> : <FileText size={16} />}</span>
-        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t.title}</span><span className="block text-xs text-[#64748B]">{t.hint}</span></span>
-        {d.optional && d.status === 'missing' ? <span className="shrink-0 text-[11px] font-semibold text-[#64748B]">Optional</span> : <Badge s={d.status} />}
+        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t.title}</span><span className="block text-xs text-[#5B6B82]">{t.hint}</span></span>
+        {d.optional && d.status === 'missing' ? <span className="shrink-0 text-[12px] font-semibold text-[#5B6B82]">Optional</span> : <Badge s={d.status} />}
       </button>
       {d.note && d.status === 'rejected' && <p className="mx-5 mb-4 rounded-xl bg-[#FEF2F2] p-3 text-xs font-semibold text-[#B91C1C]" translate="no">{d.note}</p>}
       {open && !locked && (
@@ -138,7 +138,7 @@ function PaperRow({ d, locked, onSent }: { d: Paper; locked: boolean; onSent: ()
 export function Papers({ start, onSent, title = 'Your papers' }: { start: Start; onSent: () => void; title?: string }) {
   return (
     <Card className="overflow-hidden">
-      <div className="border-b border-[#F1F5F9] px-5 py-4"><p className="text-sm font-semibold">{title}</p><p className="mt-0.5 text-xs text-[#64748B]">Only our verification team{start.role === 'driver' ? ' and the transport authority' : ''} can open them.</p></div>
+      <div className="border-b border-[#F1F5F9] px-5 py-4"><p className="text-sm font-semibold">{title}</p><p className="mt-0.5 text-xs text-[#5B6B82]">Only our verification team{start.role === 'driver' ? ' and the transport authority' : ''} can open them.</p></div>
       <ul className="divide-y divide-[#F1F5F9]">{start.documents.map((d) => <PaperRow key={`${d.key}-${d.status}`} d={d} locked={(d.open === undefined ? start.locked : !d.open) || (start.role === 'owner' && start.provider_status === 'under_review')} onSent={onSent} />)}</ul>
     </Card>
   );
@@ -160,11 +160,11 @@ function CountryOfFile({ start, onChanged }: { start: Start; onChanged: () => Pr
   return (
     <Card className="p-5">
       <label className="block"><span className="text-sm font-semibold">{start.role === 'partner' ? 'Country of your business' : 'Country where you drive'}</span>
-        <span className="mt-0.5 block text-xs text-[#64748B]">The papers asked for depend on it.</span>
+        <span className="mt-0.5 block text-xs text-[#5B6B82]">The papers asked for depend on it.</span>
         <select value={c.code} disabled={busy || fixed} onChange={(e) => void change(e.target.value)} className={`${field} mt-3 min-h-[48px] text-base font-semibold disabled:bg-[#F8FAFC] sm:text-sm`}>
           {c.choices.map((k) => <option key={k.code} value={k.code} translate="no">{k.flag} {countryName(k)}</option>)}
         </select></label>
-      {c.note && start.role !== 'partner' && <p translate="no" className="mt-3 rounded-xl bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A]">{say(c.note)}</p>}
+      {c.note && start.role !== 'partner' && <p translate="no" className="mt-3 rounded-xl bg-[#F1F5F9] p-3 text-xs text-[#334155]">{say(c.note)}</p>}
       {!c.ready && <p className="mt-3 rounded-xl bg-[#FFFBEB] p-3 text-xs font-semibold text-[#854D0E]">Our team is still confirming this list with the authority. You can prepare your papers now and send your file once it is confirmed.</p>}
       {msg && <p role="alert" className="mt-3 text-xs font-semibold text-[#B91C1C]">{msg}</p>}
     </Card>
@@ -175,8 +175,8 @@ function Next({ n, title, sub, ok, onClick }: { n: number; title: string; sub: s
   return (
     <button onClick={onClick} className="flex w-full items-center gap-3 px-5 py-4 text-left hover:bg-[#F8FAFC]">
       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${ok ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#475569]'}`}>{ok ? <Check size={16} /> : n}</span>
-      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-[#64748B]">{sub}</span></span>
-      <ChevronRight size={18} className="shrink-0 text-[#94A3B8]" />
+      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-[#5B6B82]">{sub}</span></span>
+      <ChevronRight size={18} className="shrink-0 text-[#5B6B82]" />
     </button>
   );
 }
@@ -203,8 +203,8 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
         ] as const).filter(([view]) => view !== 'wallet' || !europe).map(([view, Icon, title, sub]) => (
           <button key={title} onClick={() => onNavigate(view)} className="flex w-full items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-card hover:bg-[#F8FAFC]">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Icon size={20} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-[#64748B]">{sub}</span></span>
-            <ChevronRight size={18} className="shrink-0 text-[#94A3B8]" />
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-[#5B6B82]">{sub}</span></span>
+            <ChevronRight size={18} className="shrink-0 text-[#5B6B82]" />
           </button>
         ))}
         <button onClick={() => onNavigate('home')} className="w-full py-3 text-sm font-semibold text-[#047857]">Go to the home page</button>
@@ -218,12 +218,12 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
 
   if (role === 'partner') return (
     <>
-      <PageHeader title={`Welcome, ${first}`} subtitle="Two things open your shop: tell us about it, and send its papers." tone="violet" />
+      <PageHeader title={`Welcome, ${first}`} subtitle="Two things open your shop: tell us about it, and send its papers." />
       <div className="mx-auto max-w-2xl space-y-4">
         <Card className="overflow-hidden"><Next n={1} ok={start.business} title="Describe your business" sub={start.business ? 'Done. Follow your contract in My business.' : 'Name, address, opening hours. About 3 minutes.'} onClick={() => onNavigate('home')} /></Card>
         <CountryOfFile start={start} onChanged={() => Promise.all([reload(), refreshProfile()])} />
         <Papers start={start} onSent={reload} title="Papers of the business" />
-        <p className="text-xs text-[#64748B]">You can describe your business first and send the papers later. We need them before the contract is signed.</p>
+        <p className="text-xs text-[#5B6B82]">You can describe your business first and send the papers later. We need them before the contract is signed.</p>
       </div>
     </>
   );
@@ -241,7 +241,7 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
       <PageHeader title={active ? 'Your file' : `Welcome, ${first}`} subtitle={active ? 'Your photo and your papers.' : role === 'owner' ? 'Send your photo and your papers. Once approved, you can share your seats.' : 'Your photo and papers first, then your vehicle. You can stop and come back at any time.'} />
       <div className="mx-auto max-w-2xl space-y-4">
         {review ? (
-          <div className="flex items-start gap-3 rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] p-4"><Clock size={20} className="mt-0.5 shrink-0 text-[#1D4ED8]" /><div><p className="text-sm font-semibold text-[#1E3A8A]">Your file is being checked</p><p className="mt-0.5 text-xs text-[#1E40AF]">We tell you here as soon as it is approved.</p></div></div>
+          <div className="flex items-start gap-3 rounded-2xl border border-[#CBD5E1] bg-[#F1F5F9] p-4"><Clock size={20} className="mt-0.5 shrink-0 text-[#0F172A]" /><div><p className="text-sm font-semibold text-[#334155]">Your file is being checked</p><p className="mt-0.5 text-xs text-[#1E293B]">We tell you here as soon as it is approved.</p></div></div>
         ) : !active && (
           <div className="rounded-2xl bg-[#0F172A] p-4 text-white">
             <div className="flex items-center justify-between text-sm font-semibold"><span className="flex items-center gap-2"><IdCard size={17} className="text-[#FACC15]" /> {todo === 0 ? 'Photo and papers received' : 'Photo and papers'}</span><span>{total - todo}/{total}</span></div>
@@ -258,7 +258,7 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
             <Next n={3} ok={start.vehicle} title="Your vehicle" sub="Four photos of the vehicle: inside, front, back, side" onClick={() => onNavigate('application')} />
           </Card>
         )}
-        {role === 'driver' && !active && <p className="text-xs text-[#64748B]">When everything is there, send your file from the Verification page. Our team checks it, then the transport authority. You can go online once it is approved.</p>}
+        {role === 'driver' && !active && <p className="text-xs text-[#5B6B82]">When everything is there, send your file from the Verification page. Our team checks it, then the transport authority. You can go online once it is approved.</p>}
         {role === 'owner' && !active && !review && <button onClick={submitOwner} disabled={busy || todo > 0} className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={16} />} Send my file</button>}
         {msg && <p role="alert" className="text-center text-sm font-semibold text-[#B91C1C]">{msg}</p>}
         <button onClick={() => onNavigate('home')} className="w-full py-3 text-sm font-semibold text-[#047857]">{active || review ? 'Back' : 'Continue later'}</button>
@@ -274,7 +274,7 @@ export function WorkNotice({ work, documents, onOpen }: { work: NonNullable<Star
     <div role="alert" className={`mb-5 rounded-2xl border p-4 ${work.blocked ? 'border-[#FECACA] bg-[#FEF2F2]' : 'border-[#FDE68A] bg-[#FFFBEB]'}`}>
       <p className={`text-sm font-semibold ${work.blocked ? 'text-[#B91C1C]' : 'text-[#854D0E]'}`}>{work.blocked ? 'You cannot go online yet' : `Transport papers needed before ${day}`}</p>
       <p className="mt-1 text-xs text-[#475569]">{work.blocked ? 'The law asks for these papers. Send them: you can go online once our team has approved them.' : 'After this date, you cannot go online without them.'}</p>
-      <ul className="mt-2 list-disc pl-5 text-sm">{work.missing.map((k) => <li key={k}><span>{paperText(documents.find((d) => d.key === k) ?? { key: k }).title}</span>{documents.some((d) => d.key === k && d.status === 'sent') && <span className="ml-1.5 text-xs font-semibold text-[#1D4ED8]">Being checked</span>}</li>)}</ul>
+      <ul className="mt-2 list-disc pl-5 text-sm">{work.missing.map((k) => <li key={k}><span>{paperText(documents.find((d) => d.key === k) ?? { key: k }).title}</span>{documents.some((d) => d.key === k && d.status === 'sent') && <span className="ml-1.5 text-xs font-semibold text-[#0F172A]">Being checked</span>}</li>)}</ul>
       {onOpen && <button onClick={onOpen} className="mt-3 min-h-[44px] w-full rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white sm:w-auto">Open my file</button>}
     </div>
   );

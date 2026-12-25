@@ -31,9 +31,9 @@ export function ComplaintChat({ complaintId, rideId }: { complaintId: string; ri
       )}
       {!chat ? <button disabled={busy} onClick={() => void run(async () => setChat(await job<Chat>('admin_complaint_chat', { p_complaint: complaintId })))} className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">{busy ? <Loader2 size={14} className="animate-spin" /> : <MessageSquare size={14} />} Read the chat of this trip</button> : (
         <div className="rounded-xl bg-[#F8FAFC] p-3">
-          <p className="flex items-center gap-1.5 text-[11px] text-[#64748B]"><ShieldCheck size={13} className="shrink-0 text-[#047857]" /> <span>This reading is recorded in the Security Center.</span></p>
-          {lines.length === 0 ? <p className="mt-2 text-xs text-[#64748B]">No message and no call on this trip.</p> : <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">{lines.map((m) => (
-            <li key={m.id} className="text-xs"><span className="font-semibold">{who(m.from)}</span> <span className="text-[#94A3B8]">{at(m.at)}</span>
+          <p className="flex items-center gap-1.5 text-[12px] text-[#5B6B82]"><ShieldCheck size={13} className="shrink-0 text-[#047857]" /> <span>This reading is recorded in the Security Center.</span></p>
+          {lines.length === 0 ? <p className="mt-2 text-xs text-[#5B6B82]">No message and no call on this trip.</p> : <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">{lines.map((m) => (
+            <li key={m.id} className="text-xs"><span className="font-semibold">{who(m.from)}</span> <span className="text-[#5B6B82]">{at(m.at)}</span>
               {m.call ? <span className="flex items-center gap-1 text-[#475569]"><Phone size={12} /> Called</span> : <span translate={isOurs(m) ? undefined : 'no'} className="block whitespace-pre-wrap break-words text-[#334155]">{plain(m.body)}</span>}</li>
           ))}</ul>}
         </div>

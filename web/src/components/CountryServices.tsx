@@ -7,7 +7,7 @@ interface Row { service: string; status: 'off' | 'preparing' | 'on'; open: boole
 const NAME: Record<string, string> = { ride: 'Car rides', moto: 'Moto rides', coride: 'Co-rides', intercity: 'Airport & intercity', delivery: 'Delivery', deluxe: 'Deluxe', errands: 'Errands', shops: 'Shops', parcels: 'Parcels from abroad', coaches: 'Intercity buses', buses: 'Bus lines', wallet: 'Wallet top-up', gifts: 'Credit to a relative' };
 const ORDER = Object.keys(NAME);
 const field = 'mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]';
-const lab = 'text-[11px] font-semibold text-[#475569]';
+const lab = 'text-[12px] font-semibold text-[#475569]';
 
 export function CountryServices({ code }: { code: string }) {
   const [rows, setRows] = useState<Row[]>([]);
@@ -16,13 +16,13 @@ export function CountryServices({ code }: { code: string }) {
   useEffect(() => { void load(); }, [load]);
   return (
     <div>
-      <p className="mb-3 text-xs text-[#64748B]">A service opens only with the agreement of the authority: its name and the reference are required. It closes by itself after the end date. Trips already booked go on.</p>
+      <p className="mb-3 text-xs text-[#5B6B82]">A service opens only with the agreement of the authority: its name and the reference are required. It closes by itself after the end date. Trips already booked go on.</p>
       <ul className="space-y-2">{rows.map((r) => (
         <li key={r.service} className="rounded-xl border border-[#E2E8F0]">
           <button onClick={() => setOpen(open === r.service ? null : r.service)} aria-expanded={open === r.service} className="flex min-h-[52px] w-full items-center gap-3 px-3.5 text-left">
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{NAME[r.service] ?? r.service}</span>{r.authority && <span translate="no" className="block truncate text-[11px] text-[#64748B]">{r.authority} · {r.reference}</span>}</span>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${r.open ? 'bg-[#ECFDF5] text-[#047857]' : r.status === 'preparing' ? 'bg-[#FFFBEB] text-[#B45309]' : r.status === 'on' ? 'bg-[#FEF2F2] text-[#B91C1C]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{r.open ? 'Open' : r.status === 'preparing' ? 'In preparation' : r.status === 'on' ? 'Agreement ended' : 'Not offered'}</span>
-            <ChevronDown size={16} className={`shrink-0 text-[#94A3B8] transition ${open === r.service ? 'rotate-180' : ''}`} />
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{NAME[r.service] ?? r.service}</span>{r.authority && <span translate="no" className="block truncate text-[12px] text-[#5B6B82]">{r.authority} · {r.reference}</span>}</span>
+            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${r.open ? 'bg-[#ECFDF5] text-[#047857]' : r.status === 'preparing' ? 'bg-[#FFFBEB] text-[#B45309]' : r.status === 'on' ? 'bg-[#FEF2F2] text-[#B91C1C]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{r.open ? 'Open' : r.status === 'preparing' ? 'In preparation' : r.status === 'on' ? 'Agreement ended' : 'Not offered'}</span>
+            <ChevronDown size={16} className={`shrink-0 text-[#5B6B82] transition ${open === r.service ? 'rotate-180' : ''}`} />
           </button>
           {open === r.service && <Edit code={code} row={r} onSaved={() => { setOpen(null); void load(); }} />}
         </li>

@@ -19,7 +19,7 @@ export function shortRoute(pickup: string, destination: string) {
 export function RouteStops({ pickup, destination, className = '' }: { pickup: string; destination: string; className?: string }) {
   const stops = [
     { label: 'Pickup', ...splitPlace(pickup), dot: 'bg-[#047857] ring-[#D1FAE5]' },
-    { label: 'Drop-off', ...splitPlace(destination), dot: 'bg-[#F97316] ring-[#FFEDD5]' },
+    { label: 'Drop-off', ...splitPlace(destination), dot: 'bg-[#F97316] ring-[#FEF3C7]' },
   ];
   return (
     <ol className={`flex flex-col ${className}`}>
@@ -28,9 +28,9 @@ export function RouteStops({ pickup, destination, className = '' }: { pickup: st
           {i === 0 && <span className="absolute -bottom-1.5 left-[5px] top-[22px] border-l-2 border-dashed border-[#CBD5E1]" aria-hidden="true" />}
           <span className={`relative z-10 mt-1.5 h-3 w-3 shrink-0 rounded-full ring-4 ${s.dot}`} aria-hidden="true" />
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">{s.label}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5B6B82]">{s.label}</p>
             <p className="break-words text-sm font-semibold leading-snug text-[#0F172A]">{s.name}</p>
-            {s.area && <p className="text-xs text-[#64748B]">{s.area}</p>}
+            {s.area && <p className="text-xs text-[#5B6B82]">{s.area}</p>}
           </div>
         </li>
       ))}
@@ -43,9 +43,9 @@ export function RouteLine({ pickup, destination, size = 'sm', muted = false }: {
   const a = splitPlace(pickup);
   const b = splitPlace(destination);
   return (
-    <p className={`flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug ${size === 'xs' ? 'text-xs' : 'text-sm'} ${muted ? 'text-[#64748B]' : 'font-semibold text-[#0F172A]'}`} title={`${pickup} → ${destination}`}>
+    <p className={`flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug ${size === 'xs' ? 'text-xs' : 'text-sm'} ${muted ? 'text-[#5B6B82]' : 'font-semibold text-[#0F172A]'}`} title={`${pickup} → ${destination}`}>
       <span className="break-words">{a.name}</span>
-      <ArrowRight size={size === 'xs' ? 12 : 14} className="shrink-0 text-[#94A3B8]" aria-label="to" />
+      <ArrowRight size={size === 'xs' ? 12 : 14} className="shrink-0 text-[#5B6B82]" aria-label="to" />
       <span className="break-words">{b.name}</span>
     </p>
   );

@@ -92,10 +92,10 @@ export function ContractDocument({ doc }: { doc: ContractDoc }) {
       <header className="flex flex-wrap items-start justify-between gap-4 border-b-4 border-[#047857] px-8 pb-5 pt-7">
         <div>
           <p className="font-display text-2xl font-bold tracking-tight text-[#0F172A]">Mboa<span className="text-[#047857]">Express</span></p>
-          <p className="mt-1 text-[11px] leading-relaxed text-[#64748B]">{co.name ?? 'MboaExpress'} · {co.city ?? 'Douala'}, {co.country ?? 'Cameroun'}<br />RCCM {co.rccm || t.blank} · NIU {co.niu || t.blank}</p>
+          <p className="mt-1 text-[12px] leading-relaxed text-[#5B6B82]">{co.name ?? 'MboaExpress'} · {co.city ?? 'Douala'}, {co.country ?? 'Cameroun'}<br />RCCM {co.rccm || t.blank} · NIU {co.niu || t.blank}</p>
         </div>
-        <div className="text-right text-[11px] text-[#64748B]">
-          <p className={`inline-block rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${statusTone}`}>{t.status[doc.status] ?? doc.status}</p>
+        <div className="text-right text-[12px] text-[#5B6B82]">
+          <p className={`inline-block rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${statusTone}`}>{t.status[doc.status] ?? doc.status}</p>
           <p className="mt-2"><span className="font-semibold text-[#0F172A]">{t.ref}</span> {doc.reference ?? '—'}</p>
           <p>{t.version} {doc.version} · {t.date} {day(doc.approved_at ?? doc.created_at, lang)}</p>
           {doc.offer_expires_at && doc.status === 'approved' && <p className="font-semibold text-[#B45309]">{t.validUntil} {day(doc.offer_expires_at, lang)}</p>}
@@ -103,7 +103,7 @@ export function ContractDocument({ doc }: { doc: ContractDoc }) {
       </header>
 
       <div className="px-8 py-7">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#047857]">{t.offer}</p>
+        <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-[#047857]">{t.offer}</p>
         <h1 className="mt-1 font-display text-2xl font-bold text-[#0F172A]">{t.title}</h1>
         <p className="mt-1 text-sm text-[#475569]">{doc.vendor.name} · {doc.vendor.address}, {doc.vendor.city}</p>
 
@@ -129,23 +129,23 @@ export function ContractDocument({ doc }: { doc: ContractDoc }) {
 
         {/* Signatures */}
         <section className="mt-9">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">{t.signatures}</h2>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[#5B6B82]">{t.signatures}</h2>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-[#E2E8F0] p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">{t.forMboa}</p>
+              <p className="text-[12px] font-bold uppercase tracking-wide text-[#5B6B82]">{t.forMboa}</p>
               <p className="mt-2 text-sm font-semibold">{co.signatory || t.blank}</p>
-              <p className="text-xs text-[#64748B]">{co.signatory_title || t.blank}</p>
+              <p className="text-xs text-[#5B6B82]">{co.signatory_title || t.blank}</p>
               {doc.approved_at
                 ? <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#047857]"><BadgeCheck size={14} /> {t.approvedOn} {day(doc.approved_at, lang, true)}</p>
                 : <p className="mt-3 flex items-center gap-1.5 text-xs text-[#B45309]"><Clock size={14} /> {t.awaiting}</p>}
             </div>
             <div className="rounded-xl border border-[#E2E8F0] p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">{t.forPartner} · {doc.vendor.name}</p>
+              <p className="text-[12px] font-bold uppercase tracking-wide text-[#5B6B82]">{t.forPartner} · {doc.vendor.name}</p>
               {doc.status === 'accepted' ? (
                 <>
                   <p className="mt-1 font-serif text-2xl italic text-[#0F172A]">{doc.accept_signature}</p>
                   <p className="text-sm font-semibold">{doc.accept_name}</p>
-                  <p className="text-xs text-[#64748B]">{doc.accept_title ?? ''}</p>
+                  <p className="text-xs text-[#5B6B82]">{doc.accept_title ?? ''}</p>
                   <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#047857]"><BadgeCheck size={14} /> {t.signedOn} {day(doc.accepted_at, lang, true)}</p>
                 </>
               ) : doc.status === 'declined' ? (
@@ -156,7 +156,7 @@ export function ContractDocument({ doc }: { doc: ContractDoc }) {
               ) : (
                 <>
                   <p className="mt-2 text-sm font-semibold">{doc.vendor.contact_name}</p>
-                  <p className="text-xs text-[#64748B]">{doc.vendor.contact_title ?? ''}</p>
+                  <p className="text-xs text-[#5B6B82]">{doc.vendor.contact_title ?? ''}</p>
                   <p className="mt-3 flex items-center gap-1.5 text-xs text-[#B45309]"><Clock size={14} /> {t.awaiting}</p>
                 </>
               )}
@@ -165,7 +165,7 @@ export function ContractDocument({ doc }: { doc: ContractDoc }) {
         </section>
       </div>
 
-      <footer className="rounded-b-2xl border-t border-[#F1F5F9] bg-[#F8FAFC] px-8 py-4 text-[10px] leading-relaxed text-[#94A3B8]">
+      <footer className="rounded-b-2xl border-t border-[#F1F5F9] bg-[#F8FAFC] px-8 py-4 text-[11px] leading-relaxed text-[#5B6B82]">
         {t.fingerprint}: <span className="font-mono">{doc.body_hash}</span><br />{t.footer}
       </footer>
     </article>
@@ -179,7 +179,7 @@ export function DownloadContractButton({ doc, className = '' }: { doc: ContractD
 export function ContractDocumentById({ id }: { id: string }) {
   const { doc, error } = useContractDocument(id);
   if (error) return <p className="text-sm text-[#B91C1C]">{error}</p>;
-  if (!doc) return <Loader2 className="mx-auto animate-spin text-[#94A3B8]" />;
+  if (!doc) return <Loader2 className="mx-auto animate-spin text-[#5B6B82]" />;
   return <div className="space-y-3"><div className="flex justify-end"><DownloadContractButton doc={doc} /></div><ContractDocument doc={doc} /></div>;
 }
 

@@ -48,16 +48,16 @@ export function CoachesPage({ onNavigate }: { onNavigate: (v: string) => void })
 
   return (
     <>
-      <PageHeader title="Intercity buses" subtitle="Departures and prices of the bus companies, and a ride to the station." tone="emerald" />
+      <PageHeader title="Intercity buses" subtitle="Departures and prices of the bus companies, and a ride to the station." />
       <div className="mx-auto max-w-3xl">
         {offline && <p className="mb-4 flex items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]"><WifiOff size={14} className="shrink-0" /> <span>No connection: the last saved departures are shown.</span></p>}
         {rows.length === 0 ? <Card><EmptyState icon={<BusFront size={22} />} title="No departures yet" subtitle="Bus companies appear here once they are confirmed." /></Card> : (
           <>
             <Card className="mb-4 p-4">
               <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-                <label className="min-w-0"><span className="mb-1 block text-[11px] text-[#64748B]">From</span><select translate="no" className={field} value={start} onChange={(e) => setFrom(e.target.value)}>{starts.map((c) => <option key={c}>{c}</option>)}</select></label>
+                <label className="min-w-0"><span className="mb-1 block text-[12px] text-[#5B6B82]">From</span><select translate="no" className={field} value={start} onChange={(e) => setFrom(e.target.value)}>{starts.map((c) => <option key={c}>{c}</option>)}</select></label>
                 <button onClick={() => { setFrom(end); setTo(start); setOpen(null); }} aria-label="Swap the two cities" className="flex h-12 w-11 items-center justify-center rounded-xl text-[#047857] hover:bg-[#ECFDF5]"><ArrowLeftRight size={18} /></button>
-                <label className="min-w-0"><span className="mb-1 block text-[11px] text-[#64748B]">To</span><select translate="no" className={field} value={end} onChange={(e) => setTo(e.target.value)}>{ends.map((c) => <option key={c}>{c}</option>)}</select></label>
+                <label className="min-w-0"><span className="mb-1 block text-[12px] text-[#5B6B82]">To</span><select translate="no" className={field} value={end} onChange={(e) => setTo(e.target.value)}>{ends.map((c) => <option key={c}>{c}</option>)}</select></label>
               </div>
               <div className="mt-3 flex gap-2">
                 {([[today, 'Today'], [addDays(today, 1), 'Tomorrow']] as const).map(([d, label]) => <button key={d} onClick={() => { setDay(d); setOpen(null); }} aria-pressed={day === d} className={`min-h-[44px] flex-1 rounded-xl text-sm font-semibold ${day === d ? 'bg-[#0F172A] text-white' : 'border border-[#E2E8F0] text-[#475569]'}`}>{label}</button>)}
@@ -75,13 +75,13 @@ export function CoachesPage({ onNavigate }: { onNavigate: (v: string) => void })
                   <li key={id}>
                     <Card className={on ? 'ring-2 ring-[#047857]' : ''}>
                       <button onClick={() => setOpen(on ? null : id)} aria-expanded={on} className="flex w-full items-center gap-3.5 p-4 text-left">
-                        <span className="w-16 shrink-0">{time ? <b translate="no" className="block font-display text-xl text-[#0F172A]">{time.slice(11)}</b> : <span className="block text-xs font-semibold leading-tight text-[#64748B]">Ask the time</span>}</span>
+                        <span className="w-16 shrink-0">{time ? <b translate="no" className="block font-display text-xl text-[#0F172A]">{time.slice(11)}</b> : <span className="block text-xs font-semibold leading-tight text-[#5B6B82]">Ask the time</span>}</span>
                         <span className="min-w-0 flex-1">
                           <span translate="no" className="block text-sm font-semibold text-[#0F172A]">{r.company.name}</span>
-                          <span className="block text-xs text-[#64748B]"><span translate="no">{r.class} · {r.a.name}</span></span>
+                          <span className="block text-xs text-[#5B6B82]"><span translate="no">{r.class} · {r.a.name}</span></span>
                         </span>
-                        <span className="shrink-0 text-right text-sm font-bold text-[#0F172A]">{r.price ? <span translate="no">{formatMoney(r.price, cur)}</span> : <span className="text-xs font-semibold text-[#64748B]">Ask the price</span>}</span>
-                        <ChevronDown size={18} className={`shrink-0 text-[#94A3B8] transition ${on ? 'rotate-180' : ''}`} />
+                        <span className="shrink-0 text-right text-sm font-bold text-[#0F172A]">{r.price ? <span translate="no">{formatMoney(r.price, cur)}</span> : <span className="text-xs font-semibold text-[#5B6B82]">Ask the price</span>}</span>
+                        <ChevronDown size={18} className={`shrink-0 text-[#5B6B82] transition ${on ? 'rotate-180' : ''}`} />
                       </button>
                       {on && (
                         <div className="border-t border-[#F1F5F9] p-4">
@@ -89,8 +89,8 @@ export function CoachesPage({ onNavigate }: { onNavigate: (v: string) => void })
                             {([[r.a, time], [r.b, arrival]] as const).map(([s, t], i) => (
                               <li key={s.id} className="flex items-start gap-2.5">
                                 <MapPin size={16} className={`mt-0.5 shrink-0 ${i ? 'text-[#F97316]' : 'text-[#047857]'}`} />
-                                <span className="min-w-0"><b translate="no" className="font-semibold">{s.name}, {s.city}</b>{s.hint && <span translate="no" className="block text-xs text-[#64748B]">{s.hint}</span>}
-                                  {i === 1 && r.duration_min && <span className="block text-xs text-[#64748B]">{t ? `Arrival around ${t.slice(11)}, after about ${hours(r.duration_min)}` : `About ${hours(r.duration_min)} of road`}</span>}</span>
+                                <span className="min-w-0"><b translate="no" className="font-semibold">{s.name}, {s.city}</b>{s.hint && <span translate="no" className="block text-xs text-[#5B6B82]">{s.hint}</span>}
+                                  {i === 1 && r.duration_min && <span className="block text-xs text-[#5B6B82]">{t ? `Arrival around ${t.slice(11)}, after about ${hours(r.duration_min)}` : `About ${hours(r.duration_min)} of road`}</span>}</span>
                               </li>
                             ))}
                           </ol>
@@ -104,7 +104,7 @@ export function CoachesPage({ onNavigate }: { onNavigate: (v: string) => void })
                             {r.company.website && <a href={r.company.website} target="_blank" rel="noopener noreferrer" className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] px-3 text-xs font-semibold text-[#334155]"><Globe2 size={15} /> Company website</a>}
                           </div>
                           {(!r.a.exact || !r.b.exact) && <p className="mt-3 text-xs text-[#B45309]">The station is placed approximately on the map. Confirm the exact spot with your driver.</p>}
-                          {r.company.checked_on && <p className="mt-2 text-[11px] text-[#64748B]"><span>Information read on</span> <span translate="no">{new Date(`${r.company.checked_on}T12:00`).toLocaleDateString()}</span></p>}
+                          {r.company.checked_on && <p className="mt-2 text-[12px] text-[#5B6B82]"><span>Information read on</span> <span translate="no">{new Date(`${r.company.checked_on}T12:00`).toLocaleDateString()}</span></p>}
                         </div>
                       )}
                     </Card>
@@ -113,7 +113,7 @@ export function CoachesPage({ onNavigate }: { onNavigate: (v: string) => void })
               })}
             </ul>
             {later > 0 && <button onClick={() => setAll(true)} className="mt-3 min-h-[48px] w-full rounded-xl border border-[#E2E8F0] bg-white text-sm font-semibold text-[#047857]">{`Show ${later} later departures`}</button>}
-            <p className="mt-4 flex items-start gap-2 px-1 text-xs text-[#64748B]"><Info size={14} className="mt-0.5 shrink-0" /> <span>Buy your ticket from the company: MboaExpress does not sell it yet. Times and prices come from public information and can change, so call before you leave.</span></p>
+            <p className="mt-4 flex items-start gap-2 px-1 text-xs text-[#5B6B82]"><Info size={14} className="mt-0.5 shrink-0" /> <span>Buy your ticket from the company: MboaExpress does not sell it yet. Times and prices come from public information and can change, so call before you leave.</span></p>
           </>
         )}
       </div>

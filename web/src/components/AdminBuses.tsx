@@ -10,7 +10,7 @@ import { currencyOf } from '@/lib/money';
 import type { BusLine } from '@/lib/bus';
 
 const field = 'mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#1D4ED8]';
-const lab = 'text-[11px] font-semibold text-[#475569]';
+const lab = 'text-[12px] font-semibold text-[#475569]';
 interface Stop { name: string; lat: number; lng: number; fare: string }
 type Draft = Omit<BusLine, 'stops' | 'holiday_extra' | 'every_min' | 'id'> & { id: string; stops: Stop[]; holiday_extra: string; every_min: string };
 interface Country { code: string; name: string; currency_code: string }
@@ -35,7 +35,7 @@ export function AdminBuses() {
   const old = lines.filter((l) => !l.fares_ok || l.stops.every((s) => s.fare === null)).length;
   return (
     <>
-      <PageHeader title="Bus lines" subtitle="Lines, stops and fares per country, and the drivers allowed on each line." tone="sky"
+      <PageHeader title="Bus lines" subtitle="Lines, stops and fares per country, and the drivers allowed on each line."
         action={<button onClick={add} className="flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white"><Plus size={16} /> Add a line</button>} />
       {error && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{error}</p>}
       {old > 0 && <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs font-semibold text-[#B45309]">{`${old} lines have no confirmed fare today. Passengers are told to ask the driver.`}</p>}
@@ -44,8 +44,8 @@ export function AdminBuses() {
           {lines.map((l) => (
             <button key={l.id} onClick={() => edit(l)} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[#F8FAFC] sm:px-5">
               <span translate="no" className="flex h-11 min-w-11 items-center justify-center rounded-xl bg-[#1D4ED8] px-1.5 font-display text-lg font-bold text-white">{l.code}</span>
-              <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{l.name}</span><span className="block text-xs text-[#64748B]"><span translate="no">{l.country_name}</span> · <span>{`${l.stops.length} stops`}</span></span></span>
-              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${l.status === 'published' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{l.status === 'published' ? 'Published' : 'Draft'}</span>
+              <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{l.name}</span><span className="block text-xs text-[#5B6B82]"><span translate="no">{l.country_name}</span> · <span>{`${l.stops.length} stops`}</span></span></span>
+              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${l.status === 'published' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{l.status === 'published' ? 'Published' : 'Draft'}</span>
             </button>
           ))}
         </Card>
@@ -107,7 +107,7 @@ function LineEditor({ start, countries, onClose, onSaved }: { start: Draft; coun
       </div>
 
       <h3 className="mb-1 mt-6 text-sm font-semibold">Stops</h3>
-      <p className="mb-3 text-xs text-[#64748B]">{sel === null ? 'Tap the map to add a stop, or choose one to move it.' : 'Tap the map to move the chosen stop.'}</p>
+      <p className="mb-3 text-xs text-[#5B6B82]">{sel === null ? 'Tap the map to add a stop, or choose one to move it.' : 'Tap the map to move the chosen stop.'}</p>
       <div className="mb-3 h-[260px] overflow-hidden rounded-2xl border border-[#E2E8F0]"><LiveMap stops={f.stops.length ? f.stops : GRENADA} chosenStop={sel} onStop={setSel} onPick={pick} /></div>
       <ol className="space-y-2">
         {f.stops.map((s, i) => (
@@ -119,11 +119,11 @@ function LineEditor({ start, countries, onClose, onSaved }: { start: Draft; coun
               <button disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up" className="px-1.5 py-1 text-[#475569] disabled:opacity-25"><ArrowUp size={13} /></button>
               <button disabled={i === f.stops.length - 1} onClick={() => move(i, 1)} aria-label="Move down" className="px-1.5 py-1 text-[#475569] disabled:opacity-25"><ArrowDown size={13} /></button>
             </span>
-            <button onClick={() => { set({ stops: f.stops.filter((_, k) => k !== i) }); setSel(null); }} aria-label="Remove the stop" className="p-2 text-[#94A3B8] hover:text-[#B91C1C]"><X size={15} /></button>
+            <button onClick={() => { set({ stops: f.stops.filter((_, k) => k !== i) }); setSel(null); }} aria-label="Remove the stop" className="p-2 text-[#5B6B82] hover:text-[#B91C1C]"><X size={15} /></button>
           </li>
         ))}
       </ol>
-      <p className="mt-2 text-[11px] text-[#64748B]">Fares are counted from the first stop. Leave one empty when it is not known.</p>
+      <p className="mt-2 text-[12px] text-[#5B6B82]">Fares are counted from the first stop. Leave one empty when it is not known.</p>
       {f.id && <Team line={f.id} published={start.status === 'published'} />}
     </Drawer>
   );
@@ -154,13 +154,13 @@ function Team({ line, published }: { line: string; published: boolean }) {
   return (
     <div className="mt-6 border-t border-[#F1F5F9] pt-5">
       <h3 className="mb-2 text-sm font-semibold">Drivers of this line</h3>
-      {t.drivers.length === 0 && <p className="mb-2 text-xs text-[#64748B]">Nobody yet. Only approved drivers can be added.</p>}
+      {t.drivers.length === 0 && <p className="mb-2 text-xs text-[#5B6B82]">Nobody yet. Only approved drivers can be added.</p>}
       <ul className="mb-3 space-y-1.5">{t.drivers.map((d) => (
         <li key={d.id} className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] px-3 text-sm"><span className="min-w-0"><span translate="no">{d.name}</span>{d.running && <span className="ml-2 text-xs font-semibold text-[#047857]">On the road</span>}</span>
-          <button onClick={() => act('admin_set_bus_driver', { p_driver: d.id, p_on: false })} aria-label="Remove the driver" className="p-2 text-[#94A3B8] hover:text-[#B91C1C]"><X size={15} /></button></li>
+          <button onClick={() => act('admin_set_bus_driver', { p_driver: d.id, p_on: false })} aria-label="Remove the driver" className="p-2 text-[#5B6B82] hover:text-[#B91C1C]"><X size={15} /></button></li>
       ))}</ul>
       <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Add a driver by name" placeholder="Add a driver by name" className={field} />
-      {found && <ul className="mt-1.5 space-y-1">{found.length === 0 ? <li className="px-1 text-xs text-[#64748B]">No approved driver with this name.</li> : found.map((d) => <li key={d.id}><button onClick={() => { setQ(''); void act('admin_set_bus_driver', { p_driver: d.id, p_on: true }); }} className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-[#F8FAFC]"><Plus size={14} /> <span translate="no">{d.name}</span></button></li>)}</ul>}
+      {found && <ul className="mt-1.5 space-y-1">{found.length === 0 ? <li className="px-1 text-xs text-[#5B6B82]">No approved driver with this name.</li> : found.map((d) => <li key={d.id}><button onClick={() => { setQ(''); void act('admin_set_bus_driver', { p_driver: d.id, p_on: true }); }} className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-[#F8FAFC]"><Plus size={14} /> <span translate="no">{d.name}</span></button></li>)}</ul>}
       <div className="mt-5 rounded-2xl bg-[#F5F3FF] p-4">
         <p className="text-sm font-semibold text-[#4C1D95]">Test bus</p>
         <p className="mt-0.5 text-xs text-[#5B21B6]">Moves along the line by itself for 2 hours, to show how it works. Passengers see that it is not a real one.</p>

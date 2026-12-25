@@ -15,7 +15,7 @@ export function ParcelsPage({ onNavigate }: { onNavigate: (v: string) => void })
   const questions = () => { try { sessionStorage.setItem('mbx:faq', 'parcels'); } catch { /* storage unavailable */ } onNavigate('support'); };
   return (
     <>
-      <PageHeader title="Parcels from abroad" subtitle="Family abroad sends a parcel with a trusted freight forwarder. We bring it to your door in Cameroon." tone="sky" />
+      <PageHeader title="Parcels from abroad" subtitle="Family abroad sends a parcel with a trusted freight forwarder. We bring it to your door in Cameroon." />
       <div className="mx-auto max-w-3xl">
         <MyParcels />
         <SendParcel />
@@ -23,17 +23,17 @@ export function ParcelsPage({ onNavigate }: { onNavigate: (v: string) => void })
           <SectionHeader title="How it works" />
           <ol className="space-y-4">{STEPS.map((s, i) => (
             <li key={s.title} className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]"><s.icon size={18} /></span>
-              <span className="min-w-0"><span className="block text-sm font-semibold"><span translate="no">{i + 1}. </span><span>{s.title}</span></span><span className="block text-xs leading-relaxed text-[#64748B]">{s.text}</span></span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#0F172A]"><s.icon size={18} /></span>
+              <span className="min-w-0"><span className="block text-sm font-semibold"><span translate="no">{i + 1}. </span><span>{s.title}</span></span><span className="block text-xs leading-relaxed text-[#5B6B82]">{s.text}</span></span>
             </li>
           ))}</ol>
         </Card>
         <button onClick={questions} className="mb-5 flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-5 py-3.5 text-left transition hover:bg-[#F8FAFC]">
-          <CircleHelp size={18} className="text-[#1D4ED8]" />
-          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Questions about parcels</span><span className="block text-xs text-[#64748B]">Prices, customs, forbidden goods, delays</span></span>
-          <ChevronRight size={18} className="text-[#94A3B8]" />
+          <CircleHelp size={18} className="text-[#0F172A]" />
+          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Questions about parcels</span><span className="block text-xs text-[#5B6B82]">Prices, customs, forbidden goods, delays</span></span>
+          <ChevronRight size={18} className="text-[#5B6B82]" />
         </button>
-        <p className="text-center text-xs text-[#64748B]">To send a package inside Cameroon, use Delivery on the home page.</p>
+        <p className="text-center text-xs text-[#5B6B82]">To send a package inside Cameroon, use Delivery on the home page.</p>
       </div>
     </>
   );

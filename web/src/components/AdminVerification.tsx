@@ -61,7 +61,7 @@ export function AdminVerification() {
       {loadError && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{loadError}</p>}
       <div className="mb-5 flex flex-wrap gap-2">
         {([['action', 'Needs action'], ['progress', 'In progress'], ['approved', 'Approved'], ['closed', 'Changes / rejected']] as const).map(([f, label]) => (
-          <button key={f} onClick={() => setFilter(f)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${filter === f ? 'border-[#047857] bg-[#047857] text-white' : 'border-[#E2E8F0] text-[#64748B] hover:border-[#CBD5E1]'}`}>{label} · {counts[f]}</button>
+          <button key={f} onClick={() => setFilter(f)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${filter === f ? 'border-[#047857] bg-[#047857] text-white' : 'border-[#E2E8F0] text-[#5B6B82] hover:border-[#CBD5E1]'}`}>{label} · {counts[f]}</button>
         ))}
       </div>
       {shown.length === 0 ? (
@@ -74,9 +74,9 @@ export function AdminVerification() {
       {legacy.length > 0 && (
         <Card className="mt-6 p-5">
           <p className="text-sm font-semibold">Applications not submitted for verification yet</p>
-          <p className="mt-0.5 text-xs text-[#64748B]">These drivers saved a vehicle but have not completed every step (identity, photos or safety confirmations).</p>
+          <p className="mt-0.5 text-xs text-[#5B6B82]">These drivers saved a vehicle but have not completed every step (identity, photos or safety confirmations).</p>
           <div className="mt-3 divide-y divide-[#F1F5F9]">
-            {legacy.map((a) => <div key={a.id} className="flex items-center justify-between py-2 text-xs"><span className="font-semibold">{a.full_name}</span><span className="text-[#64748B]">{a.vehicle_model} · {a.license_plate}</span></div>)}
+            {legacy.map((a) => <div key={a.id} className="flex items-center justify-between py-2 text-xs"><span className="font-semibold">{a.full_name}</span><span className="text-[#5B6B82]">{a.vehicle_model} · {a.license_plate}</span></div>)}
           </div>
         </Card>
       )}
@@ -160,12 +160,12 @@ function CaseCard({ c, open, onToggle, onChanged }: { c: Row; open: boolean; onT
       <button onClick={onToggle} className="flex w-full items-center justify-between gap-3 p-5 text-left hover:bg-[#F8FAFC]">
         <div className="min-w-0">
           <p className="text-sm font-semibold">{c.driver_name}</p>
-          <p className="mt-0.5 truncate text-[11px] text-[#64748B]">{[c.dossier?.vehicle?.type, c.dossier?.vehicle?.model, c.dossier?.vehicle?.plate].filter(Boolean).join(' · ')} · submitted {new Date(c.created_at).toLocaleDateString()}</p>
+          <p className="mt-0.5 truncate text-[12px] text-[#5B6B82]">{[c.dossier?.vehicle?.type, c.dossier?.vehicle?.model, c.dossier?.vehicle?.plate].filter(Boolean).join(' · ')} · submitted {new Date(c.created_at).toLocaleDateString()}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {c.change_request && <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">Change requested</span>}
-          <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${o.cls}`}>{o.text}</span>
-          <ChevronDown size={16} className={`text-[#94A3B8] transition ${open ? 'rotate-180' : ''}`} />
+          {c.change_request && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#0F172A]">Change requested</span>}
+          <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${o.cls}`}>{o.text}</span>
+          <ChevronDown size={16} className={`text-[#5B6B82] transition ${open ? 'rotate-180' : ''}`} />
         </div>
       </button>
       {open && (
@@ -174,11 +174,11 @@ function CaseCard({ c, open, onToggle, onChanged }: { c: Row; open: boolean; onT
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2 text-xs">
               {[['Driver', c.dossier?.driver?.name], ['Phone', c.dossier?.driver?.phone], ['ID', [c.dossier?.driver?.id_type, c.dossier?.driver?.id_number].filter(Boolean).join(' ')], ['Licence', [c.dossier?.licence?.number, c.dossier?.licence?.expiry].filter(Boolean).join(' · exp. ')], ['Insurance', c.dossier?.insurance?.provider], ['Authority', c.authority_name]].map(([k, v]) => (
-                <div key={k as string} className="rounded-xl bg-[#F8FAFC] p-2.5"><p className="text-[10px] uppercase tracking-wider text-[#94A3B8]">{k}</p><p className="font-semibold text-[#0F172A]">{v || '—'}</p></div>
+                <div key={k as string} className="rounded-xl bg-[#F8FAFC] p-2.5"><p className="text-[11px] uppercase tracking-wider text-[#5B6B82]">{k}</p><p className="font-semibold text-[#0F172A]">{v || '—'}</p></div>
               ))}
             </div>
             {c.ai_report?.summary && <p className="flex items-start gap-2 rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#854D0E]"><Bot size={15} className="mt-0.5 shrink-0" /> <span><Sentences text={c.ai_report.summary} /></span> <span className="text-[#B45309]">({c.ai_report.model === 'rules' ? 'rules' : 'AI'})</span></p>}
-            {c.change_request && <p className="rounded-xl bg-[#EFF6FF] p-3 text-xs text-[#1E3A8A]"><strong>Driver asks:</strong> {c.change_request}</p>}
+            {c.change_request && <p className="rounded-xl bg-[#F1F5F9] p-3 text-xs text-[#334155]"><strong>Driver asks:</strong> {c.change_request}</p>}
             <div className="grid grid-cols-3 gap-2">
               {photos.map((p) => (
                 <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="group overflow-hidden rounded-xl border border-[#E2E8F0]" title={p.ai_notes}>
@@ -186,16 +186,16 @@ function CaseCard({ c, open, onToggle, onChanged }: { c: Row; open: boolean; onT
                     {p.url && /\.(jpe?g|png|webp|gif|heic)$/i.test(p.storage_path) ? <img src={p.url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-[#CBD5E1]"><FileCheck2 size={22} /></div>}
                     <span className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full ${p.review_status === 'passed' ? 'bg-[#10B981]' : p.review_status === 'needs_review' ? 'bg-[#F59E0B]' : 'bg-[#94A3B8]'}`} />
                   </div>
-                  <p className="truncate px-2 py-1 text-[10px] font-semibold text-[#334155]">{PHOTO_LABELS[p.photo_type] ?? p.photo_type}</p>
+                  <p className="truncate px-2 py-1 text-[11px] font-semibold text-[#334155]">{PHOTO_LABELS[p.photo_type] ?? p.photo_type}</p>
                 </a>
               ))}
             </div>
-            <div><p className="mb-2 text-[11px] font-semibold text-[#64748B]">Papers sent by the driver</p><PersonPapers userId={c.driver_id} /></div>
+            <div><p className="mb-2 text-[12px] font-semibold text-[#5B6B82]">Papers sent by the driver</p><PersonPapers userId={c.driver_id} /></div>
             <button onClick={() => printDossier(c, steps, photos)} className="flex items-center gap-1.5 text-xs font-semibold text-[#047857] hover:underline"><Download size={13} /> Download dossier</button>
 
             {c.status === 'in_progress' && (
               <div className="space-y-2 rounded-2xl border border-[#E2E8F0] p-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Next: {STEP_LABELS[step]?.title ?? step}</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#5B6B82]">Next: {STEP_LABELS[step]?.title ?? step}</p>
                 {(step === 'ai_check' || step === 'platform_review' || step === 'sent_to_authority' || step === 'authority_review') && (
                   <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 500))} rows={2} placeholder={step === 'authority_review' ? 'Note (optional)' : 'Note for the driver / authority (required to request changes)'} className={field} />
                 )}
@@ -203,13 +203,13 @@ function CaseCard({ c, open, onToggle, onChanged }: { c: Row; open: boolean; onT
                   <div className="flex flex-wrap gap-2">
                     <button onClick={runAi} disabled={busy} className="flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold"><Bot size={14} /> Run AI check</button>
                     <button onClick={approveAndSend} disabled={busy} className="flex items-center gap-1.5 rounded-xl bg-[#047857] px-3 py-2 text-xs font-semibold text-white"><Send size={14} /> Approve & send to authority</button>
-                    <button onClick={requestChanges} disabled={busy} className="rounded-xl border border-[#FED7AA] px-3 py-2 text-xs font-semibold text-[#C2410C]">Request changes</button>
+                    <button onClick={requestChanges} disabled={busy} className="rounded-xl border border-[#FDE68A] px-3 py-2 text-xs font-semibold text-[#B45309]">Request changes</button>
                   </div>
                 )}
                 {step === 'platform_review' && (
                   <div className="flex flex-wrap gap-2">
                     <button onClick={approveAndSend} disabled={busy} className="flex items-center gap-1.5 rounded-xl bg-[#047857] px-3 py-2 text-xs font-semibold text-white"><Send size={14} /> Approve & send to authority</button>
-                    <button onClick={requestChanges} disabled={busy} className="rounded-xl border border-[#FED7AA] px-3 py-2 text-xs font-semibold text-[#C2410C]">Request changes</button>
+                    <button onClick={requestChanges} disabled={busy} className="rounded-xl border border-[#FDE68A] px-3 py-2 text-xs font-semibold text-[#B45309]">Request changes</button>
                   </div>
                 )}
                 {step === 'sent_to_authority' && (
@@ -225,7 +225,7 @@ function CaseCard({ c, open, onToggle, onChanged }: { c: Row; open: boolean; onT
                   <>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Authority reference no. *" className={field} />
-                      <label className="text-[11px] text-[#64748B]">Valid until (default 12 months)<input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className={field} /></label>
+                      <label className="text-[12px] text-[#5B6B82]">Valid until (default 12 months)<input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className={field} /></label>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <button onClick={() => decide(true)} disabled={busy || reference.trim().length < 3} className="flex items-center gap-1.5 rounded-xl bg-[#047857] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><Landmark size={14} /> Approved by the authority</button>
@@ -238,7 +238,7 @@ function CaseCard({ c, open, onToggle, onChanged }: { c: Row; open: boolean; onT
             {c.status === 'approved' && c.change_request && (
               <button onClick={unlock} disabled={busy} className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white"><Unlock size={14} /> Unlock for this change</button>
             )}
-            {busy && <p className="flex items-center gap-2 text-xs text-[#64748B]"><Loader2 size={14} className="animate-spin" /> Working…</p>}
+            {busy && <p className="flex items-center gap-2 text-xs text-[#5B6B82]"><Loader2 size={14} className="animate-spin" /> Working…</p>}
             {msg && <p role="status" className="rounded-xl bg-[#F8FAFC] p-3 text-xs font-semibold text-[#334155]">{msg}</p>}
           </div>
         </div>

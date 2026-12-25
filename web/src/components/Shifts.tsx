@@ -94,7 +94,7 @@ export function CourierShifts({ onNavigate }: { onNavigate: (v: string) => void 
                 <div key={s.id} className="flex items-center justify-between gap-3 px-5 py-4">
                   <SlotText s={s} noDay extra={s.left === 0 ? 'Full' : s.left <= 2 ? `${s.left} left` : undefined} />
                   <button onClick={() => act(s.id, () => job('book_shift', { p_shift: s.id }), `Booked: ${s.zone}, ${dayName(dayKey(s.starts_at))} at ${hm(s.starts_at)}.`)} disabled={!data.allowed || s.left === 0 || Boolean(busy)}
-                    className="min-h-[44px] shrink-0 rounded-xl bg-[#047857] px-5 text-sm font-semibold text-white disabled:bg-[#E2E8F0] disabled:text-[#64748B]">{busy === s.id ? '…' : s.left === 0 ? 'Full' : 'Book'}</button>
+                    className="min-h-[44px] shrink-0 rounded-xl bg-[#047857] px-5 text-sm font-semibold text-white disabled:bg-[#E2E8F0] disabled:text-[#5B6B82]">{busy === s.id ? '…' : s.left === 0 ? 'Full' : 'Book'}</button>
                 </div>
               ))}
             </div>
@@ -119,7 +119,7 @@ export function CourierShifts({ onNavigate }: { onNavigate: (v: string) => void 
             {past.map((m) => (
               <div key={m.id} className="flex items-start justify-between gap-3 px-5 py-4">
                 <div className="min-w-0"><SlotText s={m} />
-                  <p className="mt-1 text-xs text-[#64748B]">{m.status === 'missed' ? 'Missed' : `${m.jobs ?? 0} job${m.jobs === 1 ? '' : 's'}`}{m.why ? ` · ${m.why}` : ''}</p></div>
+                  <p className="mt-1 text-xs text-[#5B6B82]">{m.status === 'missed' ? 'Missed' : `${m.jobs ?? 0} job${m.jobs === 1 ? '' : 's'}`}{m.why ? ` · ${m.why}` : ''}</p></div>
                 {m.status === 'done' && <div className="shrink-0 text-right"><p className="font-display text-base font-bold">{formatXaf((m.earned ?? 0) + (m.top_up ?? 0))}</p>{(m.top_up ?? 0) > 0 && <p className="text-xs font-semibold text-[#047857]">incl. {formatXaf(m.top_up ?? 0)} guarantee</p>}</div>}
               </div>
             ))}
@@ -246,7 +246,7 @@ export function AdminShifts() {
                 <div key={s.id} className="px-5 py-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0"><p className="text-sm font-semibold">{hm(s.starts_at)}–{hm(s.ends_at)} · {s.zone}</p>
-                      <p className="mt-0.5 text-xs text-[#64748B]">{s.guarantee_hour ? `${formatXaf(s.guarantee_hour)}/h guaranteed` : 'No guarantee'} · usually {s.usual_orders} order{Number(s.usual_orders) === 1 ? '' : 's'}</p></div>
+                      <p className="mt-0.5 text-xs text-[#5B6B82]">{s.guarantee_hour ? `${formatXaf(s.guarantee_hour)}/h guaranteed` : 'No guarantee'} · usually {s.usual_orders} order{Number(s.usual_orders) === 1 ? '' : 's'}</p></div>
                     <div className="flex shrink-0 items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${n >= s.places ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FFFBEB] text-[#B45309]'}`}>{n}/{s.places}</span>
                       {!over && !s.couriers.some((c) => c.status === 'active') && <button onClick={() => cancel(s)} aria-label="Cancel this shift" className="flex h-11 w-11 items-center justify-center rounded-xl text-[#B91C1C] hover:bg-[#FEF2F2]"><X size={16} /></button>}</div>
                   </div>

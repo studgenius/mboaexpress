@@ -14,7 +14,7 @@ export function EuropeNotice() {
   return (
     <Card className="p-5">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]"><Info size={18} /></span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#0F172A]"><Info size={18} /></span>
         <div><h3 className="font-display text-base font-semibold">Helping family from Europe</h3>
           <p className="mt-1 text-sm text-[#475569]">Wallet top-ups and gifts of credit are not open yet for people in Europe. The money already in your wallet can still be used. In the meantime:</p></div>
       </div>
@@ -44,7 +44,7 @@ export function EuropePaymentsCard() {
   return (
     <Card className="mb-5 p-5">
       <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#1D4ED8]"><Landmark size={20} /></span>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#0F172A]"><Landmark size={20} /></span>
         <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Top-ups and gifts from Europe</p>
           <p className="mt-0.5 text-sm text-[#475569]">Paying for one ride for a relative always stays possible.</p></div>
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${r.closed ? 'bg-[#FFFBEB] text-[#B45309]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{r.closed ? 'Closed to Europe' : 'Open to Europe'}</span>

@@ -77,7 +77,7 @@ interface Props {
 const pill = (on: boolean) => `flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${on ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'}`;
 const choice = (on: boolean) => `flex flex-1 flex-col items-center gap-1.5 rounded-2xl border-2 p-4 text-center transition ${on ? 'border-[#0F172A] bg-[#F8FAFC]' : 'border-[#E2E8F0] hover:border-[#CBD5E1]'}`;
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-white p-3 text-sm outline-none focus:border-[#047857] focus:ring-4 focus:ring-[#047857]/10';
-const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
+const label = 'mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]';
 
 export function SpecialTripPanel(p: Props) {
   const flight = cleanFlightNumber(p.flightNumber);
@@ -98,10 +98,10 @@ export function SpecialTripPanel(p: Props) {
         <>
           <div className="flex gap-3">
             <button type="button" onClick={() => p.setDirection('pickup')} aria-pressed={p.direction === 'pickup'} className={choice(p.direction === 'pickup')}>
-              <PlaneLanding size={24} className="text-[#2563EB]" /><span className="text-xs font-semibold">Pick me up at the airport</span><span className="text-[10px] text-[#64748B]">I am landing</span>
+              <PlaneLanding size={24} className="text-[#0F172A]" /><span className="text-xs font-semibold">Pick me up at the airport</span><span className="text-[11px] text-[#5B6B82]">I am landing</span>
             </button>
             <button type="button" onClick={() => p.setDirection('dropoff')} aria-pressed={p.direction === 'dropoff'} className={choice(p.direction === 'dropoff')}>
-              <PlaneTakeoff size={24} className="text-[#2563EB]" /><span className="text-xs font-semibold">Take me to the airport</span><span className="text-[10px] text-[#64748B]">I am flying out</span>
+              <PlaneTakeoff size={24} className="text-[#0F172A]" /><span className="text-xs font-semibold">Take me to the airport</span><span className="text-[11px] text-[#5B6B82]">I am flying out</span>
             </button>
           </div>
 
@@ -109,18 +109,18 @@ export function SpecialTripPanel(p: Props) {
             <div>
               <span className={label}>Airport</span>
               {p.selectedAirport ? (
-                <div className="flex items-center justify-between rounded-xl bg-[#EFF6FF] p-3">
-                  <span className="flex items-center gap-2 text-sm font-semibold text-[#1D4ED8]"><Plane size={16} /> {p.selectedAirport.name} · {p.selectedAirport.iata_code}</span>
-                  <button type="button" onClick={() => p.setSelectedAirport(null)} className="text-xs font-semibold text-[#1D4ED8] hover:underline">Change</button>
+                <div className="flex items-center justify-between rounded-xl bg-[#F1F5F9] p-3">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><Plane size={16} /> {p.selectedAirport.name} · {p.selectedAirport.iata_code}</span>
+                  <button type="button" onClick={() => p.setSelectedAirport(null)} className="text-xs font-semibold text-[#0F172A] hover:underline">Change</button>
                 </div>
               ) : (
                 <>
-                  <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" /><input value={p.airportSearch} onChange={(e) => p.setAirportSearch(e.target.value)} placeholder="Search by city or code (e.g. DLA)" aria-label="Search airport" className={`${field} pl-9`} /></div>
+                  <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6B82]" /><input value={p.airportSearch} onChange={(e) => p.setAirportSearch(e.target.value)} placeholder="Search by city or code (e.g. DLA)" aria-label="Search airport" className={`${field} pl-9`} /></div>
                   <div className="mt-2 max-h-48 space-y-1.5 overflow-y-auto">
-                    {p.airportsLoading ? <p className="p-3 text-xs text-[#64748B]">Loading airports…</p> : sortedAirports.map((a) => (
+                    {p.airportsLoading ? <p className="p-3 text-xs text-[#5B6B82]">Loading airports…</p> : sortedAirports.map((a) => (
                       <button key={a.id} type="button" onClick={() => p.setSelectedAirport(a)} className="flex w-full items-center gap-3 rounded-xl border border-[#E2E8F0] p-3 text-left transition hover:border-[#047857] hover:bg-[#F8FAFC]">
-                        <span className="flex h-8 w-11 items-center justify-center rounded-lg bg-[#EFF6FF] text-[11px] font-bold text-[#1D4ED8]">{a.iata_code}</span>
-                        <span><span className="block text-xs font-semibold">{a.name}</span><span className="block text-[10px] text-[#64748B]">{a.city} · {a.region}</span></span>
+                        <span className="flex h-8 w-11 items-center justify-center rounded-lg bg-[#F1F5F9] text-[12px] font-bold text-[#0F172A]">{a.iata_code}</span>
+                        <span><span className="block text-xs font-semibold">{a.name}</span><span className="block text-[11px] text-[#5B6B82]">{a.city} · {a.region}</span></span>
                       </button>
                     ))}
                   </div>
@@ -136,11 +136,11 @@ export function SpecialTripPanel(p: Props) {
                 : <LocationAutocomplete label="PICK ME UP AT" value={p.pickup} onChange={p.setPickup} icon="pickup" showGeolocate={Boolean(p.onLocate)} onGeolocate={p.onLocate} detecting={p.locating} placeholder="Hotel, home, office…" />}
 
               <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><Plane size={16} className="text-[#2563EB]" /> Your flight <span className="text-[11px] font-normal text-[#64748B]">(optional, helps your driver)</span></p>
+                <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><Plane size={16} className="text-[#0F172A]" /> Your flight <span className="text-[12px] font-normal text-[#5B6B82]">(optional, helps your driver)</span></p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block"><span className={label}>Flight number</span>
                     <input value={p.flightNumber} onChange={(e) => p.setFlightNumber(e.target.value)} placeholder="e.g. AF 946" autoCapitalize="characters" className={`${field} ${flight === '' ? 'border-[#FCA5A5]' : ''}`} />
-                    {flight === '' && <span className="mt-1 block text-[11px] text-[#B91C1C]">Use the airline code and number, e.g. AF946 or QC101.</span>}
+                    {flight === '' && <span className="mt-1 block text-[12px] text-[#B91C1C]">Use the airline code and number, e.g. AF946 or QC101.</span>}
                   </label>
                   <label className="block"><span className={label}>{p.direction === 'pickup' ? 'Landing time' : 'Departure time'}</span>
                     <input type="datetime-local" value={p.flightTime} onChange={(e) => p.setFlightTime(e.target.value)} min={toLocalInput(new Date())} className={field} />
@@ -155,7 +155,7 @@ export function SpecialTripPanel(p: Props) {
                     <Sparkles size={16} className="mt-0.5 shrink-0 text-[#B45309]" />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs text-[#334155]">{suggestion.text}</p>
-                      <button type="button" onClick={() => p.setScheduledTime(toLocalInput(suggestion.at))} className="mt-2 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1E293B]">Use {hhmm(suggestion.at)} as pickup time</button>
+                      <button type="button" onClick={() => p.setScheduledTime(toLocalInput(suggestion.at))} className="mt-2 rounded-lg bg-[#0F172A] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#1E293B]">Use {hhmm(suggestion.at)} as pickup time</button>
                     </div>
                   </div>
                 )}
@@ -170,16 +170,16 @@ export function SpecialTripPanel(p: Props) {
             <LocationAutocomplete label="TO" value={p.destination} onChange={p.setDestination} icon="destination" placeholder="Address in the other city" />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {INTERCITY_CITIES.map((c) => (
-                <button key={c} type="button" onClick={() => p.setDestination(`${c}, Cameroon`)} className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${p.destination.startsWith(c) ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'}`}>{c}</button>
+                <button key={c} type="button" onClick={() => p.setDestination(`${c}, Cameroon`)} className={`rounded-full px-3 py-1 text-[12px] font-semibold transition ${p.destination.startsWith(c) ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'}`}>{c}</button>
               ))}
             </div>
           </div>
           <div className="flex gap-3">
             <button type="button" onClick={() => p.setIntercityKind('intercity')} aria-pressed={p.intercityKind === 'intercity'} className={choice(p.intercityKind === 'intercity')}>
-              <CarFront size={22} className="text-[#047857]" /><span className="text-xs font-semibold">Private car</span><span className="text-[10px] text-[#64748B]">Direct trip, the car is yours</span>
+              <CarFront size={22} className="text-[#047857]" /><span className="text-xs font-semibold">Private car</span><span className="text-[11px] text-[#5B6B82]">Direct trip, the car is yours</span>
             </button>
             <button type="button" onClick={() => p.setIntercityKind('private_driver')} aria-pressed={p.intercityKind === 'private_driver'} className={choice(p.intercityKind === 'private_driver')}>
-              <UserRound size={22} className="text-[#7C3AED]" /><span className="text-xs font-semibold">Private driver</span><span className="text-[10px] text-[#64748B]">Car and driver at your service</span>
+              <UserRound size={22} className="text-[#047857]" /><span className="text-xs font-semibold">Private driver</span><span className="text-[11px] text-[#5B6B82]">Car and driver at your service</span>
             </button>
           </div>
           <button type="button" onClick={p.onCoRide} className="w-full rounded-xl bg-[#ECFDF5] px-3 py-2.5 text-left text-xs font-semibold text-[#047857] hover:bg-[#D1FAE5]">Prefer to share the trip and pay less? Find a co-ride →</button>
@@ -194,10 +194,10 @@ export function SpecialTripPanel(p: Props) {
       {(p.mode === 'intercity' || (p.direction && p.selectedAirport)) && (
         <div className="space-y-3">
           <label className="block"><span className={label}>{p.mode === 'intercity' ? 'Leaving at (required)' : 'Pickup time (leave empty for now)'}</span>
-            <span className="relative block"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+            <span className="relative block"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6B82]" />
               <input type="datetime-local" value={p.scheduledTime} onChange={(e) => p.setScheduledTime(e.target.value)} min={toLocalInput(new Date())} className={`${field} pl-9`} />
             </span>
-            {isAbroad() && <span className="mt-1 block text-xs text-[#64748B]">Time in Cameroon</span>}
+            {isAbroad() && <span className="mt-1 block text-xs text-[#5B6B82]">Time in Cameroon</span>}
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <NumberStepper label="Passengers" icon={<Users size={16} />} value={p.passengers} min={1} max={4} onChange={p.setPassengers} />
@@ -209,7 +209,7 @@ export function SpecialTripPanel(p: Props) {
               <button type="button" onClick={() => p.setVehicle('Moto')} disabled={Boolean(p.motoReason)} aria-describedby={p.motoReason ? 'moto-why' : undefined} className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 p-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:border-dashed disabled:bg-[#F8FAFC] disabled:text-[#94A3B8] ${p.vehicle === 'Moto' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><Bike size={16} /> Moto</button>
             </div>
           )}
-          {p.mode === 'airport' && p.motoReason && <p id="moto-why" className="flex items-center gap-1.5 text-xs text-[#64748B]"><Bike size={14} className="shrink-0" /> {p.motoReason}</p>}
+          {p.mode === 'airport' && p.motoReason && <p id="moto-why" className="flex items-center gap-1.5 text-xs text-[#5B6B82]"><Bike size={14} className="shrink-0" /> {p.motoReason}</p>}
           <GroupFit luggage={p.luggage} passengers={p.passengers} />
         </div>
       )}
@@ -220,7 +220,7 @@ export function SpecialTripPanel(p: Props) {
             : p.quoteError ? <span className="text-xs text-[#FECACA]">{p.quoteError}</span>
             : p.quote && (
               <>
-                <span className="text-[11px] text-[#CBD5E1]">
+                <span className="text-[12px] text-[#CBD5E1]">
                   <span className="block font-semibold text-white">Fixed price</span>
                   {p.info && <span className="flex items-center gap-1"><Route size={11} /> ~{p.info.distance_km} km · <Clock size={11} /> ~{p.info.duration_min >= 60 ? `${Math.floor(p.info.duration_min / 60)} h ${p.info.duration_min % 60} min` : `${p.info.duration_min} min`}</span>}
                 </span>

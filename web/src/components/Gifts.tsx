@@ -14,7 +14,7 @@ import { GIFT_STATUS_TEXT, type WalletGift } from '@/lib/partners';
 import { Card } from '@/components/ui';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
-const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
+const label = 'mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]';
 const AMOUNTS = [2000, 5000, 10000, 25000];
 type Pay = 'wallet' | MobileOperator;
 
@@ -36,13 +36,13 @@ export function GiftToOpen({ onDone }: { onDone: () => void }) {
   };
   if (!waiting && !msg?.ok) return null;
   return (
-    <Card className="mb-6 border-[#FBCFE8] bg-[#FDF2F8] p-5">
-      <p className="flex items-center gap-2 font-display text-base font-semibold"><Gift size={18} className="shrink-0 text-[#BE185D]" /> {waiting > 0 ? 'A gift is waiting for you' : 'Gift opened'}</p>
+    <Card className="mb-6 border-[#A7F3D0] bg-[#ECFDF5] p-5">
+      <p className="flex items-center gap-2 font-display text-base font-semibold"><Gift size={18} className="shrink-0 text-[#047857]" /> {waiting > 0 ? 'A gift is waiting for you' : 'Gift opened'}</p>
       {waiting > 0 && <>
-        <p className="mt-1 text-xs text-[#64748B]">Enter the 6-digit code from the SMS. The person who sent it also sees the code in their app.</p>
+        <p className="mt-1 text-xs text-[#5B6B82]">Enter the 6-digit code from the SMS. The person who sent it also sees the code in their app.</p>
         <div className="mt-3 flex max-w-md gap-2">
-          <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" aria-label="Gift code" placeholder="000000" className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-center text-lg font-semibold tracking-[0.3em] outline-none focus:border-[#BE185D]" />
-          <button onClick={open} disabled={busy || code.length !== 6} className="shrink-0 rounded-xl bg-[#BE185D] px-5 text-sm font-semibold text-white disabled:opacity-50">Open the gift</button>
+          <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" aria-label="Gift code" placeholder="000000" className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-center text-lg font-semibold tracking-[0.3em] outline-none focus:border-[#047857]" />
+          <button onClick={open} disabled={busy || code.length !== 6} className="shrink-0 rounded-xl bg-[#047857] px-5 text-sm font-semibold text-white disabled:opacity-50">Open the gift</button>
         </div>
       </>}
       {msg && <p role="status" className={`mt-2 text-xs font-semibold ${msg.ok ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{msg.text}</p>}
@@ -103,10 +103,10 @@ export function GiftCard({ onDone }: { onDone: () => void }) {
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FDF2F8] text-[#BE185D]"><Gift size={18} /></span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Gift size={18} /></span>
         <div>
           <h3 className="font-display text-base font-semibold">Top up a loved one</h3>
-          <p className="text-xs text-[#64748B]"><Globe2 size={11} className="inline" /> From Cameroon or abroad: credit for their rides, errands and shop orders. Wallet credit is used in the app and is not withdrawable as cash.</p>
+          <p className="text-xs text-[#5B6B82]"><Globe2 size={11} className="inline" /> From Cameroon or abroad: credit for their rides, errands and shop orders. Wallet credit is used in the app and is not withdrawable as cash.</p>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -123,7 +123,7 @@ export function GiftCard({ onDone }: { onDone: () => void }) {
         {options.map((o) => (
           <button key={o.id} onClick={() => setPay(o.id)} className={`flex items-center gap-2 rounded-xl border p-2.5 text-left ${pay === o.id ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0] bg-white'}`}>
             <o.icon size={16} className="shrink-0 text-[#475569]" />
-            <span className="min-w-0"><span className="block text-xs font-semibold">{o.label}</span><span className="block truncate text-[10px] text-[#64748B]">{o.hint}</span></span>
+            <span className="min-w-0"><span className="block text-xs font-semibold">{o.label}</span><span className="block truncate text-[11px] text-[#5B6B82]">{o.hint}</span></span>
           </button>
         ))}
       </div>
@@ -131,7 +131,7 @@ export function GiftCard({ onDone }: { onDone: () => void }) {
         <label className="mt-3 block"><span className={label}>{pay === 'card' ? 'Your phone (any country, for the receipt)' : 'Number that pays'}</span>
           <input value={payerPhone} onChange={(e) => setPayerPhone(e.target.value)} type="tel" placeholder={pay === 'card' ? '+33 6 12 34 56 78' : '6XX XX XX XX'} className={field} /></label>
       )}
-      <button onClick={send} disabled={busy || !ready} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#BE185D] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#9D174D] disabled:opacity-50">
+      <button onClick={send} disabled={busy || !ready} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#047857] disabled:opacity-50">
         {busy ? <Loader2 size={16} className="animate-spin" /> : <Gift size={16} />} Send {xaf(amount)}
       </button>
       {status && <p role="status" className={`mt-3 rounded-xl px-3 py-2 text-xs font-medium ${status.tone === 'ok' ? 'bg-[#ECFDF5] text-[#065F46]' : status.tone === 'wait' ? 'bg-[#FFFBEB] text-[#92400E]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{status.tone === 'ok' && <Check size={12} className="mr-1 inline" />}{status.text}</p>}
@@ -143,7 +143,7 @@ export function GiftCard({ onDone }: { onDone: () => void }) {
             return (
               <div key={g.id} className="flex justify-between gap-2 py-1 text-xs">
                 <span className="min-w-0 truncate">{mine ? `To ${g.recipient_name || `••${g.recipient_phone.slice(-4)}`}` : 'Received'}{g.message ? ` · “${g.message}”` : ''}</span>
-                <span className="shrink-0 text-right font-semibold">{mine ? '' : '+'}{xaf(g.amount)} · {GIFT_STATUS_TEXT[g.status]}{mine && g.status === 'waiting_signup' && g.claim_code && <span className="block text-[#BE185D]">{`Code to give them: ${g.claim_code}`}</span>}</span>
+                <span className="shrink-0 text-right font-semibold">{mine ? '' : '+'}{xaf(g.amount)} · {GIFT_STATUS_TEXT[g.status]}{mine && g.status === 'waiting_signup' && g.claim_code && <span className="block text-[#047857]">{`Code to give them: ${g.claim_code}`}</span>}</span>
               </div>
             );
           })}

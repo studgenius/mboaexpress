@@ -62,18 +62,18 @@ export function TrainingSection({ onChanged }: { onChanged?: () => void }) {
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#047857] text-white"><GraduationCap size={22} /></span>
           <div><p className="font-display text-lg font-semibold">Training & certificates</p><p className="text-xs text-[#475569]">Each certificate adds a point to your score (up to 5). About 5 minutes each.</p></div>
         </div>
-        <div className="text-right"><p className="font-display text-2xl font-bold text-[#047857]">{done}/{shown.length}</p><p className="text-[11px] text-[#64748B]">certified</p></div>
+        <div className="text-right"><p className="font-display text-2xl font-bold text-[#047857]">{done}/{shown.length}</p><p className="text-[12px] text-[#5B6B82]">certified</p></div>
       </div>
       <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((m) => (
           <button key={m.id} onClick={() => setOpen(m)} className={`group flex flex-col rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md ${m.certified_at ? 'border-[#A7F3D0] bg-[#F0FDF4]' : 'border-[#E2E8F0] bg-white'}`}>
             <div className="flex items-start justify-between gap-2">
               <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${m.certified_at ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#334155]'}`}>{m.certified_at ? <Award size={17} /> : m.video_url ? <PlayCircle size={17} /> : <BookOpen size={17} />}</span>
-              <span className="flex items-center gap-1 text-[10px] font-semibold text-[#64748B]"><Clock size={11} /> {m.duration_min} min</span>
+              <span className="flex items-center gap-1 text-[11px] font-semibold text-[#5B6B82]"><Clock size={11} /> {m.duration_min} min</span>
             </div>
             <p className="mt-3 text-sm font-semibold text-[#0F172A]">{m.title}</p>
-            <p className="mt-1 flex-1 text-[11px] leading-relaxed text-[#64748B]">{m.summary}</p>
-            <p className={`mt-3 text-[11px] font-semibold ${m.certified_at ? 'text-[#047857]' : m.attempts ? 'text-[#B45309]' : 'text-[#475569]'}`}>
+            <p className="mt-1 flex-1 text-[12px] leading-relaxed text-[#5B6B82]">{m.summary}</p>
+            <p className={`mt-3 text-[12px] font-semibold ${m.certified_at ? 'text-[#047857]' : m.attempts ? 'text-[#B45309]' : 'text-[#475569]'}`}>
               {m.certified_at ? `Certified · ${m.certificate_no}` : m.attempts ? `Best score ${m.best_score}% · try again` : m.video_url ? 'Watch and take the quiz' : 'Read and take the quiz'}
             </p>
           </button>
@@ -123,12 +123,12 @@ function ModuleDrawer({ module: m, name, onClose, onPassed }: { module: Module; 
                 : <video src={video.src} controls className="aspect-video w-full" />}
             </div>
           ) : (
-            <div className="flex items-center gap-3 rounded-2xl bg-[#F8FAFC] p-4 text-xs text-[#64748B]"><PlayCircle size={20} className="shrink-0 text-[#94A3B8]" /> The video for this lesson is being prepared. Read the key points below: the quiz is based on them.</div>
+            <div className="flex items-center gap-3 rounded-2xl bg-[#F8FAFC] p-4 text-xs text-[#5B6B82]"><PlayCircle size={20} className="shrink-0 text-[#5B6B82]" /> The video for this lesson is being prepared. Read the key points below: the quiz is based on them.</div>
           )}
           <p className="text-sm text-[#475569]">{mod.summary}</p>
           <ol className="space-y-2">
             {mod.lesson.map((point, i) => (
-              <li key={i} className="flex gap-3 rounded-xl border border-[#F1F5F9] p-3 text-sm text-[#0F172A]"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ECFDF5] text-[11px] font-bold text-[#047857]">{i + 1}</span>{point}</li>
+              <li key={i} className="flex gap-3 rounded-xl border border-[#F1F5F9] p-3 text-sm text-[#0F172A]"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ECFDF5] text-[12px] font-bold text-[#047857]">{i + 1}</span>{point}</li>
             ))}
           </ol>
         </div>

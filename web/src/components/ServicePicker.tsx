@@ -65,7 +65,7 @@ export function ServicePicker({ active, onSelect }: { active?: ServiceKey | null
     <div className="space-y-4">
       {groups.map((group) => (
         <section key={group.title}>
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">{group.title}</p>
+          <p className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">{group.title}</p>
           <div className={`grid gap-2.5 ${group.items.length === 3 ? 'grid-cols-3' : group.items.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
             {group.items.map(({ key, label, sub, Icon, badge }) => {
               const selected = active === key;
@@ -76,12 +76,12 @@ export function ServicePicker({ active, onSelect }: { active?: ServiceKey | null
                   aria-pressed={selected}
                   className={`relative flex flex-col items-center gap-2 rounded-2xl border bg-white px-2 py-3.5 text-center transition hover:-translate-y-0.5 hover:shadow-card ${selected ? 'border-[#0F172A] shadow-card' : 'border-[#E2E8F0] hover:border-[#CBD5E1]'}`}
                 >
-                  {badge && <span className="absolute right-2 top-2 rounded-full bg-[#FACC15] px-1.5 py-0.5 text-[9px] font-bold text-[#0F172A]">{badge}</span>}
+                  {badge && <span className="absolute right-2 top-2 rounded-full bg-[#FACC15] px-1.5 py-0.5 text-[11px] font-bold text-[#0F172A]">{badge}</span>}
                   <span className={`flex h-12 w-12 items-center justify-center rounded-2xl transition ${selected ? 'bg-[#0F172A] text-[#FACC15]' : 'bg-[#ECFDF5] text-[#047857]'}`}>
                     <Icon size={24} />
                   </span>
                   <span className="text-xs font-semibold leading-tight text-[#0F172A]">{label}</span>
-                  <span className="hidden text-[10px] leading-tight text-[#64748B] sm:block">{sub}</span>
+                  <span className="hidden text-[11px] leading-tight text-[#5B6B82] sm:block">{sub}</span>
                 </button>
               );
             })}

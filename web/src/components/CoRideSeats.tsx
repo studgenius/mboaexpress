@@ -36,13 +36,13 @@ export function CoRideSeats({ refresh, onChange }: { refresh: number; onChange: 
   if (!seats.length) return null;
   return (
     <Card className="mb-5 p-5">
-      <p className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">Your seats</p>
+      <p className="text-xs font-bold uppercase tracking-wider text-[#5B6B82]">Your seats</p>
       <div className="mt-2 divide-y divide-[#F1F5F9]">
         {seats.map((b) => (
           <div key={b.id} className="flex flex-wrap items-center gap-3 py-3">
             <div className="min-w-0 flex-1 basis-48">
               <RouteLine pickup={b.corides!.pickup} destination={b.corides!.destination} />
-              <p className="mt-1 text-xs text-[#64748B]">{formatTime(b.corides!.departure_time)} · {b.corides!.owner_name} · {`${b.seats_booked} seat${b.seats_booked > 1 ? 's' : ''}`}</p>
+              <p className="mt-1 text-xs text-[#5B6B82]">{formatTime(b.corides!.departure_time)} · {b.corides!.owner_name} · {`${b.seats_booked} seat${b.seats_booked > 1 ? 's' : ''}`}</p>
             </div>
             <button onClick={() => cancel(b.id)} disabled={busy === b.id} className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 text-xs font-semibold text-[#B91C1C] disabled:opacity-50">Give back</button>
           </div>

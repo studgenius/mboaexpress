@@ -10,7 +10,7 @@ import { parseTimes } from '@/lib/coach-times';
 import type { CoachCompany, CoachStation } from '@/lib/coaches';
 
 const field = 'mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]';
-const lab = 'text-[11px] font-semibold text-[#475569]';
+const lab = 'text-[12px] font-semibold text-[#475569]';
 interface Service { from: string; to: string; class: string; price: string; return_price: string; duration_min: string; times: string }
 type Draft = Omit<CoachCompany, 'services'> & { services: Service[] };
 interface Country { code: string; name: string; currency_code: string }
@@ -35,7 +35,7 @@ export function AdminCoaches() {
   if (!list) return <Spinner />;
   return (
     <>
-      <PageHeader title="Intercity buses" subtitle="Companies, stations, departures and prices. Check them with the company before publishing." tone="emerald"
+      <PageHeader title="Intercity buses" subtitle="Companies, stations, departures and prices. Check them with the company before publishing."
         action={<button onClick={add} className="flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white"><Plus size={16} /> Add a company</button>} />
       {error && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{error}</p>}
       {list.length === 0 ? <Card><EmptyState icon={<BusFront size={22} />} title="No bus company yet" subtitle="Add the first company with its stations and prices." /></Card> : (
@@ -43,8 +43,8 @@ export function AdminCoaches() {
           {list.map((c) => (
             <button key={c.id} onClick={() => edit(c)} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[#F8FAFC] sm:px-5">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><BusFront size={20} /></span>
-              <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{c.name}</span><span className="block text-xs text-[#64748B]"><span translate="no">{c.country_name}</span> · <span>{`${c.stations.length} stations, ${c.services.length} routes`}</span></span></span>
-              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${c.status === 'published' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{c.status === 'published' ? 'Published' : 'Draft'}</span>
+              <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{c.name}</span><span className="block text-xs text-[#5B6B82]"><span translate="no">{c.country_name}</span> · <span>{`${c.stations.length} stations, ${c.services.length} routes`}</span></span></span>
+              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${c.status === 'published' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{c.status === 'published' ? 'Published' : 'Draft'}</span>
             </button>
           ))}
         </Card>
@@ -100,13 +100,13 @@ function Editor({ start, countries, onClose, onSaved }: { start: Draft; countrie
       </div>
 
       <div className="mb-2 mt-6 flex items-center justify-between"><h3 className="text-sm font-semibold">Stations</h3><button onClick={addStation} className="flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[#047857]"><Plus size={14} /> Add a station</button></div>
-      {sel !== null && f.stations[sel] && <><p className="mb-2 text-xs text-[#64748B]">Tap the map to place the station.</p><div className="mb-3 h-[240px] overflow-hidden rounded-2xl border border-[#E2E8F0]"><LiveMap key={f.stations[sel].id} pickup={f.stations[sel]} onPick={(p) => station(sel, { lat: Number(p.lat.toFixed(5)), lng: Number(p.lng.toFixed(5)), exact: true })} /></div></>}
+      {sel !== null && f.stations[sel] && <><p className="mb-2 text-xs text-[#5B6B82]">Tap the map to place the station.</p><div className="mb-3 h-[240px] overflow-hidden rounded-2xl border border-[#E2E8F0]"><LiveMap key={f.stations[sel].id} pickup={f.stations[sel]} onPick={(p) => station(sel, { lat: Number(p.lat.toFixed(5)), lng: Number(p.lng.toFixed(5)), exact: true })} /></div></>}
       <ul className="space-y-2">{f.stations.map((s, i) => (
         <li key={s.id} className={`rounded-xl border p-2.5 ${sel === i ? 'border-[#047857] bg-[#F0FDF4]' : 'border-[#E2E8F0]'}`}>
           <div className="flex items-center gap-1.5">
             <input aria-label="City" placeholder="City" maxLength={60} value={s.city} onChange={(e) => station(i, { city: e.target.value })} className="min-w-0 flex-1 rounded-lg border border-[#E2E8F0] px-2 py-2 text-sm" />
             <input aria-label="Station or neighbourhood" placeholder="Station or neighbourhood" maxLength={80} value={s.name} onChange={(e) => station(i, { name: e.target.value })} className="min-w-0 flex-1 rounded-lg border border-[#E2E8F0] px-2 py-2 text-sm" />
-            <button onClick={() => { set({ stations: f.stations.filter((_, k) => k !== i), services: f.services.filter((v) => v.from !== s.id && v.to !== s.id) }); setSel(null); }} aria-label="Remove the station" className="p-2 text-[#94A3B8] hover:text-[#B91C1C]"><X size={15} /></button>
+            <button onClick={() => { set({ stations: f.stations.filter((_, k) => k !== i), services: f.services.filter((v) => v.from !== s.id && v.to !== s.id) }); setSel(null); }} aria-label="Remove the station" className="p-2 text-[#5B6B82] hover:text-[#B91C1C]"><X size={15} /></button>
           </div>
           <div className="mt-1.5 flex items-center gap-1.5">
             <input aria-label="Landmark" placeholder="Landmark" maxLength={120} value={s.hint ?? ''} onChange={(e) => station(i, { hint: e.target.value })} className="min-w-0 flex-1 rounded-lg border border-[#E2E8F0] px-2 py-2 text-sm" />

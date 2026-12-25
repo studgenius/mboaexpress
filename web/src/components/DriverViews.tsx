@@ -121,19 +121,19 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
       } />
       <StartReminder onNavigate={onNavigate} />
       {profile?.provider_status && !['active', 'approved'].includes(profile.provider_status) && (
-        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#FFF7ED] bg-[#FFF7ED] p-4">
-          <ShieldCheck size={20} className="mt-0.5 shrink-0 text-[#C2410C]" />
+        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#FFFBEB] bg-[#FFFBEB] p-4">
+          <ShieldCheck size={20} className="mt-0.5 shrink-0 text-[#B45309]" />
           <div>
-            <p className="text-sm font-semibold capitalize text-[#C2410C]">Provider compliance: {profile.provider_status.replace(/_/g, ' ')}</p>
+            <p className="text-sm font-semibold capitalize text-[#B45309]">Provider compliance: {profile.provider_status.replace(/_/g, ' ')}</p>
             <p className="mt-1 text-xs text-[#475569]">You must complete onboarding and receive admin approval before accepting rides. Open Documents & verification in the menu to continue.</p>
           </div>
         </div>
       )}
       {noVehicle && (
-        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#FFF7ED] bg-[#FFF7ED] p-4">
-          <CarFront size={20} className="mt-0.5 shrink-0 text-[#C2410C]" />
+        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#FFFBEB] bg-[#FFFBEB] p-4">
+          <CarFront size={20} className="mt-0.5 shrink-0 text-[#B45309]" />
           <div>
-            <p className="text-sm font-semibold text-[#C2410C]">Register your vehicle to receive requests</p>
+            <p className="text-sm font-semibold text-[#B45309]">Register your vehicle to receive requests</p>
             <p className="mt-1 text-xs text-[#475569]">Add your vehicle type (Car or Moto) and plate in My vehicle. Moto requests go only to moto drivers, car requests only to car drivers.</p>
           </div>
         </div>
@@ -148,7 +148,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
       </div>
       <div className="order-1 grid gap-5 sm:order-2 lg:grid-cols-2">
         <Card>
-          <SectionHeader title="Incoming requests" subtitle={online ? `${profile?.vehicle_type ? `${profile.vehicle_type} requests near you` : 'Requests'} · updates live` : 'Go online to receive requests'} action={pending.length > 0 ? <span className="rounded-full bg-[#FFF7ED] px-2 py-1 text-[10px] font-bold text-[#C2410C]">{pending.length}</span> : undefined} />
+          <SectionHeader title="Incoming requests" subtitle={online ? `${profile?.vehicle_type ? `${profile.vehicle_type} requests near you` : 'Requests'} · updates live` : 'Go online to receive requests'} action={pending.length > 0 ? <span className="rounded-full bg-[#FFFBEB] px-2 py-1 text-[11px] font-bold text-[#B45309]">{pending.length}</span> : undefined} />
           {!online ? (
             <EmptyState icon={<Power size={24} />} title="You're offline" subtitle="Go online to start receiving ride requests." />
           ) : pending.length === 0 ? (
@@ -161,7 +161,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
         </Card>
         <Card className="p-5">
           <h3 className="font-display text-base font-semibold">Today's earnings</h3>
-          <p className="mt-0.5 text-xs text-[#64748B]">Track your income in real time.</p>
+          <p className="mt-0.5 text-xs text-[#5B6B82]">Track your income in real time.</p>
           {todayEarnings === 0 ? (
             <p className="mt-5 rounded-xl bg-[#F8FAFC] p-4 text-sm text-[#475569]">Nothing yet today. Your first trip or delivery appears here.</p>
           ) : (
@@ -169,7 +169,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
               <div className="mt-5 flex h-32 items-end gap-1.5" role="img" aria-label={`Earnings by time of day, ${formatXaf(todayEarnings)} in total`}>
                 {byHour.map((v, i) => <div key={i} title={`${i * 2}:00 to ${i * 2 + 2}:00: ${formatXaf(v)}`} className={`flex-1 rounded-t ${v > 0 ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`} style={{ height: v > 0 ? `${Math.max(8, (v / Math.max(...byHour)) * 100)}%` : 3 }} />)}
               </div>
-              <div className="mt-2 flex justify-between text-[11px] text-[#64748B]"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+              <div className="mt-2 flex justify-between text-[12px] text-[#5B6B82]"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
             </>
           )}
           <button onClick={() => onNavigate('earnings')} className="mt-5 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">View full earnings →</button>
@@ -226,17 +226,17 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
           </div>
           <div>
             <RouteLine pickup={req.pickup} destination={req.destination} />
-            <p className="mt-0.5 text-[11px] text-[#64748B]">{req.payment_method} · {formatRelative(req.created_at)} · {rideTypeLabel(req.vehicle_type, req.service_type)}</p>
+            <p className="mt-0.5 text-[12px] text-[#5B6B82]">{req.payment_method} · {formatRelative(req.created_at)} · {rideTypeLabel(req.vehicle_type, req.service_type)}</p>
             {(req.flight_number || req.luggage_count || req.scheduled_time || (req.passenger_count ?? 1) > 1) && (
-              <p className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-semibold">
-                {req.flight_number && <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[#1D4ED8]">✈ {req.flight_number}</span>}
+              <p className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                {req.flight_number && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#0F172A]">✈ {req.flight_number}</span>}
                 {(req.passenger_count ?? 1) > 1 && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.passenger_count} passengers</span>}
                 {req.luggage_count ? <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.luggage_count} bag{req.luggage_count > 1 ? 's' : ''}</span> : null}
                 {req.scheduled_time && <span className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[#B45309]">{new Date(req.scheduled_time).toLocaleString([], { timeZone: 'Africa/Douala', weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
               </p>
             )}
             {req.deluxe_details && <div className="mt-1.5"><DeluxeDetails details={req.deluxe_details} /></div>}
-            {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-[#047857]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ')}</span></p>}
+            {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[12px] font-medium text-[#047857]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ')}</span></p>}
           </div>
         </div>
         <div className="flex shrink-0 items-center justify-between gap-3">
@@ -244,8 +244,8 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
           <button onClick={accept} disabled={busy || outcome !== null} className="min-w-[120px] rounded-xl bg-[#047857] px-5 py-3 text-sm font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60">{busy ? '...' : outcome === 'accepted' ? 'Accepted ✓' : outcome === 'taken' ? 'Taken' : 'Accept'}</button>
         </div>
       </div>
-      {blockReason && <div className="mt-3 flex items-start gap-2 rounded-lg bg-[#FFF7ED] px-3 py-2 text-[11px] font-semibold text-[#C2410C]"><ShieldCheck size={14} className="mt-0.5 shrink-0" />{blockReason}</div>}
-      {outcome === 'taken' && <div className="mt-3 rounded-lg bg-[#F8FAFC] px-3 py-2 text-[11px] font-semibold text-[#475569]">Another driver already took this ride.</div>}
+      {blockReason && <div className="mt-3 flex items-start gap-2 rounded-lg bg-[#FFFBEB] px-3 py-2 text-[12px] font-semibold text-[#B45309]"><ShieldCheck size={14} className="mt-0.5 shrink-0" />{blockReason}</div>}
+      {outcome === 'taken' && <div className="mt-3 rounded-lg bg-[#F8FAFC] px-3 py-2 text-[12px] font-semibold text-[#475569]">Another driver already took this ride.</div>}
     </div>
   );
 }
@@ -326,10 +326,10 @@ export function DriverEarnings() {
         <div className="flex rounded-xl border border-[#E2E8F0] bg-white p-1">{([['week', '7 days'], ['month', '30 days'], ['all', 'All']] as const).map(([k, t]) => <button key={k} onClick={() => setRange(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${range === k ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{t}</button>)}</div>
       } />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="p-4"><p className="text-[11px] text-[#64748B]">You earned</p><p className="mt-1 font-display text-xl font-bold text-[#047857]">{formatXaf(earned)}</p></Card>
-        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Tips</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(tipSum)}</p></Card>
-        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Trips & errands</p><p className="mt-1 font-display text-xl font-bold">{shown.length}</p><p className="text-[10px] text-[#94A3B8]">{shown.length ? `${formatXaf(Math.round(earned / shown.length))} per trip` : ''}</p></Card>
-        <Card className="p-4"><p className="text-[11px] text-[#64748B]">Commission paid</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(Math.max(0, fares - earned))}</p><p className="text-[10px] text-[#94A3B8]">{fares ? `${Math.round(((fares - earned) / fares) * 100)}% of fares` : ''}</p></Card>
+        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">You earned</p><p className="mt-1 font-display text-xl font-bold text-[#047857]">{formatXaf(earned)}</p></Card>
+        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">Tips</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(tipSum)}</p></Card>
+        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">Trips & errands</p><p className="mt-1 font-display text-xl font-bold">{shown.length}</p><p className="text-[11px] text-[#5B6B82]">{shown.length ? `${formatXaf(Math.round(earned / shown.length))} per trip` : ''}</p></Card>
+        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">Commission paid</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(Math.max(0, fares - earned))}</p><p className="text-[11px] text-[#5B6B82]">{fares ? `${Math.round(((fares - earned) / fares) * 100)}% of fares` : ''}</p></Card>
       </div>
       {shown.length === 0 ? (
         <Card><EmptyState icon={<TrendingUp size={24} />} title="No earnings in this period" subtitle="Completed trips and delivered errands appear here with their full detail." /></Card>
@@ -345,7 +345,7 @@ export function DriverEarnings() {
                     <button key={e.id} onClick={() => setOpen(e)} className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-[#F8FAFC]">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">{d.r ? `${d.r.pickup.split(',')[0]} → ${d.r.destination.split(',')[0]}` : e.description}</p>
-                        <p className="mt-0.5 text-[11px] text-[#64748B]">{new Date(e.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {e.payment_method}{d.tip ? ` · tip ${formatXaf(d.tip)}` : ''}</p>
+                        <p className="mt-0.5 text-[12px] text-[#5B6B82]">{new Date(e.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {e.payment_method}{d.tip ? ` · tip ${formatXaf(d.tip)}` : ''}</p>
                       </div>
                       <span className="flex shrink-0 items-center gap-2"><span className="text-sm font-semibold text-[#065F46]">+{formatXaf(e.amount + d.tip)}</span><ChevronRight size={15} className="text-[#CBD5E1]" /></span>
                     </button>
@@ -375,11 +375,11 @@ export function DriverEarnings() {
               <div className="rounded-2xl bg-gradient-to-br from-[#047857] to-[#065F46] p-5 text-white">
                 <p className="text-xs text-[#D1FAE5]">Total for you</p>
                 <p className="font-display text-3xl font-bold">{formatXaf(open.amount + d.tip)}</p>
-                <p className="mt-1 text-[11px] text-[#D1FAE5]">Earning {formatXaf(open.amount)}{d.tip ? ` + tip ${formatXaf(d.tip)}` : ''}</p>
+                <p className="mt-1 text-[12px] text-[#D1FAE5]">Earning {formatXaf(open.amount)}{d.tip ? ` + tip ${formatXaf(d.tip)}` : ''}</p>
               </div>
               {r && <RouteStops pickup={r.pickup} destination={r.destination} />}
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Amounts</p>
+                <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Amounts</p>
                 <div className="divide-y divide-[#F1F5F9]">
                   <DetailRow label={open.errand ? 'Delivery fee paid' : 'Fare paid'} value={formatXaf(d.fare)} />
                   <DetailRow label={`Commission (${d.pct}%)`} value={`− ${formatXaf(d.commission)}`} />
@@ -389,7 +389,7 @@ export function DriverEarnings() {
                 </div>
               </div>
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Trip</p>
+                <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Trip</p>
                 <div className="divide-y divide-[#F1F5F9]">
                   <DetailRow label="Service" value={rideTypeLabel(r?.vehicle_type, r?.service_type)} />
                   <DetailRow label="Passenger" value={passenger} />
@@ -405,7 +405,7 @@ export function DriverEarnings() {
                   {rating.comment && <p className="mt-1 text-xs text-[#475569]">“{rating.comment}”</p>}
                 </div>
               )}
-              <p className="text-[11px] text-[#94A3B8]">A problem with this trip (unpaid fare, damage)? Report it from Complaints with the trip selected.</p>
+              <p className="text-[12px] text-[#5B6B82]">A problem with this trip (unpaid fare, damage)? Report it from Complaints with the trip selected.</p>
             </div>
           </Drawer>
         );
@@ -469,7 +469,7 @@ export function DriverHourlyRates() {
           </div>
           <div className="space-y-4">
             <div>
-              <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">BASE HOURLY RATE (FCFA)</span>
+              <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">BASE HOURLY RATE (FCFA)</span>
               <MoneyInput value={baseRate} onValue={(v) => setBaseRate(Number(v))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]" />
             </div>
             <div className="grid grid-cols-3 gap-3">
@@ -479,14 +479,14 @@ export function DriverHourlyRates() {
             </div>
           </div>
           <div className="mt-5 rounded-xl bg-[#F8FAFC] p-4">
-            <p className="mb-2 text-[11px] font-semibold text-[#64748B]">PREVIEW</p>
+            <p className="mb-2 text-[12px] font-semibold text-[#5B6B82]">PREVIEW</p>
             {[1, 2, 4, 8].map((h) => {
               const disc = h >= 8 ? disc8 : h >= 4 ? disc4 : h >= 2 ? disc2 : 0;
               const total = Math.round(baseRate * h * (1 - disc / 100));
               return (
                 <div key={h} className="flex items-center justify-between py-1.5 text-xs">
-                  <span className="text-[#64748B]">{h}h booking{h >= 8 ? ' (½ day)' : ''}</span>
-                  <span className="font-semibold">{formatXaf(total)}{disc > 0 && <span className="ml-1.5 rounded bg-[#FACC15]/30 px-1.5 py-0.5 text-[10px] text-[#854D0E]">-{disc}%</span>}</span>
+                  <span className="text-[#5B6B82]">{h}h booking{h >= 8 ? ' (½ day)' : ''}</span>
+                  <span className="font-semibold">{formatXaf(total)}{disc > 0 && <span className="ml-1.5 rounded bg-[#FACC15]/30 px-1.5 py-0.5 text-[11px] text-[#854D0E]">-{disc}%</span>}</span>
                 </div>
               );
             })}
@@ -502,7 +502,7 @@ export function DriverHourlyRates() {
 function DiscountField({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
   return (
     <div>
-      <span className="mb-1.5 block text-[11px] font-semibold text-[#64748B]">{label.toUpperCase()} (%)</span>
+      <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">{label.toUpperCase()} (%)</span>
       <input type="number" min={0} max={50} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]" />
     </div>
   );
@@ -566,9 +566,9 @@ export function DriverExtensions() {
     <>
       <PageHeader title="Extension requests" subtitle="Passengers on hourly bookings can ask for more time. You decide." />
       <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
-        <Card className="p-5"><p className="text-xs text-[#64748B]">Waiting for you</p><p className="mt-1 font-display text-3xl font-bold">{pending.length}</p><p className="text-[11px] text-[#94A3B8]">Answer quickly: the passenger is waiting</p></Card>
-        <Card className="p-5"><p className="text-xs text-[#64748B]">Extra hours accepted</p><p className="mt-1 font-display text-3xl font-bold">{acceptedHours} h</p><p className="text-[11px] text-[#94A3B8]">{hourly ? `≈ ${formatXaf(acceptedHours * hourly)} at your hourly rate` : 'Set your hourly rate to see the value'}</p></Card>
-        <Card className="col-span-2 p-5 sm:col-span-1"><p className="text-xs font-semibold text-[#0F172A]">Before you accept</p><ul className="mt-1.5 space-y-1 text-[11px] text-[#64748B]"><li>• Bookings are capped at 12 hours a day.</li><li>• Extra time is paid at the booking's hourly rate.</li><li>• Decline if you are tired or have another trip.</li></ul></Card>
+        <Card className="p-5"><p className="text-xs text-[#5B6B82]">Waiting for you</p><p className="mt-1 font-display text-3xl font-bold">{pending.length}</p><p className="text-[12px] text-[#5B6B82]">Answer quickly: the passenger is waiting</p></Card>
+        <Card className="p-5"><p className="text-xs text-[#5B6B82]">Extra hours accepted</p><p className="mt-1 font-display text-3xl font-bold">{acceptedHours} h</p><p className="text-[12px] text-[#5B6B82]">{hourly ? `≈ ${formatXaf(acceptedHours * hourly)} at your hourly rate` : 'Set your hourly rate to see the value'}</p></Card>
+        <Card className="col-span-2 p-5 sm:col-span-1"><p className="text-xs font-semibold text-[#0F172A]">Before you accept</p><ul className="mt-1.5 space-y-1 text-[12px] text-[#5B6B82]"><li>• Bookings are capped at 12 hours a day.</li><li>• Extra time is paid at the booking's hourly rate.</li><li>• Decline if you are tired or have another trip.</li></ul></Card>
       </div>
       {error && <p role="alert" className="mb-3 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{error}</p>}
       <Card>
@@ -585,17 +585,17 @@ export function DriverExtensions() {
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFFBEB] text-[#B45309]"><Clock size={18} /></div>
                       <div>
                         <p className="text-sm font-semibold">+{ext.requested_hours} h{ride ? ` · ${(ride.approved_hours ?? 1)} h booked → ${Math.min(12, (ride.approved_hours ?? 1) + ext.requested_hours)} h` : ''}</p>
-                        <p className="mt-0.5 text-[11px] text-[#64748B]">{ride ? <>{ride.pickup.split(',')[0]} · <span>{ride.payment_method}</span></> : 'Hourly booking'} · {formatRelative(ext.created_at)}{hourly ? ` · ≈ ${formatXaf(ext.requested_hours * hourly)}` : ''}</p>
+                        <p className="mt-0.5 text-[12px] text-[#5B6B82]">{ride ? <>{ride.pickup.split(',')[0]} · <span>{ride.payment_method}</span></> : 'Hourly booking'} · {formatRelative(ext.created_at)}{hourly ? ` · ≈ ${formatXaf(ext.requested_hours * hourly)}` : ''}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       {ext.status === 'pending' ? (
                         <>
                           <button onClick={() => respond(ext, true)} disabled={busyId === ext.id} className="rounded-lg bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] disabled:opacity-60"><CheckCircle2 size={14} className="mr-1 inline" /> Accept</button>
-                          <button onClick={() => respond(ext, false)} disabled={busyId === ext.id} className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs font-semibold text-[#C2410C] hover:bg-[#FFF7ED] disabled:opacity-60"><X size={14} className="mr-1 inline" /> Decline</button>
+                          <button onClick={() => respond(ext, false)} disabled={busyId === ext.id} className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs font-semibold text-[#B45309] hover:bg-[#FFFBEB] disabled:opacity-60"><X size={14} className="mr-1 inline" /> Decline</button>
                         </>
                       ) : (
-                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${ext.status === 'accepted' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FFF7ED] text-[#C2410C]'}`}>{ext.status}</span>
+                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${ext.status === 'accepted' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FFFBEB] text-[#B45309]'}`}>{ext.status}</span>
                       )}
                     </div>
                   </div>
@@ -663,23 +663,23 @@ export function DriverTripHistory({ onNavigate }: { onNavigate?: (view: string) 
         <div className="space-y-4">
           {Object.entries(byMonth).map(([month, list]) => (
             <Card key={month} className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-[#F1F5F9] bg-[#F8FAFC] px-5 py-2.5 text-xs"><span className="font-semibold text-[#334155]">{month}</span><span className="text-[#64748B]">{list.filter((t) => t.status === 'completed').length} completed · <span className="font-semibold text-[#047857]">{formatXaf(list.reduce((s, t) => s + (earn[t.id] ?? 0), 0))}</span></span></div>
+              <div className="flex items-center justify-between border-b border-[#F1F5F9] bg-[#F8FAFC] px-5 py-2.5 text-xs"><span className="font-semibold text-[#334155]">{month}</span><span className="text-[#5B6B82]">{list.filter((t) => t.status === 'completed').length} completed · <span className="font-semibold text-[#047857]">{formatXaf(list.reduce((s, t) => s + (earn[t.id] ?? 0), 0))}</span></span></div>
               <div className="divide-y divide-[#F1F5F9]">
                 {list.map((trip) => {
                   const st = tripStatus(trip.status);
                   return (
                     <button key={trip.id} onClick={() => setOpen(trip)} className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition hover:bg-[#F8FAFC]">
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${trip.vehicle_type === 'Moto' ? 'bg-[#FFF7ED] text-[#C2410C]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{trip.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}</div>
+                        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${trip.vehicle_type === 'Moto' ? 'bg-[#FFFBEB] text-[#B45309]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{trip.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}</div>
                         <div className="min-w-0">
                           <RouteLine pickup={trip.pickup} destination={trip.destination} />
-                          <p className="mt-0.5 text-[11px] text-[#64748B]">{new Date(trip.created_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, {new Date(trip.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {rideTypeLabel(trip.vehicle_type, trip.service_type)} · {trip.payment_method}</p>
+                          <p className="mt-0.5 text-[12px] text-[#5B6B82]">{new Date(trip.created_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, {new Date(trip.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {rideTypeLabel(trip.vehicle_type, trip.service_type)} · {trip.payment_method}</p>
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <div className="text-right">
                           <p className="text-sm font-semibold">{trip.status === 'completed' && earn[trip.id] != null ? `+${formatXaf(earn[trip.id])}` : formatXaf(trip.fare)}</p>
-                          <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${st.cls}`}>{st.label}</span>
+                          <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${st.cls}`}>{st.label}</span>
                         </div>
                         <ChevronRight size={15} className="text-[#CBD5E1]" />
                       </div>
@@ -764,10 +764,10 @@ export function DriverRatings() {
       </div>
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div><p className="text-sm font-semibold">Average rating per week</p><p className="text-[11px] text-[#94A3B8]">Last 12 weeks · weeks without reviews are left out</p></div>
+          <div><p className="text-sm font-semibold">Average rating per week</p><p className="text-[12px] text-[#5B6B82]">Last 12 weeks · weeks without reviews are left out</p></div>
           {weekly.length > 1 && <p className={`text-xs font-semibold ${weekly[weekly.length - 1].value >= weekly[0].value ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{weekly[weekly.length - 1].value >= weekly[0].value ? 'Improving' : 'Slipping'} since {weekly[0].label}</p>}
         </div>
-        {weekly.length < 2 ? <p className="mt-3 text-xs text-[#64748B]">The trend appears after reviews in at least two different weeks.</p> : (
+        {weekly.length < 2 ? <p className="mt-3 text-xs text-[#5B6B82]">The trend appears after reviews in at least two different weeks.</p> : (
           <div className="mt-3"><LineChart data={weekly} label="Average rating per week" format={(v) => v.toFixed(1)} height={170} /></div>
         )}
       </Card>
@@ -776,32 +776,32 @@ export function DriverRatings() {
           <p className="text-sm font-semibold">Stars</p>
           <div className="mt-3 space-y-2">
             {dist.map((d) => (
-              <div key={d.n} className="flex items-center gap-3 text-xs"><span className="w-6 font-semibold">{d.n}★</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-[#F1F5F9]"><div className={`h-full rounded-full ${d.n >= 4 ? 'bg-[#10B981]' : d.n === 3 ? 'bg-[#F59E0B]' : 'bg-[#EF4444]'}`} style={{ width: `${(d.count / maxCount) * 100}%` }} /></div><span className="w-6 text-right text-[#64748B]">{d.count}</span></div>
+              <div key={d.n} className="flex items-center gap-3 text-xs"><span className="w-6 font-semibold">{d.n}★</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-[#F1F5F9]"><div className={`h-full rounded-full ${d.n >= 4 ? 'bg-[#10B981]' : d.n === 3 ? 'bg-[#F59E0B]' : 'bg-[#EF4444]'}`} style={{ width: `${(d.count / maxCount) * 100}%` }} /></div><span className="w-6 text-right text-[#5B6B82]">{d.count}</span></div>
             ))}
           </div>
         </Card>
         <Card className="p-5">
           <p className="text-sm font-semibold">What passengers mention</p>
-          {themes.length === 0 ? <p className="mt-2 text-xs text-[#64748B]">Themes appear once passengers leave comments.</p> : (
+          {themes.length === 0 ? <p className="mt-2 text-xs text-[#5B6B82]">Themes appear once passengers leave comments.</p> : (
             <div className="mt-3 flex flex-wrap gap-2">{themes.map((t) => <span key={t.key} className={`rounded-full px-3 py-1 text-xs font-semibold ${t.good ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{t.label} · {t.count}</span>)}</div>
           )}
           {tips.length > 0 && <ul className="mt-4 space-y-1.5 text-xs text-[#475569]">{tips.map((t) => <li key={t} className="flex items-start gap-2"><CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[#047857]" />{t}</li>)}</ul>}
-          <p className="mt-4 text-[11px] text-[#94A3B8]">A rating you think breaks the rules can be reported from Complaints (category Rating).</p>
+          <p className="mt-4 text-[12px] text-[#5B6B82]">A rating you think breaks the rules can be reported from Complaints (category Rating).</p>
         </Card>
       </div>
       <Card>
         <SectionHeader title="Passenger reviews" subtitle="Most recent first" action={
-          <div className="flex rounded-xl bg-[#F1F5F9] p-1 text-[11px] font-semibold">{([['all', 'All'], ['top', '5★'], ['low', '3★ or less'], ['comments', 'With comment']] as const).map(([k, l]) => <button key={k} onClick={() => setReviewFilter(k)} className={`rounded-lg px-2.5 py-1 ${reviewFilter === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>{l}</button>)}</div>
+          <div className="flex rounded-xl bg-[#F1F5F9] p-1 text-[12px] font-semibold">{([['all', 'All'], ['top', '5★'], ['low', '3★ or less'], ['comments', 'With comment']] as const).map(([k, l]) => <button key={k} onClick={() => setReviewFilter(k)} className={`rounded-lg px-2.5 py-1 ${reviewFilter === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82]'}`}>{l}</button>)}</div>
         } />
         {reviews.length === 0 ? (
           <EmptyState icon={<Star size={24} />} title="No reviews yet" subtitle="Passenger reviews will appear here after completed trips." />
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
-            {listed.length === 0 && <p className="px-6 py-5 text-xs text-[#64748B]">No review matches this filter.</p>}
+            {listed.length === 0 && <p className="px-6 py-5 text-xs text-[#5B6B82]">No review matches this filter.</p>}
             {listed.slice(0, 40).map((r) => (
               <div key={r.id} className="px-5 py-4 sm:px-6">
                 <div className="flex items-start justify-between">
-                  <div><p className="text-sm font-semibold">{firstName(r.reviewer_name)}</p><p className="mt-0.5 text-[11px] text-[#64748B]">{formatRelative(r.created_at)}</p></div>
+                  <div><p className="text-sm font-semibold">{firstName(r.reviewer_name)}</p><p className="mt-0.5 text-[12px] text-[#5B6B82]">{formatRelative(r.created_at)}</p></div>
                   <div className="flex items-center gap-0.5">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={14} className={i < r.rating ? 'text-[#F59E0B]' : 'text-[#E2E8F0]'} fill="currentColor" />)}</div>
                 </div>
                 {r.comment && <p className="mt-2 text-xs text-[#475569]">{r.comment}</p>}
@@ -984,7 +984,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               <p className="mt-0.5 text-sm text-[#D1FAE5]">{finished.completed_by === 'auto' ? 'Completed automatically at the drop-off' : 'Completed by you'} · {finished.destination.split(',')[0]}</p>
             </div>
             <div className="space-y-4 p-6">
-              <div className="flex items-center justify-between text-sm"><span className="text-[#64748B]">Fare</span><span className="font-display text-xl font-bold">{formatXaf(finished.fare)}</span></div>
+              <div className="flex items-center justify-between text-sm"><span className="text-[#5B6B82]">Fare</span><span className="font-display text-xl font-bold">{formatXaf(finished.fare)}</span></div>
               {finished.payment_status === 'paid' ? (
                 <p className="flex items-center gap-2 rounded-xl bg-[#F0FDF4] p-3 text-sm font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]"><CheckCircle2 size={18} /> {finishedCash ? 'Paid in cash. Your earning is recorded.' : `Paid with ${finished.payment_method}. Your earning is recorded.`}</p>
               ) : finishedCash ? (
@@ -1011,20 +1011,20 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
             <div className="relative isolate h-[280px]">
               <LiveMap pickup={pickupPoint} destination={destPoint} vehicles={simulated ? [{ ...simulated, kind: /moto/i.test(profile?.vehicle_type ?? '') ? 'moto' : 'car', assigned: true }] : []} />
               {TEST_DRIVE_AVAILABLE && (
-                <button onClick={() => setTestDrive((v) => !v)} className="absolute bottom-3 left-3 z-[500] rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[11px] font-semibold text-white shadow-card">
+                <button onClick={() => setTestDrive((v) => !v)} className="absolute bottom-3 left-3 z-[500] rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[12px] font-semibold text-white shadow-card">
                   Test drive: {testDrive ? 'on' : 'off'}
                 </button>
               )}
-              <span className={`absolute left-3 top-3 z-[500] rounded-full px-3 py-1.5 text-[11px] font-semibold shadow-card ${started || arrived ? 'bg-[#047857] text-white' : 'bg-white text-[#0F172A]'}`}>
+              <span className={`absolute left-3 top-3 z-[500] rounded-full px-3 py-1.5 text-[12px] font-semibold shadow-card ${started || arrived ? 'bg-[#047857] text-white' : 'bg-white text-[#0F172A]'}`}>
                 {started ? 'Trip in progress' : arrived ? 'At the pickup · passenger notified' : 'Heading to pickup'}
               </span>
             </div>
             <div className="p-5">
               <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} />
-              {passenger?.name && <p className="mt-3 text-sm font-semibold text-[#0F172A]">Passenger: {passenger.name}{passenger.rating != null ? ` · ${passenger.rating} ★` : ''}{passenger.for_someone && <span className="block text-xs font-normal text-[#64748B]">Booked by {passenger.booked_by}. Call button: {passenger.name}.</span>}</p>}
-              <p className="mt-3 text-[11px] text-[#64748B]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}{activeRide.luggage_count ? ` · ${activeRide.luggage_count} bag${activeRide.luggage_count > 1 ? 's' : ''}` : ''}</p>
+              {passenger?.name && <p className="mt-3 text-sm font-semibold text-[#0F172A]">Passenger: {passenger.name}{passenger.rating != null ? ` · ${passenger.rating} ★` : ''}{passenger.for_someone && <span className="block text-xs font-normal text-[#5B6B82]">Booked by {passenger.booked_by}. Call button: {passenger.name}.</span>}</p>}
+              <p className="mt-3 text-[12px] text-[#5B6B82]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}{activeRide.luggage_count ? ` · ${activeRide.luggage_count} bag${activeRide.luggage_count > 1 ? 's' : ''}` : ''}</p>
               {activeRide.flight_number && (
-                <button onClick={() => setShowFlight(true)} className="mt-3 flex w-full items-center justify-between rounded-xl bg-[#EFF6FF] px-3 py-2.5 text-left text-xs font-semibold text-[#1D4ED8] hover:bg-[#DBEAFE]">
+                <button onClick={() => setShowFlight(true)} className="mt-3 flex w-full items-center justify-between rounded-xl bg-[#F1F5F9] px-3 py-2.5 text-left text-xs font-semibold text-[#0F172A] hover:bg-[#E2E8F0]">
                   <span>✈ Flight {activeRide.flight_number} · status and when to be there</span><span>Open</span>
                 </button>
               )}
@@ -1045,14 +1045,14 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                   <MapPin size={16} /> I've arrived
                 </button>
               )}
-              {!started && !arrived && <p className="mt-2 text-[11px] text-[#64748B]">This happens on its own when you reach the pickup. The PIN can only be entered once you have arrived.</p>}
+              {!started && !arrived && <p className="mt-2 text-[12px] text-[#5B6B82]">This happens on its own when you reach the pickup. The PIN can only be entered once you have arrived.</p>}
               {arrived && (
                 <p className="mt-5 rounded-xl bg-[#F0FDF4] px-3 py-2.5 text-xs font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]">The passenger has been told you're here{activeRide.arrived_at ? ` (${new Date(activeRide.arrived_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}. Check their name, then ask for the PIN.</p>
               )}
               {!started && arrived && (
                 <div className="mt-4 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                   <p className="text-sm font-semibold text-[#0F172A]">Start the trip</p>
-                  <p className="mt-0.5 text-xs text-[#64748B]">The passenger has the 4-digit PIN in their app and by SMS. Ask them for it; never read it from their phone yourself.</p>
+                  <p className="mt-0.5 text-xs text-[#5B6B82]">The passenger has the 4-digit PIN in their app and by SMS. Ask them for it; never read it from their phone yourself.</p>
                   <div className="mt-3 flex gap-2">
                     <input
                       value={pin}
@@ -1074,7 +1074,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
 
               {!started && arrived && <WaitClock rideId={activeRide.id} role="driver" onNoShow={noShow} busy={busy} />}
               <div className="mt-4 grid grid-cols-2 gap-3"><CallButton rideId={activeRide.id} label="Call passenger" /><MessageButton kind="ride" id={activeRide.id} label="Message" /></div>
-              {started && <p className="mt-3 text-[11px] text-[#64748B]">The trip completes by itself when you reach the drop-off. You can also complete it here.</p>}
+              {started && <p className="mt-3 text-[12px] text-[#5B6B82]">The trip completes by itself when you reach the drop-off. You can also complete it here.</p>}
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#047857] hover:bg-[#F8FAFC]">
                   <Navigation size={16} /> {started ? 'Directions to drop-off' : 'Directions to pickup'}
@@ -1086,7 +1086,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               {!started && (leaving ? (
                 <div className="mt-4 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                   <p className="text-sm font-semibold">Why can't you do this trip?</p>
-                  <p className="mt-0.5 text-xs text-[#64748B]">We ask another driver at once and tell the passenger.</p>
+                  <p className="mt-0.5 text-xs text-[#5B6B82]">We ask another driver at once and tell the passenger.</p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     {['Breakdown', 'Too far or traffic', 'Luggage does not fit', 'Another reason'].map((r) => <button key={r} disabled={busy} onClick={() => giveBack(r)} className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-xs font-semibold text-[#334155] disabled:opacity-50">{r}</button>)}
                   </div>

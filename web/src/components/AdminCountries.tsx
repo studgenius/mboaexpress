@@ -38,7 +38,7 @@ const AREAS: Record<string, string> = { legal: 'Legal & licences', payments: 'Pa
 const NEXT: Record<Status, Status[]> = { planned: ['preparing'], preparing: ['pilot', 'planned'], pilot: ['live', 'paused'], live: ['paused'], paused: ['pilot', 'preparing'] };
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm outline-none focus:border-[#047857]';
-const lab = 'mb-1 block text-[11px] font-semibold text-[#475569]';
+const lab = 'mb-1 block text-[12px] font-semibold text-[#475569]';
 
 export function AdminCountries() {
   const [rows, setRows] = useState<Readiness[] | null>(null);
@@ -67,7 +67,7 @@ export function AdminCountries() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             {(['live', 'pilot', 'preparing', 'planned', 'paused'] as Status[]).map((s) => (
               <Card key={s} className="p-4">
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]"><span className={`h-2 w-2 rounded-full ${STATUS[s].dot}`} /> {STATUS[s].label}</p>
+                <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[#5B6B82]"><span className={`h-2 w-2 rounded-full ${STATUS[s].dot}`} /> {STATUS[s].label}</p>
                 <p className="mt-1 font-display text-3xl font-bold text-[#0F172A]">{counts[s] ?? 0}</p>
               </Card>
             ))}
@@ -81,21 +81,21 @@ export function AdminCountries() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAFC] text-2xl">{r.flag ?? <Flag size={20} />}</span>
-                        <div><p className="font-display text-base font-semibold text-[#0F172A]">{r.name}</p><p className="text-[11px] text-[#64748B]">{r.code} · {r.currency}{r.cities.length ? ` · ${r.cities.join(', ')}` : ''}</p></div>
+                        <div><p className="font-display text-base font-semibold text-[#0F172A]">{r.name}</p><p className="text-[12px] text-[#5B6B82]">{r.code} · {r.currency}{r.cities.length ? ` · ${r.cities.join(', ')}` : ''}</p></div>
                       </div>
-                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${STATUS[r.status].chip}`}>{STATUS[r.status].label}</span>
+                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS[r.status].chip}`}>{STATUS[r.status].label}</span>
                     </div>
                     <div className="mt-4">
-                      <div className="flex items-baseline justify-between text-[11px]"><span className="font-semibold text-[#334155]">Launch checklist</span><span className="text-[#64748B]">{r.tasks ? `${r.done}/${r.tasks}` : 'no tasks'}</span></div>
+                      <div className="flex items-baseline justify-between text-[12px]"><span className="font-semibold text-[#334155]">Launch checklist</span><span className="text-[#5B6B82]">{r.tasks ? `${r.done}/${r.tasks}` : 'no tasks'}</span></div>
                       <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F1F5F9]"><div className="h-full rounded-full bg-[#047857] transition-all" style={{ width: `${pct}%` }} /></div>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {Object.entries(AREAS).filter(([a]) => r.by_area[a]).map(([a, label]) => {
                         const v = r.by_area[a]; const ok = v.done === v.total;
-                        return <span key={a} className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${ok ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F8FAFC] text-[#64748B]'}`}>{label.split(' ')[0]} {v.done}/{v.total}</span>;
+                        return <span key={a} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ok ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F8FAFC] text-[#5B6B82]'}`}>{label.split(' ')[0]} {v.done}/{v.total}</span>;
                       })}
                     </div>
-                    <p className="mt-3 text-[11px] text-[#64748B]">{r.status === 'live' || r.status === 'pilot' ? `${r.users} accounts${r.launched_at ? ` · since ${new Date(r.launched_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}` : ''}` : r.required_open ? `${r.required_open} required task${r.required_open > 1 ? 's' : ''} before the pilot` : 'Ready for a pilot'}{r.target_launch ? ` · target ${new Date(r.target_launch).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</p>
+                    <p className="mt-3 text-[12px] text-[#5B6B82]">{r.status === 'live' || r.status === 'pilot' ? `${r.users} accounts${r.launched_at ? ` · since ${new Date(r.launched_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}` : ''}` : r.required_open ? `${r.required_open} required task${r.required_open > 1 ? 's' : ''} before the pilot` : 'Ready for a pilot'}{r.target_launch ? ` · target ${new Date(r.target_launch).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</p>
                   </button>
                 );
               })}
@@ -213,7 +213,7 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
         <>
           <div className="mb-4 flex overflow-x-auto rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
             {([['checklist', 'Checklist'], ['services', 'Services'], ['papers', 'Driver papers'], ['cities', 'Cities'], ['settings', 'Settings'], ['channels', 'Channels & safety'], ['status', 'Launch']] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setTab(k)} className={`min-h-[40px] flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 ${tab === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>{l}</button>
+              <button key={k} onClick={() => setTab(k)} className={`min-h-[40px] flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 ${tab === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82]'}`}>{l}</button>
             ))}
           </div>
           {msg && <p role="status" className={`mb-3 rounded-xl px-3 py-2 text-xs font-semibold ${msg.ok ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{msg.text}</p>}
@@ -227,13 +227,13 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
                 if (!items.length) return null;
                 return (
                   <div key={area}>
-                    <p className="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#64748B]"><span>{label}</span><span>{items.filter((t) => t.done).length}/{items.length}</span></p>
+                    <p className="mb-1.5 flex items-center justify-between text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]"><span>{label}</span><span>{items.filter((t) => t.done).length}/{items.length}</span></p>
                     <ul className="space-y-1">
                       {items.map((t) => (
                         <li key={t.id} className="group flex items-start gap-2 rounded-xl px-2 py-1.5 hover:bg-[#F8FAFC]">
                           <button onClick={() => toggle(t)} aria-pressed={t.done} aria-label={t.title} className="mt-0.5 shrink-0">{t.done ? <CheckCircle2 size={17} className="text-[#047857]" /> : <Circle size={17} className="text-[#CBD5E1]" />}</button>
-                          <span className={`flex-1 text-sm ${t.done ? 'text-[#94A3B8] line-through' : 'text-[#0F172A]'}`}>{t.title}{!t.required && <span className="ml-1 text-[10px] text-[#94A3B8]">(optional)</span>}</span>
-                          <button onClick={() => removeTask(t.id)} aria-label="Remove task" className="opacity-0 transition group-hover:opacity-100"><Trash2 size={13} className="text-[#94A3B8] hover:text-[#B91C1C]" /></button>
+                          <span className={`flex-1 text-sm ${t.done ? 'text-[#5B6B82] line-through' : 'text-[#0F172A]'}`}>{t.title}{!t.required && <span className="ml-1 text-[11px] text-[#5B6B82]">(optional)</span>}</span>
+                          <button onClick={() => removeTask(t.id)} aria-label="Remove task" className="opacity-0 transition group-hover:opacity-100"><Trash2 size={13} className="text-[#5B6B82] hover:text-[#B91C1C]" /></button>
                         </li>
                       ))}
                     </ul>
@@ -272,34 +272,34 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
               <label><span className={lab}>Rollout wave</span><input type="number" min={0} max={20} className={field} value={c.rollout_wave ?? ''} onChange={(e) => set({ rollout_wave: e.target.value === '' ? null : Number(e.target.value) })} /></label>
               <label><span className={lab}>Target launch</span><input type="date" className={field} value={c.target_launch ?? ''} onChange={(e) => set({ target_launch: e.target.value })} /></label>
               <label className="col-span-2"><span className={lab}>Notes</span><textarea className={field} rows={3} value={c.launch_notes ?? ''} onChange={(e) => set({ launch_notes: e.target.value })} /></label>
-              <p className="col-span-2 text-[11px] text-[#64748B]">Fares and commission per service are set on the Pricing page.</p>
+              <p className="col-span-2 text-[12px] text-[#5B6B82]">Fares and commission per service are set on the Pricing page.</p>
             </div>
           )}
 
           {tab === 'channels' && (
             <div className="space-y-5">
               <div>
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Booking channels shown to users</p>
+                <p className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Booking channels shown to users</p>
                 <div className="grid grid-cols-2 gap-3">
                   {([['whatsapp', 'WhatsApp number', '+237 6…'], ['sms', 'SMS number or short code', '8xxx'], ['ussd', 'USSD code', '*384*123#'], ['phone', 'Phone line', '+237 6…']] as const).map(([k, l, p]) => (
                     <label key={k}><span className={lab}>{l}</span><input className={field} value={c.channels?.[k] ?? ''} placeholder={p} onChange={(e) => set({ channels: { ...(c.channels ?? {}), [k]: e.target.value.trim() || undefined } })} /></label>
                   ))}
                 </div>
-                <p className="mt-2 text-[11px] text-[#64748B]">Leave empty until the operator has activated it: the app then shows “Coming soon”.</p>
+                <p className="mt-2 text-[12px] text-[#5B6B82]">Leave empty until the operator has activated it: the app then shows “Coming soon”.</p>
               </div>
               <div>
-                <p className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#64748B]"><span>Emergency numbers</span>
-                  <button onClick={() => set({ emergency: [...c.emergency, { label: '', number: '' }] })} className="flex items-center gap-1 rounded-lg bg-[#F1F5F9] px-2 py-1 text-[10px] text-[#0F172A]"><Plus size={11} /> Add</button></p>
+                <p className="mb-2 flex items-center justify-between text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]"><span>Emergency numbers</span>
+                  <button onClick={() => set({ emergency: [...c.emergency, { label: '', number: '' }] })} className="flex items-center gap-1 rounded-lg bg-[#F1F5F9] px-2 py-1 text-[11px] text-[#0F172A]"><Plus size={11} /> Add</button></p>
                 <div className="space-y-2">
                   {c.emergency.map((e, i) => (
                     <div key={i} className="flex gap-2">
                       <input className={field} value={e.label} placeholder="Police" onChange={(ev) => set({ emergency: c.emergency.map((x, j) => (j === i ? { ...x, label: ev.target.value } : x)) })} />
                       <input className={`${field} w-32`} value={e.number} placeholder="117" onChange={(ev) => set({ emergency: c.emergency.map((x, j) => (j === i ? { ...x, number: ev.target.value } : x)) })} />
-                      <button onClick={() => set({ emergency: c.emergency.filter((_, j) => j !== i) })} aria-label="Remove" className="px-1 text-[#94A3B8] hover:text-[#B91C1C]"><Trash2 size={14} /></button>
+                      <button onClick={() => set({ emergency: c.emergency.filter((_, j) => j !== i) })} aria-label="Remove" className="px-1 text-[#5B6B82] hover:text-[#B91C1C]"><Trash2 size={14} /></button>
                     </div>
                   ))}
                 </div>
-                <p className="mt-2 text-[11px] text-[#64748B]">Only numbers confirmed by an official source. Tick the safety task once checked.</p>
+                <p className="mt-2 text-[12px] text-[#5B6B82]">Only numbers confirmed by an official source. Tick the safety task once checked.</p>
               </div>
             </div>
           )}
@@ -311,8 +311,8 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
                   const reached = arr.indexOf(c.launch_status) >= i || (c.launch_status === 'paused' && i <= 2);
                   return (
                     <li key={s} className="flex flex-1 items-center">
-                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${reached ? 'bg-[#047857] text-white' : 'bg-white text-[#94A3B8] ring-1 ring-[#E2E8F0]'}`}>{i + 1}</span>
-                      <span className={`ml-1.5 text-[11px] font-semibold ${reached ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>{STATUS[s].label}</span>
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${reached ? 'bg-[#047857] text-white' : 'bg-white text-[#5B6B82] ring-1 ring-[#E2E8F0]'}`}>{i + 1}</span>
+                      <span className={`ml-1.5 text-[12px] font-semibold ${reached ? 'text-[#0F172A]' : 'text-[#5B6B82]'}`}>{STATUS[s].label}</span>
                       {i < arr.length - 1 && <span className={`mx-2 h-px flex-1 ${reached ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}`} />}
                     </li>
                   );
@@ -328,7 +328,7 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] leading-relaxed text-[#64748B]">Pilot and live countries appear in the country picker and use their own currency, payment methods, emergency numbers and booking channels. Pausing hides the country from new users; existing trips continue.</p>
+              <p className="text-[12px] leading-relaxed text-[#5B6B82]">Pilot and live countries appear in the country picker and use their own currency, payment methods, emergency numbers and booking channels. Pausing hides the country from new users; existing trips continue.</p>
             </div>
           )}
         </>
@@ -402,7 +402,7 @@ function CountryCities({ code, open: countryOpen, onChanged }: { code: string; o
   return (
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-[11px] text-[#64748B]">Wave 1 opens first. A city opens only once its country is a pilot or live.</p>
+        <p className="text-[12px] text-[#5B6B82]">Wave 1 opens first. A city opens only once its country is a pilot or live.</p>
         <button onClick={() => { setError(''); setEdit({ wave: 2, status: 'planned' }); }} className="flex shrink-0 items-center gap-1 rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white"><Plus size={12} /> Add a city</button>
       </div>
       {error && <p role="alert" className="rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#B91C1C]">{error}</p>}
@@ -415,9 +415,9 @@ function CountryCities({ code, open: countryOpen, onChanged }: { code: string; o
               <button onClick={() => { setError(''); setEdit(v); }} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] px-3 py-2.5 text-left hover:border-[#A7F3D0]">
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-[#0F172A]" translate="no">{v.name}</span>
-                  <span className="block truncate text-[11px] text-[#64748B]"><span>Wave {v.wave}</span>{v.region ? <span translate="no"> · {v.region}</span> : null}{v.latitude === null ? <span> · position missing</span> : null}</span>
+                  <span className="block truncate text-[12px] text-[#5B6B82]"><span>Wave {v.wave}</span>{v.region ? <span translate="no"> · {v.region}</span> : null}{v.latitude === null ? <span> · position missing</span> : null}</span>
                 </span>
-                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${CITY_STATUS[v.status].chip}`}>{CITY_STATUS[v.status].label}</span>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${CITY_STATUS[v.status].chip}`}>{CITY_STATUS[v.status].label}</span>
               </button>
             )}
           </li>

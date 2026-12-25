@@ -48,7 +48,7 @@ export function MobileTabBar({ unread = 0, role, view, onNavigate, onMore }: { u
           return (
             <li key={t.id} className="flex-1">
               <button onClick={() => onNavigate(t.id)} aria-current={active ? 'page' : undefined}
-                className={`flex h-[58px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition ${active ? 'text-[#047857]' : 'text-[#64748B]'}`}>
+                className={`flex h-[58px] w-full flex-col items-center justify-center gap-0.5 text-[12px] font-semibold transition ${active ? 'text-[#047857]' : 'text-[#5B6B82]'}`}>
                 <span className={`flex h-7 w-12 items-center justify-center rounded-full ${active ? 'bg-[#ECFDF5]' : ''}`}><Icon size={20} /></span>
                 {t.label}
               </button>
@@ -56,8 +56,8 @@ export function MobileTabBar({ unread = 0, role, view, onNavigate, onMore }: { u
           );
         })}
         <li className="flex-1">
-          <button onClick={onMore} className="flex h-[58px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#64748B]">
-            <span className="relative flex h-7 w-12 items-center justify-center rounded-full"><Menu size={20} />{unread > 0 && <span className="absolute right-2 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F97316] px-1 text-[10px] font-bold text-white">{unread}</span>}</span>
+          <button onClick={onMore} className="flex h-[58px] w-full flex-col items-center justify-center gap-0.5 text-[12px] font-semibold text-[#5B6B82]">
+            <span className="relative flex h-7 w-12 items-center justify-center rounded-full"><Menu size={20} />{unread > 0 && <span className="absolute right-2 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F97316] px-1 text-[11px] font-bold text-white">{unread}</span>}</span>
             More
           </button>
         </li>

@@ -47,13 +47,13 @@ export function TrackTrip({ token }: { token: string }) {
   return (
     <div className="min-h-screen bg-[#F8FAFC] px-4 py-6">
       <div className="mx-auto max-w-lg">
-        <div className="mb-5 flex items-center justify-between"><Logo size={30} /><span className="text-[11px] font-semibold text-[#64748B]">Live trip</span></div>
+        <div className="mb-5 flex items-center justify-between"><Logo size={30} /><span className="text-[12px] font-semibold text-[#5B6B82]">Live trip</span></div>
         {state === 'loading' ? (
-          <p className="text-sm text-[#64748B]">Loading…</p>
+          <p className="text-sm text-[#5B6B82]">Loading…</p>
         ) : state === 'gone' || !trip ? (
           <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 text-center">
             <p className="font-display text-lg font-semibold">This link is no longer active</p>
-            <p className="mt-1 text-sm text-[#64748B]">Shared trips can be followed until shortly after they end.</p>
+            <p className="mt-1 text-sm text-[#5B6B82]">Shared trips can be followed until shortly after they end.</p>
           </div>
         ) : (
           <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-card">
@@ -74,8 +74,8 @@ export function TrackTrip({ token }: { token: string }) {
                   <span><strong>{trip.driver}</strong>{trip.vehicle ? ` · ${trip.vehicle}` : ''}{trip.plate ? ` · ${trip.plate}` : ''}</span>
                 </div>
               )}
-              {trip.position_at && <p className="text-[11px] text-[#94A3B8]">Car position updated {time(trip.position_at)}</p>}
-              <p className="flex items-start gap-2 rounded-xl bg-[#FEF9C3] p-3 text-[11px] text-[#854D0E]">
+              {trip.position_at && <p className="text-[12px] text-[#5B6B82]">Car position updated {time(trip.position_at)}</p>}
+              <p className="flex items-start gap-2 rounded-xl bg-[#FEF9C3] p-3 text-[12px] text-[#854D0E]">
                 <ShieldCheck size={14} className="mt-0.5 shrink-0" /> Worried? Call {trip.passenger || 'them'} first. In an emergency in Cameroon, call the police on 117.
               </p>
             </div>

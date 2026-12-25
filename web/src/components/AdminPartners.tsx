@@ -15,11 +15,11 @@ import { PROFILE_FIELDS, missingRequired, type BusinessProfile } from '@/lib/bus
 import { CATEGORY_LABEL, VENDOR_STATUS_TEXT, type Vendor, type VendorContract, type VendorPayout, type VendorStatus } from '@/lib/partners';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
-const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
+const label = 'mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]';
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
 const STATUS_TONE: Record<VendorStatus, string> = {
-  applied: 'bg-[#EFF6FF] text-[#1D4ED8]', contract_draft: 'bg-[#F5F3FF] text-[#6D28D9]', contract_sent: 'bg-[#FFFBEB] text-[#B45309]',
+  applied: 'bg-[#F1F5F9] text-[#0F172A]', contract_draft: 'bg-[#ECFDF5] text-[#047857]', contract_sent: 'bg-[#FFFBEB] text-[#B45309]',
   active: 'bg-[#DCFCE7] text-[#166534]', paused: 'bg-[#F1F5F9] text-[#475569]', rejected: 'bg-[#FEF2F2] text-[#B91C1C]',
 };
 
@@ -43,7 +43,7 @@ export function AdminPartners() {
   const shown = filter === 'todo' ? todo : filter === 'active' ? vendors.filter((v) => v.status === 'active' || v.status === 'paused') : vendors;
   return (
     <>
-      <PageHeader title="Partners" subtitle="Shops, restaurants and bars selling through MboaExpress: applications, contracts, live shops and payouts." tone="violet" />
+      <PageHeader title="Partners" subtitle="Shops, restaurants and bars selling through MboaExpress: applications, contracts, live shops and payouts." />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="To review" value={todo.length} tone="amber" icon={<Store size={18} />} />
         <StatCard label="Live shops" value={vendors.filter((v) => v.status === 'active').length} tone="emerald" icon={<CheckCircle2 size={18} />} />
@@ -54,7 +54,7 @@ export function AdminPartners() {
         <Card className="p-5">
           <SectionHeader title="Businesses" action={
             <div className="inline-flex gap-1 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
-              {([['todo', 'To review'], ['active', 'Live'], ['all', 'All']] as const).map(([k, l]) => <button key={k} onClick={() => setFilter(k)} className={`rounded-lg px-3 py-1.5 ${filter === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{l}</button>)}
+              {([['todo', 'To review'], ['active', 'Live'], ['all', 'All']] as const).map(([k, l]) => <button key={k} onClick={() => setFilter(k)} className={`rounded-lg px-3 py-1.5 ${filter === k ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{l}</button>)}
             </div>} />
           {shown.length === 0 ? <EmptyState icon={<Store size={22} />} title="Nothing here" subtitle="Businesses apply from 'Become a partner' in their account." /> : (
             <div className="divide-y divide-[#F1F5F9]">
@@ -62,9 +62,9 @@ export function AdminPartners() {
                 <button key={v.id} onClick={() => setOpen(v)} className="flex w-full items-center justify-between gap-3 py-3 text-left hover:bg-[#F8FAFC]">
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">{v.name}{v.featured && <Star size={12} className="ml-1 inline text-[#F59E0B]" />}</span>
-                    <span className="block truncate text-xs text-[#64748B]">{CATEGORY_LABEL[v.category]} · {v.address.split(',')[0]} · {v.contact_name} · {new Date(v.created_at).toLocaleDateString('fr-FR')}</span>
+                    <span className="block truncate text-xs text-[#5B6B82]">{CATEGORY_LABEL[v.category]} · {v.address.split(',')[0]} · {v.contact_name} · {new Date(v.created_at).toLocaleDateString('fr-FR')}</span>
                   </span>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_TONE[v.status]}`}>{VENDOR_STATUS_TEXT[v.status]}</span>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${STATUS_TONE[v.status]}`}>{VENDOR_STATUS_TEXT[v.status]}</span>
                 </button>
               ))}
             </div>
@@ -129,7 +129,7 @@ function VendorDrawer({ vendor, onClose, onChange }: { vendor: Vendor; onClose: 
           {vendor.description && <p className="mt-2 text-sm text-[#475569]">{vendor.description}</p>}
           {Object.keys(vendor.profile ?? {}).length > 0 && (
             <div className="mt-3 rounded-xl bg-[#F8FAFC] p-3">
-              <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Business profile</p>
+              <p className="mb-1 text-[12px] font-bold uppercase tracking-wide text-[#5B6B82]">Business profile</p>
               {PROFILE_FIELDS[vendor.category].filter((f) => vendor.profile?.[f.key] !== undefined && vendor.profile?.[f.key] !== '').map((f) => {
                 const v = vendor.profile![f.key];
                 return <DetailRow key={f.key} label={f.label} value={Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v)} />;
@@ -149,14 +149,14 @@ function VendorDrawer({ vendor, onClose, onChange }: { vendor: Vendor; onClose: 
             {current && (
               <div className="mt-4">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-[#64748B]">Version {current.version} · {current.status} · written by {current.drafted_by === 'ai' ? 'the assistant' : current.drafted_by}{current.terms.commission_pct != null ? ` · ${current.terms.commission_pct}%` : ''}</p>
+                  <p className="text-xs text-[#5B6B82]">Version {current.version} · {current.status} · written by {current.drafted_by === 'ai' ? 'the assistant' : current.drafted_by}{current.terms.commission_pct != null ? ` · ${current.terms.commission_pct}%` : ''}</p>
                   {current.status === 'draft' && <button onClick={() => setPreview(!preview)} className={ghost}>{preview ? 'Edit text' : 'Preview'}</button>}
                 </div>
                 {current.status === 'declined' && <p className="mb-2 rounded-xl bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">{(current as VendorContract & { decline_kind?: string }).decline_kind === 'refuse' ? 'The business declined the partnership' : 'The business asked for changes'}{current.decline_reason ? `: “${current.decline_reason}”` : '.'} Redraft to send a new version.</p>}
                 {current.status === 'draft' && !preview
                   ? <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={18} className={`${field} font-mono text-xs`} />
                   : current.status === 'draft'
-                    ? <div className="max-h-[50vh] overflow-y-auto rounded-xl bg-[#F8FAFC] p-4"><ContractText body={draft} /><p className="mt-4 border-t border-[#E2E8F0] pt-3 text-[11px] text-[#64748B]">Once approved, the business sees it as a full document: letterhead, reference, key terms, this text and the signature blocks.</p></div>
+                    ? <div className="max-h-[50vh] overflow-y-auto rounded-xl bg-[#F8FAFC] p-4"><ContractText body={draft} /><p className="mt-4 border-t border-[#E2E8F0] pt-3 text-[12px] text-[#5B6B82]">Once approved, the business sees it as a full document: letterhead, reference, key terms, this text and the signature blocks.</p></div>
                     : <div className="max-h-[60vh] overflow-y-auto"><ContractDocumentById id={current.id} /></div>}
                 {current.status === 'draft' && (
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -191,7 +191,7 @@ function VendorDrawer({ vendor, onClose, onChange }: { vendor: Vendor; onClose: 
             <label><span className={label}>Payouts</span><select value={frequency} onChange={(e) => setFrequency(e.target.value as Vendor['payout_frequency'])} className={field}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
             <label className="sm:col-span-2"><span className={label}>Internal note</span><input value={note} onChange={(e) => setNote(e.target.value)} className={field} /></label>
           </div>
-          <p className="mt-2 text-[11px] text-[#94A3B8]">For a business not yet live, the next contract draft uses these figures. For a live business, a change of commission should follow a new signed contract.</p>
+          <p className="mt-2 text-[12px] text-[#5B6B82]">For a business not yet live, the next contract draft uses these figures. For a live business, a change of commission should follow a new signed contract.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button onClick={() => setVendor({ commission_pct: Number(commission), payout_frequency: frequency, admin_note: note }, 'Saved.')} disabled={!!busy} className={ghost}><Save size={13} /> Save</button>
             <button onClick={() => setVendor({ featured: !vendor.featured }, vendor.featured ? 'No longer featured.' : 'Featured at the top of Shops.')} disabled={!!busy} className={ghost}><Star size={13} /> {vendor.featured ? 'Unfeature' : 'Feature'}</button>
@@ -216,10 +216,10 @@ function PayoutQueue({ payouts, onChange }: { payouts: (VendorPayout & { vendors
   return (
     <Card className="p-5">
       <SectionHeader title="Partner payouts" subtitle="Send the money by mobile money, then enter its transaction id." />
-      {payouts.length === 0 ? <p className="text-sm text-[#64748B]">No payout waiting.</p> : payouts.map((p) => (
+      {payouts.length === 0 ? <p className="text-sm text-[#5B6B82]">No payout waiting.</p> : payouts.map((p) => (
         <div key={p.id} className="mb-3 rounded-xl border border-[#F1F5F9] p-3">
           <p className="text-sm font-semibold">{p.vendors?.name ?? 'Partner'} · {xaf(p.amount)}</p>
-          <p className="text-xs text-[#64748B]">{p.operator === 'mtn' ? 'MTN MoMo' : 'Orange Money'} {p.phone} · {new Date(p.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</p>
+          <p className="text-xs text-[#5B6B82]">{p.operator === 'mtn' ? 'MTN MoMo' : 'Orange Money'} {p.phone} · {new Date(p.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</p>
           <div className="mt-2 flex gap-2">
             <input value={refs[p.id] ?? ''} onChange={(e) => setRefs({ ...refs, [p.id]: e.target.value })} placeholder="Transaction id" className={field} />
             <button onClick={() => act(p.id, true)} disabled={!(refs[p.id] ?? '').trim()} className={primary}>Paid</button>
@@ -237,7 +237,7 @@ function CompanySettings() {
   const [s, setS] = useState<VendorSettings | null>(null);
   const [msg, setMsg] = useState('');
   useEffect(() => { rpc<VendorSettings>('admin_vendor_settings', { p_value: null }).then(setS).catch((e) => setMsg(errText(e))); }, []);
-  if (!s) return <Card className="p-5 text-sm text-[#64748B]">{msg || 'Loading settings…'}</Card>;
+  if (!s) return <Card className="p-5 text-sm text-[#5B6B82]">{msg || 'Loading settings…'}</Card>;
   const co = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setS({ ...s, company: { ...s.company, [k]: e.target.value } });
   const save = async () => {
     setMsg('');
@@ -245,7 +245,7 @@ function CompanySettings() {
   };
   return (
     <Card className="p-5">
-      <SectionHeader title="Contract details" subtitle="Printed on every partner contract. Fill these in before sending real contracts." action={<Building2 size={16} className="text-[#94A3B8]" />} />
+      <SectionHeader title="Contract details" subtitle="Printed on every partner contract. Fill these in before sending real contracts." action={<Building2 size={16} className="text-[#5B6B82]" />} />
       <div className="grid grid-cols-2 gap-3">
         <label className="col-span-2"><span className={label}>Company name</span><input value={s.company.name ?? ''} onChange={co('name')} className={field} /></label>
         <label><span className={label}>RCCM</span><input value={s.company.rccm ?? ''} onChange={co('rccm')} className={field} /></label>

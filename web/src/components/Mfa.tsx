@@ -58,7 +58,7 @@ export function MfaChallenge({ onDone }: { onDone: () => void }) {
       <form onSubmit={verify} className="w-full max-w-sm rounded-3xl bg-white p-7 shadow-[0_20px_60px_-20px_rgba(15,23,42,0.25)] ring-1 ring-[#E2E8F0]">
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0F172A] text-[#FACC15]"><KeyRound size={22} /></span>
         <h1 className="mt-5 font-display text-2xl font-bold text-[#0F172A]">Two-step verification</h1>
-        <p className="mt-1.5 text-sm text-[#64748B]">Enter the 6-digit code from your authenticator app for <strong className="text-[#0F172A]">{user?.email}</strong>.</p>
+        <p className="mt-1.5 text-sm text-[#5B6B82]">Enter the 6-digit code from your authenticator app for <strong className="text-[#0F172A]">{user?.email}</strong>.</p>
         <input
           value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
           inputMode="numeric" autoComplete="one-time-code" autoFocus aria-label="6-digit code"
@@ -67,8 +67,8 @@ export function MfaChallenge({ onDone }: { onDone: () => void }) {
         />
         {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
         <button type="submit" disabled={busy || code.length !== 6} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#047857] py-3.5 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />} Verify</button>
-        <button type="button" onClick={signOut} className="mt-3 flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#0F172A]"><LogOut size={13} /> Use another account</button>
-        <p className="mt-5 text-[11px] leading-relaxed text-[#94A3B8]">Lost your phone? Contact our team from another account or by email; we confirm your identity before removing the second step.</p>
+        <button type="button" onClick={signOut} className="mt-3 flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-[#5B6B82] hover:text-[#0F172A]"><LogOut size={13} /> Use another account</button>
+        <p className="mt-5 text-[12px] leading-relaxed text-[#5B6B82]">Lost your phone? Contact our team from another account or by email; we confirm your identity before removing the second step.</p>
       </form>
     </div>
   );
@@ -138,7 +138,7 @@ export function MfaSettings() {
         </div>
       </div>
 
-      {factors === null ? <div className="mt-4 flex justify-center"><Loader2 size={18} className="animate-spin text-[#94A3B8]" /></div> : (
+      {factors === null ? <div className="mt-4 flex justify-center"><Loader2 size={18} className="animate-spin text-[#5B6B82]" /></div> : (
         <>
           {verified.map((f) => (
             <div key={f.id} className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] px-4 py-3">
@@ -160,12 +160,12 @@ export function MfaSettings() {
               <div className="mt-3 flex flex-col items-center gap-3 sm:flex-row sm:items-start">
                 <img src={enrolling.qr} alt="QR code to add MboaExpress to your authenticator app" className="h-40 w-40 rounded-xl bg-white p-2 ring-1 ring-[#E2E8F0]" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] text-[#64748B]">Can’t scan? Enter this key:</p>
+                  <p className="text-[12px] text-[#5B6B82]">Can’t scan? Enter this key:</p>
                   <p className="mt-1 break-all rounded-lg bg-[#F8FAFC] px-2 py-1.5 font-mono text-xs text-[#0F172A]">{enrolling.secret}</p>
                   <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" aria-label="6-digit code" className="mt-3 w-full rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-center font-mono text-lg tracking-[0.35em] outline-none focus:border-[#047857]" />
                   <div className="mt-2 flex gap-2">
                     <button onClick={confirm} disabled={busy || code.length !== 6} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#047857] py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={14} className="animate-spin" />} Confirm</button>
-                    <button onClick={() => { if (enrolling) supabase.auth.mfa.unenroll({ factorId: enrolling.id }); setEnrolling(null); setCode(''); }} className="rounded-xl px-3 text-sm font-semibold text-[#64748B] hover:bg-[#F1F5F9]">Cancel</button>
+                    <button onClick={() => { if (enrolling) supabase.auth.mfa.unenroll({ factorId: enrolling.id }); setEnrolling(null); setCode(''); }} className="rounded-xl px-3 text-sm font-semibold text-[#5B6B82] hover:bg-[#F1F5F9]">Cancel</button>
                   </div>
                 </div>
               </div>

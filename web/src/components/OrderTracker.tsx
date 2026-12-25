@@ -91,7 +91,7 @@ export function OrderTracker({ info: t, lang = 'en' }: { info: TrackInfo; lang?:
         <div className="flex items-center gap-3 rounded-2xl border border-[#E2E8F0] p-3.5">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><CalendarClock size={20} /></span>
           <div className="min-w-0">
-            <p className="text-xs text-[#64748B]">{fr ? 'Livraison prévue' : 'Expected delivery'} · {dayLabel(t.slotFrom, lang)}</p>
+            <p className="text-xs text-[#5B6B82]">{fr ? 'Livraison prévue' : 'Expected delivery'} · {dayLabel(t.slotFrom, lang)}</p>
             <p className="font-display text-lg font-bold text-[#0F172A]">{clock(t.slotFrom, lang)} – {clock(t.slotTo, lang)}</p>
             {late && <p className="text-xs font-semibold text-[#B45309]">{fr ? 'Un peu plus long que prévu, la commande est toujours en cours.' : 'Taking a little longer than planned. Your order is still under way.'}</p>}
           </div>
@@ -105,14 +105,14 @@ export function OrderTracker({ info: t, lang = 'en' }: { info: TrackInfo; lang?:
             return (
               <li key={s} aria-current={i === at ? 'step' : undefined} className={`flex items-center ${i > 0 ? 'flex-1' : ''}`}>
                 {i > 0 && <span className={`h-0.5 flex-1 ${i <= at ? 'bg-[#10B981]' : 'bg-[#E2E8F0]'}`} />}
-                <span className={`flex shrink-0 items-center justify-center rounded-full ${i === at ? 'h-11 w-11 bg-[#047857] text-white' : i < at ? 'h-8 w-8 bg-[#D1FAE5] text-[#047857]' : 'h-8 w-8 border border-[#E2E8F0] text-[#94A3B8]'}`}><Icon size={i === at ? 20 : 15} aria-hidden /></span>
+                <span className={`flex shrink-0 items-center justify-center rounded-full ${i === at ? 'h-11 w-11 bg-[#047857] text-white' : i < at ? 'h-8 w-8 bg-[#D1FAE5] text-[#047857]' : 'h-8 w-8 border border-[#E2E8F0] text-[#5B6B82]'}`}><Icon size={i === at ? 20 : 15} aria-hidden /></span>
                 <span className="sr-only">{LABEL[lang][s]} ({state})</span>
               </li>
             );
           })}
         </ol>
         <p className="mt-3 text-sm font-bold text-[#047857]">{LABEL[lang][steps[at]]}</p>
-        <p role="status" aria-live="polite" className="mt-0.5 flex items-start gap-2 text-sm text-[#334155]">{searching && <Search size={15} className="mt-0.5 shrink-0 text-[#64748B]" />}<span>{message(t, lang)}</span></p>
+        <p role="status" aria-live="polite" className="mt-0.5 flex items-start gap-2 text-sm text-[#334155]">{searching && <Search size={15} className="mt-0.5 shrink-0 text-[#5B6B82]" />}<span>{message(t, lang)}</span></p>
       </div>
       {live && t.holdUntil && (
         <HoldNotice until={t.holdUntil} now={now}>

@@ -12,7 +12,7 @@ export function LanguageSwitch({ userId, short }: { userId?: string; short?: boo
   return (
     <div role="group" aria-label="Language" className="inline-flex shrink-0 rounded-xl bg-[#F1F5F9] p-1">
       {([['fr', 'Français'], ['en', 'English']] as const).map(([l, name]) => (
-        <button key={l} type="button" lang={l} translate="no" aria-label={name} aria-pressed={l === now} onClick={() => pick(l)} className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold ${l === now ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B]'}`}>{short ? l.toUpperCase() : name}</button>
+        <button key={l} type="button" lang={l} translate="no" aria-label={name} aria-pressed={l === now} onClick={() => pick(l)} className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold ${l === now ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82]'}`}>{short ? l.toUpperCase() : name}</button>
       ))}
     </div>
   );

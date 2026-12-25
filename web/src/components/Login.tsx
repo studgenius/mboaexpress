@@ -96,12 +96,13 @@ export default function Login() {
       {/* Brand side */}
       <section className="relative overflow-hidden bg-[#0F172A] px-6 py-7 text-white lg:flex lg:w-[52%] lg:flex-col lg:justify-between lg:px-14 lg:py-12">
         {/* Decorative: a huge, faint road M and two soft glows */}
-        <div className="pointer-events-none absolute -bottom-24 -right-24 hidden opacity-[0.07] lg:block" aria-hidden="true"><LogoMark size={620} mode="static" tone="dark" title="" /></div>
+        <div className="pointer-events-none absolute -bottom-24 -right-24 hidden opacity-[0.07] lg:block" aria-hidden="true"><LogoMark size={620} bare mode="static" title="" /></div>
         <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[#047857]/25 blur-3xl" aria-hidden="true" />
         <div className="pointer-events-none absolute bottom-0 right-1/3 h-72 w-72 rounded-full bg-[#FACC15]/10 blur-3xl" aria-hidden="true" />
 
         <div className="relative flex items-center justify-between">
-          <Logo size={50} mode="loop" tone="dark" textClassName="text-[26px] lg:text-3xl" />
+          <span className="sm:hidden"><Logo size={34} mode="loop" tone="dark" /></span>
+          <span className="hidden sm:block"><Logo size={50} mode="loop" tone="dark" /></span>
           <LanguageSwitch short />
         </div>
 
@@ -110,7 +111,7 @@ export default function Login() {
             <span className="h-1.5 w-1.5 rounded-full bg-[#FACC15]" /> Starting in Douala
           </span>
           <h1 className="mt-5 font-display text-5xl font-bold leading-[1.05] tracking-tight xl:text-6xl">
-            Move {country.name}<br /><span className="text-[#FACC15]">forward.</span>
+            <span className="block">All your trips.</span><span className="block text-[#FACC15]">One app.</span>
           </h1>
           <p className="mt-5 max-w-md text-base leading-relaxed text-[#CBD5E1]">
             Rides, airport trips, co-rides and deliveries in one app, paid the way you already pay.
@@ -143,7 +144,7 @@ export default function Login() {
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
               <h2 className="font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">{mode === 'signin' ? 'Welcome back' : step === 'who' ? 'What would you like to do?' : step === 'mail' ? 'Check your email' : 'Create your account'}</h2>
-              <p className="mt-1.5 text-sm text-[#64748B]">{mode === 'signin' ? 'Sign in to book or drive.' : step === 'who' ? 'Step 1 of 2' : step === 'mail' ? 'One last step.' : 'Step 2 of 2, less than a minute'}</p>
+              <p className="mt-1.5 text-sm text-[#5B6B82]">{mode === 'signin' ? 'Sign in to book or drive.' : step === 'who' ? 'Step 1 of 2' : step === 'mail' ? 'One last step.' : 'Step 2 of 2, less than a minute'}</p>
             </div>
             {countries.length > 1 && (
               <div className="relative shrink-0">
@@ -165,7 +166,7 @@ export default function Login() {
 
           <div role="tablist" className="mb-5 grid grid-cols-2 rounded-2xl bg-[#E2E8F0]/70 p-1">
             {(['signin', 'signup'] as const).map((m) => (
-              <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`rounded-xl py-2.5 text-sm font-semibold transition ${mode === m ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#64748B] hover:text-[#0F172A]'}`}>
+              <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`rounded-xl py-2.5 text-sm font-semibold transition ${mode === m ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82] hover:text-[#0F172A]'}`}>
                 {m === 'signin' ? 'Sign in' : 'Create account'}
               </button>
             ))}
@@ -176,8 +177,8 @@ export default function Login() {
               {roles.map((r) => (
                 <button key={r.id} type="button" onClick={() => { setRole(r.id); setStep('form'); }} className="flex w-full items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-card transition hover:border-[#047857]">
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><r.icon size={23} /></span>
-                  <span className="min-w-0 flex-1"><span className="block text-base font-semibold text-[#0F172A]">{r.label}</span><span className="block text-sm text-[#475569]">{r.desc}</span><span className="mt-1 block text-xs text-[#64748B]">{r.need}</span></span>
-                  <ArrowRight size={18} className="shrink-0 text-[#94A3B8]" />
+                  <span className="min-w-0 flex-1"><span className="block text-base font-semibold text-[#0F172A]">{r.label}</span><span className="block text-sm text-[#475569]">{r.desc}</span><span className="mt-1 block text-xs text-[#5B6B82]">{r.need}</span></span>
+                  <ArrowRight size={18} className="shrink-0 text-[#5B6B82]" />
                 </button>
               ))}
             </div>
@@ -194,12 +195,12 @@ export default function Login() {
             </div>
           )}
           {(mode === 'signin' || step === 'form') && <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-card sm:p-7">
-            {mode === 'signup' && <button type="button" onClick={() => setStep('who')} className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-[#64748B]"><ArrowLeft size={14} /> Back</button>}
+            {mode === 'signup' && <button type="button" onClick={() => setStep('who')} className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-[#5B6B82]"><ArrowLeft size={14} /> Back</button>}
             <form onSubmit={submit} className="space-y-4">
               {mode === 'signup' && chosen && (
                 <button type="button" onClick={() => { setStep('who'); setError(''); }} className="flex w-full items-center gap-3 rounded-2xl bg-[#F8FAFC] p-3 text-left">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F172A] text-[#FACC15]"><chosen.icon size={19} /></span>
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{chosen.label}</span><span className="block text-xs text-[#64748B]">{chosen.need}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{chosen.label}</span><span className="block text-xs text-[#5B6B82]">{chosen.need}</span></span>
                   <span className="text-xs font-semibold text-[#047857]">Change</span>
                 </button>
               )}
@@ -221,7 +222,7 @@ export default function Login() {
                 autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                 required
                 trailing={
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="flex h-8 w-8 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9]" aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="flex h-8 w-8 items-center justify-center rounded-lg text-[#5B6B82] hover:bg-[#F1F5F9]" aria-label={showPassword ? 'Hide password' : 'Show password'}>
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 }
@@ -243,7 +244,7 @@ export default function Login() {
 
             {SOCIAL_PROVIDERS.length > 0 && (
               <div className="mt-5">
-                <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-wide text-[#94A3B8]">
+                <div className="flex items-center gap-3 text-[12px] font-medium uppercase tracking-wide text-[#5B6B82]">
                   <span className="h-px flex-1 bg-[#E2E8F0]" /> or continue with <span className="h-px flex-1 bg-[#E2E8F0]" />
                 </div>
                 <div className={`mt-4 grid gap-2 ${SOCIAL_PROVIDERS.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -254,12 +255,12 @@ export default function Login() {
                   ))}
                 </div>
                 {mode === 'signup' && (
-                  <p className="mt-2 text-[11px] leading-relaxed text-[#64748B]">By continuing you accept the terms of use and privacy policy; we ask you to confirm them once inside.</p>
+                  <p className="mt-2 text-[12px] leading-relaxed text-[#5B6B82]">By continuing you accept the terms of use and privacy policy; we ask you to confirm them once inside.</p>
                 )}
               </div>
             )}
 
-            <p className="mt-5 text-center text-xs text-[#64748B]">
+            <p className="mt-5 text-center text-xs text-[#5B6B82]">
               {mode === 'signin' ? "New to MboaExpress? " : 'Already have an account? '}
               <button onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')} className="font-semibold text-[#047857] hover:underline">
                 {mode === 'signin' ? 'Create an account' : 'Sign in'}
@@ -267,7 +268,7 @@ export default function Login() {
             </p>
           </div>}
 
-          <p className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-[#94A3B8]">
+          <p className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[12px] text-[#5B6B82]">
             <button onClick={() => setLegal('terms')} className="hover:text-[#0F172A] hover:underline">Terms of use</button>
             <span aria-hidden>·</span>
             <button onClick={() => setLegal('privacy')} className="hover:text-[#0F172A] hover:underline">Privacy policy</button>
@@ -276,7 +277,7 @@ export default function Login() {
           </p>
           {legal && <LegalModal doc={legal} onClose={() => setLegal(null)} />}
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2 lg:hidden">
-            {country.payment_methods.map((m) => <span key={m} className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${m === 'MTN MoMo' ? 'bg-[#FFCC00] text-[#0F172A]' : m === 'Orange Money' ? 'bg-[#FF7900] text-white' : 'bg-[#E2E8F0] text-[#334155]'}`}>{m}</span>)}
+            {country.payment_methods.map((m) => <span key={m} className={`rounded-lg px-2.5 py-1 text-[12px] font-bold ${m === 'MTN MoMo' ? 'bg-[#FFCC00] text-[#0F172A]' : m === 'Orange Money' ? 'bg-[#FF7900] text-white' : 'bg-[#E2E8F0] text-[#334155]'}`}>{m}</span>)}
           </div>
         </div>
       </section>
@@ -327,7 +328,7 @@ function Field({ label, icon, placeholder, value, onChange, type = 'text', requi
     <label className="block">
       <span className="mb-1.5 block text-xs font-semibold text-[#334155]">{label}</span>
       <span className="relative block">
-        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8]">{icon}</span>
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6B82]">{icon}</span>
         <input
           type={type}
           placeholder={placeholder}
@@ -335,7 +336,7 @@ function Field({ label, icon, placeholder, value, onChange, type = 'text', requi
           onChange={(e) => onChange(e.target.value)}
           required={required}
           autoComplete={autoComplete}
-          className={`w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-10 text-sm text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#047857] focus:bg-white focus:ring-4 focus:ring-[#047857]/10 ${trailing ? 'pr-11' : 'pr-3'}`}
+          className={`w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-10 text-sm text-[#0F172A] outline-none transition placeholder:text-[#5B6B82] focus:border-[#047857] focus:bg-white focus:ring-4 focus:ring-[#047857]/10 ${trailing ? 'pr-11' : 'pr-3'}`}
         />
         {trailing && <span className="absolute right-1.5 top-1/2 -translate-y-1/2">{trailing}</span>}
       </span>

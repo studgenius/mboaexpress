@@ -41,20 +41,20 @@ export function AskToPay({ quoteId, pickup, destination, amount }: { quoteId: st
     setBusy(false);
   };
   return (
-    <div className="mt-3 rounded-xl border border-[#FBCFE8] bg-[#FDF2F8] p-3.5">
+    <div className="mt-3 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3.5">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-3 text-left">
-        <HeartHandshake size={20} className="shrink-0 text-[#BE185D]" />
-        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Ask a relative to pay</span><span className="block text-xs text-[#831843]">In Cameroon or abroad, by card or wallet</span></span>
-        <ArrowRight size={16} className={`shrink-0 text-[#BE185D] transition ${open ? 'rotate-90' : ''}`} />
+        <HeartHandshake size={20} className="shrink-0 text-[#047857]" />
+        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Ask a relative to pay</span><span className="block text-xs text-[#065F46]">In Cameroon or abroad, by card or wallet</span></span>
+        <ArrowRight size={16} className={`shrink-0 text-[#047857] transition ${open ? 'rotate-90' : ''}`} />
       </button>
       {open && !sent && (
         <div className="mt-3 space-y-3">
-          <input value={message} onChange={(e) => setMessage(e.target.value.slice(0, 140))} placeholder="A word for them (optional)" className="w-full rounded-xl border border-[#FBCFE8] bg-white px-3 py-3 text-sm outline-none" />
-          <button onClick={ask} disabled={busy} className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#BE185D] text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 size={16} className="animate-spin" />} Prepare the request · {formatXaf(amount)}</button>
+          <input value={message} onChange={(e) => setMessage(e.target.value.slice(0, 140))} placeholder="A word for them (optional)" className="w-full rounded-xl border border-[#A7F3D0] bg-white px-3 py-3 text-sm outline-none" />
+          <button onClick={ask} disabled={busy} className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 size={16} className="animate-spin" />} Prepare the request · {formatXaf(amount)}</button>
           {msg && <p role="alert" className="text-xs font-semibold text-[#B91C1C]">{msg}</p>}
         </div>
       )}
-      {sent && <div className="mt-3 space-y-3"><ShareAsk {...sent} /><p className="text-xs text-[#831843]">Once it is paid, we notify you and the money is in your wallet. Then call your driver when you are ready. The request is open for 48 hours.</p></div>}
+      {sent && <div className="mt-3 space-y-3"><ShareAsk {...sent} /><p className="text-xs text-[#065F46]">Once it is paid, we notify you and the money is in your wallet. Then call your driver when you are ready. The request is open for 48 hours.</p></div>}
     </div>
   );
 }
@@ -75,11 +75,11 @@ export function MyRideRequests({ onNavigate }: { onNavigate: (v: string) => void
   if (!r) return null;
   const close = async () => { await supabase.rpc('cancel_ride_payment', { p_id: r.id }); setR(null); };
   return (
-    <div className={`mb-6 rounded-2xl border p-4 ${waiting ? 'border-[#FBCFE8] bg-[#FDF2F8]' : 'border-[#BBF7D0] bg-[#F0FDF4]'}`} role="status">
+    <div className={`mb-6 rounded-2xl border p-4 ${waiting ? 'border-[#A7F3D0] bg-[#ECFDF5]' : 'border-[#BBF7D0] bg-[#F0FDF4]'}`} role="status">
       <div className="flex items-start gap-3">
-        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${waiting ? 'bg-[#BE185D]' : 'bg-[#047857]'}`}>{waiting ? <HeartHandshake size={19} /> : <Check size={19} />}</span>
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${waiting ? 'bg-[#047857]' : 'bg-[#047857]'}`}>{waiting ? <HeartHandshake size={19} /> : <Check size={19} />}</span>
         <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{waiting ? 'Waiting for your relative to pay' : 'Your ride is paid'}</p><p className="truncate text-xs text-[#475569]" translate="no">{r.pickup.split(',')[0]} → {r.destination.split(',')[0]} · {formatXaf(r.amount)}</p></div>
-        <button onClick={close} aria-label="Close" className="p-1 text-[#94A3B8]"><X size={18} /></button>
+        <button onClick={close} aria-label="Close" className="p-1 text-[#5B6B82]"><X size={18} /></button>
       </div>
       <div className="mt-3">{waiting ? <ShareAsk token={r.token} amount={r.amount} />
         : <button onClick={() => { setRouteIntent({ pickup: r.pickup, destination: r.destination }); try { sessionStorage.setItem('mbx:pay-wallet', '1'); } catch { /* storage unavailable */ } onNavigate('book'); }} className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-sm font-semibold text-white">I am ready: call my driver <ArrowRight size={16} /></button>}</div>
@@ -116,13 +116,13 @@ export function PayForPublic({ token, onContinue }: { token: string; onContinue:
     <div className="flex min-h-screen flex-col items-center bg-[#F8FAFC] px-4 py-8 text-[#0F172A]">
       <div className="mb-6 flex w-full max-w-md items-center justify-between"><Logo size={36} mode="once" tone="light" /><LanguageSwitch short /></div>
       <div className="w-full max-w-md rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-card">
-        {info === undefined ? <Loader2 className="mx-auto animate-spin text-[#94A3B8]" /> : info === null ? <p className="text-sm">This link is not valid. Ask for a new one.</p> : (
+        {info === undefined ? <Loader2 className="mx-auto animate-spin text-[#5B6B82]" /> : info === null ? <p className="text-sm">This link is not valid. Ask for a new one.</p> : (
           <>
             <Bill info={info} />
             {info.status !== 'pending' ? <p className="mt-4 text-sm font-semibold text-[#047857]">{CLOSED[info.status]}</p> : (
               <>
                 <button onClick={() => { keepPayLink(token); onContinue(); }} className="mt-5 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-sm font-semibold text-white">Continue <ArrowRight size={16} /></button>
-                <p className="mt-3 text-xs text-[#64748B]">You sign in or create a free account, then pay by bank card from any country. Only pay for people you know: call them if you are not sure this request is from them.</p>
+                <p className="mt-3 text-xs text-[#5B6B82]">You sign in or create a free account, then pay by bank card from any country. Only pay for people you know: call them if you are not sure this request is from them.</p>
               </>
             )}
           </>
@@ -165,7 +165,7 @@ export function PayFor({ token, onDone }: { token: string; onDone: () => void })
   return (
     <div className="fixed inset-0 z-[1130] overflow-y-auto bg-[#0F172A]/60 p-3 sm:p-6">
       <div role="dialog" aria-modal="true" aria-label="Pay for a ride" className="mx-auto w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-        <button onClick={leave} aria-label="Close" className="float-right p-1 text-[#94A3B8]"><X size={20} /></button>
+        <button onClick={leave} aria-label="Close" className="float-right p-1 text-[#5B6B82]"><X size={20} /></button>
         {info === null ? <p className="text-sm">This link is not valid. Ask for a new one.</p> : paid ? (
           <div className="text-center">
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#047857] text-white"><Check size={26} /></span>
@@ -179,11 +179,11 @@ export function PayFor({ token, onDone }: { token: string; onDone: () => void })
             {info.mine ? <p className="mt-4 text-sm font-semibold text-[#B45309]">This is your own request: send the link to the person who pays.</p> : info.status !== 'pending' ? <p className="mt-4 text-sm font-semibold text-[#047857]">{CLOSED[info.status]}</p> : (
               <>
                 <div className="mt-4 grid grid-cols-2 gap-2">{ways.map(([id, Icon, t, s]) => (
-                  <button key={id} onClick={() => setBy(id)} aria-pressed={by === id} className={`rounded-xl border-2 p-3 text-left ${by === id ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><Icon size={17} className="text-[#475569]" /><span className="mt-1 block text-xs font-semibold">{t}</span><span className="block text-[11px] text-[#64748B]">{s}</span></button>
+                  <button key={id} onClick={() => setBy(id)} aria-pressed={by === id} className={`rounded-xl border-2 p-3 text-left ${by === id ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><Icon size={17} className="text-[#475569]" /><span className="mt-1 block text-xs font-semibold">{t}</span><span className="block text-[12px] text-[#5B6B82]">{s}</span></button>
                 ))}</div>
                 {by !== 'wallet' && <label className="mt-3 block"><span className="mb-1 block text-xs font-semibold text-[#475569]">{by === 'card' ? 'Your phone (any country, for the receipt)' : 'Number that pays'}</span><input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" className="w-full rounded-xl border border-[#E2E8F0] px-3 py-3 text-sm" /></label>}
                 <button onClick={pay} disabled={busy || !ready} className="mt-4 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />} Pay {formatXaf(info.amount)}</button>
-                <p className="mt-2 text-center text-xs text-[#64748B]">Only pay for people you know.</p>
+                <p className="mt-2 text-center text-xs text-[#5B6B82]">Only pay for people you know.</p>
               </>
             )}
             {msg && <p role="status" className="mt-3 text-center text-sm font-semibold text-[#B45309]">{msg}</p>}

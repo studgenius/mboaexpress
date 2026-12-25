@@ -24,8 +24,8 @@ interface Extra {
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : null);
 const STATUS: Record<string, { label: string; cls: string }> = {
   completed: { label: 'Completed', cls: 'bg-[#D1FAE5] text-[#065F46]' }, cancelled: { label: 'Cancelled', cls: 'bg-[#FEE2E2] text-[#991B1B]' },
-  searching: { label: 'Searching', cls: 'bg-[#FFF7ED] text-[#C2410C]' }, accepted: { label: 'Driver on the way', cls: 'bg-[#EFF6FF] text-[#1D4ED8]' },
-  arrived: { label: 'Driver at pickup', cls: 'bg-[#EFF6FF] text-[#1D4ED8]' }, in_progress: { label: 'In progress', cls: 'bg-[#ECFDF5] text-[#047857]' },
+  searching: { label: 'Searching', cls: 'bg-[#FFFBEB] text-[#B45309]' }, accepted: { label: 'Driver on the way', cls: 'bg-[#F1F5F9] text-[#0F172A]' },
+  arrived: { label: 'Driver at pickup', cls: 'bg-[#F1F5F9] text-[#0F172A]' }, in_progress: { label: 'In progress', cls: 'bg-[#ECFDF5] text-[#047857]' },
 };
 export const tripStatus = (s: string) => STATUS[s] ?? { label: s.replace(/_/g, ' '), cls: 'bg-[#F1F5F9] text-[#475569]' };
 
@@ -112,44 +112,44 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
         {mode !== 'passenger' && ride.status === 'completed' && x && (
           <div className="overflow-hidden rounded-2xl ring-1 ring-[#D1FAE5]">
             <div className="bg-gradient-to-br from-[#047857] to-[#065F46] p-4 text-white">
-              <p className="text-[11px] text-[#D1FAE5]">{mode === 'driver' ? 'You earned' : 'Driver earned'}</p>
+              <p className="text-[12px] text-[#D1FAE5]">{mode === 'driver' ? 'You earned' : 'Driver earned'}</p>
               <p className="font-display text-2xl font-bold">{formatXaf((x.earning ?? 0) + x.tip)}</p>
-              {x.receipt && <p className="mt-0.5 text-[11px] text-[#D1FAE5]">Receipt {x.receipt.receipt_no}</p>}
+              {x.receipt && <p className="mt-0.5 text-[12px] text-[#D1FAE5]">Receipt {x.receipt.receipt_no}</p>}
             </div>
             {x.receipt ? (
               <div className="bg-white p-4">
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">How it was calculated</p>
+                <p className="mb-2 text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">How it was calculated</p>
                 <ul className="space-y-1.5 text-sm">
                   {breakdownLines(x.receipt, x.tip).map((l, i) => (
                     <li key={i} className={`flex items-baseline justify-between gap-3 ${l.kind === 'total' ? 'border-t border-[#E2E8F0] pt-1.5 font-semibold' : l.kind === 'grand' ? 'border-t-2 border-[#0F172A] pt-2 font-display text-base font-bold' : ''}`}>
-                      <span className="min-w-0">{l.label}{l.detail && <span className="ml-1 text-[11px] font-normal text-[#94A3B8]">{l.detail}</span>}</span>
+                      <span className="min-w-0">{l.label}{l.detail && <span className="ml-1 text-[12px] font-normal text-[#5B6B82]">{l.detail}</span>}</span>
                       <span className={`shrink-0 tabular-nums ${l.amount < 0 ? 'text-[#B91C1C]' : ''}`}>{l.amount < 0 ? '− ' : ''}{formatXaf(Math.abs(l.amount))}</span>
                     </li>
                   ))}
                 </ul>
-                {x.receipt.estimated && <p className="mt-2 text-[10px] text-[#94A3B8]">Distance and time worked out from the map for this trip.</p>}
-                <p className="mt-2 text-[10px] text-[#94A3B8]">Tax withheld by MboaExpress: 0 FCFA. You declare this income.</p>
+                {x.receipt.estimated && <p className="mt-2 text-[11px] text-[#5B6B82]">Distance and time worked out from the map for this trip.</p>}
+                <p className="mt-2 text-[11px] text-[#5B6B82]">Tax withheld by MboaExpress: 0 FCFA. You declare this income.</p>
               </div>
-            ) : <p className="bg-white p-4 text-[11px] text-[#64748B]">Fare {formatXaf(ride.fare)} · commission {formatXaf(x.earning != null ? Math.max(0, ride.fare - x.earning) : 0)}{x.tip ? ` · tip ${formatXaf(x.tip)}` : ''}</p>}
+            ) : <p className="bg-white p-4 text-[12px] text-[#5B6B82]">Fare {formatXaf(ride.fare)} · commission {formatXaf(x.earning != null ? Math.max(0, ride.fare - x.earning) : 0)}{x.tip ? ` · tip ${formatXaf(x.tip)}` : ''}</p>}
           </div>
         )}
         <RouteStops pickup={ride.pickup} destination={ride.destination} />
 
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Journey</p>
+          <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Journey</p>
           <ol className="mt-2 space-y-2.5">
             {steps.map((s) => (
               <li key={s.label} className="flex items-start gap-3 text-sm">
                 {s.bad ? <XCircle size={18} className="mt-px shrink-0 text-[#DC2626]" /> : s.done ? <CheckCircle2 size={18} className="mt-px shrink-0 text-[#047857]" /> : <Circle size={18} className="mt-px shrink-0 text-[#CBD5E1]" />}
-                <span className={`flex-1 ${s.done ? 'text-[#0F172A]' : 'text-[#94A3B8]'}`}>{s.label}</span>
-                {s.at && <span className="text-[11px] text-[#94A3B8]">{when(s.at)}</span>}
+                <span className={`flex-1 ${s.done ? 'text-[#0F172A]' : 'text-[#5B6B82]'}`}>{s.label}</span>
+                {s.at && <span className="text-[12px] text-[#5B6B82]">{when(s.at)}</span>}
               </li>
             ))}
           </ol>
         </div>
 
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Details</p>
+          <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Details</p>
           <div className="divide-y divide-[#F1F5F9]">
             <DetailRow label="Driver" value={driverName ? `${driverName}${x?.driver?.vehicle_plate ? ` · ${x.driver.vehicle_plate}` : ''}` : '—'} />
             {mode !== 'passenger' && <DetailRow label="Passenger" value={mode === 'driver' ? x?.passenger?.full_name?.split(' ')[0] ?? '—' : x?.passenger?.full_name ?? '—'} />}
@@ -172,13 +172,13 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
 
         {mode === 'admin' && x && (
           <div className="space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">Contact & signals</p>
+            <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Contact & signals</p>
             <div className="grid grid-cols-2 gap-2">
               {x.driver?.phone && <a href={`tel:${x.driver.phone}`} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold hover:bg-[#F8FAFC]"><Phone size={13} /> Call driver</a>}
               {x.passenger?.phone && <a href={`tel:${x.passenger.phone}`} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold hover:bg-[#F8FAFC]"><Phone size={13} /> Call passenger</a>}
             </div>
-            <div className="flex flex-wrap gap-1.5 text-[11px]">
-              <span className={`flex items-center gap-1 rounded-full px-2.5 py-1 ring-1 ${x.complaints ? 'bg-[#FFF7ED] text-[#C2410C] ring-[#FED7AA]' : 'bg-[#F8FAFC] ring-[#E2E8F0]'}`}><Flag size={11} /> {x.complaints} complaints</span>
+            <div className="flex flex-wrap gap-1.5 text-[12px]">
+              <span className={`flex items-center gap-1 rounded-full px-2.5 py-1 ring-1 ${x.complaints ? 'bg-[#FFFBEB] text-[#B45309] ring-[#FDE68A]' : 'bg-[#F8FAFC] ring-[#E2E8F0]'}`}><Flag size={11} /> {x.complaints} complaints</span>
               {x.pinLocked && <span className="flex items-center gap-1 rounded-full bg-[#FEF2F2] px-2.5 py-1 text-[#B91C1C] ring-1 ring-[#FECACA]"><ShieldAlert size={11} /> PIN locked out</span>}
             </div>
           </div>

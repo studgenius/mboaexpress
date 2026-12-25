@@ -43,11 +43,11 @@ export function BusesPage() {
   const list = lines.filter((l) => (!country || l.country === country) && words.every((w) => plain(`${l.code} ${l.name} ${l.zone ?? ''} ${l.stops.map((s) => s.name).join(' ')}`).includes(w)));
   return (
     <>
-      <PageHeader title="Buses" subtitle="Lines, stops, fares, and the buses on the road now. You pay on board." tone="sky" />
+      <PageHeader title="Buses" subtitle="Lines, stops, fares, and the buses on the road now. You pay on board." />
       <div className="mx-auto max-w-3xl">
         {offline && <p className="mb-4 flex items-center gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]"><WifiOff size={14} className="shrink-0" /> <span>No connection: saved lines are shown, without live buses.</span></p>}
         <label className="mb-4 flex min-h-[52px] items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 shadow-sm focus-within:border-[#1D4ED8]">
-          <Search size={18} className="shrink-0 text-[#94A3B8]" />
+          <Search size={18} className="shrink-0 text-[#5B6B82]" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search a line or a stop" placeholder="Where to? A stop or a line number" className="min-w-0 flex-1 bg-transparent py-3 text-base outline-none sm:text-sm" />
         </label>
         {countries.length > 1 && (
@@ -67,13 +67,13 @@ export function BusesPage() {
                   <Badge code={l.code} />
                   <span className="min-w-0 flex-1">
                     <span translate="no" className="block text-sm font-semibold text-[#0F172A]">{l.name}</span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-[#64748B]">
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-[#5B6B82]">
                       <span translate="no">{l.stops[0]?.name}</span>
                       {here.length > running && <span className="font-semibold text-[#6D28D9]">Test bus</span>}
                       {running > 0 && <span className="flex items-center gap-1 font-semibold text-[#047857]"><span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" aria-hidden="true" /><span>{running === 1 ? '1 bus now' : `${running} buses now`}</span></span>}
                     </span>
                   </span>
-                  <span className="shrink-0 text-right text-xs font-semibold text-[#0F172A]">{fare ? <span translate="no">{fare}</span> : <span className="font-medium text-[#64748B]">Ask the fare</span>}</span>
+                  <span className="shrink-0 text-right text-xs font-semibold text-[#0F172A]">{fare ? <span translate="no">{fare}</span> : <span className="font-medium text-[#5B6B82]">Ask the fare</span>}</span>
                   <ChevronRight size={18} className="shrink-0 text-[#CBD5E1] group-hover:text-[#1D4ED8]" />
                 </button>
               );
@@ -111,7 +111,7 @@ function LineView({ line, buses, noLive, onBack }: { line: BusLine; buses: LiveB
       <button onClick={onBack} className="mb-3 flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-[#1D4ED8]"><ChevronLeft size={18} /> All lines</button>
       <div className="mb-4 flex items-center gap-4">
         <Badge code={line.code} big />
-        <div className="min-w-0"><h2 translate="no" className="font-display text-xl font-bold text-[#0F172A]">{line.name}</h2><p translate="no" className="text-xs text-[#64748B]">{[line.zone, line.country_name].filter(Boolean).join(' · ')}</p></div>
+        <div className="min-w-0"><h2 translate="no" className="font-display text-xl font-bold text-[#0F172A]">{line.name}</h2><p translate="no" className="text-xs text-[#5B6B82]">{[line.zone, line.country_name].filter(Boolean).join(' · ')}</p></div>
       </div>
 
       <Card className="mb-4 overflow-hidden">
@@ -121,7 +121,7 @@ function LineView({ line, buses, noLive, onBack }: { line: BusLine; buses: LiveB
         </div>
         {buses.some((b) => b.demo) && <p className="border-t border-[#EDE9FE] bg-[#F5F3FF] px-4 py-2 text-xs font-semibold text-[#6D28D9]">The purple bus is a test, not a real one.</p>}
         <div className="flex items-center justify-between gap-3 border-t border-[#F1F5F9] px-4 py-3">
-          <p className="min-w-0 text-sm"><span className="block text-[11px] text-[#64748B]">Towards</span><b translate="no" className="block text-[#0F172A]">{line.stops[terminus]?.name}</b></p>
+          <p className="min-w-0 text-sm"><span className="block text-[12px] text-[#5B6B82]">Towards</span><b translate="no" className="block text-[#0F172A]">{line.stops[terminus]?.name}</b></p>
           <button onClick={() => setDirection(direction ? 0 : 1)} className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-[#E2E8F0] px-3.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"><ArrowLeftRight size={15} /> Other way</button>
         </div>
       </Card>
@@ -131,19 +131,19 @@ function LineView({ line, buses, noLive, onBack }: { line: BusLine; buses: LiveB
           {stop === null ? (
             <>
               <p className="text-sm font-semibold text-[#0F172A]">Where do you get on?</p>
-              <p className="mt-0.5 text-xs text-[#64748B]">{near ?? 'Choose your stop to see the next bus.'}</p>
+              <p className="mt-0.5 text-xs text-[#5B6B82]">{near ?? 'Choose your stop to see the next bus.'}</p>
               <button onClick={locate} className="mt-3 flex min-h-[44px] items-center gap-2 rounded-xl bg-[#1D4ED8] px-4 text-sm font-semibold text-white"><LocateFixed size={16} /> Nearest stop</button>
             </>
           ) : (
             <>
-              <p className="text-[11px] text-[#64748B]">Next bus at</p>
+              <p className="text-[12px] text-[#5B6B82]">Next bus at</p>
               <p translate="no" className="text-sm font-semibold text-[#0F172A]">{line.stops[stop].name}</p>
               {stop === terminus ? <p className="mt-2 text-sm text-[#475569]">This is the last stop in this direction. Choose the other way.</p>
                 : next ? (
                   <div className="mt-2 flex flex-wrap items-center gap-2.5">
                     <p className="font-display text-2xl font-bold text-[#0F172A]">{next.minutes === 0 ? 'At the stop' : `About ${next.minutes} min`}</p>
-                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${SEATS[next.bus.seats].chip}`}>{SEATS[next.bus.seats].label}</span>
-                    {next.bus.demo && <span className="rounded-full bg-[#F5F3FF] px-2.5 py-1 text-[11px] font-bold text-[#6D28D9]">Test bus, not a real one</span>}
+                    <span className={`rounded-full px-2.5 py-1 text-[12px] font-bold ${SEATS[next.bus.seats].chip}`}>{SEATS[next.bus.seats].label}</span>
+                    {next.bus.demo && <span className="rounded-full bg-[#F5F3FF] px-2.5 py-1 text-[12px] font-bold text-[#6D28D9]">Test bus, not a real one</span>}
                   </div>
                 ) : <p className="mt-2 text-sm text-[#475569]">{noLive ? 'Live buses are not available right now.' : 'No bus on the map is coming to this stop. Others may be running without the app.'}</p>}
             </>
@@ -170,7 +170,7 @@ function LineView({ line, buses, noLive, onBack }: { line: BusLine; buses: LiveB
             );
           })}
         </ol>
-        <div className="mt-3 space-y-1.5 border-t border-[#F1F5F9] pt-3 text-xs text-[#64748B]">
+        <div className="mt-3 space-y-1.5 border-t border-[#F1F5F9] pt-3 text-xs text-[#5B6B82]">
           {fares ? <p>{direction === 0 ? <><span>Adult fare from</span> <span translate="no">{line.stops[0]?.name}</span></> : <span>For the way back, ask the fare on board.</span>}</p>
             : <p className="font-semibold text-[#B45309]">The fares of this line are being confirmed. Ask the driver before you get on.</p>}
           {fares && line.holiday_extra > 0 && <p><span>Sundays and public holidays:</span> <span translate="no">+{formatMoney(line.holiday_extra, cur)}</span></p>}
@@ -178,7 +178,7 @@ function LineView({ line, buses, noLive, onBack }: { line: BusLine; buses: LiveB
           {line.every_min ? <p>{`About every ${line.every_min} minutes`}</p> : null}
         </div>
       </Card>
-      <p className="flex items-start gap-2 px-1 text-xs text-[#64748B]"><Info size={14} className="mt-0.5 shrink-0" /> <span>Waiting times are estimates, and stops are placed approximately. Buses can also leave when they are full.</span></p>
+      <p className="flex items-start gap-2 px-1 text-xs text-[#5B6B82]"><Info size={14} className="mt-0.5 shrink-0" /> <span>Waiting times are estimates, and stops are placed approximately. Buses can also leave when they are full.</span></p>
     </div>
   );
 }

@@ -39,36 +39,36 @@ export function MessageThread({ c, onBack, onClose, onReport }: { c: Conversatio
         <div translate="no" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]">{personName(c).charAt(0).toUpperCase()}</div>
         <div className="min-w-0 flex-1">
           {c.name ? <p translate="no" className="truncate text-sm font-semibold">{c.name}</p> : <p className="truncate text-sm font-semibold">{personName(c)}</p>}
-          <p translate="no" className="truncate text-[11px] text-[#64748B]">{c.title}</p>
+          <p translate="no" className="truncate text-[12px] text-[#5B6B82]">{c.title}</p>
         </div>
         {callable && <CallButton rideId={c.id} label="Call" className="w-24 shrink-0" />}
         {c.phone && <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="flex w-24 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"><Phone size={14} /> Call</a>}
         {onClose && <button onClick={onClose} aria-label="Close" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]"><X size={18} /></button>}
       </div>
 
-      {c.i_drive && c.traveller && <p className="bg-[#EFF6FF] px-4 py-2 text-xs text-[#1E3A8A]"><span>Booked for</span> <strong translate="no">{c.traveller}</strong>. <span>Your messages go to the person who booked. Call the traveller.</span></p>}
+      {c.i_drive && c.traveller && <p className="bg-[#F1F5F9] px-4 py-2 text-xs text-[#334155]"><span>Booked for</span> <strong translate="no">{c.traveller}</strong>. <span>Your messages go to the person who booked. Call the traveller.</span></p>}
 
       <div ref={box} aria-live="polite" className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4">
         {failed && <button onClick={() => void reload()} className="mx-auto block rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#B91C1C]">No connection. Tap to try again.</button>}
         {!messages && !failed ? <Spinner /> : count === 0 && !failed ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
-            <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAFC] text-[#94A3B8]"><MessageSquare size={22} /></span>
+            <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAFC] text-[#5B6B82]"><MessageSquare size={22} /></span>
             <p className="text-sm font-semibold text-[#334155]">No messages yet</p>
-            {c.open && <p className="mt-1 text-xs text-[#64748B]">Tap a ready message below, or write your own.</p>}
+            {c.open && <p className="mt-1 text-xs text-[#5B6B82]">Tap a ready message below, or write your own.</p>}
           </div>
         ) : messages?.map((m, i) => {
           const mine = m.sender_id === user?.id;
           const newDay = i === 0 || day(messages[i - 1].created_at) !== day(m.created_at);
           return (
             <div key={m.id}>
-              {newDay && <p className="mb-2.5 mt-1 text-center text-[11px] font-semibold text-[#94A3B8]">{day(m.created_at)}</p>}
+              {newDay && <p className="mb-2.5 mt-1 text-center text-[12px] font-semibold text-[#5B6B82]">{day(m.created_at)}</p>}
               {m.automatic ? (
                 <div className="flex justify-center"><p className="max-w-[88%] rounded-xl bg-[#FFFBEB] px-3 py-2 text-center text-xs text-[#854D0E] ring-1 ring-[#FDE68A]"><span>{plain(m.body)}</span> <span className="text-[#B45309]">· {time(m.created_at)}</span></p></div>
               ) : (
                 <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'rounded-br-md bg-[#047857] text-white' : 'rounded-bl-md bg-[#F1F5F9] text-[#0F172A]'}`}>
                     <p translate={isOurs(m) ? undefined : 'no'} className="whitespace-pre-wrap break-words">{m.body}</p>
-                    <p className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? 'text-[#D1FAE5]' : 'text-[#64748B]'}`}>{time(m.created_at)}{mine && (m.read_at ? <CheckCheck size={13} aria-label="Seen" /> : <Check size={13} aria-label="Sent" />)}</p>
+                    <p className={`mt-1 flex items-center justify-end gap-1 text-[11px] ${mine ? 'text-[#D1FAE5]' : 'text-[#5B6B82]'}`}>{time(m.created_at)}{mine && (m.read_at ? <CheckCheck size={13} aria-label="Seen" /> : <Check size={13} aria-label="Sent" />)}</p>
                   </div>
                 </div>
               )}
@@ -80,13 +80,13 @@ export function MessageThread({ c, onBack, onClose, onReport }: { c: Conversatio
       {error && <p role="alert" className="px-4 pb-2 text-xs font-medium text-[#B91C1C]">{error}</p>}
       {c.open ? (
         <div className="border-t border-[#F1F5F9]">
-          {ended && c.closes_at && <p className="px-4 pt-2.5 text-[11px] text-[#64748B]"><span>Open for lost items until</span> <span>{day(c.closes_at)}, {time(c.closes_at)}</span></p>}
+          {ended && c.closes_at && <p className="px-4 pt-2.5 text-[12px] text-[#5B6B82]"><span>Open for lost items until</span> <span>{day(c.closes_at)}, {time(c.closes_at)}</span></p>}
           <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 pt-2.5">{quick.map((q) => <button key={q} onClick={() => void go(q, false)} disabled={busy} className="shrink-0 whitespace-nowrap rounded-full border border-[#D1FAE5] bg-[#F0FDF4] px-3 py-2 text-xs font-semibold text-[#065F46] hover:bg-[#D1FAE5] disabled:opacity-50">{q}</button>)}</div>
           <form onSubmit={(e) => { e.preventDefault(); void go(body, true); }} className="flex items-center gap-2 p-3">
             <input value={body} onChange={(e) => setBody(e.target.value.slice(0, 1000))} placeholder="Type a message..." aria-label="Message" className="min-w-0 flex-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-base outline-none focus:border-[#047857] sm:text-sm" />
             <button type="submit" aria-label="Send" disabled={busy || !body.trim()} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white transition hover:bg-[#065F46] disabled:opacity-50"><Send size={17} /></button>
           </form>
-          <p className="flex items-start gap-1.5 px-4 pb-3 text-[11px] text-[#64748B]"><ShieldCheck size={13} className="mt-px shrink-0 text-[#047857]" /><span>Never send a Mobile Money code or a card number here.</span></p>
+          <p className="flex items-start gap-1.5 px-4 pb-3 text-[12px] text-[#5B6B82]"><ShieldCheck size={13} className="mt-px shrink-0 text-[#047857]" /><span>Never send a Mobile Money code or a card number here.</span></p>
         </div>
       ) : (
         <div className="border-t border-[#F1F5F9] p-4 text-center">

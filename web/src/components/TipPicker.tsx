@@ -62,7 +62,7 @@ export function TipPicker({ rideId, errandId, driverName, onChoice }: TipTarget 
   return (
     <div className={onChoice ? '' : 'rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4'}>
       <p className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><Heart size={16} className="text-[#E11D48]" /> <span>{`Add a tip for ${first}?`}</span></p>
-      <p className="mt-0.5 text-xs text-[#64748B]">{`Optional. All of it goes to ${first}. Amounts in FCFA.`}</p>
+      <p className="mt-0.5 text-xs text-[#5B6B82]">{`Optional. All of it goes to ${first}. Amounts in FCFA.`}</p>
       <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${o.amounts.length + 1}, minmax(0, 1fr))` }}>
         {o.amounts.map((a) => (
           <button key={a} type="button" onClick={() => { setAmount(!other && amount === a ? null : a); setOther(false); }} aria-pressed={!other && amount === a} className={chip(!other && amount === a)}>{formatAmount(a)}</button>
@@ -73,7 +73,7 @@ export function TipPicker({ rideId, errandId, driverName, onChoice }: TipTarget 
         <label className="mt-2 block">
           <MoneyInput autoFocus value={custom} onValue={setCustom} placeholder="Your amount in FCFA" aria-label="Your tip in FCFA" aria-invalid={wrong}
             className={`w-full rounded-xl border bg-white px-3 py-3 text-base outline-none focus:border-[#047857] ${wrong ? 'border-[#DC2626]' : 'border-[#E2E8F0]'}`} />
-          <span className={`mt-1 block text-xs ${wrong ? 'font-semibold text-[#B91C1C]' : 'text-[#64748B]'}`}>{`Between ${formatXaf(o.min)} and ${formatXaf(o.max)}`}</span>
+          <span className={`mt-1 block text-xs ${wrong ? 'font-semibold text-[#B91C1C]' : 'text-[#5B6B82]'}`}>{`Between ${formatXaf(o.min)} and ${formatXaf(o.max)}`}</span>
         </label>
       )}
       {value > 0 && !wrong && (

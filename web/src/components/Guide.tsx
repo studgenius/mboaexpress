@@ -179,7 +179,7 @@ export function Guide({ userId, role, name, cfa, place, quiet, onHelp }: { userI
   if (!hello || quiet) return null;
   return (
     <section aria-label="App guide" className="fixed inset-x-3 bottom-[calc(70px+env(safe-area-inset-bottom))] z-[1045] mx-auto max-w-sm animate-[tourin_.4s_ease-out] rounded-3xl border border-[#A7F3D0] bg-white p-4 shadow-2xl motion-reduce:animate-none lg:bottom-6 lg:left-auto lg:right-6 lg:mx-0">
-      <button onClick={() => answer(true)} aria-label="Close" className="absolute right-2 top-2 flex h-10 w-10 items-center justify-center rounded-full text-[#94A3B8]"><X size={18} /></button>
+      <button onClick={() => answer(true)} aria-label="Close" className="absolute right-2 top-2 flex h-10 w-10 items-center justify-center rounded-full text-[#5B6B82]"><X size={18} /></button>
       <div className="flex items-start gap-3 pr-7">
         <span className="shrink-0"><Awa size={68} /></span>
         <div className="min-w-0">

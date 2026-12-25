@@ -46,7 +46,7 @@ export function MessagesPage({ onNavigate }: { onNavigate: (v: string) => void }
         <Card className="mx-auto max-w-2xl p-6 text-center">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857]"><MessageSquare size={22} /></span>
           <p className="mt-3 text-base font-semibold">No conversations yet</p>
-          <p className="mt-1 text-sm text-[#64748B]">{driver ? 'A conversation opens by itself when you accept a trip or an errand.' : 'A conversation opens by itself when a driver or a courier accepts your request.'}</p>
+          <p className="mt-1 text-sm text-[#5B6B82]">{driver ? 'A conversation opens by itself when you accept a trip or an errand.' : 'A conversation opens by itself when a driver or a courier accepts your request.'}</p>
           <button onClick={() => onNavigate(driver ? 'home' : 'book')} className="mt-5 w-full rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white hover:bg-[#1E293B] sm:w-auto sm:px-8">{driver ? 'See requests' : 'Book a ride'}</button>
         </Card>
       ) : (
@@ -54,7 +54,7 @@ export function MessagesPage({ onNavigate }: { onNavigate: (v: string) => void }
           <Card className={`overflow-hidden lg:h-[70vh] lg:overflow-y-auto ${chosen ? 'hidden lg:block' : ''}`}>
             {groups.filter((g) => g.items.length).map((g) => (
               <div key={g.title}>
-                <p className="bg-[#F8FAFC] px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">{g.title}</p>
+                <p className="bg-[#F8FAFC] px-4 py-2 text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]">{g.title}</p>
                 <div className="divide-y divide-[#F1F5F9]">{g.items.map((c) => {
                   const Icon = c.kind === 'ride' ? CarFront : ShoppingBasket;
                   return (
@@ -62,11 +62,11 @@ export function MessagesPage({ onNavigate }: { onNavigate: (v: string) => void }
                       <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]"><span translate="no">{personName(c).charAt(0).toUpperCase()}</span>
                         <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0F172A] text-white ring-2 ring-white"><Icon size={11} /></span></span>
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline justify-between gap-2"><span translate={c.name ? 'no' : undefined} className="truncate text-sm font-semibold">{personName(c)}</span><span className="shrink-0 text-[11px] text-[#94A3B8]">{formatRelative(c.last_at)}</span></span>
-                        <span translate="no" className="block truncate text-[11px] text-[#64748B]">{c.title}</span>
-                        <span className={`flex gap-1 text-xs ${c.unread ? 'font-semibold text-[#0F172A]' : 'text-[#64748B]'}`}>{c.last ? <>{c.last_mine && !c.last_auto && <span className="shrink-0">You:</span>}<span translate={isOurs({ body: c.last, automatic: c.last_auto }) ? undefined : 'no'} className="truncate">{plain(c.last)}</span></> : <span>No messages yet</span>}</span>
+                        <span className="flex items-baseline justify-between gap-2"><span translate={c.name ? 'no' : undefined} className="truncate text-sm font-semibold">{personName(c)}</span><span className="shrink-0 text-[12px] text-[#5B6B82]">{formatRelative(c.last_at)}</span></span>
+                        <span translate="no" className="block truncate text-[12px] text-[#5B6B82]">{c.title}</span>
+                        <span className={`flex gap-1 text-xs ${c.unread ? 'font-semibold text-[#0F172A]' : 'text-[#5B6B82]'}`}>{c.last ? <>{c.last_mine && !c.last_auto && <span className="shrink-0">You:</span>}<span translate={isOurs({ body: c.last, automatic: c.last_auto }) ? undefined : 'no'} className="truncate">{plain(c.last)}</span></> : <span>No messages yet</span>}</span>
                       </span>
-                      {c.unread > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#F97316] px-1.5 text-[11px] font-bold text-white">{c.unread}</span>}
+                      {c.unread > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#F97316] px-1.5 text-[12px] font-bold text-white">{c.unread}</span>}
                     </button>
                   );
                 })}</div>
@@ -75,7 +75,7 @@ export function MessagesPage({ onNavigate }: { onNavigate: (v: string) => void }
           </Card>
           <Card className={`h-[calc(100dvh-190px)] min-h-[420px] overflow-hidden lg:h-[70vh] ${chosen ? '' : 'hidden lg:block'}`}>
             {chosen ? <MessageThread key={key(chosen)} c={chosen} onBack={() => setPicked('')} onReport={() => onNavigate('complaints')} />
-              : <div className="flex h-full flex-col items-center justify-center p-6 text-center"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAFC] text-[#94A3B8]"><MessageSquare size={22} /></span><p className="mt-3 text-sm font-semibold">Choose a conversation</p></div>}
+              : <div className="flex h-full flex-col items-center justify-center p-6 text-center"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAFC] text-[#5B6B82]"><MessageSquare size={22} /></span><p className="mt-3 text-sm font-semibold">Choose a conversation</p></div>}
           </Card>
         </div>
       )}

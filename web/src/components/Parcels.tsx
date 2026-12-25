@@ -34,8 +34,8 @@ export const PARCEL_STATUS: Record<ParcelStatus, string> = {
   delivered: 'Delivered', collected: 'Collected at the depot', held: 'Held', returned: 'Returned', cancelled: 'Cancelled',
 };
 const TONE: Record<ParcelStatus, string> = {
-  booked: 'bg-[#F1F5F9] text-[#334155]', received_origin: 'bg-[#E0F2FE] text-[#075985]', in_transit: 'bg-[#E0F2FE] text-[#075985]',
-  awaiting_payment: 'bg-[#FEF3C7] text-[#92400E]', ready: 'bg-[#E0F2FE] text-[#075985]', assigned: 'bg-[#EDE9FE] text-[#5B21B6]', out_for_delivery: 'bg-[#EDE9FE] text-[#5B21B6]',
+  booked: 'bg-[#F1F5F9] text-[#334155]', received_origin: 'bg-[#F1F5F9] text-[#334155]', in_transit: 'bg-[#F1F5F9] text-[#334155]',
+  awaiting_payment: 'bg-[#FEF3C7] text-[#92400E]', ready: 'bg-[#F1F5F9] text-[#334155]', assigned: 'bg-[#D1FAE5] text-[#047857]', out_for_delivery: 'bg-[#D1FAE5] text-[#047857]',
   delivered: 'bg-[#DCFCE7] text-[#166534]', collected: 'bg-[#DCFCE7] text-[#166534]', held: 'bg-[#FEE2E2] text-[#991B1B]', returned: 'bg-[#F1F5F9] text-[#475569]', cancelled: 'bg-[#F1F5F9] text-[#475569]',
 };
 export const amountDue = (p: Pick<Parcel, 'payment_status' | 'duties_amount' | 'delivery_fee' | 'service_fee'> & { fees_prepaid_in_app?: boolean }) =>
@@ -44,10 +44,10 @@ export const amountDue = (p: Pick<Parcel, 'payment_status' | 'duties_amount' | '
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50';
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
-const label = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]';
+const label = 'mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]';
 
 function StatusPill({ s }: { s: ParcelStatus }) {
-  return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${TONE[s]}`}>{PARCEL_STATUS[s]}</span>;
+  return <span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${TONE[s]}`}>{PARCEL_STATUS[s]}</span>;
 }
 
 type CodeResult = { status: string; remaining?: number; retry_in_s?: number } | null;
@@ -87,14 +87,14 @@ export function ForwarderParcels({ vendor }: { vendor: Vendor }) {
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
         {[['Waiting for payment', counts.due], ['Ready (delivery or pick-up)', counts.ready], ['Courier coming to collect', counts.courier]].map(([l, n]) => (
-          <Card key={l as string} className="p-4"><p className="text-xs text-[#64748B]">{l}</p><p className="mt-1 font-display text-2xl font-bold">{n}</p></Card>
+          <Card key={l as string} className="p-4"><p className="text-xs text-[#5B6B82]">{l}</p><p className="mt-1 font-display text-2xl font-bold">{n}</p></Card>
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button onClick={() => { setAdding(adding === 'one' ? null : 'one'); setMsg(null); }} className={primary}><Plus size={15} /> Register a parcel</button>
         <button onClick={() => { setAdding(adding === 'list' ? null : 'list'); setMsg(null); }} className={ghost}><Upload size={14} /> Paste a list</button>
         <span className="ml-auto inline-flex gap-1 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
-          {(['open', 'bookings', 'done', 'all'] as const).map((k) => <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`rounded-lg px-3 py-1.5 ${filter === k ? 'bg-white shadow-sm' : 'text-[#64748B]'}`}>{k === 'open' ? 'In progress' : k === 'bookings' ? `Booked abroad (${list.filter((p) => ['booked', 'received_origin', 'in_transit'].includes(p.status)).length})` : k === 'done' ? 'Finished' : 'All'}</button>)}
+          {(['open', 'bookings', 'done', 'all'] as const).map((k) => <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`rounded-lg px-3 py-1.5 ${filter === k ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{k === 'open' ? 'In progress' : k === 'bookings' ? `Booked abroad (${list.filter((p) => ['booked', 'received_origin', 'in_transit'].includes(p.status)).length})` : k === 'done' ? 'Finished' : 'All'}</button>)}
         </span>
       </div>
       {msg && <p role="status" className={`rounded-xl px-3 py-2 text-xs font-semibold ${msg.tone === 'ok' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{msg.text}</p>}
@@ -102,7 +102,7 @@ export function ForwarderParcels({ vendor }: { vendor: Vendor }) {
       {adding === 'list' && <RegisterList vendor={vendor} onDone={(text, tone) => { setMsg({ tone, text }); load(); }} />}
       {shown.length === 0 ? <EmptyState icon={<Package size={22} />} title="No parcels here" subtitle="Register each parcel when it arrives at your depot. The recipient gets an SMS with the amount to pay and a tracking link." />
         : <div className="space-y-2">{shown.map((p) => <ForwarderRow key={p.id} p={p} onChange={load} />)}</div>}
-      <p className="text-[11px] text-[#94A3B8]">Only register parcels that passed your security screening and customs. Forbidden: weapons, drugs, currency, dangerous goods (aerosols, loose lithium batteries, flammables). The recipient's phone and address are used only for this delivery.</p>
+      <p className="text-[12px] text-[#5B6B82]">Only register parcels that passed your security screening and customs. Forbidden: weapons, drugs, currency, dangerous goods (aerosols, loose lithium batteries, flammables). The recipient's phone and address are used only for this delivery.</p>
     </div>
   );
 }
@@ -178,7 +178,7 @@ function RegisterList({ vendor, onDone }: { vendor: Vendor; onDone: (text: strin
     <Card className="p-5">
       <SectionHeader title="Paste a list (manifest)" subtitle={LIST_HELP} />
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} placeholder={'Marie Ngo; 690000001; Paul Ngo; clothes; 8; 5000; home; Akwa, Douala\nJean Eto; 677000002; Rose; books; 3; 0; pickup'} className={`${field} font-mono text-xs`} />
-      <p className="mt-1 text-[11px] text-[#64748B]">{rows.length} line{rows.length === 1 ? '' : 's'} · up to 200 at a time. Addresses are placed on the map by neighbourhood name.</p>
+      <p className="mt-1 text-[12px] text-[#5B6B82]">{rows.length} line{rows.length === 1 ? '' : 's'} · up to 200 at a time. Addresses are placed on the map by neighbourhood name.</p>
       {results.some((r) => !r.ok) && <ul className="mt-2 space-y-1 text-xs text-[#B91C1C]">{results.filter((r) => !r.ok).map((r) => <li key={r.row}>Line {r.row}: {r.error}</li>)}</ul>}
       <button onClick={submit} disabled={busy || rows.length === 0} className={`${primary} mt-3`}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />} Register {rows.length} parcel{rows.length === 1 ? '' : 's'}</button>
     </Card>
@@ -205,9 +205,9 @@ function ForwarderRow({ p, onChange }: { p: Parcel; onChange: () => void }) {
     <Card className="p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-semibold">{p.ref}{p.forwarder_ref ? <span className="font-normal text-[#64748B]"> · {p.forwarder_ref}</span> : null}</p>
-          <p className="text-xs text-[#64748B]">{p.recipient_name} · {p.recipient_phone} · {p.delivery_mode === 'home' ? (p.address ?? '').split(',')[0] : 'Pick-up at the depot'}</p>
-          <p className="text-xs text-[#64748B]">From {p.sender_name}{p.sender_country ? ` (${p.sender_country})` : ''} · {p.description} · {p.weight_kg} kg</p>
+          <p className="text-sm font-semibold">{p.ref}{p.forwarder_ref ? <span className="font-normal text-[#5B6B82]"> · {p.forwarder_ref}</span> : null}</p>
+          <p className="text-xs text-[#5B6B82]">{p.recipient_name} · {p.recipient_phone} · {p.delivery_mode === 'home' ? (p.address ?? '').split(',')[0] : 'Pick-up at the depot'}</p>
+          <p className="text-xs text-[#5B6B82]">From {p.sender_name}{p.sender_country ? ` (${p.sender_country})` : ''} · {p.description} · {p.weight_kg} kg</p>
         </div>
         <StatusPill s={p.status} />
       </div>
@@ -225,14 +225,14 @@ function ForwarderRow({ p, onChange }: { p: Parcel; onChange: () => void }) {
         {p.status === 'held' && <button disabled={busy} onClick={() => update('release')} className={ghost}><PlayCircle size={13} /> Release</button>}
         {['awaiting_payment', 'ready', 'held'].includes(p.status) && p.payment_status !== 'paid' && <button disabled={busy} onClick={() => { const v = window.prompt('Return to sender: reason'); if (v != null) update('return', v); }} className={ghost}><Undo2 size={13} /> Return</button>}
         {p.status === 'assigned' && (
-          <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-[#F5F3FF] p-3">
-            <p className="flex-1 text-xs text-[#5B21B6]">Courier: <span className="font-semibold">{courier ?? '…'}</span>. Check the name and plate before handing over.</p>
+          <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-[#ECFDF5] p-3">
+            <p className="flex-1 text-xs text-[#047857]">Courier: <span className="font-semibold">{courier ?? '…'}</span>. Check the name and plate before handing over.</p>
             <button disabled={busy} onClick={() => act(() => rpc('forwarder_handover', { p_shipment: p.id }))} className={primary}><Truck size={15} /> Handed to the courier</button>
           </div>
         )}
         {p.status === 'ready' && p.delivery_mode === 'pickup' && (
-          <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-[#F0F9FF] p-3">
-            <span className="text-xs text-[#075985]">At the counter, ask for the recipient's 4-digit code:</span>
+          <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-[#F8FAFC] p-3">
+            <span className="text-xs text-[#334155]">At the counter, ask for the recipient's 4-digit code:</span>
             <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="Code" aria-label="Pick-up code" className="w-24 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-center font-display font-bold tracking-[0.3em]" />
             <button disabled={busy || code.length !== 4} onClick={() => act(async () => { const r = await rpc<CodeResult>('forwarder_collect', { p_shipment: p.id, p_code: code }); setCode(''); const m = codeMessage(r); if (m) throw new Error(m); })} className={primary}><KeyRound size={15} /> Hand over</button>
           </div>
@@ -289,7 +289,7 @@ function MyParcel({ p, onChange }: { p: Parcel; onChange: () => void }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm font-semibold">{p.ref} · from {p.sender_name.split(' ')[0]}{p.sender_country ? ` (${p.sender_country})` : ''}</p>
-          <p className="text-xs text-[#64748B]">{p.description} · {p.weight_kg} kg · {p.delivery_mode === 'home' ? `delivery to ${(p.address ?? '').split(',')[0]}` : 'pick-up at the depot'}</p>
+          <p className="text-xs text-[#5B6B82]">{p.description} · {p.weight_kg} kg · {p.delivery_mode === 'home' ? `delivery to ${(p.address ?? '').split(',')[0]}` : 'pick-up at the depot'}</p>
         </div>
         <StatusPill s={p.status} />
       </div>
@@ -309,7 +309,7 @@ function MyParcel({ p, onChange }: { p: Parcel; onChange: () => void }) {
         <div className="mt-3 rounded-xl bg-[#FFFBEB] p-3">
           <p className="text-xs text-[#92400E]">Duties {xaf(p.duties_amount)}{p.fees_prepaid_in_app ? ' (delivery already paid by the sender)' : ` · delivery ${xaf(p.delivery_fee)} · service ${xaf(p.service_fee)}`}</p>
           <button onClick={pay} disabled={busy} className={`${primary} mt-2 w-full`}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Wallet size={15} />} Pay {xaf(due)} from my wallet</button>
-          <p className="mt-1 text-[11px] text-[#92400E]">Top up by mobile money in Wallet, or ask family abroad to send you a top-up. You can also pay at the forwarder's counter.</p>
+          <p className="mt-1 text-[12px] text-[#92400E]">Top up by mobile money in Wallet, or ask family abroad to send you a top-up. You can also pay at the forwarder's counter.</p>
         </div>
       )}
       <button onClick={async () => { if ((await shareOrCopy({ text: `Suivi du colis ${p.ref} : ${trackUrl}` })) === 'copied') setCopied(true); }} className={`${ghost} mt-3`}>
@@ -354,10 +354,10 @@ export function CourierParcels({ busyWithErrand }: { busyWithErrand: boolean }) 
   if (mine) return (
     <Card className="mb-5 p-5">
       <SectionHeader title={`Parcel ${mine.ref}`} subtitle={mine.status === 'assigned' ? `Collect it at ${mine.forwarder}` : `Deliver to ${mine.recipient_name.split(' ')[0]}`} />
-      <p className="text-xs text-[#64748B]">{mine.pieces} piece{mine.pieces > 1 ? 's' : ''} · {mine.weight_kg} kg · {mine.description} · you earn {xaf(mine.earning)}</p>
+      <p className="text-xs text-[#5B6B82]">{mine.pieces} piece{mine.pieces > 1 ? 's' : ''} · {mine.weight_kg} kg · {mine.description} · you earn {xaf(mine.earning)}</p>
       {mine.status === 'assigned' && (
         <div className="mt-3 space-y-2">
-          <p className="rounded-xl bg-[#F5F3FF] px-3 py-2.5 text-sm text-[#5B21B6]">Go to the depot: {mine.depot}. The forwarder checks your name and plate, then confirms the handover in their app.</p>
+          <p className="rounded-xl bg-[#ECFDF5] px-3 py-2.5 text-sm text-[#047857]">Go to the depot: {mine.depot}. The forwarder checks your name and plate, then confirms the handover in their app.</p>
           <div className="grid grid-cols-2 gap-2">
             <a href={maps(mine.depot_lat, mine.depot_lng, mine.depot)} target="_blank" rel="noreferrer" className={ghost}><Navigation size={13} /> Directions</a>
             <a href={`tel:${mine.depot_phone}`} className={ghost}><Phone size={13} /> Call the depot</a>
@@ -371,7 +371,7 @@ export function CourierParcels({ busyWithErrand }: { busyWithErrand: boolean }) 
             <a href={maps(mine.lat, mine.lng, mine.address)} target="_blank" rel="noreferrer" className={ghost}><MapPin size={13} /> {(mine.address ?? '').split(',')[0]}</a>
             <a href={`tel:${mine.recipient_phone}`} className={ghost}><Phone size={13} /> Call {mine.recipient_name.split(' ')[0]}</a>
           </div>
-          {mine.address_note && <p className="text-xs text-[#64748B]">Directions: {mine.address_note}</p>}
+          {mine.address_note && <p className="text-xs text-[#5B6B82]">Directions: {mine.address_note}</p>}
           {!mine.arrived_at ? (
             <button disabled={Boolean(busy)} onClick={() => act('door', () => rpc('parcel_at_door', { p_shipment: mine.id }))} className={`${primary} w-full`}>{busy === 'door' ? <Loader2 size={15} className="animate-spin" /> : <MapPin size={15} />} I'm at the door (ask for the code)</button>
           ) : (
@@ -392,10 +392,10 @@ export function CourierParcels({ busyWithErrand }: { busyWithErrand: boolean }) 
       <div className="space-y-2">
         {jobs.map((j) => (
           <div key={j.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 rounded-2xl border border-[#E2E8F0] p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5F3FF] text-[#6D28D9]"><Package size={18} /></span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Package size={18} /></span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">{j.ref} · {j.weight_kg} kg{j.pieces > 1 ? ` · ${j.pieces} pieces` : ''}</p>
-              <p className="truncate text-xs text-[#64748B]">{j.forwarder} ({j.depot}) → {j.area}{j.distance_km != null ? ` · ${j.distance_km} km` : ''}</p>
+              <p className="truncate text-xs text-[#5B6B82]">{j.forwarder} ({j.depot}) → {j.area}{j.distance_km != null ? ` · ${j.distance_km} km` : ''}</p>
             </div>
             <span className="text-sm font-semibold text-[#047857]">{xaf(j.earning)}</span>
             <button disabled={Boolean(busy) || busyWithErrand} title={busyWithErrand ? 'Finish your current errand first' : ''} onClick={() => act(j.id, () => rpc('accept_parcel', { p_shipment: j.id }))} className={`${primary} col-span-3 sm:col-span-1`}>{busy === j.id ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />} Accept</button>
@@ -445,8 +445,8 @@ export function PublicParcel({ token }: { token: string }) {
   return (
     <div className="min-h-screen bg-[#F8FAFC] px-4 py-8">
       <div className="mx-auto max-w-md">
-        <Logo size={40} mode="static" tone="light" textClassName="text-xl" />
-        {state === 'loading' && <Loader2 className="mx-auto mt-10 animate-spin text-[#94A3B8]" />}
+        <Logo size={40} mode="static" tone="light" />
+        {state === 'loading' && <Loader2 className="mx-auto mt-10 animate-spin text-[#5B6B82]" />}
         {state === 'gone' && <Card className="mt-6 p-6 text-sm text-[#475569]">Ce lien n’est plus valide. / This link is no longer valid.</Card>}
         {d && (
           <Card className="mt-6 overflow-hidden">
@@ -465,7 +465,7 @@ export function PublicParcel({ token }: { token: string }) {
                   <p className="text-xs">Droits {xaf(d.duties)}{d.fees_prepaid ? ' (livraison déjà payée par l’expéditeur)' : ` · livraison ${xaf(d.delivery_fee)} · service ${xaf(d.service_fee)}`}. Payez dans l’app MboaExpress (même numéro de téléphone) ou au guichet de {d.forwarder} ({d.depot}).</p>
                 </div>
               )}
-              <p className="mt-3 text-sm text-[#64748B]">{d.mode === 'home' ? `Livraison à ${d.area}` : `Retrait au dépôt : ${d.depot}`}{d.courier && !['delivered', 'collected'].includes(d.status) ? ` · Livreur : ${d.courier}` : ''}</p>
+              <p className="mt-3 text-sm text-[#5B6B82]">{d.mode === 'home' ? `Livraison à ${d.area}` : `Retrait au dépôt : ${d.depot}`}{d.courier && !['delivered', 'collected'].includes(d.status) ? ` · Livreur : ${d.courier}` : ''}</p>
               {d.events && <ol className="mt-4 space-y-1.5 border-l-2 border-[#E2E8F0] pl-4 text-xs text-[#475569]">{d.events.map((e, i) => <li key={i}><span className="font-semibold">{EVENT_FR[e.kind] ?? e.kind}</span> · {new Date(e.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</li>)}</ol>}
               <p className="mt-5 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#475569]">Donnez votre code à 4 chiffres seulement en recevant le colis. MboaExpress ne vous demandera jamais un code Mobile Money.</p>
             </div>
@@ -498,19 +498,19 @@ export function AdminParcels() {
         action={<select value={status} onChange={(e) => setStatus(e.target.value as 'all' | ParcelStatus)} className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold">
           <option value="all">All statuses</option>{(Object.keys(PARCEL_STATUS) as ParcelStatus[]).map((s) => <option key={s} value={s}>{PARCEL_STATUS[s]}</option>)}
         </select>} />
-      {list.length === 0 ? <p className="text-sm text-[#64748B]">No parcels yet.</p> : (
+      {list.length === 0 ? <p className="text-sm text-[#5B6B82]">No parcels yet.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="text-[#64748B]"><tr><th className="py-2 pr-3">Parcel</th><th className="pr-3">Forwarder</th><th className="pr-3">Recipient</th><th className="pr-3">Status</th><th className="pr-3 text-right">Due</th><th className="text-right">Registered</th></tr></thead>
+            <thead className="text-[#5B6B82]"><tr><th className="py-2 pr-3">Parcel</th><th className="pr-3">Forwarder</th><th className="pr-3">Recipient</th><th className="pr-3">Status</th><th className="pr-3 text-right">Due</th><th className="text-right">Registered</th></tr></thead>
             <tbody className="divide-y divide-[#F1F5F9]">
               {list.map((p) => (
                 <tr key={p.id}>
-                  <td className="py-2 pr-3 font-semibold">{p.ref}<span className="block font-normal text-[#64748B]">{p.weight_kg} kg · {p.delivery_mode === 'home' ? 'home' : 'pick-up'}</span></td>
+                  <td className="py-2 pr-3 font-semibold">{p.ref}<span className="block font-normal text-[#5B6B82]">{p.weight_kg} kg · {p.delivery_mode === 'home' ? 'home' : 'pick-up'}</span></td>
                   <td className="pr-3">{p.vendors?.name ?? '—'}</td>
-                  <td className="pr-3">{p.recipient_name}<span className="block text-[#64748B]">{p.recipient_phone}</span></td>
+                  <td className="pr-3">{p.recipient_name}<span className="block text-[#5B6B82]">{p.recipient_phone}</span></td>
                   <td className="pr-3"><StatusPill s={p.status} /></td>
                   <td className="pr-3 text-right">{xaf(amountDue(p))}</td>
-                  <td className="text-right text-[#64748B]">{new Date(p.created_at).toLocaleDateString('fr-FR')}</td>
+                  <td className="text-right text-[#5B6B82]">{new Date(p.created_at).toLocaleDateString('fr-FR')}</td>
                 </tr>
               ))}
             </tbody>
@@ -587,14 +587,14 @@ export function SendParcel() {
           <button onClick={() => share(done.ref, done.track_token)} className={`${ghost} mt-3`}><Share2 size={13} /> Send the tracking link to the recipient</button>
         </div>
       )}
-      {open && (offers.length === 0 ? <p className={`text-sm ${error ? 'text-red-600' : 'text-[#64748B]'}`}>{error || 'No partner forwarder takes bookings yet.'}</p> : (
+      {open && (offers.length === 0 ? <p className={`text-sm ${error ? 'text-red-600' : 'text-[#5B6B82]'}`}>{error || 'No partner forwarder takes bookings yet.'}</p> : (
         <div className="space-y-4">
           <div className={`grid gap-2 ${offers.length > 1 ? 'sm:grid-cols-2' : ''}`}>
             {offers.map((o) => (
               <button key={o.id} onClick={() => setFwd(o.id)} aria-pressed={fwd === o.id} className={`rounded-2xl border p-3 text-left transition ${fwd === o.id ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0] bg-white hover:bg-[#F8FAFC]'}`}>
                 <p className="text-sm font-semibold">{o.name}</p>
-                <p className="text-xs text-[#64748B]">{[o.rate_air_eur ? `Air ${o.rate_air_eur} €/kg` : null, o.rate_sea_eur ? `Sea ${o.rate_sea_eur} €/kg` : null].filter(Boolean).join(' · ') || 'Rates on request'}{o.departures ? ` · ${o.departures}` : ''}</p>
-                <p className="mt-1 text-[11px] text-[#64748B]">Drop-off: {o.dropoff ?? 'ask the forwarder'}{o.regulated_agent ? ' · security-screened' : ''}{o.insured ? ' · insured' : ''}</p>
+                <p className="text-xs text-[#5B6B82]">{[o.rate_air_eur ? `Air ${o.rate_air_eur} €/kg` : null, o.rate_sea_eur ? `Sea ${o.rate_sea_eur} €/kg` : null].filter(Boolean).join(' · ') || 'Rates on request'}{o.departures ? ` · ${o.departures}` : ''}</p>
+                <p className="mt-1 text-[12px] text-[#5B6B82]">Drop-off: {o.dropoff ?? 'ask the forwarder'}{o.regulated_agent ? ' · security-screened' : ''}{o.insured ? ' · insured' : ''}</p>
               </button>
             ))}
           </div>
@@ -618,7 +618,7 @@ export function SendParcel() {
             <div className="rounded-2xl bg-[#F8FAFC] p-4 text-sm">
               <div className="flex justify-between"><span className="text-[#475569]">Freight, paid to {offer?.name ?? 'the forwarder'} at drop-off</span><span className="font-semibold">{quote.freight_eur != null ? `about ${quote.freight_eur} € (${xaf(quote.freight_xaf ?? 0)})` : 'on request'}</span></div>
               <div className="mt-1 flex justify-between"><span className="text-[#475569]">{f.delivery_mode === 'home' ? 'Delivery to the door' : 'Pick-up at the depot'} + service in Cameroon</span><span className="font-semibold">{xaf(fees)}</span></div>
-              <p className="mt-1 text-[11px] text-[#64748B]">Customs duties, if any, are set when it arrives in Douala. Final freight follows the weight at the depot.</p>
+              <p className="mt-1 text-[12px] text-[#5B6B82]">Customs duties, if any, are set when it arrives in Douala. Final freight follows the weight at the depot.</p>
               <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={f.pay_fees_now} onChange={(e) => setF({ ...f, pay_fees_now: e.target.checked })} /> Pay the {xaf(fees)} now from my wallet ({xaf(profile?.wallet_balance ?? 0)}), so the recipient pays nothing for delivery</label>
             </div>
           )}
@@ -632,11 +632,11 @@ export function SendParcel() {
       ))}
       {sent.length > 0 && (
         <div className="mt-5">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Parcels you sent</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#5B6B82]">Parcels you sent</p>
           <ul className="divide-y divide-[#F1F5F9]">
             {sent.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2 py-2.5">
-                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.ref} · to {p.recipient_name.split(' ')[0]}</p><p className="truncate text-xs text-[#64748B]">{p.description} · {p.weight_kg} kg</p></div>
+                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.ref} · to {p.recipient_name.split(' ')[0]}</p><p className="truncate text-xs text-[#5B6B82]">{p.description} · {p.weight_kg} kg</p></div>
                 <StatusPill s={p.status} />
                 <button onClick={() => share(p.ref, p.track_token)} className={ghost} aria-label={`Share tracking for ${p.ref}`}><Share2 size={13} /></button>
                 {p.status === 'booked' && <button onClick={async () => { if (window.confirm(`Cancel ${p.ref}?${p.fees_prepaid_in_app ? ' The fees paid in the app are refunded.' : ''}`)) { await supabase.rpc('cancel_parcel_booking', { p_shipment: p.id }); loadSent(); refreshProfile(); } }} className={`${ghost} text-[#B91C1C]`}>Cancel</button>}

@@ -47,12 +47,12 @@ export function WaitClock({ rideId, role, onNoShow, busy = false }: { rideId: st
       <div className="flex items-center gap-3">
         <Clock size={18} className={`shrink-0 ${over ? 'text-[#B45309]' : 'text-[#047857]'}`} />
         <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{over ? 'Waiting time is over' : 'Waiting for the passenger'}</p>
-          <p className="text-xs text-[#64748B]">{early ? `The time counts from ${at(w.start)}.` : over ? 'You may leave if nobody comes.' : `You can leave at ${at(w.until)}.`}</p></div>
+          <p className="text-xs text-[#5B6B82]">{early ? `The time counts from ${at(w.start)}.` : over ? 'You may leave if nobody comes.' : `You can leave at ${at(w.until)}.`}</p></div>
         {!over && !early && <span role="timer" translate="no" className="text-xl font-bold tabular-nums">{clock(left)}</span>}
       </div>
       <p className={`mt-2 flex items-center gap-1.5 text-xs font-semibold ${w.contacted ? 'text-[#047857]' : 'text-[#B45309]'}`}>{w.contacted && <CheckCircle2 size={14} />} <span>{w.contacted ? 'You called or wrote to the passenger' : 'Call or write to the passenger before leaving'}</span></p>
       {over && <button onClick={onNoShow} disabled={busy || !w.contacted} className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-sm font-semibold text-[#B91C1C] disabled:opacity-50">{busy && <Loader2 size={15} className="animate-spin" />} The passenger did not come</button>}
-      {over && w.fee > 0 && <p className="mt-2 text-xs text-[#64748B]">{`You receive ${formatXaf(w.fee)} for the wait.`}</p>}
+      {over && w.fee > 0 && <p className="mt-2 text-xs text-[#5B6B82]">{`You receive ${formatXaf(w.fee)} for the wait.`}</p>}
     </div>
   );
 }

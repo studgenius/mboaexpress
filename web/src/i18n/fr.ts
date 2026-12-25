@@ -4373,5 +4373,14 @@ const fr: Record<string, string> = {
   "partner": "partenaire",
   "{0} riders": "{0} passagers",
   "{0} owners": "{0} propriétaires",
+  "Travel": "Voyager",
+  "Send and buy": "Envoyer et acheter",
+  "My account": "Mon compte",
+  "My money": "Mon argent",
+  "Grill & braised": "Grillades et braisé",
+  "Test credit (demo mode)": "Crédit de test (démonstration)",
+  "All your trips.": "Tous vos trajets.",
+  "One app.": "Une seule application.",
+  "Phone accessories": "Accessoires de téléphone",
 };
 export default fr;

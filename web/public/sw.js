@@ -1,7 +1,7 @@
 // Service worker: makes the app installable and keeps the shell usable on
 // weak connections. Only same-origin static files are cached. API calls
 // (Supabase, Google) are never cached, so no personal data is stored here.
-const VERSION = 'mboaexpress-v2';
+const VERSION = 'mboaexpress-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Hashed build assets never change: cache first.
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/fonts/')) {
     event.respondWith(
       caches.match(request).then(
         (hit) =>
