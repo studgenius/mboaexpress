@@ -100,7 +100,7 @@ export function AdminPricingRules() {
 
       <Card className="p-5">
         <p className="flex items-center gap-2 text-sm font-semibold"><Award size={17} className="text-[#B45309]" /> Loyal drivers pay less commission</p>
-        <p className="mt-1 text-xs text-[#5B6B82]">Trips, errands and parcels of the last 30 days. Points are taken off the commission: 15% with 4 points becomes 11%.</p>
+        <p className="mt-1 text-xs text-[#5B6B82]">Trips, errands and parcels of the last 30 days. Points are taken off the commission: 10% with 2 points becomes 8%.</p>
         <div className="mt-3 space-y-2">{r.loyalty.tiers.map((t, i) => (
           <div key={t.key} className="grid grid-cols-[84px_minmax(0,1fr)_minmax(0,1fr)] items-end gap-2">
             <span className="pb-3 text-sm font-semibold">{TIER_NAME[t.key]}<span className="block text-[12px] font-normal text-[#5B6B82]">{`${r.tiers[t.key] ?? 0} drivers`}</span></span>

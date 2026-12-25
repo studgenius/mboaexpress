@@ -429,6 +429,22 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     [pickup, destination, passengers],
   );
   // assessJourney's distance is a guess; replace it with the real one when known.
+  // A small delivery has one price: ours, for the distance (delivery_price).
+  const [deliveryPrice, setDeliveryPrice] = useState<{ total: number; distance_km: number; duration_min: number } | null>(null);
+  const [deliveryError, setDeliveryError] = useState('');
+  useEffect(() => {
+    setDeliveryPrice(null); setDeliveryError('');
+    if (!isDelivery || !tripCoords) return;
+    let alive = true;
+    supabase.rpc('delivery_price', { p_from_lat: tripCoords.pickup.lat, p_from_lng: tripCoords.pickup.lng, p_to_lat: tripCoords.destination.lat, p_to_lng: tripCoords.destination.lng, p_vehicle: deliveryVehicle })
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (data) setDeliveryPrice(data as { total: number; distance_km: number; duration_min: number });
+        else setDeliveryError(/TOO_FAR|CROSS_BORDER/.test(error?.message ?? '') ? 'Small deliveries stay within one city.' : /TRIP_TOO_SHORT/.test(error?.message ?? '') ? 'Pickup and drop-off are the same place.' : 'Could not get a price. Check the addresses.');
+      });
+    return () => { alive = false; };
+  }, [isDelivery, deliveryVehicle, tripCoords]);
+
   const routeInfo = useMemo(() => {
     if (!baseRouteInfo || !tripCoords) return baseRouteInfo;
     const est = estimateTrip(tripCoords.pickup, tripCoords.destination);
@@ -615,7 +631,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const baseFare = isMotoPro ? country.base_fare_moto_pro : isMoto ? country.base_fare_moto : isPrivateDriver ? country.base_fare_private_driver : isAirport ? country.base_fare_airport : country.base_fare_car;
   const hourlyRate = vehicle === 'Moto' ? country.hourly_rate_moto : country.hourly_rate_car;
   const discount = hours >= 8 ? 15 : hours >= 4 ? 10 : hours >= 2 ? 5 : 0;
-  const fare = isAirport ? (specialQuote?.total ?? 0) : isDaily ? (selectedQuote?.total ?? selectedEligible?.fare ?? 0) : isHourly ? Math.round(hourlyRate * hours * (1 - discount / 100)) : isFullDay ? Math.round(hourlyRate * 12 * 0.75) : isMultiDay ? country.daily_rate * Math.max(1, Math.ceil(hours / 24)) : baseFare;
+  const fare = isAirport ? (specialQuote?.total ?? 0) : isDelivery ? (deliveryPrice?.total ?? 0) : isDaily ? (selectedQuote?.total ?? selectedEligible?.fare ?? 0) : isHourly ? Math.round(hourlyRate * hours * (1 - discount / 100)) : isFullDay ? Math.round(hourlyRate * 12 * 0.75) : isMultiDay ? country.daily_rate * Math.max(1, Math.ceil(hours / 24)) : baseFare;
   const maxPassengers = selectedRideId === 'moto' ? 1 : selectedRideId === 'coride' ? 2 : 4;
 
   const dbServiceType: string = isDaily ? (selectedEligible?.serviceType ?? 'standard') : isPrivateDriver ? (privateScope === 'intercity' ? 'private_driver_intercity' : 'private_driver_city') : isAirport ? 'airport' : isDelivery ? 'delivery' : 'standard';
@@ -777,6 +793,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       scheduled_time: tripIso(scheduledTime), package_description: isDelivery ? packageDesc || null : null,
       driver_service_option: (isPrivateDriver || selectedRideId === 'private_driver') ? driverOption : null, airport_id: isAirport && selectedAirport ? selectedAirport.id : null,
       airport_direction: isAirport ? airportDirection : null, trip_type: isPrivateDriver ? tripType : null, intercity_mode: isPrivateDriverIntercity ? 'private' : null,
+      ...(isDelivery && tripCoords ? { pickup_lat: tripCoords.pickup.lat, pickup_lng: tripCoords.pickup.lng, destination_lat: tripCoords.destination.lat, destination_lng: tripCoords.destination.lng } : {}),
       delivery_vehicle: isDelivery ? deliveryVehicle : null, moto_pro: isMotoPro, private_driver_scope: (isPrivateDriver || selectedRideId === 'private_driver') ? privateScope : null,
       pickup_landmark: landmark.trim() || null, pickup_note: pickupNote.trim() || null,
       luggage_count: isAirport ? luggage : 0,
@@ -846,7 +863,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const privateVehicleReady = !(isDaily && selectedRideId === 'private_driver') || Boolean(driverOption);
   const scheduleReady = !scheduled || Boolean(scheduledTime);
   const specialReady = !isAirport || (Boolean(specialQuote) && !specialExpired && flightClean !== '' && (specialMode === 'airport' || Boolean(scheduledTime)));
-  const rideStepDone = rideReady && (!isDaily || (rideChosen && Boolean(selectedQuote))) && privateVehicleReady && scheduleReady && specialReady;
+  const rideStepDone = rideReady && (!isDaily || (rideChosen && Boolean(selectedQuote))) && privateVehicleReady && scheduleReady && specialReady && (!isDelivery || Boolean(deliveryPrice));
   const paymentReady = Boolean(payment) && !walletShort;
 
   const stage: 'route' | 'ride' | 'payment' | 'ready' =
@@ -867,8 +884,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const blockingReason =
     isDaily && quotesExpired ? 'Your fare has expired. Refresh to continue'
     : isDaily && quotesError ? quotesError
+    : isDelivery && deliveryError ? deliveryError
     : stage === 'route' ? (isAirport && specialMode === 'airport' ? (!airportDirection ? 'Choose pickup at or drop-off to the airport' : !selectedAirport ? 'Choose the airport' : 'Enter the address to continue') : pickup.trim() && destination.trim() && geoFailed ? 'We could not find one of these places. Try a landmark or a district.' : 'Enter your pickup and destination to continue')
-    : stage === 'ride' ? (isDaily && quotesLoading ? 'Getting live fares...' : scheduled && !scheduledTime ? 'Choose a pickup date and time slot to continue' : isMotoPro && !helmetConfirmed ? 'Confirm the helmet requirement to continue' : isAirport ? (specialLoading ? 'Getting a fixed price…' : flightClean === '' ? 'Check the flight number' : specialMode === 'intercity' && specialInfo && !specialInfo.is_intercity ? 'This trip is within one city' : specialMode === 'intercity' && !scheduledTime ? 'Choose when you want to leave' : 'Complete the trip details to continue') : isPrivateDriver && !tripType ? 'Choose a trip type to continue' : 'Choose your ride to continue')
+    : stage === 'ride' ? ((isDaily && quotesLoading) || (isDelivery && !deliveryPrice) ? 'Getting live fares...' : scheduled && !scheduledTime ? 'Choose a pickup date and time slot to continue' : isMotoPro && !helmetConfirmed ? 'Confirm the helmet requirement to continue' : isAirport ? (specialLoading ? 'Getting a fixed price…' : flightClean === '' ? 'Check the flight number' : specialMode === 'intercity' && specialInfo && !specialInfo.is_intercity ? 'This trip is within one city' : specialMode === 'intercity' && !scheduledTime ? 'Choose when you want to leave' : 'Complete the trip details to continue') : isPrivateDriver && !tripType ? 'Choose a trip type to continue' : 'Choose your ride to continue')
     : stage === 'payment' ? (walletShort ? 'Top up your wallet or pick another payment method' : 'Choose how you want to pay')
     : '';
 
@@ -1120,11 +1138,11 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
               {rider.on && <SummaryRow label="Travelling" value={rider.name} />}
               {busy && isDaily && selectedQuote && selectedQuote.busy_pct > 0 && <SummaryRow label="Busy time" value={`+${Math.round(selectedQuote.busy_pct)}%`} />}
               <div className="mt-1 space-y-2 rounded-xl bg-[#F8FAFC] p-3.5">
-                {isDaily
+                {isDaily || isDelivery
                   ? <div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Distance & time</span><span className="font-semibold text-[#334155]">~{routeInfo?.estimatedDistanceKm ?? '—'} km · {routeInfo?.estimatedDurationMin ?? '—'} min</span></div>
                   : <><div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Base fare</span><span className="font-semibold text-[#334155]">{formatCurrency(baseFare)}</span></div><div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Distance & time</span><span className="font-semibold text-[#334155]">Included</span></div></>}
                 {discount > 0 && <div className="flex items-center justify-between text-[12px] text-[#854D0E]"><span>Duration discount</span><span className="font-semibold">−{discount}%</span></div>}
-                <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2"><span className="text-xs font-semibold text-[#0F172A]">Total {isDaily ? 'fixed fare' : 'estimate'}</span><span className="font-display text-lg font-semibold text-[#0F172A]">{formatCurrency(fare)}</span></div>
+                <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2"><span className="text-xs font-semibold text-[#0F172A]">Total {isDaily || isDelivery ? 'fixed fare' : 'estimate'}</span><span className="font-display text-lg font-semibold text-[#0F172A]">{formatCurrency(fare)}</span></div>
               </div>
             </div>
             {waitRules && !isDelivery && (() => {

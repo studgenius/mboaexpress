@@ -137,7 +137,7 @@ function TripSummary({ s }: { s: Summary }) {
                 {r.time_amount > 0 && <Row k="Time" v={xaf(r.time_amount)} />}
                 {r.minimum_topup > 0 && <Row k="Minimum fare top-up" v={xaf(r.minimum_topup)} />}
                 {Number(r.busy_amount ?? 0) > 0 && <Row k="Busy time" v={xaf(Number(r.busy_amount))} />}
-                {r.adjustment !== 0 && <Row k="Adjustments" v={xaf(r.adjustment)} />}
+                {r.adjustment !== 0 && <Row k={r.adjustment > 0 && r.adjustment < 50 ? 'Rounded up to the next 50 FCFA' : 'Adjustments'} v={xaf(r.adjustment)} />}
               </>
             ) : null}
             <Row k={s.status === 'completed' ? 'Total paid' : 'Fare'} v={xaf(summaryTotal(s))} strong />

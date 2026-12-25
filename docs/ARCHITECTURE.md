@@ -784,3 +784,11 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - **Shared seats.** `cancel_coride_seat()` gives seats back; an owner who cancels frees and tells every passenger; bookings are visible to that passenger and the owner only.
 - **Foundations.** Balance never below zero, no table writes for visitors, an index on every link between tables.
 - **Older phones.** `web/postcss.config.js` adds fallbacks for `dvh` and `inset` (Chrome before 108, Safari before 15.4, Firefox before 101).
+
+## City fares (`20270114090000_city_fares.sql`)
+
+- `service_fare(service, km, min)` is the only city price formula (app, WhatsApp, SMS, small deliveries). Rounded up to 50 FCFA; `busy_fare` then applies the official taxi ceiling.
+- Moto 150 + 75/km + 12/min (minimum 350); shared ride 200 + 90 + 18 (500); car 300 + 130 + 25 (700); small delivery 300 + 90 + 12 (500), by car at the car price.
+- Commission 10% on moto and car. Passes 500 a day, 2,500 a week (5%). Loyalty: 1, 2, 3 points.
+- `ride_requests.price_rates` keeps the prices of the booking: receipts use them, never those of the day the trip ends. `driver_rates()` feeds Finance and tax.
+- The shared ride is closed until the ministry says whether the official seat price (350 FCFA by day, 400 at night) applies. Open it in Admin, Countries & rollout.

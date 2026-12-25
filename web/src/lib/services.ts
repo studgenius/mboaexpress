@@ -16,16 +16,16 @@ export interface ServiceMeta {
 }
 
 export const SERVICES: ServiceMeta[] = [
-  { id: 'standard', label: 'Standard Ride', description: 'Private point-to-point ride', iconName: 'CarFront', tint: 'bg-[#ECFDF5] text-[#047857]', baseFare: 4000, perKm: 350, eta: '4 min', allowsScheduling: false, allowsHourly: false, maxPassengers: 4, commissionRate: 15 },
-  { id: 'coride', label: 'Co-Ride', description: 'Share and save up to 30%', iconName: 'Users', tint: 'bg-[#FACC15]/40 text-[#854D0E]', baseFare: 2800, perKm: 250, eta: '6 min', allowsScheduling: false, allowsHourly: false, maxPassengers: 4, commissionRate: 10 },
-  { id: 'moto', label: 'Moto Ride', description: 'Fast motorcycle transport', iconName: 'Bike', tint: 'bg-[#FFFBEB] text-[#B45309]', baseFare: 2400, perKm: 200, eta: '3 min', allowsScheduling: false, allowsHourly: false, maxPassengers: 1, commissionRate: 15 },
+  { id: 'standard', label: 'Standard Ride', description: 'Private point-to-point ride', iconName: 'CarFront', tint: 'bg-[#ECFDF5] text-[#047857]', baseFare: 300, perKm: 130, eta: '4 min', allowsScheduling: false, allowsHourly: false, maxPassengers: 4, commissionRate: 10 },
+  { id: 'coride', label: 'Co-Ride', description: 'Share and save up to 30%', iconName: 'Users', tint: 'bg-[#FACC15]/40 text-[#854D0E]', baseFare: 200, perKm: 90, eta: '6 min', allowsScheduling: false, allowsHourly: false, maxPassengers: 4, commissionRate: 10 },
+  { id: 'moto', label: 'Moto Ride', description: 'Fast motorcycle transport', iconName: 'Bike', tint: 'bg-[#FFFBEB] text-[#B45309]', baseFare: 150, perKm: 75, eta: '3 min', allowsScheduling: false, allowsHourly: false, maxPassengers: 1, commissionRate: 10 },
   { id: 'moto_pro', label: 'Moto Pro', description: 'Premium moto with verified drivers & helmets', iconName: 'Bike', tint: 'bg-[#F1F5F9] text-[#0F172A]', baseFare: 3500, perKm: 300, eta: '5 min', allowsScheduling: true, allowsHourly: false, maxPassengers: 1, commissionRate: 18 },
   { id: 'private_driver_city', label: 'Private Driver — City', description: 'Professional driver within the city', iconName: 'Briefcase', tint: 'bg-[#ECFDF5] text-[#047857]', baseFare: 7000, perKm: 500, eta: '8 min', allowsScheduling: true, allowsHourly: true, maxPassengers: 4, commissionRate: 20 },
   { id: 'private_driver_intercity', label: 'Private Driver — Intercity', description: 'Professional driver between cities', iconName: 'Briefcase', tint: 'bg-[#f5ede0] text-[#8a6520]', baseFare: 15000, perKm: 400, eta: 'Scheduled', allowsScheduling: true, allowsHourly: false, maxPassengers: 4, commissionRate: 20 },
   { id: 'airport', label: 'Airport Transfer', description: 'Scheduled airport pickup/drop-off', iconName: 'Plane', tint: 'bg-[#F1F5F9] text-[#0F172A]', baseFare: 8000, perKm: 400, eta: 'Scheduled', allowsScheduling: true, allowsHourly: false, maxPassengers: 4, commissionRate: 18 },
   { id: 'intercity', label: 'Intercity Ride', description: 'Private city-to-city transportation', iconName: 'Route', tint: 'bg-[#f5ede0] text-[#8a6520]', baseFare: 15000, perKm: 300, eta: 'Scheduled', allowsScheduling: true, allowsHourly: false, maxPassengers: 4, commissionRate: 15 },
   { id: 'intercity_shared', label: 'Shared Intercity', description: 'Shared city-to-city ride', iconName: 'Route', tint: 'bg-[#FACC15]/40 text-[#854D0E]', baseFare: 8000, perKm: 200, eta: 'Scheduled', allowsScheduling: true, allowsHourly: false, maxPassengers: 4, commissionRate: 12 },
-  { id: 'delivery', label: 'Delivery', description: 'Send packages and parcels', iconName: 'Package', tint: 'bg-[#D1FAE5] text-[#065F46]', baseFare: 2000, perKm: 150, eta: '5 min', allowsScheduling: false, allowsHourly: false, maxPassengers: 1, commissionRate: 15 },
+  { id: 'delivery', label: 'Delivery', description: 'Send packages and parcels', iconName: 'Package', tint: 'bg-[#D1FAE5] text-[#065F46]', baseFare: 300, perKm: 90, eta: '5 min', allowsScheduling: false, allowsHourly: false, maxPassengers: 1, commissionRate: 15 },
 ];
 
 export function getService(id: ServiceType): ServiceMeta {

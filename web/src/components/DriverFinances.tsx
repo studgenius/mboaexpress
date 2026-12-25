@@ -106,6 +106,7 @@ export function DriverFinances() {
           </div>
 
           <TaxCard f={f} />
+          <RatesCard />
 
           <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <Card className="p-5">
@@ -195,6 +196,38 @@ export function DriverFinances() {
 }
 
 const monthName = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString(document.documentElement.lang === 'fr' ? 'fr-FR' : 'en-GB', { month: 'long', year: 'numeric' });
+
+interface Rate { service: string; base: number; km: number; min: number; least: number; normal: number; yours: number; example: number; tax_pct: number }
+const RATE_NAME: Record<string, string> = { moto: 'Moto', standard: 'Car', delivery: 'Small delivery' };
+
+/** Prices, commission and tax of today, with what is left on a 5 km trip. */
+function RatesCard() {
+  const [rates, setRates] = useState<Rate[]>([]);
+  useEffect(() => { void supabase.rpc('driver_rates').then(({ data }) => setRates((data as Rate[]) ?? [])); }, []);
+  if (!rates.length) return null;
+  return (
+    <Card className="p-5">
+      <p className="font-semibold">Prices and commission today</p>
+      <p className="mt-0.5 text-xs text-[#5B6B82]">Example: a trip of 5 km in 14 minutes. Past receipts keep the prices of the day of booking.</p>
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        {rates.map((r) => {
+          const fee = Math.round((r.example * r.yours) / 100), tax = Math.round((r.example * r.tax_pct) / 100);
+          const row = (label: string, v: string, strong = false) => <div className={`flex justify-between gap-3 py-1 ${strong ? 'border-t border-[#E2E8F0] pt-2 font-semibold text-[#0F172A]' : ''}`}><span>{label}</span><span className="tabular-nums">{v}</span></div>;
+          return (
+            <div key={r.service} className="rounded-xl bg-[#F8FAFC] p-3.5 text-xs text-[#475569]">
+              <p className="text-sm font-semibold text-[#0F172A]">{RATE_NAME[r.service] ?? r.service}</p>
+              <p className="mb-2 mt-0.5">{`${formatXaf(r.base)} + ${formatXaf(r.km)}/km + ${formatXaf(r.min)}/min, minimum ${formatXaf(r.least)}`}</p>
+              {row('Fare', formatXaf(r.example))}
+              {row(`Commission ${r.yours}%`, `−${formatXaf(fee)}`)}
+              {r.tax_pct > 0 ? row(`Tax ${r.tax_pct}%`, `−${formatXaf(tax)}`) : row('Tax: you declare it', formatXaf(0))}
+              {row('You keep', formatXaf(r.example - fee - tax), true)}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
 
 /** How the driver tax is worked out, where it stands, and what is left to declare. */
 function TaxCard({ f }: { f: Finances }) {

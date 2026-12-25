@@ -46,7 +46,7 @@ const T = {
     subjectTrip: (d: string, t: string, r: string) => `Votre course MboaExpress du ${d} · ${t} (${r})`,
     subjectErrand: (r: string, st: string, t: string) => `Votre commande MboaExpress ${r} · ${st} · ${t}`,
     from: 'Départ', to: 'Arrivée', date: 'Date', driver: 'Chauffeur', courier: 'Livreur', vehicle: 'Véhicule', distance: 'Distance', duration: 'Durée',
-    base: 'Prise en charge', perKm: 'Distance', perMin: 'Temps', minimum: 'Complément minimum', adjust: 'Ajustements (promotions, arrondi…)',
+    base: 'Prise en charge', perKm: 'Distance', perMin: 'Temps', minimum: 'Complément minimum', round: 'Arrondi aux 50 FCFA supérieurs', adjust: 'Ajustements (promotions, arrondi…)',
     total: 'Total payé', payment: 'Paiement', tip: 'Pourboire', shop: 'Boutique', market: 'Marché', deliveredTo: 'Livré à', forWho: 'Pour',
     goods: 'Articles', delivery: 'Livraison', service: 'Service', items: 'Articles', unavailable: 'indisponible', replacedBy: 'remplacé par',
     status: { completed: 'terminée', delivered: 'livrée', cancelled: 'annulée' } as Record<string, string>,
@@ -60,7 +60,7 @@ const T = {
     subjectTrip: (d: string, t: string, r: string) => `Your MboaExpress trip on ${d} · ${t} (${r})`,
     subjectErrand: (r: string, st: string, t: string) => `Your MboaExpress order ${r} · ${st} · ${t}`,
     from: 'From', to: 'To', date: 'Date', driver: 'Driver', courier: 'Courier', vehicle: 'Vehicle', distance: 'Distance', duration: 'Duration',
-    base: 'Base fare', perKm: 'Distance', perMin: 'Time', minimum: 'Minimum fare top-up', adjust: 'Adjustments (promotions, rounding…)',
+    base: 'Base fare', perKm: 'Distance', perMin: 'Time', minimum: 'Minimum fare top-up', round: 'Rounded up to the next 50 FCFA', adjust: 'Adjustments (promotions, rounding…)',
     total: 'Total paid', payment: 'Payment', tip: 'Tip', shop: 'Shop', market: 'Market', deliveredTo: 'Delivered to', forWho: 'For',
     goods: 'Goods', delivery: 'Delivery', service: 'Service', items: 'Items', unavailable: 'unavailable', replacedBy: 'replaced by',
     status: { completed: 'completed', delivered: 'delivered', cancelled: 'cancelled' } as Record<string, string>,
@@ -95,7 +95,7 @@ export function summaryEmail(row: OutboxRow, base: string): Mail {
       if (r.distance_amount) lines.push([t.perKm, money(r.distance_amount, lang)]);
       if (r.time_amount) lines.push([t.perMin, money(r.time_amount, lang)]);
       if (r.minimum_topup) lines.push([t.minimum, money(r.minimum_topup, lang)]);
-      if (r.adjustment) lines.push([t.adjust, money(r.adjustment, lang)]);
+      if (r.adjustment) lines.push([r.adjustment > 0 && r.adjustment < 50 ? t.round : t.adjust, money(r.adjustment, lang)]);
     }
   } else {
     intro = t.errandIntro;

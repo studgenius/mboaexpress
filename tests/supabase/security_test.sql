@@ -41,6 +41,18 @@ CREATE OR REPLACE FUNCTION public.t_parcel_code(sid uuid) RETURNS text LANGUAGE 
 $$;
 GRANT EXECUTE ON FUNCTION public.t_parcel_code(uuid) TO authenticated;
 
+-- Groups 1 to 72 check the rules with their own round numbers (15%, older
+-- fares). The real settings are kept aside and put back for group 73.
+CREATE TABLE t_real_services AS SELECT * FROM service_config;
+CREATE TABLE t_real_settings AS SELECT * FROM app_settings WHERE key IN ('driver_plans', 'loyalty');
+CREATE TABLE t_real_open AS SELECT * FROM country_services WHERE service = 'coride';
+UPDATE service_config SET base_fare = 4000, per_km_rate = 350, per_minute_rate = 0, min_fare = 1500, commission_rate = 15 WHERE service_type = 'standard';
+UPDATE service_config SET base_fare = 2400, per_km_rate = 200, per_minute_rate = 0, min_fare = 1000, commission_rate = 15 WHERE service_type = 'moto';
+UPDATE service_config SET base_fare = 2000, per_km_rate = 150, per_minute_rate = 0, min_fare = 1000 WHERE service_type = 'delivery';
+UPDATE app_settings SET value = value || '{"day_price": 2000, "week_price": 10000}' WHERE key = 'driver_plans';
+UPDATE app_settings SET value = jsonb_set(value, '{tiers}', '[{"key": "silver", "jobs": 60, "points": 2}, {"key": "gold", "jobs": 150, "points": 4}, {"key": "platinum", "jobs": 300, "points": 6}]') WHERE key = 'loyalty';
+UPDATE country_services SET status = 'on' WHERE country_code = 'CM' AND service = 'coride';
+
 \echo '1. signup cannot grant admin'
 DO $$ BEGIN
   IF (SELECT role FROM profiles WHERE id = '00000000-0000-0000-0000-00000000000c') <> 'customer' THEN
@@ -4310,5 +4322,50 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.role_table_grants WHERE grantee = 'anon' AND table_schema = 'public' AND privilege_type IN ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')) THEN PERFORM t_fail('visitors can write'); END IF;
 END $$;
 DROP FUNCTION t_bal(text, int, text); DROP FUNCTION t_ride(text, text, int, text, uuid);
+
+\echo '73. City fares: moto cheapest, small deliveries priced by us, shared ride closed'
+RESET ROLE;
+UPDATE service_config c SET base_fare = r.base_fare, per_km_rate = r.per_km_rate, per_minute_rate = r.per_minute_rate, min_fare = r.min_fare, commission_rate = r.commission_rate FROM t_real_services r WHERE r.id = c.id;
+UPDATE app_settings a SET value = r.value FROM t_real_settings r WHERE r.key = a.key;
+UPDATE country_services c SET status = r.status FROM t_real_open r WHERE r.country_code = c.country_code AND r.service = c.service;
+DO $$ DECLARE km numeric; m int; s int; c int; BEGIN
+  FOREACH km IN ARRAY ARRAY[0.5, 1, 2, 3.5, 5, 9, 13] LOOP
+    m := service_fare('moto', km, ceil(km / 22 * 60)); s := service_fare('coride', km, ceil(km / 22 * 60)); c := service_fare('standard', km, ceil(km / 22 * 60));
+    IF NOT (m < s AND s < c) THEN PERFORM t_fail('wrong order at ' || km || ' km: ' || m || '/' || s || '/' || c); END IF;
+    IF m % 50 + s % 50 + c % 50 <> 0 THEN PERFORM t_fail('not rounded to 50'); END IF;
+  END LOOP;
+  IF (SELECT total FROM busy_fare(service_fare('standard', 20, 55), 'CM', 'standard', false, '2027-01-10 12:00+01', false, 20)) <> 3000 THEN PERFORM t_fail('above the official day price'); END IF;
+  IF service_open('coride', 'CM') THEN PERFORM t_fail('shared ride open before the answer'); END IF;
+  IF (SELECT min(commission_rate) || '/' || max(commission_rate) FROM service_config WHERE service_type IN ('moto', 'standard')) <> '10/10' THEN PERFORM t_fail('commission is not 10%'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-000000000001');
+SET ROLE authenticated;
+DO $$ DECLARE p int := (delivery_price(4.05, 9.696, 4.089, 9.742) ->> 'total')::int; f int; BEGIN
+  IF p <> 1450 THEN PERFORM t_fail('delivery price ' || p); END IF;
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, delivery_vehicle, payment_method, pickup_lat, pickup_lng, destination_lat, destination_lng)
+  VALUES ('Akwa', 'Bonamoussadi', 'Moto', 'delivery', 1, auth.uid(), 'moto', 'Cash', 4.05, 9.696, 4.089, 9.742) RETURNING fare INTO f;
+  IF f <> p THEN PERFORM t_fail('phone chose the delivery price: ' || f); END IF;
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, payment_method, pickup_lat, pickup_lng, destination_lat, destination_lng)
+  VALUES ('Akwa', 'Bonamoussadi', 'Car', 'standard', 700, auth.uid(), 'Cash', 4.05, 9.696, 4.089, 9.742) RETURNING fare INTO f;
+  IF f < 2000 THEN PERFORM t_fail('long car ride at the minimum price: ' || f); END IF;
+  UPDATE ride_requests SET price_rates = '{"base": 1}' WHERE user_id = auth.uid() AND service_type = 'delivery';
+  IF EXISTS (SELECT 1 FROM ride_requests WHERE user_id = auth.uid() AND price_rates ->> 'base' = '1') THEN PERFORM t_fail('price record changed'); END IF;
+  BEGIN PERFORM delivery_price(4.05, 9.696, 3.848, 11.502); PERFORM t_fail('small delivery to another city'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+-- The prices change while a ride is under way: the receipt keeps those of the booking and adds up.
+DO $$ DECLARE rid uuid; d uuid := (SELECT id FROM profiles WHERE role = 'driver' LIMIT 1); t trip_receipts; BEGIN
+  SELECT id INTO rid FROM ride_requests WHERE service_type = 'standard' AND price_rates ->> 'km' = '130' AND destination = 'Bonamoussadi' ORDER BY created_at DESC LIMIT 1;
+  UPDATE service_config SET base_fare = 9000, per_km_rate = 999 WHERE service_type = 'standard';
+  SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET status = 'completed', driver_id = d, user_id = (SELECT id FROM auth.users WHERE id <> d LIMIT 1), completed_at = now() WHERE id = rid;
+  INSERT INTO driver_earnings (ride_id, driver_id, amount, tax_withheld) SELECT id, d, fare - round(fare * 0.1) - round(fare * 0.01), round(fare * 0.01) FROM ride_requests WHERE id = rid;
+  SET LOCAL session_replication_role = origin;
+  PERFORM build_trip_receipt(rid); SELECT * INTO t FROM trip_receipts WHERE ride_id = rid;
+  IF t.base_fare <> 300 OR t.per_km_rate <> 130 OR t.per_minute_rate <> 25 THEN PERFORM t_fail('receipt with other prices: ' || t.base_fare || '/' || t.per_km_rate); END IF;
+  IF t.base_fare + t.distance_amount + t.time_amount + t.minimum_topup + t.adjustment <> t.fare OR t.adjustment NOT BETWEEN 0 AND 49 THEN PERFORM t_fail('receipt does not add up: ' || t.adjustment); END IF;
+  IF t.commission_pct NOT BETWEEN 9.9 AND 10.1 OR t.driver_earning + t.commission + t.tax_withheld <> t.fare THEN PERFORM t_fail('commission or tax wrong on the receipt'); END IF;
+  UPDATE service_config c SET base_fare = r.base_fare, per_km_rate = r.per_km_rate FROM t_real_services r WHERE r.id = c.id;
+END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

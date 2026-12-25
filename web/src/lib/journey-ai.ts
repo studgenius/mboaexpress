@@ -54,8 +54,8 @@ export function assessJourney(pickup: string, destination: string, passengers: n
   const recommendedVehicle: VehicleType = passengers > 3 ? 'Car' : isIntercity ? 'Car' : 'Moto';
   const recommendedScope = isIntercity ? 'intercity' : 'city';
 
-  const baseRate = isIntercity ? 300 : 350;
-  const baseFare = isIntercity ? 15000 : 4000;
+  const baseRate = isIntercity ? 300 : 200;
+  const baseFare = isIntercity ? 15000 : 300;
   const minFare = Math.round(baseFare + estimatedDistanceKm * baseRate * 0.8);
   const maxFare = Math.round(baseFare + estimatedDistanceKm * baseRate * 1.3);
 

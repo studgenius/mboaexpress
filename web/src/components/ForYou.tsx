@@ -8,7 +8,7 @@ import { choosePlace, countryName, say, serviceOpen, useContent, type Content, t
 
 const ICON: Record<string, typeof CarFront> = { book: CarFront, coaches: BusFront, buses: BusFront, coride: Users, errands: ShoppingBasket, shops: Store, parcels: Package, wallet: Wallet, channels: MessageCircle, borders: Globe2, safety: ShieldCheck, support: LifeBuoy };
 /** The service behind each page; pages without one are open everywhere. */
-export const VIEW_SERVICE: Record<string, Service> = { coride: 'coride', deluxe: 'deluxe', errands: 'errands', derrands: 'errands', shops: 'shops', partner: 'shops', parcels: 'parcels', coaches: 'coaches', buses: 'buses', mybus: 'buses' };
+export const VIEW_SERVICE: Record<string, Service> = { coride: 'coride', corides: 'coride', create: 'coride', deluxe: 'deluxe', errands: 'errands', derrands: 'errands', shops: 'shops', partner: 'shops', parcels: 'parcels', coaches: 'coaches', buses: 'buses', mybus: 'buses' };
 export const viewOpen = (c: Content | null, view: string): boolean => (view === 'book' || view === 'channels' ? (['ride', 'moto', 'intercity', 'delivery'] as Service[]).some((s) => serviceOpen(c, s)) : serviceOpen(c, VIEW_SERVICE[view]));
 
 export function ForYou({ onNavigate }: { onNavigate: (v: string) => void }) {

@@ -19,6 +19,9 @@ export const xaf = (v: number) => formatMoney(v).replace('FCFA', currency().code
 
 const pctOf = (a: number, b: number) => (b > 0 ? Math.round((1000 * a) / b) / 10 : 0);
 
+/** City fares are rounded up to 50 FCFA: a coin people have. */
+export const isRounding = (v: unknown) => n(v) > 0 && n(v) < 50;
+
 /** How the fare was made, then what the driver keeps. Lines always add up. */
 export function breakdownLines(r: TripReceipt, tip = 0): Line[] {
   const lines: Line[] = [];
@@ -29,7 +32,8 @@ export function breakdownLines(r: TripReceipt, tip = 0): Line[] {
     if (n(r.time_amount) || n(r.per_minute_rate)) lines.push({ label: 'Time', detail: `${Math.round(n(r.duration_min))} min × ${xaf(n(r.per_minute_rate))}`, amount: n(r.time_amount), kind: 'add' });
     if (n(r.minimum_topup)) lines.push({ label: 'Minimum fare top-up', detail: `minimum ${xaf(n(r.min_fare))}`, amount: n(r.minimum_topup), kind: 'add' });
     if (n(r.busy_amount)) lines.push({ label: 'Busy time', detail: `+${Math.round(n(r.busy_pct))}%`, amount: n(r.busy_amount), kind: 'add' });
-    if (n(r.adjustment)) lines.push({ label: n(r.adjustment) < 0 ? 'Discount, official fare limit, shared seat or rounding' : 'Other charges (waiting, hourly, rounding)', amount: n(r.adjustment), kind: n(r.adjustment) < 0 ? 'sub' : 'add' });
+    if (isRounding(r.adjustment)) lines.push({ label: 'Rounded up to the next 50 FCFA', amount: n(r.adjustment), kind: 'add' });
+    else if (n(r.adjustment)) lines.push({ label: n(r.adjustment) < 0 ? 'Discount, official fare limit, shared seat or rounding' : 'Other charges (waiting, hourly)', amount: n(r.adjustment), kind: n(r.adjustment) < 0 ? 'sub' : 'add' });
   } else {
     lines.push({ label: 'Trip fare', detail: 'distance not recorded for this trip', amount: n(r.fare), kind: 'add' });
   }

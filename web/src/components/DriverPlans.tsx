@@ -117,9 +117,9 @@ export function DriverPlans({ onNavigate }: { onNavigate: (v: string) => void })
         <LoyaltyCard />
 
         <div className="grid gap-4 md:grid-cols-3">
-          {card('payg', 'Pay as you go', 'Free', 'Commission on each trip', <BadgePercent size={20} />, ['15–20% per trip, by service', 'Nothing to pay upfront', 'Best for occasional driving'])}
-          {card('day', 'Day pass', formatXaf(s.day_price), '24 hours from purchase', <Sun size={20} />, [`${s.pass_commission}% commission all day`, 'Buy only on the days you drive', `Pays off above ~${formatXaf(Math.round(s.day_price / 0.1))} fares a day`])}
-          {card('week', 'Week pass', formatXaf(s.week_price), '7 days from purchase', <CalendarDays size={20} />, [`${s.pass_commission}% commission for 7 days`, 'Best for full-time drivers', `Pays off above ~${formatXaf(Math.round(s.week_price / 0.1))} fares a week`])}
+          {card('payg', 'Pay as you go', 'Free', 'Commission on each trip', <BadgePercent size={20} />, ['10% per trip in town, 15–20% on other services', 'Nothing to pay upfront', 'Best for occasional driving'])}
+          {card('day', 'Day pass', formatXaf(s.day_price), '24 hours from purchase', <Sun size={20} />, [`${s.pass_commission}% commission all day`, 'Buy only on the days you drive', `Pays off above ~${formatXaf(Math.round(s.day_price / ((10 - s.pass_commission) / 100)))} fares a day`])}
+          {card('week', 'Week pass', formatXaf(s.week_price), '7 days from purchase', <CalendarDays size={20} />, [`${s.pass_commission}% commission for 7 days`, 'Best for full-time drivers', `Pays off above ~${formatXaf(Math.round(s.week_price / ((10 - s.pass_commission) / 100)))} fares a week`])}
         </div>
 
         <Card className="p-5">
