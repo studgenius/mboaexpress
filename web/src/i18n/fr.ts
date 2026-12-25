@@ -4382,5 +4382,6 @@ const fr: Record<string, string> = {
   "All your trips.": "Tous vos trajets.",
   "One app.": "Une seule application.",
   "Phone accessories": "Accessoires de téléphone",
+  "My errands ({0})": "Mes services ({0})",
 };
 export default fr;
