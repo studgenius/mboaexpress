@@ -10,7 +10,7 @@ export interface Summary {
   // trips
   service?: string | null; vehicle_type?: string | null; pickup?: string; destination?: string; fare?: number;
   started_at?: string | null; completed_at?: string | null; plate?: string | null;
-  receipt?: { receipt_no: string; distance_km?: number | null; duration_min?: number | null; base_fare: number; distance_amount: number; time_amount: number; minimum_topup: number; adjustment: number; fare: number; estimated?: boolean } | null;
+  receipt?: { receipt_no: string; distance_km?: number | null; duration_min?: number | null; base_fare: number; distance_amount: number; time_amount: number; minimum_topup: number; discount?: number; adjustment: number; fare: number; estimated?: boolean } | null;
   // errands
   errand_kind?: string; shop?: string | null; market?: string | null; address?: string; recipient?: string | null; items?: SummaryItem[];
   estimate?: number; goods_total?: number | null; delivery_fee?: number; service_fee?: number; charged?: number | null; delivered_at?: string | null;
@@ -95,6 +95,7 @@ export function summaryEmail(row: OutboxRow, base: string): Mail {
       if (r.distance_amount) lines.push([t.perKm, money(r.distance_amount, lang)]);
       if (r.time_amount) lines.push([t.perMin, money(r.time_amount, lang)]);
       if (r.minimum_topup) lines.push([t.minimum, money(r.minimum_topup, lang)]);
+      if (r.discount) lines.push([lang === 'fr' ? 'Code de réduction' : 'Discount code', `−${money(r.discount, lang)}`]);
       if (r.adjustment) lines.push([r.adjustment > 0 && r.adjustment < 50 ? t.round : t.adjust, money(r.adjustment, lang)]);
     }
   } else {

@@ -1,3 +1,4 @@
+import { MotoZoneNotice } from '@/components/MotoZones';
 import { MoneyInput } from '@/components/MoneyInput';
 import { StartReminder } from '@/components/StartGuide';
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -8,7 +9,7 @@ import { JourneyInsightsPanel } from '@/components/JourneyInsights';
 import { AfterTrip, useTripPassenger } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
+import { formatXaf, formatRelative, rideTypeLabel, tripValue } from '@/lib/utils';
 import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
@@ -119,6 +120,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
       <PageHeader title={`Hello, ${profile?.full_name?.split(' ')[0] ?? 'Driver'}`} subtitle={profile?.vehicle_type ? `${profile.vehicle_type}${profile.vehicle_plate ? ` · ${profile.vehicle_plate}` : ''}` : 'Ready to drive?'} action={
         <OnlineSwitch onBlocked={() => onNavigate('start')} />
       } />
+      <MotoZoneNotice />
       <StartReminder onNavigate={onNavigate} />
       {profile?.provider_status && !['active', 'approved'].includes(profile.provider_status) && (
         <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#FFFBEB] bg-[#FFFBEB] p-4">
@@ -240,7 +242,7 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
           </div>
         </div>
         <div className="flex shrink-0 items-center justify-between gap-3">
-          <span className="font-display text-lg font-bold">{formatXaf(req.fare)}</span>
+          <span className="text-right"><span className="block font-display text-lg font-bold">{formatXaf(tripValue(req))}</span>{(req.promo_amount ?? 0) > 0 && <span className="block text-[11px] text-[#5B6B82]">{`Passenger ${formatXaf(req.fare)} + MboaExpress ${formatXaf(req.promo_amount ?? 0)}`}</span>}</span>
           <button onClick={accept} disabled={busy || outcome !== null} className="min-w-[120px] rounded-xl bg-[#047857] px-5 py-3 text-sm font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60">{busy ? '...' : outcome === 'accepted' ? 'Accepted ✓' : outcome === 'taken' ? 'Taken' : 'Accept'}</button>
         </div>
       </div>
@@ -307,12 +309,12 @@ export function DriverEarnings() {
   const shown = rows.filter((e) => new Date(e.created_at).getTime() >= since);
   const earned = shown.reduce((s, e) => s + e.amount, 0);
   const tipSum = shown.reduce((s, e) => s + (e.ride_id ? tips[e.ride_id] ?? 0 : e.tip ?? 0), 0);
-  const fares = shown.reduce((s, e) => s + (e.ride_id && rides[e.ride_id] ? rides[e.ride_id].fare : e.fee ?? e.amount), 0);
+  const fares = shown.reduce((s, e) => s + (e.ride_id && rides[e.ride_id] ? tripValue(rides[e.ride_id]) : e.fee ?? e.amount), 0);
   const byDay = shown.reduce<Record<string, EarningRow[]>>((acc, e) => { const d = new Date(e.created_at).toDateString(); (acc[d] ||= []).push(e); return acc; }, {});
 
   const detail = (e: EarningRow) => {
     const r = e.ride_id ? rides[e.ride_id] : undefined;
-    const fare = r?.fare ?? e.fee ?? e.amount;
+    const fare = r ? tripValue(r) : e.fee ?? e.amount;
     const commission = Math.max(0, fare - e.amount);
     const pct = fare ? Math.round((commission / fare) * 100) : 0;
     const km = r && r.pickup_lat != null && r.pickup_lng != null && r.destination_lat != null && r.destination_lng != null ? haversineKm({ lat: r.pickup_lat, lng: r.pickup_lng }, { lat: r.destination_lat, lng: r.destination_lng }) * 1.35 : null;
@@ -984,7 +986,8 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               <p className="mt-0.5 text-sm text-[#D1FAE5]">{finished.completed_by === 'auto' ? 'Completed automatically at the drop-off' : 'Completed by you'} · {finished.destination.split(',')[0]}</p>
             </div>
             <div className="space-y-4 p-6">
-              <div className="flex items-center justify-between text-sm"><span className="text-[#5B6B82]">Fare</span><span className="font-display text-xl font-bold">{formatXaf(finished.fare)}</span></div>
+              <div className="flex items-center justify-between text-sm"><span className="text-[#5B6B82]">Fare</span><span className="font-display text-xl font-bold">{formatXaf(tripValue(finished))}</span></div>
+              {(finished.promo_amount ?? 0) > 0 && <p className="text-xs text-[#5B6B82]">{`The passenger pays ${formatXaf(finished.fare)}. MboaExpress adds ${formatXaf(finished.promo_amount ?? 0)} to your wallet.`}</p>}
               {finished.payment_status === 'paid' ? (
                 <p className="flex items-center gap-2 rounded-xl bg-[#F0FDF4] p-3 text-sm font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]"><CheckCircle2 size={18} /> {finishedCash ? 'Paid in cash. Your earning is recorded.' : `Paid with ${finished.payment_method}. Your earning is recorded.`}</p>
               ) : finishedCash ? (

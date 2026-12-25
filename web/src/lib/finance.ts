@@ -10,6 +10,8 @@ export interface TripReceipt {
   distance_amount: number; time_amount: number; minimum_topup: number; adjustment: number; fare: number;
   commission_pct: number; commission: number; pass_applied: boolean; driver_earning: number; estimated: boolean;
   busy_pct?: number; busy_amount?: number; loyalty_tier?: string | null; tax_withheld?: number;
+  /** Part of the fare paid by MboaExpress (discount code). */
+  promo_amount?: number;
 }
 export interface Line { label: string; detail?: string; amount: number; kind: 'add' | 'sub' | 'total' | 'grand' }
 
@@ -37,7 +39,7 @@ export function breakdownLines(r: TripReceipt, tip = 0): Line[] {
   } else {
     lines.push({ label: 'Trip fare', detail: 'distance not recorded for this trip', amount: n(r.fare), kind: 'add' });
   }
-  lines.push({ label: 'Fare paid by the passenger', amount: n(r.fare), kind: 'total' });
+  lines.push(n(r.promo_amount) ? { label: 'Fare', detail: `passenger ${xaf(n(r.fare) - n(r.promo_amount))}, MboaExpress ${xaf(n(r.promo_amount))}`, amount: n(r.fare), kind: 'total' } : { label: 'Fare paid by the passenger', amount: n(r.fare), kind: 'total' });
   lines.push({ label: 'MboaExpress commission', detail: `${n(r.commission_pct)}%${r.pass_applied ? ' (driver pass)' : r.loyalty_tier ? ` (${r.loyalty_tier[0].toUpperCase()}${r.loyalty_tier.slice(1)} driver)` : ''}`, amount: -n(r.commission), kind: 'sub' });
   if (n(r.tax_withheld)) lines.push({ label: 'Driver tax, paid to the tax office for you', detail: `${pctOf(n(r.tax_withheld), n(r.fare))}% of the fare`, amount: -n(r.tax_withheld), kind: 'sub' });
   lines.push({ label: 'Your earning', amount: n(r.driver_earning), kind: 'total' });

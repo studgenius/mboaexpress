@@ -792,3 +792,10 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - Commission 10% on moto and car. Passes 500 a day, 2,500 a week (5%). Loyalty: 1, 2, 3 points.
 - `ride_requests.price_rates` keeps the prices of the booking: receipts use them, never those of the day the trip ends. `driver_rates()` feeds Finance and tax.
 - The shared ride is closed until the ministry says whether the official seat price (350 FCFA by day, 400 at night) applies. Open it in Admin, Countries & rollout.
+
+## Discount codes and districts closed to motos (`20270115090000_promo_and_moto_zones.sql`)
+
+- `ride_requests.fare` is what the passenger pays, `promo_amount` what MboaExpress adds. The driver's earning, commission, tax and receipt use both (`tripValue()` in the app).
+- `apply_promo(quote, code)` puts the code on a price; `book_ride_from_quote` checks it again under a lock. Once per person and per phone, optionally first trip only, at least 100 FCFA left to pay. Cancelled: the code comes back (`promo_on_ride`). Cash trips: the discount is credited to the driver's wallet at the end. A driver cannot take a discounted ride booked on a phone they also use.
+- City rides booked with a quote only: not airport, intercity, Deluxe, deliveries, WhatsApp or SMS.
+- `moto_zones`: circles with optional hours, edited in Admin, Rules. `moto_closed(lat, lng, at)` looks 30 minutes ahead. Enforced for quotes, bookings, small deliveries, WhatsApp/SMS prices, couriers and parcels. Only the start and the end are checked, not the route in between.

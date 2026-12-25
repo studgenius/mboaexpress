@@ -29,7 +29,7 @@ import { DriverFace } from '@/components/DriverFace';
 import { PortraitCard, useStart } from '@/components/StartGuide';
 import { contactsFor } from '@/lib/emergency-contacts';
 import { shortRoute } from '@/components/RouteStops';
-import { formatRelative } from '@/lib/utils';
+import { formatRelative, formatXaf } from '@/lib/utils';
 import { PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
 import type { SosAlert, Promotion, Complaint, NotificationPreference, AppLanguage, ComplaintRoute } from '@/lib/types';
 import { copyText } from '@/lib/clipboard';
@@ -535,13 +535,16 @@ export function Promotions() {
 
   useEffect(() => {
     supabase.from('promotions').select('*').eq('is_active', true).order('created_at', { ascending: false }).then(({ data }) => {
-      setPromotions((data as Promotion[]) ?? []);
+      const now = Date.now();
+      setPromotions(((data as Promotion[]) ?? []).filter((p) => p.redemptions_count < p.max_redemptions && new Date(p.valid_from).getTime() <= now && (!p.valid_until || new Date(p.valid_until).getTime() > now)));
       setLoading(false);
     });
   }, []);
 
   const copyCode = (code: string) => {
     void copyText(code);
+    // Filled in by itself on the next booking of this visit.
+    try { sessionStorage.setItem('mbx:promo', code); } catch { /* private mode */ }
     setCopiedCode(code);
     window.setTimeout(() => setCopiedCode(null), 2000);
   };
@@ -560,10 +563,10 @@ export function Promotions() {
               <div className="bg-gradient-to-br from-[#0F172A] to-[#1E293B] p-5 text-white">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-xs font-medium text-[#CBD5E1]">{p.service_type ? p.service_type.replace('_', ' ') : 'All services'}</p>
+                    <p className="text-xs font-medium text-[#CBD5E1]">{p.service_type ? p.service_type.replace('_', ' ') : 'All city rides'}</p>
                     <h3 className="mt-1 font-display text-lg font-semibold">{p.title}</h3>
                   </div>
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FACC15] text-lg font-bold text-[#0F172A]">{p.discount_value}%</div>
+                  <div className="flex h-12 min-w-12 shrink-0 items-center justify-center rounded-xl bg-[#FACC15] px-2 text-sm font-bold text-[#0F172A]">−{p.discount_type === 'fixed' ? formatXaf(p.discount_value) : `${p.discount_value}%`}</div>
                 </div>
                 {p.description && <p className="mt-2 text-sm text-[#CBD5E1]">{p.description}</p>}
               </div>
@@ -576,7 +579,7 @@ export function Promotions() {
                   <button onClick={() => copyCode(p.code)} className="rounded-lg bg-[#047857] px-4 py-2 text-xs font-semibold text-white hover:bg-[#065F46]">{copiedCode === p.code ? 'Copied!' : 'Copy code'}</button>
                 </div>
                 <div className="mt-3 flex items-center justify-between text-[12px] text-[#5B6B82]">
-                  <span>{p.redemptions_count}/{p.max_redemptions} used</span>
+                  <span>{p.first_trip_only ? 'For your first trip' : 'Once per person'}</span>
                   {p.valid_until && <span>Expires {new Date(p.valid_until).toLocaleDateString()}</span>}
                 </div>
               </div>

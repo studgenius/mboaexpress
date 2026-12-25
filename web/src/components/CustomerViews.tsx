@@ -440,7 +440,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       .then(({ data, error }) => {
         if (!alive) return;
         if (data) setDeliveryPrice(data as { total: number; distance_km: number; duration_min: number });
-        else setDeliveryError(/TOO_FAR|CROSS_BORDER/.test(error?.message ?? '') ? 'Small deliveries stay within one city.' : /TRIP_TOO_SHORT/.test(error?.message ?? '') ? 'Pickup and drop-off are the same place.' : 'Could not get a price. Check the addresses.');
+        else setDeliveryError(/MOTO_ZONE/.test(error?.message ?? '') ? 'Motos are not allowed in this district at this time. Choose the car.' : /TOO_FAR|CROSS_BORDER/.test(error?.message ?? '') ? 'Small deliveries stay within one city.' : /TRIP_TOO_SHORT/.test(error?.message ?? '') ? 'Pickup and drop-off are the same place.' : 'Could not get a price. Check the addresses.');
       });
     return () => { alive = false; };
   }, [isDelivery, deliveryVehicle, tripCoords]);
@@ -631,7 +631,37 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const baseFare = isMotoPro ? country.base_fare_moto_pro : isMoto ? country.base_fare_moto : isPrivateDriver ? country.base_fare_private_driver : isAirport ? country.base_fare_airport : country.base_fare_car;
   const hourlyRate = vehicle === 'Moto' ? country.hourly_rate_moto : country.hourly_rate_car;
   const discount = hours >= 8 ? 15 : hours >= 4 ? 10 : hours >= 2 ? 5 : 0;
-  const fare = isAirport ? (specialQuote?.total ?? 0) : isDelivery ? (deliveryPrice?.total ?? 0) : isDaily ? (selectedQuote?.total ?? selectedEligible?.fare ?? 0) : isHourly ? Math.round(hourlyRate * hours * (1 - discount / 100)) : isFullDay ? Math.round(hourlyRate * 12 * 0.75) : isMultiDay ? country.daily_rate * Math.max(1, Math.ceil(hours / 24)) : baseFare;
+  // A discount code belongs to one price: when the price changes, it is checked again.
+  const [promoCode, setPromoCode] = useState(() => { try { return sessionStorage.getItem('mbx:promo') ?? ''; } catch { return ''; } });
+  const [promo, setPromo] = useState<{ quote: string; code: string; discount: number } | null>(null);
+  const [promoError, setPromoError] = useState('');
+  const promoQuote = isDaily ? selectedQuote?.quote_id : undefined;
+  const applyPromo = useCallback(async (code: string) => {
+    if (!promoQuote) return;
+    setPromoError('');
+    const { data, error } = await supabase.rpc('apply_promo', { p_quote: promoQuote, p_code: code });
+    const ok = !error && data && Number(data.discount) > 0;
+    setPromo(ok ? { quote: promoQuote, code: data.code, discount: Number(data.discount) } : null);
+    if (error) setPromoError(plainError(error.message));
+    try { if (ok) sessionStorage.setItem('mbx:promo', data.code); else sessionStorage.removeItem('mbx:promo'); } catch { /* private mode */ }
+  }, [promoQuote]);
+  useEffect(() => { if (promoQuote && promoCode.trim()) void applyPromo(promoCode); else setPromo(null); setPromoError(''); /* only when the price changes */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [promoQuote]);
+  const promoOff = promo && promo.quote === promoQuote ? promo.discount : 0;
+  // Some districts are closed to motorcycle taxis: say so instead of hiding the choice.
+  const [motoZone, setMotoZone] = useState('');
+  const motoMissing = isDaily && Boolean(quotes.standard) && !quotes.moto;
+  useEffect(() => {
+    setMotoZone('');
+    if (!motoMissing || !tripCoords) return;
+    let alive = true;
+    const at = tripIso(scheduledTime);
+    const ask = (p: LatLng) => supabase.rpc('moto_closed', { p_lat: p.lat, p_lng: p.lng, ...(at ? { p_at: at } : {}) }).then(({ data }) => (data as string | null) ?? '');
+    void Promise.all([ask(tripCoords.pickup), ask(tripCoords.destination)]).then(([a, b]) => { if (alive) setMotoZone(a || b); });
+    return () => { alive = false; };
+  }, [motoMissing, tripCoords, scheduledTime]);
+  const fullFare = isAirport ? (specialQuote?.total ?? 0) : isDelivery ? (deliveryPrice?.total ?? 0) : isDaily ? (selectedQuote?.total ?? selectedEligible?.fare ?? 0) : isHourly ? Math.round(hourlyRate * hours * (1 - discount / 100)) : isFullDay ? Math.round(hourlyRate * 12 * 0.75) : isMultiDay ? country.daily_rate * Math.max(1, Math.ceil(hours / 24)) : baseFare;
+  const fare = fullFare - promoOff;
   const maxPassengers = selectedRideId === 'moto' ? 1 : selectedRideId === 'coride' ? 2 : 4;
 
   const dbServiceType: string = isDaily ? (selectedEligible?.serviceType ?? 'standard') : isPrivateDriver ? (privateScope === 'intercity' ? 'private_driver_intercity' : 'private_driver_city') : isAirport ? 'airport' : isDelivery ? 'delivery' : 'standard';
@@ -767,6 +797,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         else if (m.includes('UNPAID_RIDE')) { setStatus('Pay for your last trip first: see the top of this page.'); }
         else if (m.includes('PREPAY_ONLY')) { setStatus('Cash is not possible after several missed rides. Pay with your wallet or a card.'); }
         else if (m.includes('ACCOUNT_RESTRICTED')) { setStatus('Your account is under a security review. Please contact support.'); }
+        else if (m.includes('PROMO_')) { setPromo(null); setPromoError(plainError(m)); setStatus(''); }
         else { setStatus(m.includes('QUOTE_ALREADY_USED') ? 'This ride was already booked' : m.includes('TOO_MANY_PASSENGERS') ? 'Too many passengers for this ride' : 'Could not send request'); }
         submittingRef.current = false;
         return;
@@ -1061,7 +1092,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                     <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${active ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#047857]'}`}><Icon size={21} /></div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><p className="text-sm font-semibold text-[#0F172A]">{option.label}</p>{option.badge && <span className="whitespace-nowrap rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-bold text-[#B45309]">{option.badge}</span>}</div>
-                      <p className="mt-0.5 text-[12px] text-[#5B6B82]">{option.id === 'moto' && luggage > 0 ? 'Not possible with luggage' : option.description}</p>
+                      <p className="mt-0.5 text-[12px] text-[#5B6B82]">{option.id === 'moto' && luggage > 0 ? 'Not possible with luggage' : option.id === 'moto' && motoZone ? `Motos are not allowed in ${motoZone} at this time` : option.description}</p>
                       <div className="mt-1.5 flex items-center gap-2.5 text-[11px] font-semibold">
                         
                         <span className="flex items-center gap-1 text-[#5B6B82]"><Users size={11} /> {option.capacity} {option.capacity === 1 ? 'seat' : 'seats'}</span>
@@ -1141,6 +1172,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 {isDaily || isDelivery
                   ? <div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Distance & time</span><span className="font-semibold text-[#334155]">~{routeInfo?.estimatedDistanceKm ?? '—'} km · {routeInfo?.estimatedDurationMin ?? '—'} min</span></div>
                   : <><div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Base fare</span><span className="font-semibold text-[#334155]">{formatCurrency(baseFare)}</span></div><div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Distance & time</span><span className="font-semibold text-[#334155]">Included</span></div></>}
+                {promoOff > 0 && <div className="flex items-center justify-between text-[12px] font-semibold text-[#047857]"><span>Discount code <span translate="no">{promo?.code}</span></span><span>−{formatCurrency(promoOff)}</span></div>}
                 {discount > 0 && <div className="flex items-center justify-between text-[12px] text-[#854D0E]"><span>Duration discount</span><span className="font-semibold">−{discount}%</span></div>}
                 <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2"><span className="text-xs font-semibold text-[#0F172A]">Total {isDaily || isDelivery ? 'fixed fare' : 'estimate'}</span><span className="font-display text-lg font-semibold text-[#0F172A]">{formatCurrency(fare)}</span></div>
               </div>
@@ -1172,6 +1204,18 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#475569]">Total to pay</span>
                 <span className="text-right"><span className="block text-lg font-bold text-[#0F172A]">{formatCurrency(fare)}</span>{abroad && <span className="block text-xs text-[#475569]">{euros(fare)}</span>}</span>
               </div>
+              {isDaily && (
+                <div className="mb-4">
+                  <form onSubmit={(e) => { e.preventDefault(); void applyPromo(promoCode); }} className="flex gap-2">
+                    <input value={promoCode} onChange={(e) => setPromoCode(e.target.value.toUpperCase().slice(0, 20))} placeholder="Discount code" aria-label="Discount code" autoCapitalize="characters" autoComplete="off" className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E2E8F0] px-3 text-sm font-semibold uppercase outline-none placeholder:font-normal placeholder:normal-case focus:border-[#047857]" />
+                    {promoOff > 0
+                      ? <button type="button" onClick={() => { setPromoCode(''); void applyPromo(''); }} className="rounded-xl border border-[#E2E8F0] px-4 text-xs font-semibold">Remove</button>
+                      : <button type="submit" disabled={!promoCode.trim()} className="rounded-xl bg-[#0F172A] px-4 text-xs font-semibold text-white disabled:opacity-40">Apply</button>}
+                  </form>
+                  {promoOff > 0 && <p role="status" className="mt-1.5 text-xs font-semibold text-[#047857]">{`You save ${formatCurrency(promoOff)} on this trip.`}</p>}
+                  {promoError && <p role="alert" className="mt-1.5 text-xs font-semibold text-[#B91C1C]">{promoError}</p>}
+                </div>
+              )}
               <div className="space-y-2">
                 {[...paymentOptions].sort((a, b) => Number(usable(b)) - Number(usable(a))).map((method) => {
                   const selected = payment === method;
@@ -1189,7 +1233,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 })}
               </div>
               {isCash && rider.on && <p className="mt-3 rounded-xl bg-[#FFFBEB] p-3 text-xs font-semibold text-[#854D0E]">{`${rider.name || 'The person travelling'} will have to pay the driver ${formatCurrency(fare)} in cash. To pay yourself, choose your wallet or a card.`}</p>}
-              {!rider.on && !abroad && isDaily && selectedQuote && !quotesExpired && <AskToPay quoteId={selectedQuote.quote_id} pickup={pickup} destination={destination} amount={Math.min(fare, selectedQuote.base_total ?? fare)} />}
+              {!rider.on && !abroad && isDaily && selectedQuote && !quotesExpired && !promoOff && <AskToPay quoteId={selectedQuote.quote_id} pickup={pickup} destination={destination} amount={Math.min(fare, selectedQuote.base_total ?? fare)} />}
               {isCash && (
                 <div className="mt-3 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-3.5">
                   <p className="text-[12px] font-semibold text-[#047857]">Need change?</p>

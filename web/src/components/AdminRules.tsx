@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Clock, BadgeCheck, Download, FileCheck2, Landmark, Loader2, MapPin } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { NoShowRules } from '@/components/NoShowRules';
+import { MotoZonesAdmin } from '@/components/MotoZones';
 import { job } from '@/lib/jobs';
 import { formatXaf } from '@/lib/utils';
 import { taxPercent } from '@/lib/finance';
@@ -176,6 +177,7 @@ export function AdminRules() {
           )}
           {r.months.length === 0 ? <p className="mt-4 text-sm text-[#5B6B82]">The first ride completed from now on starts the first month.</p> : <ul className="mt-2 divide-y divide-[#F1F5F9]">{r.months.map((m) => <MonthRow key={`${m.month}-${m.paid_on}`} m={m} run={run} />)}</ul>}
         </Card>
+        <div className="xl:col-span-2"><MotoZonesAdmin run={run} /></div>
         <Card className="p-5 xl:col-span-2">
           {title(Clock, 'Waiting at the pickup and missed rides', 'The driver and the passenger see the same countdown. The driver must call or write before leaving.')}
           <NoShowRules run={run} />

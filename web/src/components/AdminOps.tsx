@@ -156,7 +156,7 @@ export function AdminPromotions() {
   const [services, setServices] = useState<ServiceConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ code: randomCode(), title: '', description: '', discount_type: 'percentage' as 'percentage' | 'fixed', discount_value: 15, service_type: 'all', max_redemptions: 200, valid_from: new Date().toISOString().slice(0, 10), valid_until: '' });
+  const [form, setForm] = useState({ code: randomCode(), title: '', description: '', discount_type: 'percentage' as 'percentage' | 'fixed', discount_value: 15, service_type: 'all', first_trip_only: false, max_redemptions: 200, valid_from: new Date().toISOString().slice(0, 10), valid_until: '' });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
@@ -172,7 +172,7 @@ export function AdminPromotions() {
     const { error } = await supabase.from('promotions').insert({
       code: form.code.trim().toUpperCase(), title: form.title.trim(), description: form.description.trim() || null,
       discount_type: form.discount_type, discount_value: form.discount_value, service_type: form.service_type === 'all' ? null : form.service_type,
-      max_redemptions: form.max_redemptions, valid_from: new Date(form.valid_from).toISOString(), valid_until: form.valid_until ? new Date(`${form.valid_until}T23:59:59`).toISOString() : null, is_active: true,
+      first_trip_only: form.first_trip_only, max_redemptions: form.max_redemptions, valid_from: new Date(form.valid_from).toISOString(), valid_until: form.valid_until ? new Date(`${form.valid_until}T23:59:59`).toISOString() : null, is_active: true,
     });
     setBusy(false);
     if (error) { setMsg(error.message.includes('duplicate') ? 'This code already exists.' : 'Could not create the promotion.'); return; }
@@ -186,7 +186,7 @@ export function AdminPromotions() {
   const redemptions = promotions.reduce((s, p) => s + p.redemptions_count, 0);
   const soon = live.filter((p) => p.valid_until && new Date(p.valid_until).getTime() - Date.now() < 7 * 86400_000).length;
   const shown = filter === 'all' ? promotions : filter === 'live' ? live : promotions.filter((p) => !live.includes(p));
-  const svcLabel = (k: string | null) => (k ? services.find((s) => s.service_type === k)?.label ?? k.replace(/_/g, ' ') : 'All services');
+  const svcLabel = (k: string | null) => (k ? services.find((s) => s.service_type === k)?.label ?? k.replace(/_/g, ' ') : 'All city rides');
   const discount = (p: { discount_type: string; discount_value: number }) => (p.discount_type === 'fixed' ? formatXaf(p.discount_value) : `${p.discount_value}%`);
 
   const Ticket = ({ p, preview = false }: { p: Promotion; preview?: boolean }) => {
@@ -228,7 +228,7 @@ export function AdminPromotions() {
 
   return (
     <>
-      <PageHeader title="Promotions" subtitle="Codes passengers enter at checkout. Design, schedule and follow their use." action={
+      <PageHeader title="Promotions" subtitle="Codes passengers enter when they pay for a city ride. MboaExpress pays the discount, the driver earns the full fare." action={
         <button onClick={() => setOpen(true)} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#1E293B]"><Tag size={16} /> New promotion</button>
       } />
       <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-4">
@@ -253,7 +253,7 @@ export function AdminPromotions() {
             <label className="col-span-2"><span className={lab}>Title</span><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value.slice(0, 60) })} placeholder="Weekend in Douala: 15% off" className={field} /></label>
             <label className="col-span-2"><span className={lab}>Short description (optional)</span><input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value.slice(0, 140) })} placeholder="Valid on rides in Douala, Saturday and Sunday." className={field} /></label>
             <label><span className={lab}>Code</span><span className="flex gap-1.5"><input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16) })} className={`${field} font-mono`} /><button onClick={() => setForm({ ...form, code: randomCode() })} className="rounded-xl border border-[#E2E8F0] px-2.5" aria-label="Generate a code"><Wand2 size={15} /></button></span></label>
-            <label><span className={lab}>Service</span><select value={form.service_type} onChange={(e) => setForm({ ...form, service_type: e.target.value })} className={field}><option value="all">All services</option>{services.map((s) => <option key={s.id} value={s.service_type}>{s.label}</option>)}</select></label>
+            <label><span className={lab}>Service</span><select value={form.service_type} onChange={(e) => setForm({ ...form, service_type: e.target.value })} className={field}><option value="all">All city rides</option>{services.filter((s) => ['moto', 'standard', 'coride', 'private_driver'].includes(s.service_type)).map((s) => <option key={s.id} value={s.service_type}>{s.label}</option>)}</select></label>
             <div className="col-span-2"><span className={lab}>Discount</span>
               <div className="flex gap-2">
                 <div className="flex rounded-xl border border-[#E2E8F0] p-1">{(['percentage', 'fixed'] as const).map((t) => <button key={t} onClick={() => setForm({ ...form, discount_type: t, discount_value: t === 'fixed' ? 500 : 15 })} className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${form.discount_type === t ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{t === 'percentage' ? <><Percent size={12} /> Percent</> : 'Fixed amount'}</button>)}</div>
@@ -262,6 +262,8 @@ export function AdminPromotions() {
             </div>
             <label><span className={lab}>Starts</span><input type="date" value={form.valid_from} onChange={(e) => setForm({ ...form, valid_from: e.target.value })} className={field} /></label>
             <label><span className={lab}>Ends (optional)</span><input type="date" value={form.valid_until} min={form.valid_from} onChange={(e) => setForm({ ...form, valid_until: e.target.value })} className={field} /></label>
+            <label className="col-span-2 flex min-h-[44px] items-center gap-3 text-sm"><input type="checkbox" checked={form.first_trip_only} onChange={(e) => setForm({ ...form, first_trip_only: e.target.checked })} className="h-5 w-5 accent-[#047857]" /> Only for a first trip</label>
+            <p className="col-span-2 text-xs text-[#5B6B82]">{`Each person uses a code once. Most it can cost: ${form.discount_type === 'fixed' ? formatXaf(form.discount_value * form.max_redemptions) : 'depends on the fares'}.`}</p>
             <label className="col-span-2"><span className={lab}>Maximum uses</span><input type="number" min={1} value={form.max_redemptions} onChange={(e) => setForm({ ...form, max_redemptions: Math.max(1, Number(e.target.value) || 1) })} className={field} /></label>
           </div>
           {msg && <p className="text-xs font-semibold text-[#B91C1C]">{msg}</p>}

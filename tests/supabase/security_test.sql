@@ -45,6 +45,8 @@ GRANT EXECUTE ON FUNCTION public.t_parcel_code(uuid) TO authenticated;
 -- fares). The real settings are kept aside and put back for group 73.
 CREATE TABLE t_real_services AS SELECT * FROM service_config;
 CREATE TABLE t_real_settings AS SELECT * FROM app_settings WHERE key IN ('driver_plans', 'loyalty');
+-- Motos are allowed or not by the hour: group 74 switches the districts on.
+UPDATE moto_zones SET is_active = false;
 CREATE TABLE t_real_open AS SELECT * FROM country_services WHERE service = 'coride';
 UPDATE service_config SET base_fare = 4000, per_km_rate = 350, per_minute_rate = 0, min_fare = 1500, commission_rate = 15 WHERE service_type = 'standard';
 UPDATE service_config SET base_fare = 2400, per_km_rate = 200, per_minute_rate = 0, min_fare = 1000, commission_rate = 15 WHERE service_type = 'moto';
@@ -4367,5 +4369,82 @@ DO $$ DECLARE rid uuid; d uuid := (SELECT id FROM profiles WHERE role = 'driver'
   IF t.commission_pct NOT BETWEEN 9.9 AND 10.1 OR t.driver_earning + t.commission + t.tax_withheld <> t.fare THEN PERFORM t_fail('commission or tax wrong on the receipt'); END IF;
   UPDATE service_config c SET base_fare = r.base_fare, per_km_rate = r.per_km_rate FROM t_real_services r WHERE r.id = c.id;
 END $$;
+
+\echo '74. Discount codes: lower price, driver paid in full, one use; districts closed to motos'
+DO $$ BEGIN
+  INSERT INTO auth.users (id, email) VALUES ('b7400000-0000-4000-8000-000000000001', 'p1@t74'), ('b7400000-0000-4000-8000-000000000002', 'p2@t74'), ('b7400000-0000-4000-8000-000000000003', 'd@t74');
+  INSERT INTO profiles (id, full_name, role) VALUES ('b7400000-0000-4000-8000-000000000001', 'P One', 'customer'), ('b7400000-0000-4000-8000-000000000002', 'P Two', 'customer'), ('b7400000-0000-4000-8000-000000000003', 'D Three', 'driver')
+    ON CONFLICT (id) DO UPDATE SET role = excluded.role;
+  SET LOCAL session_replication_role = replica;
+  UPDATE profiles SET wallet_balance = 5000 WHERE id::text LIKE 'b7400000%'; UPDATE profiles SET country_code = 'CM' WHERE id::text LIKE 'b7400000%';
+  SET LOCAL session_replication_role = origin;
+  INSERT INTO promotions (code, title, discount_type, discount_value, max_redemptions, is_active, valid_from, first_trip_only) VALUES ('T74', 'First', 'fixed', 500, 2, true, now() - interval '1 hour', true);
+END $$;
+SELECT t_as('b7400000-0000-4000-8000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE q record; r ride_requests; rid uuid; q2 uuid; BEGIN
+  SELECT * INTO q FROM quote_trip('CM', 4.09, 9.74, 4.045, 9.733, 1) WHERE service_type = 'standard';
+  BEGIN PERFORM apply_promo(q.quote_id, 'NOPE'); PERFORM t_fail('unknown code accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'PROMO_UNKNOWN%' THEN RAISE; END IF; END;
+  IF (apply_promo(q.quote_id, ' t74 ') ->> 'total')::int <> q.total - 500 THEN PERFORM t_fail('discount not applied'); END IF;
+  BEGIN UPDATE ride_quotes SET promo_amount = 9999 WHERE id = q.quote_id; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  rid := book_ride_from_quote(q.quote_id, 'Bonamoussadi', 'Ndokoti', 'MboaExpress Wallet');
+  SELECT * INTO r FROM ride_requests WHERE id = rid;
+  IF r.fare <> q.total - 500 OR r.promo_amount <> 500 THEN PERFORM t_fail('ride price ' || r.fare || ' promo ' || r.promo_amount); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 5000 - r.fare THEN PERFORM t_fail('wallet charged the full price'); END IF;
+  BEGIN UPDATE ride_requests SET promo_amount = 0 WHERE id = rid; PERFORM t_fail('discount changed'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- Same code again: no. Cancelled: the code and the money come back.
+  SELECT quote_id INTO q2 FROM quote_trip('CM', 4.09, 9.74, 4.045, 9.733, 1) WHERE service_type = 'standard';
+  BEGIN PERFORM apply_promo(q2, 'T74'); PERFORM t_fail('code used twice'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'PROMO_USED%' THEN RAISE; END IF; END;
+  PERFORM cancel_ride(rid, 'test');
+  IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 5000 THEN PERFORM t_fail('refund wrong'); END IF;
+  IF (SELECT redemptions_count FROM promotions WHERE code = 'T74') <> 0 THEN PERFORM t_fail('code not given back'); END IF;
+  PERFORM apply_promo(q2, 'T74'); rid := book_ride_from_quote(q2, 'Bonamoussadi', 'Ndokoti', 'Cash');
+  PERFORM set_config('t.r74', rid::text, false);
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, promo_amount, payment_method) VALUES ('A', 'B', 'Car', 'private_driver_city', 9000, auth.uid(), 5000, 'Cash') RETURNING * INTO r;
+  IF r.promo_amount <> 0 THEN PERFORM t_fail('phone gave itself a discount'); END IF;
+  BEGIN INSERT INTO promotion_uses (ride_id, promotion_id, user_id, amount) SELECT r.id, id, auth.uid(), 500 FROM promotions WHERE code = 'T74'; PERFORM t_fail('use written by the phone'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+DO $$ DECLARE rid uuid := current_setting('t.r74')::uuid; r ride_requests; e driver_earnings; t trip_receipts; g int; w int; BEGIN
+  SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET driver_id = 'b7400000-0000-4000-8000-000000000003', status = 'in_progress', started_at = now() - interval '20 minutes' WHERE id = rid;
+  SET LOCAL session_replication_role = origin;
+  UPDATE ride_requests SET status = 'completed', completed_by = 'admin' WHERE id = rid;
+  UPDATE ride_requests SET payment_method = 'Cash', payment_status = 'paid' WHERE id = rid;
+  SELECT * INTO r FROM ride_requests WHERE id = rid; g := r.fare + 500;
+  SELECT * INTO e FROM driver_earnings WHERE ride_id = rid; SELECT * INTO t FROM trip_receipts WHERE ride_id = rid;
+  IF e.amount + e.tax_withheld <> round(g * 0.9) THEN PERFORM t_fail('driver not paid on the full fare: ' || e.amount || ' tax ' || e.tax_withheld || ' of ' || g); END IF;
+  w := (SELECT wallet_balance FROM profiles WHERE id = 'b7400000-0000-4000-8000-000000000003');
+  IF w <> 5000 + 500 - e.tax_withheld THEN PERFORM t_fail('discount not paid to the driver once: ' || w); END IF;
+  IF t.fare <> g OR t.promo_amount <> 500 OR t.commission_pct NOT BETWEEN 9.5 AND 10.5 THEN PERFORM t_fail('receipt: ' || t.fare || '/' || t.promo_amount || '/' || t.commission_pct); END IF;
+END $$;
+SELECT t_as('b7400000-0000-4000-8000-000000000003'); SET ROLE authenticated;
+DO $$ DECLARE f jsonb := driver_finances(current_date - 1, current_date + 1); BEGIN
+  IF (f ->> 'cash_fares')::int + (f ->> 'digital_fares')::int <> (f ->> 'gross_fares')::int OR (f ->> 'digital_fares')::int <> 500 THEN PERFORM t_fail('finance page: ' || f); END IF;
+END $$;
+SELECT t_as('b7400000-0000-4000-8000-000000000001');
+DO $$ DECLARE q uuid; BEGIN
+  SELECT quote_id INTO q FROM quote_trip('CM', 4.09, 9.74, 4.045, 9.733, 1) WHERE service_type = 'standard';
+  BEGIN PERFORM apply_promo(q, 'T74'); PERFORM t_fail('second trip with a first-trip code'); EXCEPTION WHEN raise_exception THEN NULL; END;
+END $$;
+RESET ROLE;
+UPDATE moto_zones SET is_active = true;
+DO $$ BEGIN
+  IF moto_closed(4.0429, 9.6895, '2027-01-11 12:00+01') IS DISTINCT FROM 'Bonanjo' THEN PERFORM t_fail('Bonanjo open at noon'); END IF;
+  IF moto_closed(4.03, 9.695, '2027-01-11 12:00+01') IS NOT NULL OR moto_closed(4.03, 9.695, '2027-01-11 17:40+01') IS NULL
+     OR moto_closed(4.03, 9.695, '2027-01-11 23:00+01') IS NULL OR moto_closed(4.03, 9.695, '2027-01-11 05:50+01') IS NULL OR moto_closed(4.03, 9.695, '2027-01-11 06:05+01') IS NOT NULL THEN PERFORM t_fail('Bonapriso hours'); END IF;
+  IF moto_closed(4.0511, 9.7043, '2027-01-11 23:00+01') IS NOT NULL OR moto_closed(4.09, 9.74) IS NOT NULL OR moto_closed(4.078, 9.755) IS NOT NULL THEN PERFORM t_fail('open district closed'); END IF;
+END $$;
+SELECT t_as('b7400000-0000-4000-8000-000000000002'); SET ROLE authenticated;
+DO $$ DECLARE n int; BEGIN
+  SELECT count(*) INTO n FROM quote_trip('CM', 4.09, 9.74, 4.0429, 9.6895, 1) WHERE service_type = 'moto'; IF n <> 0 THEN PERFORM t_fail('moto offered to Bonanjo'); END IF;
+  SELECT count(*) INTO n FROM ride_quotes WHERE service_type = 'moto' AND user_id = auth.uid(); IF n <> 0 THEN PERFORM t_fail('hidden moto price left'); END IF;
+  SELECT count(*) INTO n FROM quote_trip('CM', 4.09, 9.74, 4.0429, 9.6895, 1) WHERE service_type = 'standard'; IF n <> 1 THEN PERFORM t_fail('no car to Bonanjo'); END IF;
+  BEGIN PERFORM delivery_price(4.09, 9.74, 4.0429, 9.6895, 'moto'); PERFORM t_fail('moto delivery to Bonanjo'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOTO_ZONE%' THEN RAISE; END IF; END;
+  PERFORM delivery_price(4.09, 9.74, 4.0429, 9.6895, 'car');
+  BEGIN INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, payment_method, pickup_lat, pickup_lng, destination_lat, destination_lng)
+    VALUES ('Bonamoussadi', 'Bonanjo', 'Moto', 'moto', 2000, auth.uid(), 'Cash', 4.09, 9.74, 4.0429, 9.6895); PERFORM t_fail('moto booked into Bonanjo'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOTO_ZONE%' THEN RAISE; END IF; END;
+  UPDATE moto_zones SET is_active = false; GET DIAGNOSTICS n = ROW_COUNT; IF n > 0 THEN PERFORM t_fail('passenger opened a district'); END IF;
+END $$;
+RESET ROLE;
 
 \echo 'ALL SECURITY TESTS PASSED'

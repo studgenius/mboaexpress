@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Archive, ArchiveRestore, CheckCircle2, Circle, Download, Flag, Phone, RotateCcw, ShieldAlert, Star, XCircle } from 'lucide-react';
 import { TipPicker } from '@/components/TipPicker';
 import { supabase } from '@/lib/supabase';
-import { formatXaf, rideTypeLabel } from '@/lib/utils';
+import { formatXaf, rideTypeLabel, tripValue } from '@/lib/utils';
 import { haversineKm } from '@/lib/geo';
 import { Drawer, DetailRow } from '@/components/Drawer';
 import { RouteStops } from '@/components/RouteStops';
@@ -95,8 +95,8 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
             id: ride.id, date: when(ride.completed_at ?? ride.created_at) ?? '', pickup: ride.pickup, destination: ride.destination,
             service: rideTypeLabel(ride.vehicle_type, ride.service_type), distanceKm: km, durationMin: minutes,
             passenger: x?.passenger?.full_name?.split(' ')[0] ?? 'Passenger', driver: driverName ?? '', plate: x?.driver?.vehicle_plate ?? null,
-            fare: ride.fare, commission: x?.earning != null ? Math.max(0, ride.fare - x.earning) : 0,
-            commissionPct: x?.earning != null && ride.fare ? Math.round(((ride.fare - x.earning) / ride.fare) * 100) : 0,
+            fare: tripValue(ride), commission: x?.earning != null ? Math.max(0, tripValue(ride) - x.earning) : 0,
+            commissionPct: x?.earning != null && ride.fare ? Math.round(((tripValue(ride) - x.earning) / tripValue(ride)) * 100) : 0,
             earning: x?.earning ?? 0, tip: x?.tip ?? 0, paymentMethod: ride.payment_method ?? '—',
             paymentStatus: ride.payment_status === 'paid' ? 'Paid' : (ride.payment_status ?? '—').replace(/_/g, ' '),
           })} className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white"><Download size={16} /> Download statement (PDF)</button>}
@@ -130,7 +130,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
                 {x.receipt.estimated && <p className="mt-2 text-[11px] text-[#5B6B82]">Distance and time worked out from the map for this trip.</p>}
                 <p className="mt-2 text-[11px] text-[#5B6B82]">Tax withheld by MboaExpress: 0 FCFA. You declare this income.</p>
               </div>
-            ) : <p className="bg-white p-4 text-[12px] text-[#5B6B82]">Fare {formatXaf(ride.fare)} · commission {formatXaf(x.earning != null ? Math.max(0, ride.fare - x.earning) : 0)}{x.tip ? ` · tip ${formatXaf(x.tip)}` : ''}</p>}
+            ) : <p className="bg-white p-4 text-[12px] text-[#5B6B82]">Fare {formatXaf(tripValue(ride))} · commission {formatXaf(x.earning != null ? Math.max(0, tripValue(ride) - x.earning) : 0)}{x.tip ? ` · tip ${formatXaf(x.tip)}` : ''}</p>}
           </div>
         )}
         <RouteStops pickup={ride.pickup} destination={ride.destination} />
@@ -158,7 +158,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
             <DetailRow label="Passengers" value={ride.passenger_count ?? 1} />
             <DetailRow label="Payment" value={`${ride.payment_method ?? '—'} · ${ride.payment_status === 'paid' ? 'paid' : (ride.payment_status ?? '—').replace(/_/g, ' ')}`} />
             {x && x.tip > 0 && <DetailRow label="Tip" value={formatXaf(x.tip)} />}
-            {mode === 'admin' && x?.earning != null && <DetailRow label="Driver earning / commission" value={`${formatXaf(x.earning)} / ${formatXaf(Math.max(0, ride.fare - x.earning))}`} />}
+            {mode === 'admin' && x?.earning != null && <DetailRow label="Driver earning / commission" value={`${formatXaf(x.earning)} / ${formatXaf(Math.max(0, tripValue(ride) - x.earning))}`} />}
             <DetailRow label="Trip no." value={<span className="font-mono text-xs">{ride.id.slice(0, 8).toUpperCase()}</span>} />
           </div>
         </div>

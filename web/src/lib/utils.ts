@@ -39,3 +39,6 @@ export function rideTypeLabel(vehicleType: string | null | undefined, serviceTyp
 
 const STATUS_LABEL: Record<string, string> = { pending: 'Waiting', searching: 'Searching', accepted: 'Driver on the way', arrived: 'Driver at pickup', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled' };
 export const statusLabel = (s: string | null | undefined) => STATUS_LABEL[s ?? ''] ?? (s ?? '').replace(/_/g, ' ');
+
+/** The whole fare of a trip for the driver: what the passenger pays and the discount MboaExpress adds. */
+export const tripValue = (r: { fare: number; promo_amount?: number }) => r.fare + (r.promo_amount ?? 0);

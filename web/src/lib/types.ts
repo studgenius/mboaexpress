@@ -84,6 +84,8 @@ export interface RideRequest {
   pickup_note?: string | null;
   cash_change_for?: number | null;
   fare: number;
+  /** Discount paid by MboaExpress: the driver earns on fare + promo_amount. */
+  promo_amount?: number;
   status: string;
   cancelled_at?: string | null;
   cancel_reason?: string | null;
@@ -243,6 +245,7 @@ export interface SosAlert {
 
 export interface Promotion {
   id: string;
+  first_trip_only?: boolean;
   code: string;
   title: string;
   description: string | null;
