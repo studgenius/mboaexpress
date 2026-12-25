@@ -44,6 +44,7 @@ const files = {
   AccidentReport: () => import('@/components/AccidentReport'),
   AdminCountries: () => import('@/components/AdminCountries'),
   AdminRules: () => import('@/components/AdminRules'),
+  AdminDriverWatch: () => import('@/components/AdminDriverWatch'),
   Borders: () => import('@/components/Borders'),
   AdminDriverServices: () => import('@/components/AdminDriverServices'),
   AdminErrands: () => import('@/components/AdminErrands'),
@@ -134,6 +135,7 @@ const BusesPage = page(files.BusesPage, 'BusesPage');
 const DriverBus = page(files.DriverBus, 'DriverBus');
 const AdminBuses = page(files.AdminBuses, 'AdminBuses');
 const AdminRules = page(files.AdminRules, 'AdminRules');
+const AdminDriverWatch = page(files.AdminDriverWatch, 'AdminDriverWatch');
 const BordersPage = page(files.Borders, 'BordersPage');
 const DriverAccident = page(files.AccidentReport, 'DriverAccident');
 const AccidentPublic = page(files.AccidentReport, 'AccidentPublic');
@@ -291,6 +293,7 @@ function Dashboard() {
       case 'create': return <CreateCoRide />;
       case 'bookings': return <OwnerBookings />;
       case 'adrivers': return <AdminDrivers />;
+      case 'awatch': return <AdminDriverWatch onNavigate={setActiveView} />;
       case 'apassengers': return <AdminPassengers />;
       case 'atrips': return <AdminTrips />;
       case 'apricing': return <AdminPricing />;

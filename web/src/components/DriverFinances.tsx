@@ -1,6 +1,7 @@
 // Driver › Finances: income by period for tax, every trip receipt with its
 // breakdown, statements with a verification code for the tax office (DGI),
 // and CSV for an accountant.
+import { CashDues } from '@/components/CashDues';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Calculator, Copy, Download, FileSpreadsheet, FileText, Landmark, Loader2, Mail, MessageCircle, Receipt, Save, ShieldCheck, TrendingUp, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -107,6 +108,7 @@ export function DriverFinances() {
 
           <TaxCard f={f} />
           <RatesCard />
+          <CashDues compact={false} />
 
           <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <Card className="p-5">

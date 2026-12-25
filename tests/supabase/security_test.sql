@@ -47,6 +47,8 @@ CREATE TABLE t_real_services AS SELECT * FROM service_config;
 CREATE TABLE t_real_settings AS SELECT * FROM app_settings WHERE key IN ('driver_plans', 'loyalty');
 -- Motos are allowed or not by the hour: group 74 switches the districts on.
 UPDATE moto_zones SET is_active = false;
+-- Older groups count wallets without the commission on cash trips (group 75).
+UPDATE app_settings SET value = value || '{"enabled": false}' WHERE key = 'cash_commission';
 CREATE TABLE t_real_open AS SELECT * FROM country_services WHERE service = 'coride';
 UPDATE service_config SET base_fare = 4000, per_km_rate = 350, per_minute_rate = 0, min_fare = 1500, commission_rate = 15 WHERE service_type = 'standard';
 UPDATE service_config SET base_fare = 2400, per_km_rate = 200, per_minute_rate = 0, min_fare = 1000, commission_rate = 15 WHERE service_type = 'moto';
@@ -4444,6 +4446,82 @@ DO $$ DECLARE n int; BEGIN
   BEGIN INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, payment_method, pickup_lat, pickup_lng, destination_lat, destination_lng)
     VALUES ('Bonamoussadi', 'Bonanjo', 'Moto', 'moto', 2000, auth.uid(), 'Cash', 4.09, 9.74, 4.0429, 9.6895); PERFORM t_fail('moto booked into Bonanjo'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOTO_ZONE%' THEN RAISE; END IF; END;
   UPDATE moto_zones SET is_active = false; GET DIAGNOSTICS n = ROW_COUNT; IF n > 0 THEN PERFORM t_fail('passenger opened a district'); END IF;
+END $$;
+RESET ROLE;
+
+\echo '75. Commission on cash trips, and drivers whose trips are cancelled too often'
+UPDATE app_settings SET value = value || '{"enabled": true}' WHERE key = 'cash_commission';
+UPDATE moto_zones SET is_active = false;
+CREATE FUNCTION t_ride(p_user uuid, p_driver uuid, p_fare int, p_status text, p_method text DEFAULT 'Cash') RETURNS uuid LANGUAGE plpgsql AS $$ DECLARE i uuid; BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, service_type, fare, user_id, driver_id, status, payment_method, payment_status, pickup_lat, pickup_lng, destination_lat, destination_lng, started_at, arrived_at)
+  VALUES ('Bonamoussadi', 'Ndokoti', 'Car', 'standard', p_fare, p_user, p_driver, p_status, p_method, CASE WHEN p_method = 'Cash' THEN 'pay_on_arrival' ELSE 'paid' END, 4.09, 9.74, 4.045, 9.733, now() - interval '20 minutes', now() - interval '25 minutes') RETURNING id INTO i;
+  SET LOCAL session_replication_role = origin; RETURN i; END $$;
+DO $$ DECLARE d uuid := 'b7400000-0000-4000-8000-000000000003'; u uuid := 'b7400000-0000-4000-8000-000000000002'; r uuid; i int; BEGIN
+  SET LOCAL session_replication_role = replica;
+  UPDATE profiles SET wallet_balance = 0, provider_status = 'approved', vehicle_type = 'Car', phone = '+237690111222' WHERE id = d; DELETE FROM driver_tax WHERE driver_id = d;
+  SET LOCAL session_replication_role = origin;
+  r := t_ride(u, d, 1500, 'in_progress'); UPDATE ride_requests SET status = 'completed' WHERE id = r;
+  IF driver_owes(d) <> 165 THEN PERFORM t_fail('1,500 in cash should cost 165: ' || driver_owes(d)); END IF;
+  UPDATE ride_requests SET payment_status = 'paid' WHERE id = r; UPDATE ride_requests SET payment_method = 'Cash' WHERE id = r;
+  IF driver_owes(d) <> 165 THEN PERFORM t_fail('commission counted twice'); END IF;
+  -- Part of the money arrives: tax first, then the commission, never below zero.
+  UPDATE profiles SET wallet_balance = 100 WHERE id = d;
+  IF driver_owes(d) <> 65 OR (SELECT wallet_balance FROM profiles WHERE id = d) <> 0 THEN PERFORM t_fail('not collected on a credit: ' || driver_owes(d)); END IF;
+  -- A trip paid in the app pays the debt.
+  r := t_ride(u, d, 1000, 'in_progress', 'MboaExpress Wallet'); UPDATE ride_requests SET status = 'completed' WHERE id = r;
+  IF driver_owes(d) <> 0 OR (SELECT wallet_balance FROM profiles WHERE id = d) <> 890 - 65 THEN PERFORM t_fail('app trip did not pay the debt: ' || (SELECT wallet_balance FROM profiles WHERE id = d)); END IF;
+  IF NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE user_id = d AND method = 'Commission') THEN PERFORM t_fail('no wallet line for the commission'); END IF;
+  UPDATE profiles SET wallet_balance = 0 WHERE id = d;
+  FOR i IN 1..13 LOOP r := t_ride(u, d, 1500, 'in_progress'); UPDATE ride_requests SET status = 'completed' WHERE id = r; END LOOP;
+  IF driver_owes(d) <> 13 * 165 OR NOT cash_blocked(d) THEN PERFORM t_fail('not paused at the limit: ' || driver_owes(d)); END IF;
+  r := t_ride(u, NULL, 1500, 'searching'); IF job_driver_ok('ride', r, d) THEN PERFORM t_fail('cash trip still offered'); END IF;
+  PERFORM set_config('t.cash', r::text, false);
+  r := t_ride(u, NULL, 1500, 'searching', 'MboaExpress Wallet'); IF NOT job_driver_ok('ride', r, d) THEN PERFORM t_fail('paid trip refused to an indebted driver'); END IF;
+END $$;
+SELECT t_as('b7400000-0000-4000-8000-000000000003'); SET ROLE authenticated;
+DO $$ DECLARE s jsonb := my_cash_status(); n int; BEGIN
+  IF NOT (s ->> 'blocked')::boolean OR (s ->> 'limit')::int <> 2000 THEN PERFORM t_fail('status: ' || s); END IF;
+  BEGIN PERFORM accept_ride(current_setting('t.cash')::uuid); PERFORM t_fail('cash trip accepted over the limit'); EXCEPTION WHEN raise_exception OR insufficient_privilege THEN IF SQLERRM NOT LIKE 'CASH_PAUSED%' AND SQLERRM NOT LIKE 'PAPERS%' THEN RAISE; END IF; END;
+  BEGIN UPDATE cash_dues SET collected = amount; PERFORM t_fail('driver cleared the debt'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_forgive_cash(auth.uid(), 'please'); PERFORM t_fail('driver forgave himself'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_driver_watch(); PERFORM t_fail('driver read the watch list'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM driver_drops; PERFORM t_fail('driver read the records'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE; SELECT t_as('');
+DO $$ DECLARE d uuid := 'b7400000-0000-4000-8000-000000000003'; u uuid := 'b7400000-0000-4000-8000-000000000002'; r uuid; i int; s jsonb; BEGIN
+  UPDATE profiles SET wallet_balance = 5000 WHERE id = d;
+  IF cash_blocked(d) OR driver_owes(d) <> 0 OR (SELECT wallet_balance FROM profiles WHERE id = d) <> 5000 - 13 * 165 THEN PERFORM t_fail('top-up did not reopen cash trips'); END IF;
+  -- Cancelled trips: 15 done so far in this group.
+  s := driver_watch_stats(d); IF s ->> 'level' <> 'ok' THEN PERFORM t_fail('flagged without reason: ' || s); END IF;
+  FOR i IN 1..5 LOOP r := t_ride(u, d, 1500, 'arrived'); PERFORM t_as(u::text); UPDATE ride_requests SET status = 'cancelled', cancellation_reason = 'customer_cancelled' WHERE id = r; END LOOP;
+  r := t_ride(u, d, 1500, 'arrived'); PERFORM t_as(d::text); UPDATE ride_requests SET status = 'cancelled', cancellation_reason = 'Passenger did not come' WHERE id = r;
+  s := driver_watch_stats(d); IF (s ->> 'cancelled_at_pickup')::int <> 5 OR (s ->> 'no_show')::int <> 1 OR s ->> 'level' <> 'watch' THEN PERFORM t_fail('watch level: ' || s); END IF;
+  r := t_ride(u, d, 1500, 'accepted'); PERFORM release_ride(r, 'Car problem');
+  IF NOT EXISTS (SELECT 1 FROM driver_drops WHERE job_id = r AND kind = 'given_back' AND reason = 'Car problem') THEN PERFORM t_fail('trip given back not counted'); END IF;
+  PERFORM t_as('');
+  r := t_ride(u, d, 1500, 'accepted'); PERFORM t_as(u::text); PERFORM cancel_ride(r, 'driver_asked'); PERFORM t_as('');
+  IF (SELECT cancellation_reason FROM ride_requests WHERE id = r) <> 'customer_cancelled' OR NOT (SELECT asked FROM driver_drops WHERE job_id = r) THEN PERFORM t_fail('what the passenger says is lost, or shown to the driver'); END IF;
+  PERFORM t_as(d::text);
+  IF jsonb_array_length(export_my_data()->'trips_not_done') = 0 OR (export_my_data()->'trips_not_done')::text ~ 'asked' THEN PERFORM t_fail('the driver export shows what a passenger said'); END IF;
+  PERFORM t_as('');
+  -- Cancelled, and the driver turns up at the destination.
+  UPDATE driver_drops SET created_at = now() - interval '20 minutes' WHERE driver_id = d;
+  SET LOCAL session_replication_role = replica; UPDATE ride_requests SET completed_at = now() - interval '1 hour' WHERE driver_id = d AND status = 'completed'; SET LOCAL session_replication_role = origin;
+  INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES (d, 4.0452, 9.7331, now()) ON CONFLICT (user_id) DO UPDATE SET latitude = 4.0452, longitude = 9.7331, updated_at = now();
+  PERFORM driver_watch_sweep();
+  IF (SELECT count(*) FROM driver_drops WHERE driver_id = d AND seen_at_destination) < 3 THEN PERFORM t_fail('driver at the destination not noticed'); END IF;
+  IF (SELECT level FROM driver_watch WHERE driver_id = d) <> 'alert' THEN PERFORM t_fail('no alert'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE user_id = d AND event_type = 'policy_violation' AND fingerprint LIKE 'driver_watch:%') THEN PERFORM t_fail('no event in the Security Center'); END IF;
+  IF (SELECT provider_status FROM profiles WHERE id = d) <> 'approved' THEN PERFORM t_fail('punished without a person deciding'); END IF;
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a'); SET ROLE authenticated;
+DO $$ DECLARE d uuid := 'b7400000-0000-4000-8000-000000000003'; j jsonb; BEGIN
+  j := admin_driver_watch(); IF NOT j -> 'drivers' @> jsonb_build_array(jsonb_build_object('driver', d, 'level', 'alert')) THEN PERFORM t_fail('not on the list'); END IF;
+  PERFORM admin_review_driver(d, 'warned', 'Called him');
+  IF admin_driver_watch() #>> '{drivers,0,stats,total}' <> '0' THEN PERFORM t_fail('figures not restarted after the review'); END IF;
+  BEGIN PERFORM admin_set_driver_rules('{"limit": 0}'); PERFORM t_fail('limit of zero'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM admin_set_driver_rules('{"limit": 3000}'); IF admin_driver_watch() #>> '{cash,limit}' <> '3000' THEN PERFORM t_fail('limit not saved'); END IF;
 END $$;
 RESET ROLE;
 

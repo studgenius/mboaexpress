@@ -799,3 +799,11 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - `apply_promo(quote, code)` puts the code on a price; `book_ride_from_quote` checks it again under a lock. Once per person and per phone, optionally first trip only, at least 100 FCFA left to pay. Cancelled: the code comes back (`promo_on_ride`). Cash trips: the discount is credited to the driver's wallet at the end. A driver cannot take a discounted ride booked on a phone they also use.
 - City rides booked with a quote only: not airport, intercity, Deluxe, deliveries, WhatsApp or SMS.
 - `moto_zones`: circles with optional hours, edited in Admin, Rules. `moto_closed(lat, lng, at)` looks 30 minutes ahead. Enforced for quotes, bookings, small deliveries, WhatsApp/SMS prices, couriers and parcels. Only the start and the end are checked, not the route in between.
+
+## Commission on cash trips, and drivers to watch
+
+- The driver keeps the cash. The commission is written in `cash_dues` and taken from the wallet, in parts if needed, whenever money arrives (`collect_driver_tax`, trigger `collect_on_credit`). The wallet itself never goes below zero.
+- Warning at half the limit, cash offers paused at the limit (`cash_blocked`), 2 000 FCFA by default and 5 000 for a trusted driver (50 trips, rating 4.5). Trips paid in the app are never paused. Trips finished before this version are not charged.
+- `driver_drops` keeps each trip given back or cancelled after acceptance. `driver_watch_sweep` runs every 5 minutes and sets `watch` or `alert`. Passengers who did not come are not counted.
+- The app never punishes by itself: the team decides on the page "Drivers to watch" (`awatch`). Rules are in the settings `cash_commission` and `driver_watch`.
+- The passenger's reason goes only to `driver_drops`; the ride keeps `customer_cancelled`, because the driver can read the ride.

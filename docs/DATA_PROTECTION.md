@@ -46,3 +46,8 @@ Per ride: fare, tax and state, seen by the driver and the team. The monthly list
 - **Abuse:** 100 requests a day per connection and 120 a minute in total, with a coded count erased the next day.
 - Before the launch: move the list to the project of the country, then empty it here.
 - **Responsible:** Mouandjo Liberte Louison, named on the page with contact.mboaexpress@gmail.com. Replace with the company in `web/bientot.html` (French and English) once it is registered.
+
+## Monitoring of cancelled trips
+
+- Purpose: find trips done outside the app. Data: trip, kind, reason, and whether the driver was seen near the destination within 90 minutes, from the position already shared while online. No route is stored, only yes or no.
+- Kept 12 months, included in the driver's data export (without what a passenger said), read only by administrators. No automatic decision: a person contacts the driver first.

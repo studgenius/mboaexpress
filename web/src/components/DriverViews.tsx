@@ -1,4 +1,5 @@
 import { MotoZoneNotice } from '@/components/MotoZones';
+import { CashDues } from '@/components/CashDues';
 import { MoneyInput } from '@/components/MoneyInput';
 import { StartReminder } from '@/components/StartGuide';
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -120,6 +121,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
       <PageHeader title={`Hello, ${profile?.full_name?.split(' ')[0] ?? 'Driver'}`} subtitle={profile?.vehicle_type ? `${profile.vehicle_type}${profile.vehicle_plate ? ` · ${profile.vehicle_plate}` : ''}` : 'Ready to drive?'} action={
         <OnlineSwitch onBlocked={() => onNavigate('start')} />
       } />
+      <CashDues compact onNavigate={onNavigate} />
       <MotoZoneNotice />
       <StartReminder onNavigate={onNavigate} />
       {profile?.provider_status && !['active', 'approved'].includes(profile.provider_status) && (

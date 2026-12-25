@@ -230,6 +230,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     return () => { if (searchTickRef.current) window.clearInterval(searchTickRef.current); };
   }, [phase, ride?.id, keepLookingKey]);
 
+  const [askWhy, setAskWhy] = useState(false);
   const cancelRide = async (reason: string) => {
     if (!ride) return;
     if (ride.status === 'arrived') {
@@ -381,7 +382,18 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 {noDriver && (
                   <button onClick={() => setKeepLookingKey((k) => k + 1)} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC]"><RefreshCw size={14} /> Keep looking</button>
                 )}
-                <button onClick={() => cancelRide(noDriver ? 'no_driver_found' : 'customer_cancelled')} disabled={cancelBusy} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] py-2.5 text-xs font-semibold text-[#DC2626] transition hover:bg-[#FEF2F2] disabled:opacity-60"><Ban size={14} /> {cancelBusy ? 'Cancelling…' : 'Cancel ride'}</button>
+                <button onClick={() => (phase === 'searching' ? void cancelRide(noDriver ? 'no_driver_found' : 'customer_cancelled') : setAskWhy(!askWhy))} disabled={cancelBusy} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] py-2.5 text-xs font-semibold text-[#DC2626] transition hover:bg-[#FEF2F2] disabled:opacity-60"><Ban size={14} /> {cancelBusy ? 'Cancelling…' : 'Cancel ride'}</button>
+              </div>
+            )}
+            {askWhy && (phase === 'accepted' || phase === 'arriving') && (
+              <div className="mt-3 rounded-2xl border border-[#E2E8F0] p-4">
+                <p className="text-sm font-semibold">Why are you cancelling?</p>
+                <div className="mt-2 grid gap-2">
+                  {([['customer_cancelled', 'I changed my mind'], ['too_long', 'The driver takes too long'], ['driver_asked', 'The driver asked me to cancel'], ['other', 'Another reason']] as const).map(([k, t]) => (
+                    <button key={k} disabled={cancelBusy} onClick={() => { setAskWhy(false); void cancelRide(k); }} className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-3 text-left text-sm font-medium hover:bg-[#F8FAFC] disabled:opacity-60">{t}</button>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-[#5B6B82]">The driver never sees your answer. A trip outside the app has no PIN, no SOS and no receipt.</p>
               </div>
             )}
             {cancelError && <p className="mt-2 text-xs text-[#DC2626]">{cancelError}</p>}

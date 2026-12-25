@@ -9,6 +9,7 @@ import { formatXaf, formatRelative } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner, StatCard } from '@/components/ui';
 import { BarChart, RankBars } from '@/components/Charts';
 import { Drawer } from '@/components/Drawer';
+import { CashDues } from '@/components/CashDues';
 import type { WalletTransaction } from '@/lib/types';
 
 interface Payout { id: string; amount: number; operator: 'mtn' | 'orange'; phone: string; status: 'requested' | 'paid' | 'rejected' | 'cancelled'; reference: string | null; admin_note: string | null; created_at: string; processed_at: string | null }
@@ -52,7 +53,8 @@ export function DriverWallet() {
 
   return (
     <>
-      <PageHeader title="Wallet" subtitle="Digital fares and wallet tips land here after each trip. Cash stays with you. Withdraw to mobile money any time." />
+      <PageHeader title="Wallet" subtitle="Digital fares and wallet tips land here after each trip. Cash stays with you, and our share of it is taken from this wallet. Withdraw to mobile money any time." />
+      <CashDues onPaid={load} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           {/* Balance hero */}
