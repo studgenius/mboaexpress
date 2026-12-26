@@ -1,3 +1,4 @@
+import { DealPrice } from '@/components/Deal';
 import { StayCard } from '@/components/LongTrip';
 import { SharedRideCard } from '@/components/SharedTaxi';
 import { useState, useEffect, useRef } from 'react';
@@ -13,7 +14,7 @@ import { CallButton, ShareTripButton } from '@/components/TripActions';
 import { pollMs } from '@/lib/connectivity';
 import { MessageModal } from '@/components/MessageThread';
 import { WaitClock, loadWait } from '@/components/WaitClock';
-import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
+import { formatXaf, formatRelative, rideTypeLabel, tripValue } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner, NumberStepper } from '@/components/ui';
 import { DriverFace } from '@/components/DriverFace';
 import type { RideRequest, RideReview, AiDriverRanking, Profile } from '@/lib/types';
@@ -466,7 +467,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
           <Card className="p-5">
             <div className="space-y-3 text-sm">
               <RouteStops pickup={ride.pickup} destination={ride.destination} className="pb-1" />
-              <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Fare</span><span className="font-semibold">{formatXaf(ride.fare)}</span></div>
+              <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Fare</span><span className="text-right">{(ride.promo_amount ?? 0) > 0 ? <DealPrice full={tripValue(ride)} off={ride.promo_amount!} /> : <span className="font-semibold">{formatXaf(ride.fare)}</span>}</span></div>
               <div className="flex items-start justify-between gap-4"><span className="shrink-0 text-[#5B6B82]">Payment</span><span className="flex min-w-0 flex-col items-end gap-1 text-right font-semibold sm:flex-row sm:items-center sm:gap-2"><span>{(ride.payment_method ?? '').replace(/ \(.*\)$/, '')}</span><PaymentStatusChip status={ride.payment_status} /></span></div>
               {Boolean(ride.luggage_count) && <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Luggage</span><span className="font-semibold">{ride.luggage_count} suitcase{ride.luggage_count === 1 ? '' : 's'}</span></div>}
               <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Booked</span><span className="font-semibold">{formatRelative(ride.created_at)}</span></div>

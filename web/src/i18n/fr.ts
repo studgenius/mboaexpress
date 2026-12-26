@@ -5227,5 +5227,12 @@ const fr: Record<string, string> = {
   "Who gets a discount?": "Qui a droit à une réduction ?",
   "Your first trip, a return after a month without a trip, every tenth trip, and trips at quiet hours. The discount is already in the price shown for the car and the moto. You get one at a time, and a code replaces it. The driver still earns the full fare.": "Votre première course, un retour après un mois sans course, chaque dixième course et les courses aux heures calmes. La réduction est déjà dans le prix affiché pour la voiture et la moto. Vous en avez une à la fois, et un code la remplace. Le chauffeur gagne toujours le prix entier.",
   "End of the day": "En fin de journée",
+  "{0}% promotion applied": "Promotion de {0} % appliquée",
+  "Promotion of {0} applied": "Promotion de {0} appliquée",
+  "Code {0} applied": "Code {0} appliqué",
+  "On the vehicle you chose. The real price is crossed out. The driver still earns the full price.": "Sur le véhicule choisi. Le prix réel est barré. Le chauffeur gagne toujours le prix entier.",
+  "On the car and the moto. The real price is crossed out. The driver still earns the full price.": "Sur la voiture et la moto. Le prix réel est barré. Le chauffeur gagne toujours le prix entier.",
+  "Price to pay": "Prix à payer",
+  "Price without the discount": "Prix sans la réduction",
 };
 export default fr;

@@ -33,6 +33,7 @@ import { CitySheet, PlaceSheet, PurposeSheet, RiderSheet, WhenSheet, type Purpos
 import { DeluxeJoinSheet } from '@/components/DeluxeJoin';
 import { useMembership } from '@/lib/premium';
 import { discountText, type DiscountRule } from '@/lib/discount';
+import { DealBanner, DealPrice } from '@/components/Deal';
 import { NO_CAR, OwnerCarForm, declareCar, ownerCarOk } from '@/components/OwnCar';
 import type { LongPlan } from '@/components/LongTrip';
 import { SharedSeatNote } from '@/components/SharedTaxi';
@@ -467,6 +468,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const autoOff = !codeOff && isDaily ? selectedQuote?.discount ?? 0 : 0;
   const promoOff = codeOff || autoOff;
   const gift = Object.values(quotes).find((q) => q.discount > 0);
+  /** What comes off this price: the code on the vehicle chosen, else the discount of the app. */
+  const offOf = (q: Quote) => (codeOff && q.quote_id === promoQuote ? codeOff : q.discount);
   // Some districts are closed to motorcycle taxis: say so instead of hiding the choice.
   const [motoZone, setMotoZone] = useState('');
   const motoMissing = isDaily && Boolean(quotes.standard) && !quotes.moto;
@@ -875,7 +878,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 {people}
                 {air?.direction === 'dropoff' && !border && <FlightCard direction="dropoff" airportName={`${air.airport.name} · ${air.airport.iata_code}`} flightTime={flightTime} setFlightTime={setFlightTime} international={flightInternational} setInternational={setFlightInternational}
                   setScheduledTime={(at) => { setScheduledTime(at); setScheduled(Boolean(at)); }} driveMin={routeInfo?.estimatedDurationMin ?? null} />}
-                {gift && !codeOff && !border && <p className="flex items-center gap-2 px-1 text-[13px] text-[#7A5F0B]"><b translate="no" className="rounded-full border border-[#C9A227] px-2 py-0.5 text-xs font-semibold leading-none">−{gift.discount_pct} %</b><span>{discountText(gift.discount_rule!)}</span></p>}
+                {gift && !border && <DealBanner code={codeOff ? promo?.code : undefined} rule={gift.discount_rule} pct={gift.discount_pct} off={promoOff || gift.discount} capped={!codeOff && gift.discount_pct !== null && (selectedQuote?.discount ? selectedQuote : gift).discount < (selectedQuote?.discount ? selectedQuote : gift).total * gift.discount_pct / 100 - 50} />}
+                {!gift && codeOff > 0 && !border && <DealBanner code={promo?.code} rule={null} pct={null} off={codeOff} />}
                 <div className="space-y-1">
                 {!border && eligibleRides.map((option) => {
                   const active = selectedRideId === option.id;
@@ -888,7 +892,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                       <span className="flex items-center gap-x-1.5"><span className="whitespace-nowrap text-sm font-semibold leading-tight text-[#0F172A]">{RIDE_NAME[option.id]}</span></span>
                       <span className="block text-xs text-[#5B6B82]">{closed ? 'Not possible with luggage' : option.id === 'moto' && motoZone ? `Motos are not allowed in ${motoZone} at this time` : <><UserRound size={12} className="-mt-0.5 inline text-[#0F172A]" /><b translate="no" className="font-semibold text-[#0F172A]">{option.capacity}</b> · <span>{RIDE_NOTE[option.id]}</span></>}</span>
                     </span>
-                    <span className="shrink-0 text-right">{priced ? <><Price text={formatCurrency(q.total - q.discount)} />{q.discount > 0 && <small translate="no" className="block text-[11px] text-[#5B6B82]"><s>{formatCurrency(q.total)}</s></small>}{q.busy_reason === 'ceiling' && !q.discount && <small className="block text-[11px] font-semibold text-[#047857]">Official taxi limit</small>}{q.busy_pct > 0 && q.base_total && !q.discount ? <small className="block text-[11px] text-[#5B6B82] line-through">{formatCurrency(q.base_total)}</small> : null}{abroad && <small className="text-[11px] text-[#5B6B82]">{euros(q.total - q.discount)}</small>}</> : <span className="text-[12px] text-[#5B6B82]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
+                    <span className="shrink-0 text-right">{priced ? <><DealPrice full={q.total} off={offOf(q)} />{q.busy_reason === 'ceiling' && !offOf(q) && <small className="block text-[11px] font-semibold text-[#047857]">Official taxi limit</small>}{q.busy_pct > 0 && q.base_total && !offOf(q) ? <small className="block text-[11px] text-[#5B6B82] line-through">{formatCurrency(q.base_total)}</small> : null}{abroad && <small className="text-[11px] text-[#5B6B82]">{euros(q.total - offOf(q))}</small>}</> : <span className="text-[12px] text-[#5B6B82]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
                   </button>;
                 })}
                 {air?.direction === 'pickup' && farOpen && !border && quotes.airport && (
@@ -923,7 +927,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                     <button key={kind} onClick={() => { setHired(kind); if (kind !== 'own' && passengers > 4) setPassengers(4); }} aria-pressed={hired === kind} className={`flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left transition ${hired === kind ? 'border-[#C9A227] bg-[#FDFBF4] shadow-[0_4px_14px_rgba(201,162,39,0.14)]' : 'border-transparent hover:bg-[#F8FAFC]'}`}>
                       <span className="flex w-[38px] shrink-0 justify-center"><ServiceArt name={art} width={35} /></span>
                       <span className="min-w-0 flex-1"><span className="block text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A]">{name}</span><span className="mt-0.5 block text-[11px] leading-tight text-[#5B6B82]">{note}</span></span>
-                      <span className="shrink-0 text-right"><Price text={formatCurrency(hourlyTotal(rateOf(kind)))} />{hours > 1 && <small className="block text-[11px] text-[#5B6B82]">{`${formatCurrency(rateOf(kind))} per hour`}</small>}{abroad && <small className="block text-[11px] text-[#5B6B82]">{euros(hourlyTotal(rateOf(kind)))}</small>}</span>
+                      <span className="shrink-0 text-right"><DealPrice full={rateOf(kind) * hours} off={rateOf(kind) * hours - hourlyTotal(rateOf(kind))} />{hours > 1 && <small className="block text-[11px] text-[#5B6B82]">{`${formatCurrency(rateOf(kind))} per hour`}</small>}{abroad && <small className="block text-[11px] text-[#5B6B82]">{euros(hourlyTotal(rateOf(kind)))}</small>}</span>
                     </button>
                   ))}
                 </div>
@@ -1003,7 +1007,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   : <><div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Base fare</span><span className="font-semibold text-[#334155]">{formatCurrency(baseFare)}</span></div><div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Distance & time</span><span className="font-semibold text-[#334155]">Included</span></div></>}
                 {promoOff > 0 && <div className="flex items-center justify-between text-[12px] font-semibold text-[#047857]">{codeOff ? <span>Discount code <span translate="no">{promo?.code}</span></span> : <span>{discountText(selectedQuote!.discount_rule!)}</span>}<span>−{formatCurrency(promoOff)}</span></div>}
                 {discount > 0 && <div className="flex items-center justify-between text-[12px] text-[#854D0E]"><span>Duration discount</span><span className="font-semibold">−{discount}%</span></div>}
-                <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2"><span className="text-xs font-semibold text-[#0F172A]">Total {isDaily || isDelivery || isAirport || isHourly ? 'fixed fare' : 'estimate'}</span><span className="font-display text-lg font-semibold text-[#0F172A]">{formatCurrency(fare)}</span></div>
+                <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2"><span className="text-xs font-semibold text-[#0F172A]">Total {isDaily || isDelivery || isAirport || isHourly ? 'fixed fare' : 'estimate'}</span>{promoOff > 0 ? <span className="text-right"><DealPrice full={fullFare} off={promoOff} big /></span> : <span className="font-display text-lg font-semibold text-[#0F172A]">{formatCurrency(fare)}</span>}</div>
               </div>
             </div>
             <div className="mt-4 flex items-center gap-2">{payPill}{confirmButton}</div>
