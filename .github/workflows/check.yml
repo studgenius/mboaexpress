@@ -1,0 +1,12 @@
+name: Service check
+on: { push: { branches: [service-check] } }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA='MboaExpress/1.0 https://mboaexpress.vercel.app contact.mboaexpress@gmail.com'
+          curl -s -m 20 -A "$UA" -w '\nHTTP %{http_code} %{time_total}s\n' 'https://routing.openstreetmap.de/routed-car/route/v1/driving/9.715,4.06;9.7043,4.0511?overview=full&geometries=geojson&steps=false' | cut -c1-600
+          sleep 2
+          curl -s -m 20 -A "$UA" -D - -o /tmp/m.json 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=4.051&lon=9.768' | grep -iE '^HTTP|expires'; head -c 500 /tmp/m.json
