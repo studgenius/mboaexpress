@@ -786,6 +786,14 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - **Trips.** Direct updates only move forward: route, time, hours and price change through functions. Trips are never deleted. One lock per driver when a job is accepted. Accepted but not started after 12 hours: cancelled and refunded.
 - **Hourly bookings** ("taxi en course", By the hour on the home page): one hour at least, yellow cab (`countries.hourly_rate_taxi`, 3,500 FCFA) or private car with driver (`hourly_rate_car`, 7,000). The database sets the price; `request_extension()` / `answer_extension()` charge the extra hours.
 - **Gifts to a number without an account** open with a 6-digit code (10 tries), because a number typed at sign-up proves nothing.
+- **Shared taxi** (`20270125090000_shared_taxi.sql`, `SharedTaxi.tsx`, `AdminSharedTaxi.tsx`; service `coride`). One price per
+  person: `seat_price()` (350 by day, 400 from 22:00) times the fares of the trip, `seat_fares()`: a named route first (Akwa -
+  Bonamoussadi: 2), else one fare for each 6 km, 3 at most. Each passenger has an ordinary ride (PIN, payment, SOS);
+  `taxi_seats` links it to the driver's open `taxi_runs`. `taxi_best_route()` compares every order of stops (2,520 at most);
+  `taxi_fit()` refuses a pickup when no seat is left, when somebody would spend more than 10 minutes over the direct trip, or
+  would pass the arrival promised (`due_at`). The trigger `one_job_at_a_time` applies it, whatever the app sends. People from
+  the street are counted by the driver (`taxi_street`). Settings: `app_settings.shared_taxi`, page Pricing & commissions.
+  Open in the test project only; closed elsewhere until the ministry answers in writing.
 - **Shared seats.** `cancel_coride_seat()` gives seats back; an owner who cancels frees and tells every passenger; bookings are visible to that passenger and the owner only.
 - **Foundations.** Balance never below zero, no table writes for visitors, an index on every link between tables.
 - **Older phones.** `web/postcss.config.js` adds fallbacks for `dvh` and `inset` (Chrome before 108, Safari before 15.4, Firefox before 101).

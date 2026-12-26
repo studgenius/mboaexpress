@@ -32,6 +32,7 @@ import { useCoaches } from '@/lib/coaches';
 import { CitySheet, PlaceSheet, PurposeSheet, RiderSheet, WhenSheet, type Purpose } from '@/components/BookingSheets';
 import { DeluxeJoinSheet } from '@/components/DeluxeJoin';
 import { useMembership } from '@/lib/premium';
+import { SharedSeatNote } from '@/components/SharedTaxi';
 import { PlaceList } from '@/components/PlaceList';
 import { useSavedPlaces } from '@/lib/use-saved-places';
 import { useRecentRoutes } from '@/lib/recent-routes';
@@ -47,8 +48,8 @@ import { TripDetail, tripStatus } from '@/components/TripDetail';
 type Category = 'daily' | 'hourly' | 'travel_delivery';
 
 const CARD = 'Bank card (Visa, Mastercard)';
-const RIDE_NAME: Record<EligibleRide['id'], string> = { moto: 'Moto', standard: 'Car', coride: 'Co-Ride', private_driver: 'Private driver' };
-const RIDE_NOTE: Record<EligibleRide['id'], string> = { moto: 'The fastest', standard: 'Door to door', coride: 'Shared, cheaper', private_driver: 'Our car or yours' };
+const RIDE_NAME: Record<EligibleRide['id'], string> = { moto: 'Moto', standard: 'Car', coride: 'Shared taxi', private_driver: 'Private driver' };
+const RIDE_NOTE: Record<EligibleRide['id'], string> = { moto: 'The fastest', standard: 'Door to door', coride: 'One seat, cheaper', private_driver: 'Our car or yours' };
 
 function paymentDotColor(method: string): string {
   const m = method.toLowerCase();
@@ -274,9 +275,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           passengers,
           isIntercity: routeInfo?.isIntercity ?? false,
           fares: { baseMoto: country.base_fare_moto, perKmMoto: country.per_km_moto, baseCar: country.base_fare_car, perKmCar: country.per_km_car, basePrivate: country.base_fare_private_driver, perKmPrivate: country.per_km_private_driver },
-        }).filter((r) => serviceOpen(content, r.id === 'moto' ? 'moto' : r.id === 'coride' ? 'coride' : 'ride')).sort((a, b) => Number(b.id === wanted) - Number(a.id === wanted) || Number(b.id === 'standard') - Number(a.id === 'standard'))
+        }).filter((r) => serviceOpen(content, r.id === 'moto' ? 'moto' : r.id === 'coride' ? 'coride' : 'ride') && !(r.id === 'coride' && scheduledTime)).sort((a, b) => Number(b.id === wanted) - Number(a.id === wanted) || Number(b.id === 'standard') - Number(a.id === 'standard'))
       : []),
-    [isDaily, pickup, destination, routeInfo, passengers, country, content, wanted],
+    [isDaily, pickup, destination, routeInfo, passengers, country, content, wanted, scheduledTime],
   );
   const selectedEligible = eligibleRides.find((r) => r.id === selectedRideId) ?? null;
 
@@ -466,7 +467,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   }, [motoMissing, tripCoords, scheduledTime]);
   const fullFare = isAirport ? (specialQuote?.total ?? 0) : isDelivery ? (deliveryPrice?.total ?? 0) : isDaily ? (selectedQuote?.total ?? 0) : hourlyTotal(hourlyRate);
   const fare = fullFare - promoOff;
-  const maxPassengers = selectedRideId === 'moto' ? 1 : selectedRideId === 'coride' ? 2 : 4;
+  const maxPassengers = selectedRideId === 'moto' ? 1 : 4;
 
   const dbServiceType: string = isDaily ? (selectedEligible?.serviceType ?? 'standard') : isHourly ? (hired === 'taxi' ? 'standard' : 'private_driver_city') : isAirport ? 'airport' : isDelivery ? 'delivery' : 'standard';
 
@@ -511,7 +512,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     setSelectedRideId(ride.id);
     setRideChosen(true);
     if (ride.id === 'moto') { setVehicle('Moto'); setPassengers(1); setLuggage(0); }
-    else { setVehicle('Car'); setMotoPro(false); setHelmetConfirmed(false); if (ride.id === 'coride' && passengers > 2) setPassengers(2); }
+    else { setVehicle('Car'); setMotoPro(false); setHelmetConfirmed(false); if (ride.id === 'coride') setLuggage(0); }
     if (ride.id === 'private_driver') setPrivateScope(routeInfo?.isIntercity ? 'intercity' : 'city');
   };
 
@@ -767,7 +768,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 </button>
                 {showPeople && (
                   <div className="space-y-3 rounded-xl bg-[#F8FAFC] p-3.5">
-                    <NumberStepper inline label="Passengers" icon={<Users size={16} />} value={passengers} min={1} max={maxPassengers} onChange={setPassengers} hint={isMoto ? 'A moto carries 1 passenger.' : selectedRideId === 'coride' ? 'Co-Ride: up to 2 seats.' : 'Up to 4 passengers. The fare is fixed by distance.'} />
+                    <NumberStepper inline label="Passengers" icon={<Users size={16} />} value={passengers} min={1} max={maxPassengers} onChange={setPassengers} hint={isMoto ? 'A moto carries 1 passenger.' : selectedRideId === 'coride' ? 'You pay for each person.' : 'Up to 4 passengers. The fare is fixed by distance.'} />
                     {!isMoto && selectedRideId !== 'coride' ? <NumberStepper inline label="Suitcases" icon={<Briefcase size={16} />} value={luggage} min={0} max={10} onChange={setLuggage} unit={(n) => (n === 0 ? 'None' : String(n))} hint="Large bags for the boot. Hand bags do not count." /> : <p className="text-xs text-[#475569]">{isMoto ? 'No suitcase on a moto. Choose a car to add one.' : 'No suitcase on a shared ride. Choose a car to add one.'}</p>}
                   </div>
                 )}
@@ -851,7 +852,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   const active = selectedRideId === option.id;
                   const q = quotes[option.serviceType];
                   const priced = Boolean(q);
-                  const closed = option.id === 'moto' && luggage > 0;
+                  const closed = (option.id === 'moto' || option.id === 'coride') && luggage > 0;
                   return <button key={option.id} onClick={() => selectRide(option)} aria-pressed={active} disabled={!priced || closed} className={`relative flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left transition ${active ? 'border-[#C9A227] bg-[#FDFBF4] shadow-[0_4px_14px_rgba(201,162,39,0.14)]' : 'border-transparent hover:bg-[#F8FAFC]'} ${!priced || closed ? 'cursor-not-allowed opacity-60' : ''}`}>
                     <span className="flex w-[38px] shrink-0 justify-center"><ServiceArt name={option.id === 'moto' ? 'moto' : option.id === 'private_driver' ? 'private' : 'taxi'} width={option.id === 'moto' ? 25 : 35} /></span>
                     <span className="min-w-0 flex-1">
@@ -880,9 +881,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                     <p className="mt-2 text-[11px] text-[#5B6B82]">{driverOption === 'driver_only' ? 'A professional MboaExpress driver will drive your own vehicle.' : 'MboaExpress provides both the professional driver and the vehicle.'}</p>
                   </div>
                 )}
-                {selectedRideId === 'coride' && (
-                  <div className="flex items-start gap-2 rounded-xl border border-[#FEF9C3] bg-[#FEF9C3] p-3.5 text-[12px] text-[#854D0E]"><Users size={14} className="mt-0.5 shrink-0" /><span>You will be matched with compatible passengers heading the same way. The fare is shared, saving you up to 30%.</span></div>
-                )}
+                {selectedRideId === 'coride' && tripCoords && <SharedSeatNote from={tripCoords.pickup} to={tripCoords.destination} people={passengers} />}
                 {isMoto && <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFBEB] px-4 py-3"><div className="flex items-center justify-between"><div className="flex items-center gap-2.5"><Shield size={16} className="text-[#0F172A]" /><div><p className="text-xs font-semibold">Moto Pro</p><p className="text-[11px] text-[#5B6B82]">Verified driver · helmets required for driver and passenger</p></div></div><button onClick={() => { const next = !motoPro; setMotoPro(next); if (!next) setHelmetConfirmed(false); }} className={`relative h-6 w-11 rounded-full ${motoPro ? 'bg-[#0F172A]' : 'bg-[#E2E8F0]'}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${motoPro ? 'left-[22px]' : 'left-0.5'}`} /></button></div>{motoPro && <button onClick={() => setHelmetConfirmed(!helmetConfirmed)} className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-left"><span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 ${helmetConfirmed ? 'border-[#0F172A] bg-[#0F172A]' : 'border-[#94A3B8]'}`}>{helmetConfirmed && <Check size={11} className="text-white" strokeWidth={3} />}</span><span className="text-[12px] font-medium text-[#334155]">I understand the driver will provide a helmet and I will wear one for the whole trip.</span></button>}</div>}
               </div>
             )}

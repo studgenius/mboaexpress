@@ -4,6 +4,7 @@ import { BookingProof } from '@/components/BookingProof';
 import { MoneyInput } from '@/components/MoneyInput';
 import { StartReminder } from '@/components/StartGuide';
 import { ServiceArt } from '@/components/ServiceArt';
+import { SharedRunCard, useSharedRun } from '@/components/SharedTaxi';
 import { Hero } from '@/components/Hero';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Clock, CheckCircle2, AlertCircle, X, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles, Receipt } from 'lucide-react';
@@ -84,7 +85,8 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
   const loadRequests = useCallback(() => {
     if (!profile) return;
     supabase.from('ride_requests').select('*').eq('status', 'searching').order('created_at', { ascending: false }).limit(10).then(({ data }) => {
-      const requests = (data as RideRequest[]) ?? [];
+      // Seats in a shared taxi have their own card.
+      const requests = ((data as RideRequest[]) ?? []).filter((r) => r.service_type !== 'coride');
       // Fetch airport regions for airport transfer requests
       const airportIds = requests.filter((r) => r.service_type === 'airport' && r.airport_id).map((r) => r.airport_id!);
       if (airportIds.length > 0) {
@@ -123,6 +125,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
   }, [profile, online, loadRequests]);
 
   const noVehicle = !profile?.vehicle_type?.trim();
+  const shared = useSharedRun(online && /car/i.test(profile?.vehicle_type ?? ''));
 
   return (
     <>
@@ -140,7 +143,8 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
           </div>
         </div>
       </Hero>
-      {current && <CurrentJobCard j={current} onOpen={() => onNavigate(jobPage(current))} />}
+      {current && !current.shared && <CurrentJobCard j={current} onOpen={() => onNavigate(jobPage(current))} />}
+      {shared.run && (!current || current.shared) && <SharedRunCard run={shared.run} reload={shared.load} onStop={(ride) => { try { sessionStorage.setItem('mbx:stop', ride); } catch { /* storage unavailable */ } onNavigate('navigation'); }} />}
       <CashDues compact onNavigate={onNavigate} />
       <MotoZoneNotice />
       <StartReminder onNavigate={onNavigate} />
@@ -863,13 +867,18 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
   const passenger = useTripPassenger(activeRide?.id);
   const [leaving, setLeaving] = useState(false);
   const lastRideId = useRef<string | null>(null);
+  // Shared taxi: the stop being served; the first of the list unless another was tapped.
+  const [stop, setStop] = useState<string | null>(() => { try { const v = sessionStorage.getItem('mbx:stop'); sessionStorage.removeItem('mbx:stop'); return v; } catch { return null; } });
+  const shared = useSharedRun(/car/i.test(profile?.vehicle_type ?? ''));
+  const firstStop = shared.run?.stops[0]?.id ?? null;
 
   const load = useCallback(() => {
     if (!profile) return;
     supabase.from('ride_requests').select('*').eq('driver_id', profile.id).in('status', ['accepted', 'arrived', 'in_progress']).order('created_at', { ascending: false }).limit(20).then(async ({ data }) => {
       // The trip under way first, then the soonest one (some are booked for later).
       const rank = (r: RideRequest) => (r.status === 'in_progress' ? 0 : r.status === 'arrived' ? 1 : new Date(r.scheduled_time ?? r.created_at).getTime());
-      const ride = ((data as RideRequest[]) ?? []).sort((x, y) => rank(x) - rank(y))[0] ?? null;
+      const mine = ((data as RideRequest[]) ?? []).sort((x, y) => rank(x) - rank(y));
+      const ride = mine.find((x) => x.id === stop) ?? mine.find((x) => x.id === firstStop) ?? mine[0] ?? null;
       // The trip just ended (by you, or automatically at the drop-off): show the summary.
       if (!ride && lastRideId.current) {
         const { data: ended } = await supabase.from('ride_requests').select('*').eq('id', lastRideId.current).maybeSingle();
@@ -880,7 +889,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
       setActiveRide(ride);
       setLoading(false);
     });
-  }, [profile]);
+  }, [profile, stop, firstStop]);
 
   // Live: arrival and completion can happen automatically from your position.
   useEffect(() => {
@@ -930,7 +939,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
     setBusy(false);
     const r = data as { ok: boolean; reason?: string; remaining?: number; retry_in_s?: number; message?: string } | null;
     if (error || !r) { setPinMsg({ tone: 'error', text: 'Could not check the PIN. Try again.' }); return; }
-    if (r.ok) { setPin(''); setPinMsg({ tone: 'ok', text: 'PIN correct. Trip started.' }); load(); return; }
+    if (r.ok) { setPin(''); setPinMsg({ tone: 'ok', text: 'PIN correct. Trip started.' }); setStop(null); void shared.load(); load(); return; }
     setPin('');
     if (r.reason === 'WRONG_PIN') setPinMsg({ tone: 'error', text: `Wrong PIN. ${r.remaining} ${r.remaining === 1 ? 'try' : 'tries'} left. Check you have the right passenger.` });
     else if (r.reason === 'LOCKED') setPinMsg({ tone: 'error', text: `Too many wrong PINs. Try again in ${Math.ceil((r.retry_in_s ?? 120) / 60)} min, after checking with the passenger.` });
@@ -954,6 +963,8 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
     // The database records the driver's earning (net of commission).
     if (!done) { setPinMsg({ tone: 'error', text: 'This trip could not be completed. Please try again.' }); return; }
     lastRideId.current = null;
+    void shared.load();
+    if (activeRide.service_type === 'coride' && (shared.run?.stops ?? []).some((x) => x.id !== activeRide.id)) { setStop(null); load(); return; }
     setFinished(done as RideRequest);
     setActiveRide(null);
   };
@@ -1008,6 +1019,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
   return (
     <>
       {(activeRide || finished) && <PageHeader title="Current trip" subtitle={started ? 'Drive your passenger to the drop-off.' : 'Go to the pickup, check the passenger, then start with their PIN.'} />}
+      {shared.run && (activeRide?.service_type === 'coride' || (!activeRide && (shared.run.running || shared.run.collect.length > 0))) && <div className="mx-auto max-w-lg"><SharedRunCard run={shared.run} reload={shared.load} chosen={activeRide?.id} onStop={(id) => { setPin(''); setPinMsg(null); setStop(id); }} /></div>}
       {!activeRide && finished ? (
         <div className="mx-auto max-w-lg">
           <Card className="overflow-hidden">

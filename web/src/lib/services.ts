@@ -88,8 +88,9 @@ export function getEligibleRides(opts: { distanceKm: number; passengers: number;
 
   rides.push({ id: 'standard', serviceType: 'standard', label: 'Standard Car', description: 'Comfortable everyday ride · up to 4', iconName: 'CarFront', fare: carFare, etaText: '5–9 min away', capacity: 4, badge: 'BEST VALUE' });
 
-  if (passengers <= 2 && distanceKm >= 6) {
-    rides.push({ id: 'coride', serviceType: 'coride', label: 'Co-Ride', description: 'Shared ride with compatible passengers', iconName: 'Users', fare: round(carFare * 0.7), etaText: '6–12 min away', capacity: 2, badge: 'SHARED' });
+  // One seat in a yellow taxi: the server gives the price (per person, one to three fares).
+  if (!isIntercity) {
+    rides.push({ id: 'coride', serviceType: 'coride', label: 'Shared taxi', description: 'One seat, up to 4 people', iconName: 'Users', fare: 0, etaText: '6–12 min away', capacity: 4, badge: 'SHARED' });
   }
 
   rides.push({ id: 'private_driver', serviceType: 'private_driver', label: 'Private Driver', description: 'Professional driver for your trip', iconName: 'Briefcase', fare: round(fares.basePrivate + fares.perKmPrivate * distanceKm), etaText: isIntercity ? 'Scheduled' : '7–12 min away', capacity: 4, badge: 'PREMIUM' });

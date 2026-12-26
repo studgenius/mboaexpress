@@ -3,7 +3,7 @@
 import type { ServiceType } from '@/lib/types';
 
 export const SERVICE_LABEL: Record<string, string> = {
-  moto: 'Moto', standard: 'Standard Car', coride: 'Co-Ride', private_driver_city: 'Private Driver', airport: 'Airport / Intercity', delivery: 'Delivery',
+  moto: 'Moto', standard: 'Standard Car', coride: 'Shared taxi', private_driver_city: 'Private Driver', airport: 'Airport / Intercity', delivery: 'Delivery',
 };
 
 const CAR_SERVICES: ServiceType[] = ['standard', 'coride', 'airport'];

@@ -18,7 +18,7 @@ export interface JobOffer {
   payment?: string; service?: string | null; luggage?: number; passengers?: number; scheduled?: string | null; weight?: number; pieces?: number;
 }
 /** What keeps this driver busy now (see my_current_job in the database). */
-export interface CurrentJob { job: 'ride' | 'errand' | 'parcel'; id: string; status: string; from: string; to: string; since: string }
+export interface CurrentJob { job: 'ride' | 'errand' | 'parcel'; /** Shared taxi: others may still get in. */ shared?: boolean; id: string; status: string; from: string; to: string; since: string }
 export const jobPage = (j: CurrentJob) => (j.job === 'ride' ? 'navigation' : 'derrands');
 export interface Space { kind: 'moto' | 'car'; label: string; body: string; seats: number; bags: number; model_seats: number; model_bags: number; source: 'rules' | 'ai' | 'team' | 'driver' }
 export interface VehicleModel { key: string; kind: 'moto' | 'car'; label: string; body: string; seats: number; bags: number; source: 'rules' | 'ai' | 'team'; confidence: number | null; note: string | null; checked: boolean; drivers: number; own: number }

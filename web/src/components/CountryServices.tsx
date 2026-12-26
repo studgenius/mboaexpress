@@ -4,7 +4,7 @@ import { ChevronDown, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 interface Row { service: string; status: 'off' | 'preparing' | 'on'; open: boolean; authority: string | null; reference: string | null; agreed_on: string | null; valid_until: string | null; note: string | null }
-const NAME: Record<string, string> = { ride: 'Car rides', moto: 'Moto rides', coride: 'Co-rides', intercity: 'Airport & intercity', delivery: 'Delivery', deluxe: 'Deluxe', errands: 'Errands', shops: 'Shops', parcels: 'Parcels from abroad', coaches: 'Intercity buses', buses: 'Bus lines', wallet: 'Wallet top-up', gifts: 'Credit to a relative' };
+const NAME: Record<string, string> = { ride: 'Car rides', moto: 'Moto rides', coride: 'Shared taxi and co-rides', intercity: 'Airport & intercity', delivery: 'Delivery', deluxe: 'Deluxe', errands: 'Errands', shops: 'Shops', parcels: 'Parcels from abroad', coaches: 'Intercity buses', buses: 'Bus lines', wallet: 'Wallet top-up', gifts: 'Credit to a relative' };
 const ORDER = Object.keys(NAME);
 const field = 'mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]';
 const lab = 'text-[12px] font-semibold text-[#475569]';

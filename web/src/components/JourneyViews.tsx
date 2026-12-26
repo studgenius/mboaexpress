@@ -1,3 +1,4 @@
+import { SharedRideCard } from '@/components/SharedTaxi';
 import { useState, useEffect, useRef } from 'react';
 import { Bike, CarFront, ShieldCheck, Banknote, Wallet, Star, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, CreditCard } from 'lucide-react';
 import { PushSwitch } from '@/components/CourierAlerts';
@@ -433,6 +434,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <p className="mt-3 text-[12px] text-[#94A3B8]">The trip cannot start without it. Never send it by message or to anyone else.</p>
             </div>
           )}
+          {ride.service_type === 'coride' && driverAssigned && phase !== 'completed' && <SharedRideCard rideId={ride.id} status={ride.status} />}
           <Card className="p-5">
             <div className="flex items-center gap-4">
               <DriverFace driverId={driverAssigned ? ride.driver_id : null} name={driverAssigned ? driverName : driverInitial} size={64} />

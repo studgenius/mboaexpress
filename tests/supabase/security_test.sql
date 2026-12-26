@@ -4333,7 +4333,7 @@ DO $$ BEGIN
 END $$;
 DROP FUNCTION t_bal(text, int, text); DROP FUNCTION t_ride(text, text, int, text, uuid);
 
-\echo '73. City fares: moto cheapest, small deliveries priced by us, shared ride closed'
+\echo '73. City fares: moto and shared seat cheaper than the car, small deliveries priced by us, shared ride closed'
 RESET ROLE;
 UPDATE service_config c SET base_fare = r.base_fare, per_km_rate = r.per_km_rate, per_minute_rate = r.per_minute_rate, min_fare = r.min_fare, commission_rate = r.commission_rate FROM t_real_services r WHERE r.id = c.id;
 UPDATE app_settings a SET value = r.value FROM t_real_settings r WHERE r.key = a.key;
@@ -4341,7 +4341,7 @@ UPDATE country_services c SET status = r.status FROM t_real_open r WHERE r.count
 DO $$ DECLARE km numeric; m int; s int; c int; BEGIN
   FOREACH km IN ARRAY ARRAY[0.5, 1, 2, 3.5, 5, 9, 13] LOOP
     m := service_fare('moto', km, ceil(km / 22 * 60)); s := service_fare('coride', km, ceil(km / 22 * 60)); c := service_fare('standard', km, ceil(km / 22 * 60));
-    IF NOT (m < s AND s < c) THEN PERFORM t_fail('wrong order at ' || km || ' km: ' || m || '/' || s || '/' || c); END IF;
+    IF NOT (m < c AND s < c) THEN PERFORM t_fail('wrong order at ' || km || ' km: ' || m || '/' || s || '/' || c); END IF;
     IF m % 50 + s % 50 + c % 50 <> 0 THEN PERFORM t_fail('not rounded to 50'); END IF;
   END LOOP;
   IF (SELECT total FROM busy_fare(service_fare('standard', 20, 55), 'CM', 'standard', false, '2027-01-10 12:00+01', false, 20)) <> 3000 THEN PERFORM t_fail('above the official day price'); END IF;
@@ -4819,5 +4819,97 @@ DO $$ DECLARE a uuid := 'b9830001-0000-0000-0000-000000000001'; r ride_requests;
   IF r.fare < car OR r.approved_hours < 1 THEN RAISE EXCEPTION 'FAIL: less than an hour: % for % h', r.fare, r.approved_hours; END IF;
   RESET ROLE; PERFORM t_as('');
 END $$;
+
+\echo '84. Shared taxi: price per person, two fares on long trips, four seats, nobody made late, nobody learns who the others are'
+DO $$ DECLARE d uuid := 'b9840000-0000-0000-0000-000000000000'; d2 uuid := 'b9840000-0000-0000-0000-00000000000d'; u uuid[] := ARRAY['b9840000-0000-0000-0000-000000000001','b9840000-0000-0000-0000-000000000002','b9840000-0000-0000-0000-000000000003','b9840000-0000-0000-0000-000000000004','b9840000-0000-0000-0000-000000000005']::uuid[];
+  r uuid[]; q record; x uuid; j jsonb; n int; was text; day int; pin text; e text;
+  -- pickup and drop-off: along the road from Akwa to Bonamoussadi, then one far off it.
+  pts float8[][] := ARRAY[[4.0511,9.7043,4.0900,9.7400],[4.0540,9.7070,4.0880,9.7380],[4.0580,9.7100,4.0850,9.7360],[4.0100,9.7700,4.0061,9.7195],[4.0600,9.7110,4.0870,9.7370]];
+BEGIN
+  SELECT status INTO was FROM country_services WHERE country_code = 'CM' AND service = 'coride';
+  UPDATE country_services SET status = 'on' WHERE country_code = 'CM' AND service = 'coride';
+  INSERT INTO auth.users (id, email) SELECT i, i || '@t.cm' FROM unnest(u || d || d2) i ON CONFLICT DO NOTHING;
+  INSERT INTO profiles (id, full_name, role, country_code) SELECT i, 'Seat ' || right(i::text, 1), 'customer', 'CM' FROM unnest(u) i ON CONFLICT (id) DO UPDATE SET role = 'customer', full_name = EXCLUDED.full_name;
+  INSERT INTO profiles (id, full_name, role, country_code, vehicle_type, vehicle_plate, provider_status, is_online) SELECT i, 'Taxi', 'driver', 'CM', 'Car', 'LT 840 TX', 'active', true FROM unnest(ARRAY[d, d2]) i
+    ON CONFLICT (id) DO UPDATE SET role = 'driver', vehicle_type = 'Car', provider_status = 'active', is_online = true;
+  INSERT INTO user_locations (user_id, latitude, longitude) VALUES (d, 4.0505, 9.7035) ON CONFLICT (user_id) DO UPDATE SET latitude = 4.0505, longitude = 9.7035, updated_at = now();
+  UPDATE app_settings SET value = value || '{"day": 350, "night": 350}' WHERE key = 'shared_taxi'; day := 350;
+
+  UPDATE app_settings SET value = value || '{"transport_from": "2099-01-01"}' WHERE key = 'verification' AND value ? 'transport_from';
+
+  -- 1. The price.
+  PERFORM t_as(u[1]::text);
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0900, 9.7400, 1) WHERE service_type = 'coride'; IF q.total <> day * 2 THEN PERFORM t_fail('Akwa - Bonamoussadi: ' || q.total); END IF;
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0900, 9.7400, 3) WHERE service_type = 'coride'; IF q.total <> day * 2 * 3 THEN PERFORM t_fail('three people: ' || q.total); END IF;
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6950, 1) WHERE service_type = 'coride'; IF q.total <> day THEN PERFORM t_fail('Akwa - Bonapriso: ' || q.total); END IF;
+  IF (shared_taxi_around(4.0511, 9.7043, 4.0900, 9.7400) ->> 'fares')::int <> 2 THEN PERFORM t_fail('fares shown'); END IF;
+
+  -- 2. Five people book.
+  FOR n IN 1..5 LOOP
+    PERFORM t_as(u[n]::text);
+    SELECT * INTO q FROM quote_trip('CM', pts[n][1], pts[n][2], pts[n][3], pts[n][4], 1) WHERE service_type = 'coride';
+    x := book_ride_from_quote(q.quote_id, 'P' || n || ', Douala', 'D' || n || ', Douala', 'Cash', 1);
+    UPDATE ride_requests SET pickup_lat = pts[n][1], pickup_lng = pts[n][2], destination_lat = pts[n][3], destination_lng = pts[n][4] WHERE id = x;
+    r := r || x;
+  END LOOP;
+
+  -- 3. The driver takes those on his way; not the one who would make the others late.
+  PERFORM t_as(d::text);
+  IF jsonb_array_length(my_shared_taxi() -> 'near') < 3 THEN PERFORM t_fail('people near: ' || (my_shared_taxi() ->> 'near')); END IF;
+  PERFORM accept_ride(r[1]); PERFORM accept_ride(r[2]);
+  BEGIN PERFORM accept_ride(r[4]); PERFORM t_fail('a detour through the airport was taken'); EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; IF e NOT LIKE 'DETOUR%' THEN PERFORM t_fail(e); END IF; END;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(my_shared_taxi() -> 'near') y WHERE y ->> 'id' = r[4]::text) THEN PERFORM t_fail('the detour is offered'); END IF;
+  -- Two got in from the street: the taxi is full.
+  PERFORM taxi_street(1); IF taxi_street(1) <> 2 THEN PERFORM t_fail('street'); END IF;
+  BEGIN PERFORM taxi_street(1); PERFORM t_fail('five in the taxi'); EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; IF e NOT LIKE 'SEATS_FULL%' THEN PERFORM t_fail(e); END IF; END;
+  BEGIN PERFORM accept_ride(r[3]); PERFORM t_fail('accepted without a seat'); EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; IF e NOT LIKE 'SEATS_FULL%' THEN PERFORM t_fail(e); END IF; END;
+  PERFORM taxi_street(-1);
+  PERFORM accept_ride(r[3]);
+  IF (my_shared_taxi() ->> 'free')::int <> 0 OR jsonb_array_length(my_shared_taxi() -> 'stops') <> 6 THEN PERFORM t_fail('run: ' || my_shared_taxi()::text); END IF;
+
+  -- 4. The passenger: seats and times, no name, no address, not somebody else's ride.
+  PERFORM t_as(u[1]::text); j := shared_taxi_ride(r[1]);
+  IF (j ->> 'free')::int <> 0 OR (j ->> 'others')::int <> 3 OR j ->> 'latest' IS NULL THEN PERFORM t_fail('passenger: ' || j::text); END IF;
+  IF j::text ~ 'Seat|Douala|P2|D2' THEN PERFORM t_fail('the others are shown: ' || j::text); END IF;
+  IF shared_taxi_ride(r[2]) IS NOT NULL THEN PERFORM t_fail('somebody else''s ride'); END IF;
+  BEGIN PERFORM my_shared_taxi(); PERFORM t_fail('a passenger reads the run'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM taxi_street(1); PERFORM t_fail('a passenger counts seats'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_set_shared_taxi('{"day": 5000}'); PERFORM t_fail('a passenger sets the price'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+  -- 5. One cancels: the seat is free again. One arrives: paid to the driver, 10% for us.
+  PERFORM t_as(u[2]::text); PERFORM cancel_ride(r[2], 'changed my mind');
+  PERFORM t_as(''); SELECT p.pin INTO pin FROM ride_pins p WHERE p.ride_id = r[1];
+  PERFORM t_as(d::text);
+  IF (my_shared_taxi() ->> 'free')::int <> 1 THEN PERFORM t_fail('seat not given back'); END IF;
+  UPDATE ride_requests SET status = 'arrived' WHERE id = r[1];
+  IF NOT (start_trip_with_pin(r[1], pin) ->> 'ok')::boolean THEN PERFORM t_fail('PIN'); END IF;
+  IF (SELECT y ->> 'kind' FROM jsonb_array_elements(my_shared_taxi() -> 'stops') y WHERE y ->> 'id' = r[1]::text) <> 'drop' THEN PERFORM t_fail('on board, but still to pick up'); END IF;
+  UPDATE ride_requests SET status = 'completed' WHERE id = r[1];
+  IF (SELECT amount FROM driver_earnings WHERE ride_id = r[1]) NOT BETWEEN 600 AND 630 THEN PERFORM t_fail('earned: ' || coalesce((SELECT amount FROM driver_earnings WHERE ride_id = r[1])::text, 'nothing')); END IF;
+  IF jsonb_array_length(my_shared_taxi() -> 'collect') <> 1 THEN PERFORM t_fail('cash to collect'); END IF;
+
+  -- 6. A hired car is not shared, and a shared taxi is not hired.
+  PERFORM t_as(''); INSERT INTO ride_requests (pickup, destination, vehicle_type, payment_method, fare, status, user_id, service_type) VALUES ('A', 'B', 'Car', 'Cash', 1500, 'searching', u[2], 'standard') RETURNING id INTO x;
+  PERFORM t_as(d::text);
+  BEGIN PERFORM accept_ride(x); PERFORM t_fail('hired with people on board'); EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; IF e NOT LIKE 'BUSY%' THEN PERFORM t_fail(e); END IF; END;
+  PERFORM t_as(d2::text); PERFORM accept_ride(x);
+  BEGIN PERFORM accept_ride(r[5]); PERFORM t_fail('shared while hired'); EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; IF e NOT LIKE 'BUSY%' THEN PERFORM t_fail(e); END IF; END;
+
+  -- 7. For now only, with a price of ours, and closed when the country has not agreed.
+  PERFORM t_as(u[2]::text); SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0300, 9.6950, 1) WHERE service_type = 'coride';
+  BEGIN PERFORM book_ride_from_quote(q.quote_id, 'a', 'b', 'Cash', 1, now() + interval '3 hours'); PERFORM t_fail('booked for later'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM t_as(''); UPDATE country_services SET status = 'preparing' WHERE country_code = 'CM' AND service = 'coride';
+  PERFORM t_as(u[2]::text);
+  BEGIN PERFORM book_ride_from_quote(q.quote_id, 'a', 'b', 'Cash', 1); PERFORM t_fail('booked while closed'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as('');
+  UPDATE country_services SET status = was WHERE country_code = 'CM' AND service = 'coride'; UPDATE app_settings SET value = value || '{"day": 350, "night": 400}' WHERE key = 'shared_taxi';
+  UPDATE ride_requests SET status = 'cancelled' WHERE user_id = ANY (u) AND status IN ('searching', 'accepted', 'arrived');
+  IF has_table_privilege('authenticated', 'taxi_seats', 'SELECT') OR has_table_privilege('authenticated', 'taxi_runs', 'SELECT') OR has_function_privilege('authenticated', 'public.taxi_items(uuid)', 'EXECUTE') OR has_function_privilege('anon', 'public.shared_taxi_ride(uuid)', 'EXECUTE') THEN PERFORM t_fail('open to read'); END IF;
+END $$;
+SELECT t_as('b9840000-0000-0000-0000-000000000003'); SET ROLE authenticated;
+DO $$ DECLARE x uuid; BEGIN
+  BEGIN INSERT INTO ride_requests (pickup, destination, vehicle_type, payment_method, fare, status, user_id, service_type) VALUES ('A', 'B', 'coride', 'Cash', 1, 'searching', auth.uid(), 'coride'); RAISE EXCEPTION 'FAIL: a seat at my own price';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$; RESET ROLE; SELECT t_as('');
 
 \echo 'ALL SECURITY TESTS PASSED'

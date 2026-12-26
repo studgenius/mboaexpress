@@ -31,7 +31,7 @@ export function rideTypeLabel(vehicleType: string | null | undefined, serviceTyp
   if (s.startsWith('deluxe')) return s === 'deluxe_suv' ? 'Deluxe · SUV' : s === 'deluxe_van' ? 'Deluxe · Van' : 'Deluxe · Sedan';
   if (s.includes('airport')) return /moto|bike/.test(v) ? 'Airport · Moto' : 'Airport · Car';
   if (s.includes('delivery')) return 'Delivery';
-  if (v.includes('coride') || s.includes('coride')) return 'Co-ride';
+  if (v.includes('coride') || s.includes('coride')) return 'Shared taxi';
   if (v.includes('private') || s.includes('private')) return 'Private driver';
   if (/moto|bike/.test(v)) return 'Moto';
   return 'Car';
