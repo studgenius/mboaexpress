@@ -5086,4 +5086,33 @@ BEGIN
   IF has_function_privilege('anon', 'public.ride_search(uuid)', 'EXECUTE') THEN PERFORM t_fail('open to visitors'); END IF;
 END $$;
 
+\echo '89. The road of a trip: only its two people, asked with limits, written by the server; no made-up driver outside the test project'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9870000-0000-0000-0000-00000000000d'; o uuid := 'b9860000-0000-0000-0000-000000000002'; x uuid; j jsonb; r record; flag jsonb := (SELECT value FROM app_settings WHERE key = 'demo_wallet_topups');
+BEGIN
+  PERFORM t_as(''); UPDATE route_gate SET last_at = '-infinity', n = 0;
+  INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES (d, 4.06123456, 9.7, now() - interval '10 minutes') ON CONFLICT (user_id) DO UPDATE SET latitude = 4.06123456, longitude = 9.7, updated_at = now() - interval '10 minutes';
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, payment_method, pickup_lat, pickup_lng, destination_lat, destination_lng) VALUES (u, d, 'A', 'B', 1000, 'accepted', 'standard', 'Cash', 4.05, 9.7, 4.08, 9.74) RETURNING id INTO x;
+  PERFORM t_as(o::text); BEGIN PERFORM trip_route_context(x); PERFORM t_fail('a stranger asks for the road'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF EXISTS (SELECT 1 FROM trip_driver_position(x)) THEN PERFORM t_fail('a stranger sees the driver'); END IF;
+  PERFORM t_as(u::text); j := trip_route_context(x);
+  IF NOT (j ->> 'ask')::boolean OR j ->> 'leg' <> 'approach' OR j #>> '{from,0}' <> '4.0612' THEN PERFORM t_fail('first question: ' || j::text); END IF;
+  PERFORM t_as(d::text); IF (trip_route_context(x) ->> 'ask')::boolean THEN PERFORM t_fail('asked twice at once'); END IF;
+  PERFORM t_as(''); PERFORM keep_trip_route(x, 'approach', '[[4.0612, 9.7], [4.055, 9.7], [4.05, 9.7]]', 1.2, 3);
+  PERFORM t_as(u::text); j := trip_route_context(x); IF (j ->> 'ask')::boolean OR jsonb_array_length(j -> 'points') <> 3 THEN PERFORM t_fail('kept road: ' || j::text); END IF;
+  -- A driver who is no test driver never moves by himself, and nobody does outside the test project.
+  PERFORM t_as(''); UPDATE trip_routes SET made_at = now() - interval '30 seconds' WHERE ride_id = x; INSERT INTO app_settings VALUES ('demo_wallet_topups', 'true') ON CONFLICT (key) DO UPDATE SET value = 'true';
+  PERFORM t_as(u::text); SELECT * INTO r FROM trip_driver_position(x); IF r.simulated OR r.lat <> 4.06123456 THEN PERFORM t_fail('a real driver is simulated'); END IF;
+  PERFORM t_as(''); UPDATE auth.users SET email = 'tester.driver99@mboa.test' WHERE id = d;
+  PERFORM t_as(u::text); SELECT * INTO r FROM trip_driver_position(x); IF NOT r.simulated OR r.lat NOT BETWEEN 4.057 AND 4.0595 OR round(r.heading) <> 180 THEN PERFORM t_fail('simulated drive: ' || r::text); END IF;
+  PERFORM t_as(''); UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
+  PERFORM t_as(u::text); SELECT * INTO r FROM trip_driver_position(x); IF r.simulated THEN PERFORM t_fail('simulated outside the test project'); END IF;
+  -- The day's limit.
+  PERFORM t_as(''); UPDATE route_gate SET last_at = '-infinity', day = current_date, n = 1500; UPDATE ride_requests SET status = 'in_progress' WHERE id = x;
+  PERFORM t_as(u::text); IF (trip_route_context(x) ->> 'ask')::boolean THEN PERFORM t_fail('over the daily limit'); END IF;
+  PERFORM t_as(''); UPDATE route_gate SET n = 0; UPDATE ride_requests SET status = 'completed' WHERE id = x;
+  PERFORM t_as(u::text); IF trip_route_context(x) IS NOT NULL THEN PERFORM t_fail('road after the trip'); END IF;
+  PERFORM t_as(''); IF flag IS NULL THEN DELETE FROM app_settings WHERE key = 'demo_wallet_topups'; ELSE UPDATE app_settings SET value = flag WHERE key = 'demo_wallet_topups'; END IF;
+  IF has_function_privilege('authenticated', 'public.keep_trip_route(uuid,text,jsonb,numeric,numeric)', 'EXECUTE') OR has_table_privilege('authenticated', 'trip_routes', 'SELECT') OR has_function_privilege('anon', 'public.trip_route_context(uuid,boolean)', 'EXECUTE') THEN PERFORM t_fail('open to all'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

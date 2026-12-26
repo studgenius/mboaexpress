@@ -36,7 +36,7 @@ const bearing = (a: Point, b: Point) => (Math.atan2((b.lng - a.lng) * Math.cos((
 const phase = (now: number) => now % TURN;
 export function vehicleHtml(v: MapVehicle, radarAt?: Point | null, now = Date.now()): string {
   const beam = radarAt ? ` class="mbx-blip" style="animation-delay:${Math.round((bearing(radarAt, v) / 360) * TURN - phase(now) - TURN)}ms"` : '';
-  return `${v.assigned ? '<span class="mbx-pulse"></span>' : ''}<div${beam}><div style="transform: rotate(${Math.round(v.heading ?? 0)}deg)">${art(v)}</div></div>`;
+  return `${v.assigned ? '<span class="mbx-pulse"></span>' : ''}<div${beam}><div data-turn style="transform: rotate(${Math.round(v.heading ?? 0)}deg)">${art(v)}</div></div>`;
 }
 export const radarHtml = (now = Date.now()) => `<div class="mbx-radar"><i class="mbx-ring" style="inset:0"></i><i class="mbx-ring" style="inset:16.6%"></i><i class="mbx-ring" style="inset:33.3%"></i><i class="mbx-beam" style="animation-delay:-${phase(now)}ms"></i></div>`;
 /** Width in pixels of a circle of this radius, at this zoom. */

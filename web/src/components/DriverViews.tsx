@@ -23,7 +23,7 @@ import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner, Price }
 import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { LiveMap } from '@/components/LiveMap';
-import { useTestDrive, TEST_DRIVE_AVAILABLE } from '@/lib/live-map';
+import { useAssignedDriver, useTestDrive, useTripRoad, TEST_DRIVE_AVAILABLE, type MapVehicle } from '@/lib/live-map';
 import { FlightPopup } from '@/components/FlightPopup';
 import { DeluxeDetails } from '@/components/DeluxeViews';
 import { CallButton } from '@/components/TripActions';
@@ -868,6 +868,9 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
   const [showFlight, setShowFlight] = useState(false);
   const [testDrive, setTestDrive] = useState(true);
   const simulated = useTestDrive(profile?.id, activeRide, testDrive && Boolean(activeRide));
+  const mine = useAssignedDriver(activeRide?.id, Boolean(activeRide));
+  const here: MapVehicle | null = simulated ? { ...simulated, kind: /moto/i.test(profile?.vehicle_type ?? '') ? 'moto' : 'car', assigned: true } : mine;
+  const street = useTripRoad(activeRide?.id, activeRide?.status, here);
 
   const [finished, setFinished] = useState<RideRequest | null>(null);
   const [cashBusy, setCashBusy] = useState(false);
@@ -1064,7 +1067,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
         <div className="mx-auto max-w-lg">
           <Card className="overflow-hidden">
             <div className="relative isolate h-[280px]">
-              <LiveMap pickup={pickupPoint} destination={destPoint} vehicles={simulated ? [{ ...simulated, kind: /moto/i.test(profile?.vehicle_type ?? '') ? 'moto' : 'car', assigned: true }] : []} />
+              <LiveMap pickup={started && here ? null : pickupPoint} destination={!started && here ? null : destPoint} road={street} vehicles={here ? [here] : []} />
               {TEST_DRIVE_AVAILABLE && (
                 <button onClick={() => setTestDrive((v) => !v)} className="absolute bottom-3 left-3 z-[500] rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[12px] font-semibold text-white shadow-card">
                   Test drive: {testDrive ? 'on' : 'off'}

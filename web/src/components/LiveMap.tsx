@@ -1,10 +1,12 @@
 // Real street map (OpenStreetMap data, CARTO "Voyager" style) with pickup,
 // destination, route and top-down vehicle icons.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { LocateFixed } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { LatLng } from '@/lib/geo';
 import { DOUALA_CENTER, type MapVehicle } from '@/lib/live-map';
+import { ahead, glide, spot, type Road, type Spot } from '@/lib/road';
 import { radarHtml, radarSize, vehicleHtml } from '@/lib/map-art';
 
 // Map images. CARTO's modern "Voyager" style needs a free key
@@ -55,6 +57,8 @@ interface LiveMapProps {
   vehicles?: MapVehicle[];
   /** Radius in km of the radar turning around the pickup, while drivers are looked for. */
   radarKm?: number | null;
+  /** The street route of the driver: drawn, and followed by the vehicle. */
+  road?: Road | null;
   /** Minutes for the nearest vehicle, above the pickup. */
   etaMin?: number | null;
   /** A bus line: its stops in order, joined by a line. */
@@ -73,7 +77,7 @@ const stopIcon = (n: number, on: boolean) => L.divIcon({
   iconAnchor: [18, 18],
 });
 
-export function LiveMap({ pickup, destination, vehicles = [], radarKm = null, etaMin = null, stops, chosenStop = null, onStop, onPick, className = '' }: LiveMapProps) {
+export function LiveMap({ pickup, destination, vehicles = [], radarKm = null, road = null, etaMin = null, stops, chosenStop = null, onStop, onPick, className = '' }: LiveMapProps) {
   const el = useRef<HTMLDivElement | null>(null);
   const map = useRef<L.Map | null>(null);
   const layers = useRef<{ route: L.LayerGroup; vehicles: L.LayerGroup } | null>(null);
@@ -103,7 +107,7 @@ export function LiveMap({ pickup, destination, vehicles = [], radarKm = null, et
     g.clearLayers();
     const a = pLat != null && pLng != null ? { lat: pLat, lng: pLng } : null;
     const b = dLat != null && dLng != null ? { lat: dLat, lng: dLng } : null;
-    if (a && b) {
+    if (a && b && !road) {
       const line = arc(a, b);
       L.polyline(line, { color: '#0F172A', weight: 7, opacity: 0.12, lineCap: 'round' }).addTo(g);
       L.polyline(line, { color: '#047857', weight: 4, opacity: 0.95, lineCap: 'round', dashArray: '1 8' }).addTo(g);
@@ -112,10 +116,11 @@ export function LiveMap({ pickup, destination, vehicles = [], radarKm = null, et
     if (b) L.marker([b.lat, b.lng], { icon: pinIcon('#F97316', 'B'), keyboard: false }).addTo(g);
     m.invalidateSize({ pan: false }); // the page may have just shown the map
     if (radarKm && a) return; // the radar chooses the view
+    if (road) return; // the driver does
     if (a && b) m.fitBounds(L.latLngBounds([[a.lat, a.lng], [b.lat, b.lng]]), { padding: [60, 60], maxZoom: 16 });
     else if (a) m.setView([a.lat, a.lng], 15);
     else if (b) m.setView([b.lat, b.lng], 15);
-  }, [pLat, pLng, dLat, dLng, radarKm]);
+  }, [pLat, pLng, dLat, dLng, radarKm, Boolean(road)]);
 
   // The radar: a circle of the true size on the ground, drawn again when the zoom changes.
   useEffect(() => {
@@ -172,22 +177,90 @@ export function LiveMap({ pickup, destination, vehicles = [], radarKm = null, et
     return () => { m.off('click', pick); };
   }, []);
 
-  // Vehicles. The assigned driver is kept in view with the pickup.
-  const key = vehicles.map((v) => `${v.lat},${v.lng},${v.heading},${v.kind},${v.assigned ? 1 : 0},${v.full ? 1 : 0}`).join('|');
+  // Vehicles around: placed. The driver of the trip: see below.
+  const others = vehicles.filter((v) => !v.assigned);
+  const key = others.map((v) => `${v.lat},${v.lng},${v.heading},${v.kind},${v.full ? 1 : 0}`).join('|');
   useEffect(() => {
-    const m = map.current;
     const g = layers.current?.vehicles;
-    if (!m || !g) return;
+    if (!g) return;
     g.clearLayers();
-    for (const v of vehicles) {
-      L.marker([v.lat, v.lng], { icon: vehicleIcon(v, radarKm && pLat != null && pLng != null ? { lat: pLat, lng: pLng } : null), keyboard: false, zIndexOffset: v.assigned || v.kind === 'bus' ? 1000 : 0, interactive: false }).addTo(g);
-    }
-    const assigned = vehicles.find((v) => v.assigned);
-    if (assigned && pLat != null && pLng != null) {
-      m.fitBounds(L.latLngBounds([[assigned.lat, assigned.lng], [pLat, pLng]]), { padding: [70, 70], maxZoom: 16 });
+    for (const v of others) {
+      L.marker([v.lat, v.lng], { icon: vehicleIcon(v, radarKm && pLat != null && pLng != null ? { lat: pLat, lng: pLng } : null), keyboard: false, zIndexOffset: v.kind === 'bus' ? 1000 : 0, interactive: false }).addTo(g);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, radarKm, pLat, pLng]);
 
-  return <div ref={el} className={`mbx-map h-full w-full ${className}`} role={stops ? 'region' : 'img'} aria-label={stops ? 'Map of the bus line' : 'Map of your trip'} />;
+  // The driver of the trip drives along the street, from one position to the next.
+  const mine = vehicles.find((v) => v.assigned);
+  const car = useRef<{ mark: L.Marker; now: Spot; kind: string } | null>(null);
+  const lines = useRef<{ back: L.Polyline; done: L.Polyline; left: L.Polyline } | null>(null);
+  const [moved, setMoved] = useState(false);
+  const follow = useRef(true);
+  follow.current = !moved;
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const stop = () => setMoved(true);
+    m.on('dragstart', stop);
+    return () => { m.off('dragstart', stop); };
+  }, []);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !road) return;
+    const all = road.pts.map((p): L.LatLngTuple => [p.lat, p.lng]);
+    const round = { lineCap: 'round', lineJoin: 'round', interactive: false } as const;
+    lines.current = {
+      back: L.polyline(all, { ...round, color: '#ffffff', weight: 10, opacity: 0.95 }).addTo(m),
+      done: L.polyline(all, { ...round, color: '#A8B3C2', weight: 5, opacity: 0.9 }).addTo(m),
+      left: L.polyline(all, { ...round, color: '#047857', weight: 6, opacity: 1 }).addTo(m),
+    };
+    const credit = 'Routes: <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a>';
+    m.attributionControl.addAttribution(credit);
+    if (car.current) car.current.now = spot(car.current.now, road);
+    return () => { const l = lines.current; lines.current = null; l?.back.remove(); l?.done.remove(); l?.left.remove(); if (map.current) m.attributionControl.removeAttribution(credit); };
+  }, [road]);
+  const spotKey = mine ? `${mine.lat},${mine.lng},${mine.kind}` : '';
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    if (!mine) { car.current?.mark.remove(); car.current = null; return; }
+    const to = spot(mine, road);
+    if (!car.current || car.current.kind !== mine.kind) {
+      car.current?.mark.remove();
+      car.current = { kind: mine.kind, now: to, mark: L.marker([to.lat, to.lng], { icon: vehicleIcon({ ...mine, heading: to.heading }, null), keyboard: false, zIndexOffset: 1500, interactive: false }).addTo(m) };
+    }
+    const c = car.current, step = glide(c.now, to, road);
+    const show = (s: Spot, line: boolean) => {
+      c.now = s; c.mark.setLatLng([s.lat, s.lng]);
+      const turned = c.mark.getElement()?.querySelector<HTMLElement>('[data-turn]');
+      if (turned) turned.style.transform = `rotate(${Math.round(s.heading)}deg)`;
+      if (line && road && s.d !== null) lines.current?.left.setLatLngs(ahead(road, s.d).map((p): L.LatLngTuple => [p.lat, p.lng]));
+    };
+    // The view keeps the vehicle and what is left to drive, unless the person moved the map.
+    if (follow.current) {
+      const left = road && to.d !== null ? ahead(road, to.d) : [to, ...(pLat != null && pLng != null ? [{ lat: pLat, lng: pLng }] : []), ...(pLat == null && dLat != null && dLng != null ? [{ lat: dLat, lng: dLng }] : [])];
+      m.invalidateSize({ pan: false });
+      m.fitBounds(L.latLngBounds([c.now, ...left].map((p): L.LatLngTuple => [p.lat, p.lng])), { paddingTopLeft: [44, 64], paddingBottomRight: [44, 44], maxZoom: 17 });
+    }
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { show(step(1), true); return; }
+    // Positions come every five seconds: the move lasts as long, so the vehicle never stops in between.
+    const began = performance.now();
+    let frame = 0, drawn = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - began) / 5000), line = t === 1 || now - drawn > 160;
+      if (line) drawn = now;
+      show(step(t), line);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spotKey, road, pLat, pLng, dLat, dLng, moved]);
+
+  return (
+    <>
+      <div ref={el} className={`mbx-map h-full w-full ${className}`} role={stops ? 'region' : 'img'} aria-label={stops ? 'Map of the bus line' : 'Map of your trip'} />
+      {mine && moved && <button type="button" onClick={() => setMoved(false)} className="absolute bottom-3 left-3 z-[500] flex min-h-[44px] items-center gap-2 rounded-full bg-white px-4 text-[13px] font-semibold text-[#047857] shadow-[0_3px_12px_rgba(15,23,42,0.22)]"><LocateFixed size={16} /> <span>Follow the driver</span></button>}
+    </>
+  );
 }

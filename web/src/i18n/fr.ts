@@ -5239,5 +5239,7 @@ const fr: Record<string, string> = {
   "1 driver asked": "1 chauffeur contacté",
   "{0} drivers asked": "{0} chauffeurs contactés",
   "Private cars": "Voitures privées",
+  "Follow the driver": "Suivre le chauffeur",
+  "Test: simulated drive": "Test : trajet simulé",
 };
 export default fr;

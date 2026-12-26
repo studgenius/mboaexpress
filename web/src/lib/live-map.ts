@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase, SUPABASE_KEY } from '@/lib/supabase';
 import type { LatLng } from '@/lib/geo';
+import { road, snap, OFF_ROAD, type Road } from '@/lib/road';
 import { isDataSaver } from '@/lib/connectivity';
 import { translate } from '@/i18n';
 import { isNative, nativePost, startNativeLocation } from '@/lib/native';
@@ -21,6 +22,8 @@ export interface MapVehicle extends LatLng {
   heading?: number | null;
   distanceKm?: number;
   assigned?: boolean;
+  /** Test project: a test driver whose position is made up along the road. */
+  simulated?: boolean;
   /** Buses: no seat left; a test bus moving by itself. */
   full?: boolean;
   demo?: boolean;
@@ -65,9 +68,9 @@ export function useAssignedDriver(rideId: string | null | undefined, active: boo
     if (!rideId || !active) { setVehicle(null); return; }
     let alive = true;
     const load = async () => {
-      const { data } = await supabase.rpc('assigned_driver_location', { p_ride: rideId });
-      const row = (data as Array<{ lat: number; lng: number; heading: number | null; kind: VehicleKind }> | null)?.[0];
-      if (alive) setVehicle(row ? { lat: row.lat, lng: row.lng, heading: row.heading, kind: row.kind ?? 'car', assigned: true } : null);
+      const { data } = await supabase.rpc('trip_driver_position', { p_ride: rideId });
+      const row = (data as Array<{ lat: number; lng: number; heading: number | null; kind: VehicleKind; simulated?: boolean }> | null)?.[0];
+      if (alive) setVehicle(row ? { lat: row.lat, lng: row.lng, heading: row.heading, kind: row.kind ?? 'car', assigned: true, simulated: Boolean(row.simulated) } : null);
     };
     load();
     const timer = window.setInterval(load, 5_000);
@@ -222,4 +225,43 @@ export function useRideSearch(rideId: string | undefined, active: boolean): { km
     return () => { alive = false; window.clearInterval(t); };
   }, [rideId, active]);
   return s;
+}
+
+/**
+ * The road of the current part of the trip: driver to pickup, then pickup to destination.
+ * Asked once; asked again only when the driver has really left it.
+ */
+export function useTripRoad(rideId: string | null | undefined, status: string | undefined, at: LatLng | null): Road | null {
+  const leg = status === 'in_progress' ? 'trip' : status === 'accepted' || status === 'arrived' ? 'approach' : null;
+  const [kept, setKept] = useState<{ key: string; road: Road } | null>(null);
+  const key = rideId && leg ? `${rideId}-${leg}` : '';
+  const known = Boolean(at);
+  const lost = useRef(0);
+  const asking = useRef(false);
+  const ask = useRef(async (_off: boolean): Promise<boolean> => false);
+  ask.current = async (off: boolean) => {
+    if (!rideId || !key || asking.current) return false;
+    asking.current = true;
+    const { data } = await supabase.functions.invoke('trip-route', { body: { ride_id: rideId, off } }).catch(() => ({ data: null }));
+    asking.current = false;
+    const r = data as { leg: string | null; points: Array<[number, number]> | null } | null;
+    if (!r?.points || r.leg !== leg) return false;
+    setKept({ key, road: road(r.points) });
+    return true;
+  };
+  useEffect(() => {
+    if (!key || !known) return;
+    let alive = true, tries = 0, t = 0;
+    const go = async () => { if (!alive) return; const ok = await ask.current(false); if (!ok && alive && ++tries < 6) t = window.setTimeout(go, tries < 3 ? 3000 : 31_000); };
+    void go();
+    return () => { alive = false; window.clearTimeout(t); };
+  }, [key, known]);
+  const mine = kept?.key === key ? kept.road : null;
+  useEffect(() => {
+    if (!mine || !at) return;
+    lost.current = snap(at, mine).off > OFF_ROAD ? lost.current + 1 : 0;
+    // Three positions in a row away from the road: about fifteen seconds.
+    if (lost.current >= 3) { lost.current = -10; void ask.current(true); }
+  }, [at?.lat, at?.lng, mine]);
+  return mine;
 }

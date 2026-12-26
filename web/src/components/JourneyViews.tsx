@@ -20,7 +20,8 @@ import { DriverFace } from '@/components/DriverFace';
 import type { RideRequest, RideReview, AiDriverRanking, Profile } from '@/lib/types';
 import { LiveMap } from '@/components/LiveMap';
 import { LogoMark } from '@/components/Logo';
-import { fitting, useAssignedDriver, useNearbyDrivers, useRideSearch } from '@/lib/live-map';
+import { length, OFF_ROAD, snap } from '@/lib/road';
+import { fitting, useAssignedDriver, useNearbyDrivers, useRideSearch, useTripRoad } from '@/lib/live-map';
 import { haversineKm } from '@/lib/geo';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { NoCurrentRide } from '@/components/NoCurrentRide';
@@ -183,6 +184,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   // The assigned driver's real position, while the trip is under way.
   const trackDriver = Boolean(ride?.driver_id) && !['searching', 'completed', 'cancelled'].includes(ride?.status ?? '');
   const driverVehicle = useAssignedDriver(ride?.id, trackDriver);
+  const street = useTripRoad(ride?.id, trackDriver ? ride?.status : undefined, driverVehicle);
   // The radar turns while drivers are really being asked: not before the payment, nor for a trip much later.
   const scanning = Boolean(ride && ride.status === 'searching' && !ride.driver_id && !(['pending', 'failed'].includes(ride.payment_status ?? '') && /card/i.test(ride.payment_method ?? '')) && !(ride.scheduled_time && new Date(ride.scheduled_time).getTime() - Date.now() > 90 * 60_000));
   const search = useRideSearch(ride?.id, scanning);
@@ -306,7 +308,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const remainKm = driverVehicle && destPoint ? haversineKm(driverVehicle, destPoint) : null;
   const totalKm = pickupPoint && destPoint ? haversineKm(pickupPoint, destPoint) : null;
   const progress = journeyProgress(phase, approachKm, approachStart?.ride === ride.id ? approachStart.km : null, remainKm, totalKm);
-  const roadKm = (km: number) => km * 1.35;
+  /** What is left on the street route, when the driver is on it. */
+  const leftKm = (() => { if (!street || !driverVehicle) return null; const s = snap(driverVehicle, street); return s.off <= OFF_ROAD ? (length(street) - s.d) / 1000 : null; })();
+  const roadKm = (km: number) => leftKm ?? km * 1.35;
   const etaMin = (km: number) => Math.max(1, Math.round(roadKm(km) / 0.33));
   const driverEtaText = phase === 'in_progress'
     ? (remainKm == null ? null : `~${etaMin(remainKm)} min to destination · arrive about ${new Date(Date.now() + etaMin(remainKm) * 60_000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${roadKm(remainKm).toFixed(1)} km`)
@@ -324,8 +328,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
         <Card className="overflow-hidden">
           <div className="relative isolate h-[400px] overflow-hidden">
             <LiveMap
-              pickup={pickupPoint}
-              destination={destPoint}
+              pickup={phase === 'in_progress' && driverVehicle ? null : pickupPoint}
+              destination={driverVehicle && phase !== 'in_progress' ? null : destPoint}
+              road={street}
               vehicles={driverVehicle ? [driverVehicle] : scanning ? around : []}
               radarKm={scanning ? search?.km ?? 3 : null}
             />
@@ -344,14 +349,16 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 </div>
               </div>
             )}
+            {driverVehicle?.simulated && <span className="absolute bottom-3 left-3 z-[400] rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#5B6B82]">Test: simulated drive</span>}
             {!driverVehicle && driverAssigned && (
               <div className="absolute left-3 top-3 z-[500] rounded-full bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-[#5B6B82] shadow-card">Waiting for the driver's location…</div>
             )}
-            <div className="absolute bottom-3 left-3 z-[500] flex gap-3 rounded-xl bg-white/95 px-3 py-2 text-[11px] font-medium text-[#475569] shadow-card backdrop-blur">
-              <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#047857]" /> Pickup</span>
-              <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#F97316]" /> Destination</span>
-              {driverVehicle && <span className="flex items-center gap-1.5"><CarFront size={11} className="text-[#047857]" /> Your driver</span>}
-            </div>
+            {!driverVehicle && (
+              <div className="absolute bottom-3 left-3 z-[500] flex gap-3 rounded-xl bg-white/95 px-3 py-2 text-[11px] font-medium text-[#475569] shadow-card backdrop-blur">
+                <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#047857]" /> Pickup</span>
+                <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#F97316]" /> Destination</span>
+              </div>
+            )}
           </div>
           <div className="p-5">
             {planned && !unpaid && <RideTime rideId={ride.id} time={planned} onMoved={async () => { const { data } = await supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle(); if (data) setRide(data as RideRequest); }} />}
