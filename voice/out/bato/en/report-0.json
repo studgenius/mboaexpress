@@ -1,0 +1,56 @@
+[
+ {
+  "id": "99f67d51",
+  "lang": "en",
+  "text": "Send a parcel home. Book it here and take it to the partner’s depot near you. Your family pays what is due, if anything, and receives it at the door with a code.",
+  "score": 0.96,
+  "heard": "Send apostle home, book it here and take it to the partner's depot near you. Your family pays what is due, if anything, and receives it at the door with a code.",
+  "seconds": 9.5,
+  "seed": 11
+ },
+ {
+  "id": "1c0446f4",
+  "lang": "en",
+  "text": "Your 4-digit PIN. Check the plate, then give your PIN to the driver. Without it, the trip cannot start.",
+  "score": 1.0,
+  "heard": "Your 4-digit pin. Check the plate, then give your pin to the driver. Without it, the trip cannot start.",
+  "seconds": 7.6,
+  "seed": 11
+ },
+ {
+  "id": "cba6f364",
+  "lang": "en",
+  "text": "Going to another city. See the bus departures and book the ride to the station.",
+  "score": 1.0,
+  "heard": "Going to another city, see the bus departures and book the ride to the station.",
+  "seconds": 5.0,
+  "seed": 11
+ },
+ {
+  "id": "26ac0d80",
+  "lang": "en",
+  "text": "See before you accept. The distance, the destination and what you earn are shown first.",
+  "score": 1.0,
+  "heard": "See before you accept, the distance, the destination and what you earn are shown first.",
+  "seconds": 5.7,
+  "seed": 11
+ },
+ {
+  "id": "167ac270",
+  "lang": "en",
+  "text": "We are here. An accident, a problem with a passenger? Safety and Help are in the menu.",
+  "score": 1.0,
+  "heard": "We are here. An accident, a problem with a passenger, safety and help are in the menu.",
+  "seconds": 6.2,
+  "seed": 11
+ },
+ {
+  "id": "db8d702b",
+  "lang": "en",
+  "text": "We are here. No power or no network? The shop closes by itself. Open it again when you are back.",
+  "score": 1.0,
+  "heard": "We are here. No power or no network. The shop closes by itself. Open it again when you are back.",
+  "seconds": 6.8,
+  "seed": 11
+ }
+]
