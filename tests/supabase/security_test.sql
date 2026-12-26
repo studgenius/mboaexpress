@@ -4912,4 +4912,77 @@ DO $$ DECLARE x uuid; BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$; RESET ROLE; SELECT t_as('');
 
+\echo '85. Another city: a car with its driver or a driver for my car, back the same day or nights there; every market has its prices'
+DO $$ DECLARE d uuid := 'b9850000-0000-0000-0000-00000000000d'; u uuid := 'b9850000-0000-0000-0000-000000000001'; o uuid := 'b9850000-0000-0000-0000-000000000002'; adm uuid := '00000000-0000-0000-0000-00000000000a';
+  q record; one int; same int; stay int; mine int; host int; x uuid; j jsonb; r ride_requests%ROWTYPE; e text; bal int; cc text;
+BEGIN
+  INSERT INTO auth.users (id, email) SELECT i, i || '@t.cm' FROM unnest(ARRAY[d, u, o]) i ON CONFLICT DO NOTHING;
+  INSERT INTO profiles (id, full_name, role, country_code, wallet_balance) VALUES (u, 'Trip U', 'customer', 'CM', 200000), (o, 'Trip O', 'customer', 'CM', 0) ON CONFLICT (id) DO UPDATE SET role = 'customer', wallet_balance = EXCLUDED.wallet_balance;
+  UPDATE profiles SET wallet_balance = 200000 WHERE id = u;
+  INSERT INTO profiles (id, full_name, role, country_code, vehicle_type, vehicle_plate, provider_status, is_online) VALUES (d, 'Driver L', 'driver', 'CM', 'Car', 'LT 850 LG', 'active', true) ON CONFLICT (id) DO UPDATE SET role = 'driver', vehicle_type = 'Car', provider_status = 'active', is_online = true;
+  PERFORM t_as(u::text);
+  -- Douala - Kribi.
+  SELECT total INTO one FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 2) WHERE service_type = 'intercity';
+  SELECT total INTO same FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 2, 'same_day') WHERE service_type = 'intercity';
+  SELECT total INTO stay FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 2, 'stay', 2) WHERE service_type = 'intercity';
+  SELECT total INTO host FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 2, 'stay', 2, true) WHERE service_type = 'intercity';
+  SELECT total INTO mine FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 2, 'stay', 2) WHERE service_type = 'own_car';
+  IF NOT (one < same AND same < host AND host < stay AND mine < stay) THEN PERFORM t_fail(format('prices %s %s %s %s %s', one, same, host, stay, mine)); END IF;
+  IF (SELECT count(*) FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 6)) <> 1 THEN PERFORM t_fail('six people: only in their own car'); END IF;
+  BEGIN PERFORM quote_long_trip('CM', 4.0511, 9.7043, 4.03, 9.695, 1); PERFORM t_fail('inside one town'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM quote_long_trip('CM', 4.0511, 9.7043, 9.30, 13.39, 1, 'same_day'); PERFORM t_fail('Garoua and back in a day'); EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; IF e NOT LIKE 'TOO_FAR_FOR_ONE_DAY%' THEN PERFORM t_fail(e); END IF; END;
+  BEGIN PERFORM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 1, 'stay', 40); PERFORM t_fail('forty nights'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  IF EXISTS (SELECT 1 FROM quote_trip('CM', 4.0511, 9.7043, 4.03, 9.695, 1) WHERE service_type = 'own_car') THEN PERFORM t_fail('own car among the town cars'); END IF;
+
+  -- A driver for my car, one night, paid from the wallet; then one night more.
+  SELECT * INTO q FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 6, 'stay', 1) WHERE service_type = 'own_car';
+  BEGIN PERFORM book_long_trip(q.quote_id, 'Akwa', 'Kribi', 4.0511, 9.7043, 2.9406, 9.9102, 'MboaExpress Wallet', 6); PERFORM t_fail('no time'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM book_long_trip(q.quote_id, 'Akwa', 'Yaoundé', 4.0511, 9.7043, 3.848, 11.5021, 'MboaExpress Wallet', 6, now() + interval '30 minutes'); PERFORM t_fail('another road at this price'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  x := book_long_trip(q.quote_id, 'Akwa, Douala', 'Kribi', 4.0511, 9.7043, 2.9406, 9.9102, 'MboaExpress Wallet', 6, now() + interval '30 minutes');
+  SELECT * INTO r FROM ride_requests WHERE id = x;
+  IF r.fare <> q.total OR r.driver_service_option <> 'driver_only' OR r.long_trip ->> 'nights' <> '1' OR r.payment_status <> 'paid' THEN PERFORM t_fail('booked: ' || to_jsonb(r)::text); END IF;
+  BEGIN PERFORM ask_stay(x, 1); PERFORM t_fail('asked nobody'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM t_as(d::text); PERFORM accept_ride(x);
+  IF trip_stay(x) ->> 'nights' <> '1' OR trip_stay(x) ->> 'own_car' <> 'true' THEN PERFORM t_fail('the driver does not see the night'); END IF;
+  PERFORM t_as(o::text);
+  BEGIN PERFORM trip_stay(x); PERFORM t_fail('a stranger reads the trip'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM ask_stay(x, 1); PERFORM t_fail('a stranger asks'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM t_as(u::text); SELECT wallet_balance INTO bal FROM profiles WHERE id = u;
+  j := trip_stay(x, 1); PERFORM ask_stay(x, 1);
+  BEGIN PERFORM ask_stay(x, 1); PERFORM t_fail('asked twice'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM answer_stay((trip_stay(x) #>> '{asked,id}')::uuid, true); PERFORM t_fail('answered for the driver'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF (SELECT wallet_balance FROM profiles WHERE id = u) <> bal THEN PERFORM t_fail('charged before the answer'); END IF;
+  PERFORM t_as(d::text); PERFORM answer_stay((trip_stay(x) #>> '{asked,id}')::uuid, true);
+  SELECT * INTO r FROM ride_requests WHERE id = x;
+  IF r.long_trip ->> 'nights' <> '2' OR r.fare <> q.total + (j ->> 'amount')::int OR (SELECT wallet_balance FROM profiles WHERE id = u) <> bal - (j ->> 'amount')::int OR (j ->> 'amount')::int <= 0 THEN PERFORM t_fail('second night: ' || r.fare || ' ' || (j ->> 'amount')); END IF;
+  -- Arriving in Kribi is not the end when he stays.
+  PERFORM t_as(''); UPDATE ride_requests SET status = 'in_progress', started_at = now() - interval '3 hours' WHERE id = x;
+  INSERT INTO user_locations (user_id, latitude, longitude) VALUES (d, 2.9406, 9.9102) ON CONFLICT (user_id) DO UPDATE SET latitude = 2.9406, longitude = 9.9102, updated_at = now();
+  IF (SELECT status FROM ride_requests WHERE id = x) <> 'in_progress' THEN PERFORM t_fail('ended on arrival'); END IF;
+  UPDATE ride_requests SET status = 'completed' WHERE id = x;
+
+  -- Prices of each market.
+  PERFORM t_as(adm::text);
+  FOREACH cc IN ARRAY ARRAY['GA','CG','CI','SN','BF','GD','BB','FR','BE','DE','IT','ES','PT','US','BR','CO','CL'] LOOP
+    j := admin_trip_prices(cc) -> 'prices'; IF j IS NULL OR (SELECT bool_or(v::numeric <= 0) FROM jsonb_each_text(j) z(k, v)) THEN PERFORM t_fail('no price in ' || cc); END IF;
+  END LOOP;
+  IF (admin_trip_prices('CM') #>> '{prices,hour_taxi}')::numeric <> 3500 THEN PERFORM t_fail('Cameroon shows other prices than those asked'); END IF;
+  UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
+  BEGIN PERFORM admin_set_country_service('GA', 'intercity', '{"status": "on", "authority": "Ministère", "reference": "1"}'); PERFORM t_fail('opened with prices nobody checked'); EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; IF e NOT LIKE 'PRICES_FIRST%' THEN PERFORM t_fail(e); END IF; END;
+  PERFORM admin_set_trip_prices('GA', admin_trip_prices('GA') -> 'prices', true);
+  PERFORM admin_set_country_service('GA', 'intercity', '{"status": "on", "authority": "Ministère", "reference": "1"}'); PERFORM admin_set_country_service('GA', 'intercity', '{"status": "preparing"}');
+  BEGIN PERFORM admin_set_trip_prices('GA', '{"seat_day": 1}'); PERFORM t_fail('half a price list'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM t_as(u::text);
+  BEGIN PERFORM admin_trip_prices('GA'); PERFORM t_fail('a passenger reads the price list'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as('');
+  IF has_table_privilege('authenticated', 'trip_stays', 'SELECT') OR has_table_privilege('authenticated', 'trip_prices', 'SELECT') OR has_function_privilege('anon', 'public.quote_long_trip(text, double precision, double precision, double precision, double precision, integer, text, integer, boolean)', 'EXECUTE') THEN PERFORM t_fail('open to read'); END IF;
+END $$;
+SELECT t_as('b9850000-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE x uuid; BEGIN
+  BEGIN INSERT INTO ride_requests (pickup, destination, vehicle_type, payment_method, fare, status, user_id, service_type) VALUES ('A', 'B', 'Car', 'Cash', 1, 'searching', auth.uid(), 'own_car'); RAISE EXCEPTION 'FAIL: a driver at my price'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, payment_method, fare, status, user_id, service_type, booking_mode, requested_hours, approved_hours, long_trip) VALUES ('A', 'B', 'Car', 'Cash', 1, 'searching', auth.uid(), 'own_car', 'hourly', 1, 1, '{"back":"stay","nights":9}') RETURNING id INTO x;
+  IF (SELECT long_trip FROM ride_requests WHERE id = x) IS NOT NULL THEN RAISE EXCEPTION 'FAIL: nights written by the phone'; END IF;
+  IF (SELECT fare FROM ride_requests WHERE id = x) <> 2000 THEN RAISE EXCEPTION 'FAIL: a driver by the hour: %', (SELECT fare FROM ride_requests WHERE id = x); END IF;
+END $$; RESET ROLE; SELECT t_as('');
+
 \echo 'ALL SECURITY TESTS PASSED'

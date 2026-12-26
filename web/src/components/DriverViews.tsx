@@ -4,6 +4,7 @@ import { BookingProof } from '@/components/BookingProof';
 import { MoneyInput } from '@/components/MoneyInput';
 import { StartReminder } from '@/components/StartGuide';
 import { ServiceArt } from '@/components/ServiceArt';
+import { LongTripTags, StayCard } from '@/components/LongTrip';
 import { SharedRunCard, useSharedRun } from '@/components/SharedTaxi';
 import { Hero } from '@/components/Hero';
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -271,6 +272,7 @@ function RequestRow({ req, busyWith, onBusy, onOpenJob, onAccept }: { req: RideR
                 {req.scheduled_time && <span className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[#B45309]">{new Date(req.scheduled_time).toLocaleString([], { timeZone: 'Africa/Douala', weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
               </p>
             )}
+            <LongTripTags trip={req.long_trip} ownCar={req.service_type === 'own_car'} />
             {req.deluxe_details && <div className="mt-1.5"><DeluxeDetails details={req.deluxe_details} /></div>}
             {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[12px] font-medium text-[#047857]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ')}</span></p>}
           </div>
@@ -1074,6 +1076,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                   <span>✈ Flight {activeRide.flight_number} · status and when to be there</span><span>Open</span>
                 </button>
               )}
+              {activeRide.long_trip && <div className="mt-3"><StayCard rideId={activeRide.id} role="driver" status={activeRide.status} onChanged={load} /></div>}
               {activeRide.deluxe_details && <div className="mt-3"><DeluxeDetails details={activeRide.deluxe_details} /></div>}
               {showFlight && activeRide.flight_number && <FlightPopup rideId={activeRide.id} flightNumber={activeRide.flight_number} onClose={() => setShowFlight(false)} />}
               <div className="mt-4">
@@ -1120,7 +1123,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
 
               {!started && arrived && <WaitClock rideId={activeRide.id} role="driver" onNoShow={noShow} busy={busy} />}
               <div className="mt-4 grid grid-cols-2 gap-3"><CallButton rideId={activeRide.id} label="Call passenger" /><MessageButton kind="ride" id={activeRide.id} label="Message" /></div>
-              {started && <p className="mt-3 text-[12px] text-[#5B6B82]">The trip completes by itself when you reach the drop-off. You can also complete it here.</p>}
+              {started && <p className="mt-3 text-[12px] text-[#5B6B82]">{activeRide.long_trip && activeRide.long_trip.back !== 'one_way' ? 'Complete the trip when the passenger is back home: it does not end by itself.' : 'The trip completes by itself when you reach the drop-off. You can also complete it here.'}</p>}
               <BookingProof rideId={activeRide.id} />
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#047857] hover:bg-[#F8FAFC]">

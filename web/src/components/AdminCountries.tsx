@@ -6,6 +6,7 @@ import { CheckCircle2, Circle, Flag, Globe2, Loader2, MapPin, Pause, Plus, Rocke
 import { supabase } from '@/lib/supabase';
 import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import { Drawer } from '@/components/Drawer';
+import { CountryPrices } from '@/components/CountryPrices';
 import { CountryServices } from '@/components/CountryServices';
 import { WaitlistCard } from '@/components/WaitlistCard';
 import { EuropePaymentsCard } from '@/components/EuropePayments';
@@ -140,7 +141,7 @@ function AddCountry({ onClose, onAdded }: { onClose: () => void; onAdded: (code:
 }
 
 function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: () => void; onChanged: () => void }) {
-  const [tab, setTab] = useState<'rules' | 'services' | 'papers' | 'checklist' | 'cities' | 'settings' | 'channels' | 'status'>('checklist');
+  const [tab, setTab] = useState<'rules' | 'services' | 'prices' | 'papers' | 'checklist' | 'cities' | 'settings' | 'channels' | 'status'>('checklist');
   const [c, setC] = useState<Country | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -213,7 +214,7 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
       {!c ? <Spinner /> : (
         <>
           <div className="mb-4 flex overflow-x-auto rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
-            {([['checklist', 'Checklist'], ['rules', 'Rules'], ['services', 'Services'], ['papers', 'Driver papers'], ['cities', 'Cities'], ['settings', 'Settings'], ['channels', 'Channels & safety'], ['status', 'Launch']] as const).map(([k, l]) => (
+            {([['checklist', 'Checklist'], ['rules', 'Rules'], ['services', 'Services'], ['prices', 'Prices'], ['papers', 'Driver papers'], ['cities', 'Cities'], ['settings', 'Settings'], ['channels', 'Channels & safety'], ['status', 'Launch']] as const).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={`min-h-[40px] flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 ${tab === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82]'}`}>{l}</button>
             ))}
           </div>
@@ -221,6 +222,7 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
 
           {tab === 'rules' && <CountryRulesAdmin code={code} />}
           {tab === 'services' && <CountryServices code={code} />}
+          {tab === 'prices' && <CountryPrices code={code} />}
           {tab === 'papers' && <CountryPapers code={code} />}
           {tab === 'checklist' && (
             <div className="space-y-4">

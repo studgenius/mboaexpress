@@ -1,6 +1,6 @@
 export type UserRole = 'customer' | 'driver' | 'owner' | 'admin' | 'partner';
 export type VehicleType = 'Moto' | 'Taxi' | 'Car';
-export type ServiceType = 'standard' | 'coride' | 'moto' | 'moto_pro' | 'private_driver_city' | 'private_driver_intercity' | 'airport' | 'intercity' | 'intercity_shared' | 'delivery' | 'deluxe_sedan' | 'deluxe_suv' | 'deluxe_van';
+export type ServiceType = 'standard' | 'coride' | 'moto' | 'moto_pro' | 'private_driver_city' | 'private_driver_intercity' | 'own_car' | 'airport' | 'intercity' | 'intercity_shared' | 'delivery' | 'deluxe_sedan' | 'deluxe_suv' | 'deluxe_van';
 export type TripType = 'one_way' | 'round_trip' | 'hourly' | 'full_day' | 'return_later' | 'multi_day';
 
 export interface JourneyAssessment {
@@ -114,6 +114,8 @@ export interface RideRequest {
   requested_hours?: number;
   approved_hours?: number;
   hourly_rate?: number | null;
+  /** Another city: one way, back the same day, or nights there (written by the server). */
+  long_trip?: { back: 'one_way' | 'same_day' | 'stay'; nights: number; lodged: boolean } | null;
   extension_requested_hours?: number | null;
   extension_status?: 'none' | 'pending' | 'accepted' | 'declined';
   extension_requested_at?: string | null;

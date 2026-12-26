@@ -786,6 +786,14 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - **Trips.** Direct updates only move forward: route, time, hours and price change through functions. Trips are never deleted. One lock per driver when a job is accepted. Accepted but not started after 12 hours: cancelled and refunded.
 - **Hourly bookings** ("taxi en course", By the hour on the home page): one hour at least, yellow cab (`countries.hourly_rate_taxi`, 3,500 FCFA) or private car with driver (`hourly_rate_car`, 7,000). The database sets the price; `request_extension()` / `answer_extension()` charge the extra hours.
 - **Gifts to a number without an account** open with a 6-digit code (10 tries), because a number typed at sign-up proves nothing.
+- **Another city** (`20270126090000_long_trips_and_markets.sql`, `LongTrip.tsx`). Two services: `intercity` (car with driver, fuel and
+  tolls included) and `own_car` (a driver for the passenger's car, by the day; also by the hour, `hourly_rate_driver`). One way, same
+  day, or nights there (14 at most): `long_trip_price()` is the only formula, used by `quote_long_trip`, `book_long_trip` and
+  `ask_stay`/`answer_stay` (a night more during the trip: the driver decides, the wallet is charged when he accepts).
+  `ride_requests.long_trip` is written by the server only; such a trip does not end by itself on arrival.
+- **Prices by market** (`trip_prices`, Countries > Prices). Same services everywhere, own prices: estimates (Cameroon x cost of living
+  x exchange rate, our own guess) until confirmed; ride, shared taxi and long trips cannot open on an estimate.
+  `country_database_setup` applies them to a new country database.
 - **Shared taxi** (`20270125090000_shared_taxi.sql`, `SharedTaxi.tsx`, `AdminSharedTaxi.tsx`; service `coride`). One price per
   person: `seat_price()` (350 by day, 400 from 22:00) times the fares of the trip, `seat_fares()`: a named route first (Akwa -
   Bonamoussadi: 2), else one fare for each 6 km, 3 at most. Each passenger has an ordinary ride (PIN, payment, SOS);

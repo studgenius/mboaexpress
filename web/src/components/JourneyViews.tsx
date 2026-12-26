@@ -1,3 +1,4 @@
+import { StayCard } from '@/components/LongTrip';
 import { SharedRideCard } from '@/components/SharedTaxi';
 import { useState, useEffect, useRef } from 'react';
 import { Bike, CarFront, ShieldCheck, Banknote, Wallet, Star, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, CreditCard } from 'lucide-react';
@@ -434,6 +435,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <p className="mt-3 text-[12px] text-[#94A3B8]">The trip cannot start without it. Never send it by message or to anyone else.</p>
             </div>
           )}
+          {ride.long_trip && driverAssigned && phase !== 'completed' && <StayCard rideId={ride.id} role="passenger" status={ride.status} />}
           {ride.service_type === 'coride' && driverAssigned && phase !== 'completed' && <SharedRideCard rideId={ride.id} status={ride.status} />}
           <Card className="p-5">
             <div className="flex items-center gap-4">

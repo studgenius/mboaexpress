@@ -3,12 +3,14 @@
 // trip from the addresses and owns the state; this component only draws it.
 import { useState } from 'react';
 import { CalendarClock, ChevronDown, ChevronRight, Clock, Plane, Route, Sparkles, UserRound } from 'lucide-react';
+import { PlanChoice, type LongPlan } from '@/components/LongTrip';
 import { Price } from '@/components/ui';
 import { ServiceArt, type ArtName } from '@/components/ServiceArt';
 import { isAbroad, showTripTime, toTripInput, tripTime } from '@/lib/abroad';
 
 export type SpecialMode = 'airport' | 'intercity';
-export type IntercityKind = 'intercity' | 'private_driver';
+/** A car with its driver, or a driver for the car of the passenger. */
+export type IntercityKind = 'intercity' | 'own_car';
 
 export interface SpecialQuote { quote_id: string; service_type: string; total: number; capacity: number; expires_at: string }
 export interface SpecialInfo { distance_km: number; duration_min: number; is_intercity: boolean }
@@ -61,6 +63,7 @@ interface Props extends FlightProps {
   scheduledTime: string; onChooseTime: () => void;
   /** Back to the normal cars from a transfer; or to the transfer, when an airport is on the route. */
   onCar: (kind: 'standard' | 'moto') => void; onTransfer?: () => void;
+  plan: LongPlan; setPlan: (p: LongPlan) => void; people: number;
   intercityKind: IntercityKind; setIntercityKind: (k: IntercityKind) => void;
   info: SpecialInfo | null; quotes: Record<string, SpecialQuote>; loading: boolean; error: string;
   formatCurrency: (n: number) => string; euros: ((n: number) => string) | null;
@@ -135,7 +138,9 @@ export function SpecialTripPanel(p: Props) {
     <div className="space-y-1.5">
       {airport ? (
         <FlightCard {...p} driveMin={p.info?.duration_min ?? null} />
-      ) : p.scheduledTime ? null : (
+      ) : <>
+        <PlanChoice plan={p.plan} onChange={p.setPlan} sameDay={!p.info || p.info.duration_min * 2 <= 720} leaving={p.scheduledTime} />
+        {!p.scheduledTime && (
         <button type="button" onClick={p.onChooseTime} className="flex min-h-[52px] w-full items-center gap-3 rounded-xl border border-[#C9A227] bg-[#FDFBF4] px-3 text-left">
           <CalendarClock size={18} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">When do you leave?</span>
@@ -143,6 +148,7 @@ export function SpecialTripPanel(p: Props) {
           <ChevronRight size={18} className="shrink-0 text-[#A8861B]" />
         </button>
       )}
+      </>}
       {p.scheduledTime && isAbroad() && <p className="text-xs text-[#5B6B82]">Time in Cameroon</p>}
 
       {p.error ? <p role="status" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C]">{p.error}</p> : (
@@ -152,8 +158,8 @@ export function SpecialTripPanel(p: Props) {
             {p.quotes.standard && ride('car', 'taxi', 35, 'Car', 4, 'Door to door', p.quotes.standard, false, () => p.onCar('standard'))}
             {p.quotes.moto && ride('moto', 'moto', 25, 'Moto', 1, 'The fastest', p.quotes.moto, false, () => p.onCar('moto'))}
           </> : <>
-            {ride('intercity', 'taxi', 35, 'Car', 4, 'Direct trip', p.quotes.intercity, p.intercityKind === 'intercity', () => p.setIntercityKind('intercity'))}
-            {ride('private_driver', 'private', 35, 'Private driver', 4, 'At your service', p.quotes.private_driver, p.intercityKind === 'private_driver', () => p.setIntercityKind('private_driver'))}
+            {ride('intercity', 'taxi', 35, 'Car with driver', 4, 'Fuel included', p.quotes.intercity, p.intercityKind === 'intercity', () => p.setIntercityKind('intercity'), p.people > 4 ? '4 people at most' : null)}
+            {ride('own_car', 'private', 35, 'Driver for my car', 8, 'Fuel paid by you', p.quotes.own_car, p.intercityKind === 'own_car', () => p.setIntercityKind('own_car'))}
             {p.onTransfer && ride('airport', 'plane', 30, 'Airport transfer', 4, `Follows your flight, waits ${p.waitMin} min`, p.quotes.airport ?? p.quotes.intercity, false, p.onTransfer)}
           </>}
         </div>
