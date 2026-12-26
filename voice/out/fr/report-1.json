@@ -1,0 +1,56 @@
+[
+ {
+  "id": "d9dd0818",
+  "lang": "fr",
+  "text": "Le prix d’abord. Dites où vous allez, choisissez une voiture ou une moto, et voyez le prix avant de réserver.",
+  "score": 1.0,
+  "heard": "Le prix d'abord. Dites où vous allez, choisissez une voiture ou une moto et voyez le prix avant de réserver.",
+  "seconds": 5.8,
+  "seed": 11
+ },
+ {
+  "id": "2580ff65",
+  "lang": "fr",
+  "text": "Jamais seul. Partagez votre trajet avec votre famille. En cas de danger, le bouton SOS est présent sur chaque course.",
+  "score": 1.0,
+  "heard": "Jamais seul, partagez votre trajet avec votre famille. En cas de danger, le bouton SOS est présent sur chaque course.",
+  "seconds": 7.3,
+  "seed": 11
+ },
+ {
+  "id": "99755aed",
+  "lang": "fr",
+  "text": "Nous sommes là. Payez en espèces, par mobile money ou avec votre portefeuille. Une question ? Ouvrez Aide et assistance.",
+  "score": 0.89,
+  "heard": "Nous sommes là. Payez en espèce, par mobile monnaie ou avec votre portefeuille. Une question ? Ouvrez aide et assistance.",
+  "seconds": 7.6,
+  "seed": 77
+ },
+ {
+  "id": "c2c149da",
+  "lang": "fr",
+  "text": "Demandez le code. Au point de départ, indiquez votre arrivée et tapez le code du passager pour commencer.",
+  "score": 1.0,
+  "heard": "Demandez le code. Au point de départ, indiquez votre arrivée et tapez le code du passager pour commencer.",
+  "seconds": 6.2,
+  "seed": 11
+ },
+ {
+  "id": "a6b1a4d1",
+  "lang": "fr",
+  "text": "Ouvrez votre boutique. Ajoutez vos produits avec une photo, un prix et le stock.",
+  "score": 1.0,
+  "heard": "Ouvrez votre boutique, ajoutez vos produits avec une photo, un prix et le stock.",
+  "seconds": 4.6,
+  "seed": 11
+ },
+ {
+  "id": "a6fb1025",
+  "lang": "fr",
+  "text": "Vous êtes prêt ! Vous pouvez revoir cette visite depuis Aide et assistance.",
+  "score": 0.92,
+  "heard": "Vous êtes prêts, vous pouvez revoir cette visite depuis Aide et Assistance.",
+  "seconds": 3.8,
+  "seed": 11
+ }
+]
