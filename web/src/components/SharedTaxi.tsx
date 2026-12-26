@@ -2,6 +2,7 @@
 // The database works out the order of the stops and refuses a pickup that would make
 // somebody late (supabase/migrations/*_shared_taxi.sql). Three views: the driver's run,
 // the passenger's ride, and the price in detail before booking.
+import { Dots } from '@/components/ActionButton';
 import { useCallback, useEffect, useState } from 'react';
 import { Clock, MapPin, Minus, Plus, UserRound } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -94,7 +95,7 @@ export function SharedRunCard({ run, reload, chosen, onStop }: { run: SharedRun;
               <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold leading-snug text-[#0F172A]">{x.from}<br />→ {x.to}</span>
                 <span className="flex flex-wrap gap-x-2 text-xs text-[#5B6B82]"><span>{x.people === 1 ? '1 person' : `${x.people} people`}</span><span>{`${Math.max(1, Math.round(x.pickup_min))} min away`}</span>{run.running && <span className="font-semibold text-[#7A5F0B]">{`+${Math.max(0, Math.round(x.added_min))} min on your route`}</span>}</span></span>
               <span className="shrink-0 text-right"><Price text={formatXaf(x.fare)} /></span>
-              <button disabled={Boolean(busy)} onClick={() => act(x.id, 'accept_ride', { p_ride: x.id }, () => onStop(x.id))} className="min-h-[44px] shrink-0 rounded-xl bg-[#047857] px-4 text-sm font-semibold text-white disabled:opacity-50">{busy === x.id ? '…' : 'Accept'}</button>
+              <button disabled={Boolean(busy)} onClick={() => act(x.id, 'accept_ride', { p_ride: x.id }, () => onStop(x.id))} className="min-h-[44px] shrink-0 rounded-xl bg-[#047857] px-4 text-sm font-semibold text-white disabled:opacity-50">{busy === x.id ? <Dots /> : 'Accept'}</button>
             </div>
           ))}
         </div>

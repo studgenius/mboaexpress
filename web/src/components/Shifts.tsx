@@ -4,6 +4,7 @@ import { formatAmount } from '@/lib/money';
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, MapPin, Plus, ShieldCheck, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { Dots } from '@/components/ActionButton';
 import { OnlineSwitch } from '@/components/OnlineSwitch';
 import { useAuth } from '@/lib/auth';
 import { job } from '@/lib/jobs';
@@ -94,7 +95,7 @@ export function CourierShifts({ onNavigate }: { onNavigate: (v: string) => void 
                 <div key={s.id} className="flex items-center justify-between gap-3 px-5 py-4">
                   <SlotText s={s} noDay extra={s.left === 0 ? 'Full' : s.left <= 2 ? `${s.left} left` : undefined} />
                   <button onClick={() => act(s.id, () => job('book_shift', { p_shift: s.id }), `Booked: ${s.zone}, ${dayName(dayKey(s.starts_at))} at ${hm(s.starts_at)}.`)} disabled={!data.allowed || s.left === 0 || Boolean(busy)}
-                    className="min-h-[44px] shrink-0 rounded-xl bg-[#047857] px-5 text-sm font-semibold text-white disabled:bg-[#E2E8F0] disabled:text-[#5B6B82]">{busy === s.id ? '…' : s.left === 0 ? 'Full' : 'Book'}</button>
+                    className="min-h-[44px] shrink-0 rounded-xl bg-[#047857] px-5 text-sm font-semibold text-white disabled:bg-[#E2E8F0] disabled:text-[#5B6B82]">{busy === s.id ? <Dots /> : s.left === 0 ? 'Full' : 'Book'}</button>
                 </div>
               ))}
             </div>

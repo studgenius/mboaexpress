@@ -114,7 +114,7 @@ export function MessageModal({ kind, id, onClose }: { kind: JobKind; id: string;
 export function MessageButton({ kind, id, label, className = '' }: { kind: JobKind; id: string; label: string; className?: string }) {
   const [open, setOpen] = useState(false);
   return <>
-    <button onClick={() => setOpen(true)} className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC] ${className}`}><MessageSquare size={14} /> {label}</button>
+    <button onClick={() => setOpen(true)} className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl mbx-line px-3 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC] ${className}`}><MessageSquare size={14} /> {label}</button>
     {open && <MessageModal kind={kind} id={id} onClose={() => setOpen(false)} />}
   </>;
 }

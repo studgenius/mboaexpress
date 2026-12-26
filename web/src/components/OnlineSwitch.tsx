@@ -23,19 +23,19 @@ export function StatusSwitch({ on: saved, labels, hints, onFlip, dark = false, w
   };
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={on ? labels.on : labels.off} aria-busy={wanted !== null} onClick={flip}
-      className={`flex min-h-[52px] w-full items-center justify-between gap-5 rounded-full border py-2 pl-5 pr-2.5 text-left transition ${wide ? '' : 'sm:w-auto'} ${dark ? 'border-white/15 bg-white/10 hover:bg-white/15' : 'border-[#E2E8F0] bg-white/80 hover:bg-white'}`}>
+      className={`flex min-h-[48px] w-full items-center justify-between gap-4 rounded-full border py-1.5 pl-4 pr-2 text-left transition ${wide ? '' : 'sm:w-auto'} ${dark ? 'border-white/15 bg-white/10 hover:bg-white/15' : 'border-[#E6E1D3] bg-white hover:bg-[#FDFBF4]'}`}>
       <span className="flex min-w-0 items-center gap-3">
-        <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
-          {on && <span className="absolute inset-0 animate-ping rounded-full bg-[#10B981] opacity-60 motion-reduce:hidden" />}
-          <span className={`relative h-2.5 w-2.5 rounded-full ${on ? 'bg-[#10B981]' : dark ? 'bg-white/40' : 'bg-[#CBD5E1]'}`} />
+        <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+          {on && <span className="mbx-breath absolute inset-0 rounded-full bg-[#10B981]" />}
+          <span className={`relative h-2 w-2 rounded-full ${on ? 'bg-[#10B981]' : dark ? 'bg-white/40' : 'bg-[#CBD5E1]'}`} />
         </span>
         <span className="min-w-0">
           <span className={`block text-sm font-semibold leading-tight ${dark ? 'text-white' : 'text-[#0F172A]'}`}>{on ? labels.on : labels.off}</span>
           <span role={error ? 'alert' : undefined} className={`block text-[12px] leading-tight ${error ? (dark ? 'text-[#FCA5A5]' : 'text-[#DC2626]') : dark ? 'text-[#CBD5E1]' : 'text-[#5B6B82]'}`}>{error ? 'No connection, try again' : on ? hints.on : hints.off}</span>
         </span>
       </span>
-      <span className={`relative h-8 w-14 shrink-0 rounded-full transition-colors duration-300 ${on ? (dark ? 'bg-[#34D399]' : 'bg-[#047857]') : dark ? 'bg-white/20' : 'bg-[#E2E8F0]'}`} aria-hidden="true">
-        <span className={`absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-300 ${on ? 'translate-x-6' : ''} ${wanted !== null ? 'animate-pulse' : ''}`} />
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-300 ${on ? (dark ? 'bg-[#34D399]' : 'bg-[#047857]') : dark ? 'bg-white/20' : 'bg-[#E2E8F0]'}`} aria-hidden="true">
+        <span className={`absolute left-[3px] top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow-[0_1px_3px_rgba(15,23,42,0.25)] transition-transform duration-300 ${on ? 'translate-x-5' : ''} ${wanted !== null ? 'animate-pulse' : ''}`} />
       </span>
     </button>
   );

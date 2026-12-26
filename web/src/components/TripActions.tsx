@@ -9,7 +9,7 @@ import { Check, Copy, Loader2, MessageCircle, Phone, Share2, Smartphone, X } fro
 import { supabase } from '@/lib/supabase';
 import { copyText } from '@/lib/clipboard';
 
-const btn = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-40';
+const btn = 'flex items-center justify-center gap-1.5 rounded-xl mbx-line min-h-[44px] text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-40';
 
 async function functionError(error: unknown): Promise<string> {
   const ctx = (error as { context?: Response }).context;

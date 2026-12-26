@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { job } from '@/lib/jobs';
 import { language, translate } from '@/i18n';
 import { Card } from '@/components/ui';
+import { ActionButton } from '@/components/ActionButton';
 
 export interface OwnerCar { plate: string; insurer: string; until: string; agree: boolean }
 export const NO_CAR: OwnerCar = { plate: '', insurer: '', until: '', agree: false };
@@ -54,7 +55,7 @@ export function OwnerCarCheck({ rideId, status }: { rideId: string; status: stri
     <div className={`mt-4 rounded-2xl border p-4 ${c.seen ? 'border-[#ECE8DD] bg-white' : 'border-[#C9A227] bg-[#FDFBF4]'}`}>
       <p className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">{c.seen ? <ShieldCheck size={17} className="text-[#047857]" /> : <FileCheck2 size={17} className="text-[#A8861B]" />} <span>{c.seen ? 'Car checked' : 'Check the car before you start'}</span></p>
       <dl className="mt-2 grid grid-cols-2 gap-2 text-xs"><div><dt className="text-[#5B6B82]">Number plate</dt><dd translate="no" className="text-sm font-bold text-[#0F172A]">{c.plate}</dd></div><div><dt className="text-[#5B6B82]">Insured until</dt><dd translate="no" className="text-sm font-semibold text-[#0F172A]">{showDate(c.valid_until)}</dd></div><div className="col-span-2"><dt className="text-[#5B6B82]">Insurance company</dt><dd translate="no" className="text-sm font-semibold text-[#0F172A]">{c.insurer}</dd></div></dl>
-      {!c.seen && status === 'arrived' && <button onClick={() => void confirm()} disabled={busy} className="mt-3 min-h-[48px] w-full rounded-xl bg-[#047857] px-3 text-sm font-semibold text-white disabled:opacity-50">I have seen the certificate, the plate is the same</button>}
+      {!c.seen && status === 'arrived' && <ActionButton onClick={() => void confirm()} phase={busy ? 'busy' : 'idle'} className="mt-3 w-full !px-3">I have seen the certificate, the plate is the same</ActionButton>}
       {!c.seen && <p className="mt-2 text-xs text-[#5B6B82]">If the paper is missing, too old or names another car, do not drive: tap “I can’t do this trip”.</p>}
       {error && <p role="alert" className="mt-2 text-xs font-semibold text-[#B91C1C]">{error}</p>}
     </div>

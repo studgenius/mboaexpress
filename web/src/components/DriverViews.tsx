@@ -17,6 +17,7 @@ import { AfterTrip, useTripPassenger } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatXaf, formatRelative, rideTypeLabel, tripValue } from '@/lib/utils';
+import { ActionButton } from '@/components/ActionButton';
 import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner, Price } from '@/components/ui';
 import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
@@ -282,7 +283,7 @@ function RequestRow({ req, busyWith, onBusy, onOpenJob, onAccept }: { req: RideR
         <div className="flex shrink-0 items-center justify-between gap-3">
           <span className="text-right"><Price text={formatXaf(tripValue(req))} className="!text-[15px]" />{(req.promo_amount ?? 0) > 0 && <span className="block text-[11px] text-[#5B6B82]">{`Passenger ${formatXaf(req.fare)} + MboaExpress ${formatXaf(req.promo_amount ?? 0)}`}</span>}</span>
           {busyWith && !(req.scheduled_time && new Date(req.scheduled_time).getTime() > Date.now() + 3600_000) ? <button onClick={onOpenJob} className="min-h-[46px] min-w-[120px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#0F172A]">{busyWith.job === 'ride' ? 'Finish my trip first' : 'Finish my delivery first'}</button> :
-          <button onClick={accept} disabled={busy || outcome !== null} className="min-w-[120px] rounded-xl bg-[#047857] px-5 py-3 text-sm font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60">{busy ? '...' : outcome === 'accepted' ? 'Accepted ✓' : outcome === 'taken' ? 'Taken' : 'Accept'}</button>}
+          <ActionButton onClick={() => void accept()} phase={busy ? 'busy' : outcome === 'accepted' ? 'done' : outcome === 'taken' ? 'closed' : 'idle'} doneLabel="Accepted" className="min-w-[120px]">{outcome === 'taken' ? 'Taken' : 'Accept'}</ActionButton>}
         </div>
       </div>
       {blockReason && <div className="mt-3 flex items-start gap-2 rounded-lg bg-[#FFFBEB] px-3 py-2 text-[12px] font-semibold text-[#B45309]"><ShieldCheck size={14} className="mt-0.5 shrink-0" />{blockReason}</div>}
@@ -869,6 +870,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
   const [finished, setFinished] = useState<RideRequest | null>(null);
   const [cashBusy, setCashBusy] = useState(false);
   const passenger = useTripPassenger(activeRide?.id);
+  const [telling, setTelling] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const lastRideId = useRef<string | null>(null);
   // Shared taxi: the stop being served; the first of the list unless another was tapped.
@@ -975,8 +977,9 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
 
   const imHere = async () => {
     if (!activeRide) return;
-    setPinMsg(null);
+    setPinMsg(null); setTelling(true);
     const { error } = await supabase.rpc('driver_arrived', { p_ride: activeRide.id });
+    setTelling(false);
     if (error) {
       setPinMsg({ tone: 'error', text: /^TOO_(FAR|EARLY)/.test(error.message) ? error.message.replace(/^TOO_(FAR|EARLY): ?/, '') : 'Could not tell the passenger. Try again.' });
       return;
@@ -1093,9 +1096,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               </div>
 
               {!started && !arrived && (
-                <button onClick={imHere} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#047857]/40 py-2.5 text-sm font-semibold text-[#047857] hover:bg-[#F0FDF4]">
-                  <MapPin size={16} /> I've arrived
-                </button>
+                <ActionButton look="line" onClick={() => void imHere()} phase={telling ? 'busy' : 'idle'} icon={<MapPin size={16} />} className="mt-5 w-full">I've arrived</ActionButton>
               )}
               {!started && !arrived && <p className="mt-2 text-[12px] text-[#5B6B82]">This happens on its own when you reach the pickup. The PIN can only be entered once you have arrived.</p>}
               {arrived && (
@@ -1116,9 +1117,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                       aria-label="Passenger trip PIN"
                       className="w-full rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-center font-display text-2xl font-bold tracking-[0.5em] outline-none focus:border-[#047857] focus:ring-4 focus:ring-[#047857]/10"
                     />
-                    <button onClick={startTrip} disabled={pin.length !== 4 || busy} className="shrink-0 rounded-xl bg-[#047857] px-5 text-sm font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-50">
-                      {busy ? '…' : 'Start'}
-                    </button>
+                    <ActionButton onClick={() => void startTrip()} disabled={pin.length !== 4} phase={busy ? 'busy' : 'idle'} className="shrink-0">Start</ActionButton>
                   </div>
                 </div>
               )}
@@ -1128,13 +1127,11 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               <div className="mt-4 grid grid-cols-2 gap-3"><CallButton rideId={activeRide.id} label="Call passenger" /><MessageButton kind="ride" id={activeRide.id} label="Message" /></div>
               {started && <p className="mt-3 text-[12px] text-[#5B6B82]">{activeRide.long_trip && activeRide.long_trip.back !== 'one_way' ? 'Complete the trip when the passenger is back home: it does not end by itself.' : 'The trip completes by itself when you reach the drop-off. You can also complete it here.'}</p>}
               <BookingProof rideId={activeRide.id} />
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#047857] hover:bg-[#F8FAFC]">
+              <div className={`mt-3 grid gap-3 ${started ? 'grid-cols-2' : ''}`}>
+                <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-2xl mbx-line min-h-[48px] px-3 text-sm font-semibold text-[#047857]">
                   <Navigation size={16} /> {started ? 'Directions to drop-off' : 'Directions to pickup'}
                 </a>
-                <button onClick={completeTrip} disabled={!started} title={started ? '' : 'Start the trip with the PIN first'} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:cursor-not-allowed disabled:opacity-40">
-                  <CheckCircle2 size={16} /> Complete trip
-                </button>
+                {started && <ActionButton onClick={() => void completeTrip()} icon={<CheckCircle2 size={16} />} className="!px-3">Complete trip</ActionButton>}
               </div>
               {!started && (leaving ? (
                 <div className="mt-4 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">

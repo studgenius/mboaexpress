@@ -40,7 +40,7 @@ export function MobileTabBar({ unread = 0, role, view, onNavigate, onMore }: { u
   const tabs = (TABS[role] ?? [{ id: 'home', label: 'Home', icon: LayoutDashboard } as Tab]).filter((t) => viewOpen(c, t.id));
   if (VIEWS_WITH_OWN_BAR.includes(view)) return null;
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-[1040] border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md safe-bottom lg:hidden">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-[1040] border-t border-[#ECE8DD] bg-white/95 backdrop-blur-md safe-bottom lg:hidden">
       <ul className="mx-auto flex max-w-lg items-stretch justify-around">
         {tabs.map((t) => {
           const active = view === t.id;
@@ -48,8 +48,9 @@ export function MobileTabBar({ unread = 0, role, view, onNavigate, onMore }: { u
           return (
             <li key={t.id} className="flex-1">
               <button onClick={() => onNavigate(t.id)} aria-current={active ? 'page' : undefined}
-                className={`flex h-[58px] w-full flex-col items-center justify-center gap-0.5 text-[12px] font-semibold transition ${active ? 'text-[#047857]' : 'text-[#5B6B82]'}`}>
-                <span className={`flex h-7 w-12 items-center justify-center rounded-full ${active ? 'bg-[#ECFDF5]' : ''}`}><Icon size={20} /></span>
+                className={`relative flex h-[58px] w-full flex-col items-center justify-center gap-0.5 text-[12px] font-semibold transition ${active ? 'text-[#047857]' : 'text-[#5B6B82]'}`}>
+                <span aria-hidden="true" className={`absolute top-0 h-[2px] w-7 rounded-full bg-[#C9A227] transition duration-300 ${active ? 'opacity-100' : 'scale-x-0 opacity-0'}`} />
+                <span className="flex h-7 w-12 items-center justify-center"><Icon size={20} /></span>
                 {t.label}
               </button>
             </li>

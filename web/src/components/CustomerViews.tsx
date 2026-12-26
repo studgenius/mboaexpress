@@ -754,23 +754,24 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const vehicleLabel = isAirport && specialMode === 'intercity' ? (intercityKind === 'own_car' ? 'Driver for my car' : 'Car with driver') : isHourly ? `${hired === 'taxi' ? 'Yellow taxi' : hired === 'own' ? 'Driver for my car' : 'Private car'}, ${hours} h` : isDelivery ? (deliveryVehicle === 'moto' ? 'Moto delivery' : 'Car delivery') : isDaily ? (selectedEligible ? (isMotoPro ? 'Moto Pro' : selectedEligible.label) : 'Car') : vehicle;
   const routeLabel = isAirport && specialMode === 'airport' && selectedAirport ? `${airportDirection === 'dropoff' ? pickup : selectedAirport.name} → ${airportDirection === 'dropoff' ? selectedAirport.name : destination}` : `${pickup || 'Pickup'} → ${destination || (destinationDisabled ? 'Driver at disposal' : 'Destination')}`;
 
-  const pill = 'flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold';
-  const plain = 'bg-[#F1F5F9] text-[#0F172A]', changed = 'bg-[#0F172A] text-white';
+  const pill = 'mbx-choice flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold';
   const pills = (
     <div className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 sm:-mx-6 sm:px-6">
-      {!isDelivery && <button onClick={() => setSheet(special === 'intercity' ? 'later' : 'when')} className={`${pill} ${scheduledTime ? changed : plain}`}><Clock size={16} /> {scheduledTime ? <span translate="no">{showTripTime(tripTime(scheduledTime) ?? new Date())}</span> : <span>{special === 'intercity' ? 'Choose a time' : 'Leave now'}</span>} <ChevronDown size={15} /></button>}
-      {!isDelivery && <button onClick={() => setSheet('rider')} className={`${pill} ${rider.on ? changed : plain}`}><UserRound size={16} /> {rider.on ? <span translate="no" className="max-w-[110px] truncate">{rider.name.trim().split(' ')[0]}</span> : <span>For me</span>} <ChevronDown size={15} /></button>}
-      <button onClick={() => setSheet('purpose')} className={`${pill} ${purpose.business ? changed : plain}`}>{purpose.business ? <Briefcase size={16} /> : null}{purpose.business ? 'For work' : 'Personal'} <ChevronDown size={15} /></button>
+      {!isDelivery && <button onClick={() => setSheet(special === 'intercity' ? 'later' : 'when')} data-set={Boolean(scheduledTime)} className={pill}><Clock size={16} /> {scheduledTime ? <span translate="no">{showTripTime(tripTime(scheduledTime) ?? new Date())}</span> : <span>{special === 'intercity' ? 'Choose a time' : 'Leave now'}</span>} <ChevronDown size={15} /></button>}
+      {!isDelivery && <button onClick={() => setSheet('rider')} data-set={rider.on} className={pill}><UserRound size={16} /> {rider.on ? <span translate="no" className="max-w-[110px] truncate">{rider.name.trim().split(' ')[0]}</span> : <span>For me</span>} <ChevronDown size={15} /></button>}
+      <button onClick={() => setSheet('purpose')} data-set={purpose.business} className={pill}>{purpose.business ? <Briefcase size={16} /> : null}{purpose.business ? 'For work' : 'Personal'} <ChevronDown size={15} /></button>
     </div>
   );
   const payPill = (
-    <button onClick={() => setShowPayment(true)} disabled={working} aria-label="Payment method" className="flex min-h-[48px] min-w-0 shrink-0 items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 text-[13px] font-semibold text-[#0F172A]">
-      <span className={`h-3 w-3 shrink-0 rounded-full ${paymentDotColor(payment)}`} /><span className="max-w-[92px] truncate">{isWallet ? 'Wallet' : payment === CARD ? 'Card' : payment}</span><ChevronDown size={15} className="shrink-0 text-[#5B6B82]" />
+    <button onClick={() => setShowPayment(true)} disabled={working} aria-label="Payment method" className="flex min-h-[48px] min-w-0 shrink-0 items-center gap-2 rounded-2xl mbx-line px-3 text-[13px] font-semibold text-[#0F172A]">
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${paymentDotColor(payment)}`} /><span className="max-w-[92px] truncate">{isWallet ? 'Wallet' : payment === CARD ? 'Card' : payment}</span><ChevronDown size={15} className="shrink-0 text-[#5B6B82]" />
     </button>
   );
   const confirmButton = (
-    <button onClick={() => void submit()} disabled={working || !canSubmit} className={`flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition ${working || canSubmit ? 'bg-[#047857] text-white hover:bg-[#065F46]' : 'bg-[#E2E8F0] text-[#5B6B82]'}`}>
-      {working ? <><LogoMark size={22} mode="loop" title="" /> <span className="text-[14px] leading-tight">{status.length <= 45 ? status : 'Ride requested'}</span></> : <><span>{isDelivery ? 'Confirm delivery' : 'Confirm'}</span>{fare > 0 && <><span aria-hidden="true">·</span><Price text={formatCurrency(fare)} light /></>}</>}
+    <button onClick={() => void submit()} disabled={working || !canSubmit} aria-busy={working} className="flex min-h-[48px] min-w-0 flex-1 items-center justify-center rounded-2xl bg-[#047857] px-3 text-sm font-semibold text-white">
+      <span key={working ? 'w' : 'c'} className="mbx-swap flex min-w-0 items-center justify-center gap-2.5">
+      {working ? <><LogoMark size={22} mode="loop" title="" /> <span className="text-[14px] leading-tight">{status.length <= 45 ? status : 'Ride requested'}</span></> : <><span>{isDelivery ? 'Confirm delivery' : 'Confirm'}</span>{fare > 0 && <><span aria-hidden="true" className="h-4 w-px bg-current opacity-30" /><Price text={formatCurrency(fare)} light /></>}</>}
+      </span>
     </button>
   );
   const confirmNote = working ? (status.length > 45 ? <p role="status" className="text-xs font-semibold text-[#475569]">{status}</p> : null) : (status || (!canSubmit && blockingReason)) ? <p role="status" className={`text-xs font-semibold ${status ? 'text-[#B91C1C]' : 'text-[#475569]'}`}>{status || blockingReason}</p> : null;
@@ -1007,7 +1008,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
 
         </div>
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 px-4 py-2.5 shadow-[0_-8px_24px_rgba(13,47,53,0.10)] backdrop-blur-md safe-bottom xl:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#ECE8DD] bg-white/95 px-4 py-2.5 shadow-[0_-6px_20px_rgba(15,23,42,0.05)] backdrop-blur-md safe-bottom xl:hidden">
         <div className="mx-auto max-w-lg">
           {routeReady && confirmNote && <div className="mb-2">{confirmNote}</div>}
           <div className="flex items-center gap-2">{routeReady ? <>{payPill}{confirmButton}</> : <p className="flex min-h-[44px] items-center text-sm font-medium text-[#475569]">{blockingReason}</p>}</div>

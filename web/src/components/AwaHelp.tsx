@@ -13,6 +13,7 @@ export function AwaHelp({ visitor = false, above = 'nothing' }: { visitor?: bool
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
   const [typing, setTyping] = useState(false);
+  const [moving, setMoving] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const show = () => { setOpened(true); setOpen(true); };
@@ -35,13 +36,21 @@ export function AwaHelp({ visitor = false, above = 'nothing' }: { visitor?: bool
     return () => { document.removeEventListener('focusin', on); document.removeEventListener('focusout', off); };
   }, []);
 
+  // While the page moves under her she fades, so that the text stays readable.
+  useEffect(() => {
+    let t = 0;
+    const on = () => { setMoving(true); window.clearTimeout(t); t = window.setTimeout(() => setMoving(false), 450); };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => { window.removeEventListener('scroll', on); window.clearTimeout(t); };
+  }, []);
+
   const bottom = above === 'tabs' ? 'bottom-[calc(70px+env(safe-area-inset-bottom))] lg:bottom-6' : above === 'bar' ? 'bottom-[calc(92px+env(safe-area-inset-bottom))] xl:bottom-6' : 'bottom-[calc(16px+env(safe-area-inset-bottom))] lg:bottom-6';
   return (
     <>
       <button ref={button} onClick={show} aria-label="Ask Awa a question" aria-expanded={open}
-        className={`fixed right-3 z-[1039] h-14 w-14 rounded-full border-2 border-white bg-[#D1FAE5] shadow-[0_6px_20px_rgba(15,23,42,0.28)] transition print:hidden active:scale-95 lg:right-6 ${bottom} ${open ? 'invisible' : ''} ${typing ? 'max-lg:pointer-events-none max-lg:opacity-0' : ''}`}>
-        <Awa size={52} still />
-        <span className="absolute -left-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#FACC15] text-[#0F172A] ring-2 ring-white"><MessageCircle size={13} strokeWidth={2.6} /></span>
+        className={`fixed right-3 z-[1039] h-12 w-12 rounded-full bg-[#E7F6EF] shadow-[0_0_0_2px_#fff,0_0_0_3px_#E9DDB4,0_6px_16px_-4px_rgba(15,23,42,0.22)] print:hidden lg:right-6 ${bottom} ${open ? 'invisible' : ''} ${typing ? 'max-lg:pointer-events-none max-lg:opacity-0' : moving ? 'max-lg:translate-x-3 max-lg:opacity-40' : ''}`}>
+        <Awa size={48} still />
+        <span className="absolute -left-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#A8861B] shadow-[0_0_0_1px_#E9DDB4]"><MessageCircle size={11} strokeWidth={2.4} /></span>
       </button>
       {opened && (
         <div className={open ? '' : 'hidden'}>
