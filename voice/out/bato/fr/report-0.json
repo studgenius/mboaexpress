@@ -1,0 +1,56 @@
+[
+ {
+  "id": "5ab6b935",
+  "lang": "fr",
+  "text": "Envoyer un colis au pays. Réservez ici et déposez-le au dépôt du partenaire près de chez vous. Votre famille règle ce qui est dû, s’il y a lieu, et le reçoit à sa porte avec un code.",
+  "score": 0.97,
+  "heard": "Envoyez un colis au pays. Réservez ici et déposez-le au dépôt du partenaire près de chez vous. Votre famille règle ce qui est dû s'il y a lieu et le reçoit à sa porte avec un code.",
+  "seconds": 11.1,
+  "seed": 11
+ },
+ {
+  "id": "cd93f025",
+  "lang": "fr",
+  "text": "Votre code à 4 chiffres. Vérifiez la plaque, puis donnez votre code au chauffeur. Sans lui, la course ne peut pas commencer.",
+  "score": 1.0,
+  "heard": "Votre code a quatre chiffres. Vérifiez la plaque, puis donnez votre code au chauffeur. Sans lui, la course ne peut pas commencer.",
+  "seconds": 8.3,
+  "seed": 11
+ },
+ {
+  "id": "24cc3238",
+  "lang": "fr",
+  "text": "Aller dans une autre ville. Voyez les départs de bus et réservez la course jusqu’à la gare.",
+  "score": 0.94,
+  "heard": "Allez dans une autre ville, voyez les départs de bus et réservez la course jusqu'à la gare.",
+  "seconds": 5.6,
+  "seed": 11
+ },
+ {
+  "id": "d32dbbec",
+  "lang": "fr",
+  "text": "Voyez avant d’accepter. La distance, la destination et votre gain s’affichent d’abord.",
+  "score": 1.0,
+  "heard": "Voyez avant d'accepter. La distance, la destination et votre gain s'affichent d'abord.",
+  "seconds": 5.4,
+  "seed": 11
+ },
+ {
+  "id": "ebcf36d1",
+  "lang": "fr",
+  "text": "Nous sommes là. Un accident, un problème avec un passager ? Sécurité et Aide sont dans le menu.",
+  "score": 1.0,
+  "heard": "Nous sommes là, un accident, un problème avec un passager. Sécurité et aide sont dans le menu.",
+  "seconds": 7.9,
+  "seed": 11
+ },
+ {
+  "id": "47a3c986",
+  "lang": "fr",
+  "text": "Nous sommes là. Plus de courant ou de réseau ? La boutique se ferme toute seule. Rouvrez-la à votre retour.",
+  "score": 1.0,
+  "heard": "Nous sommes là. Plus de courant ou de réseau. La boutique se ferme toute seule. Rouvrez-la à votre retour.",
+  "seconds": 7.0,
+  "seed": 11
+ }
+]
