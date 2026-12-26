@@ -20,8 +20,8 @@ import { DriverFace } from '@/components/DriverFace';
 import type { RideRequest, RideReview, AiDriverRanking, Profile } from '@/lib/types';
 import { LiveMap } from '@/components/LiveMap';
 import { LogoMark } from '@/components/Logo';
-import { length, OFF_ROAD, snap } from '@/lib/road';
-import { fitting, useAssignedDriver, useNearbyDrivers, useRideSearch, useTripRoad } from '@/lib/live-map';
+import { LiveLine, type Live } from '@/components/LiveLine';
+import { fitting, useAssignedDriver, useNearbyDrivers, useLegProgress, useRideSearch, useTripRoad } from '@/lib/live-map';
 import { haversineKm } from '@/lib/geo';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { NoCurrentRide } from '@/components/NoCurrentRide';
@@ -48,18 +48,6 @@ const phaseLabels: Record<JourneyPhase, string> = {
   completed: 'Trip completed',
   cancelled: 'Trip cancelled',
 };
-
-const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
-
-/** Progress from real distances: 0-30 % driver coming to you, 33 % at the pickup, 35-100 % the trip itself. */
-function journeyProgress(phase: JourneyPhase, approachKm: number | null, approachStartKm: number | null, remainKm: number | null, totalKm: number | null): number {
-  if (phase === 'searching') return 3;
-  if (phase === 'accepted') return 5 + (approachKm != null && approachStartKm ? 25 * clamp01(1 - approachKm / approachStartKm) : 0);
-  if (phase === 'arriving') return 33;
-  if (phase === 'in_progress') return 35 + (remainKm != null && totalKm ? 63 * clamp01(1 - remainKm / totalKm) : 0);
-  if (phase === 'completed') return 100;
-  return 0;
-}
 
 function statusToPhase(status: string): JourneyPhase {
   if (status === 'searching') return 'searching';
@@ -191,13 +179,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const { vehicles: nearbyNow } = useNearbyDrivers(scanning && ride?.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null);
   const around = fitting(nearbyNow, ride?.vehicle_type === 'Moto' ? 'moto' : ride?.service_type ?? 'standard');
 
-  // Furthest distance seen while the driver comes to you: the start of the bar.
-  const [approachStart, setApproachStart] = useState<{ ride: string; km: number } | null>(null);
-  useEffect(() => {
-    if (!ride || ride.status !== 'accepted' || !driverVehicle || ride.pickup_lat == null || ride.pickup_lng == null) return;
-    const km = haversineKm(driverVehicle, { lat: ride.pickup_lat, lng: ride.pickup_lng });
-    setApproachStart((s) => (s && s.ride === ride.id && s.km >= km ? s : { ride: ride.id, km }));
-  }, [ride?.id, ride?.status, ride?.pickup_lat, ride?.pickup_lng, driverVehicle?.lat, driverVehicle?.lng]);
+  const leg = useLegProgress(ride?.id, ride?.status === 'in_progress' ? 'trip' : ride?.status === 'accepted' ? 'approach' : null, driverVehicle, street,
+    ride?.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null,
+    ride?.status === 'in_progress' ? (ride.destination_lat != null && ride.destination_lng != null ? { lat: ride.destination_lat, lng: ride.destination_lng } : null) : ride?.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null);
 
   // The end of the trip (payment, rating, tip) opens by itself on every page: see EndOfTrip.tsx.
   const finished = ride?.status === 'completed' ? ride.id : null;
@@ -306,17 +290,20 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const destPoint = ride.destination_lat != null && ride.destination_lng != null ? { lat: ride.destination_lat, lng: ride.destination_lng } : null;
   const approachKm = driverVehicle && pickupPoint ? haversineKm(driverVehicle, pickupPoint) : null;
   const remainKm = driverVehicle && destPoint ? haversineKm(driverVehicle, destPoint) : null;
-  const totalKm = pickupPoint && destPoint ? haversineKm(pickupPoint, destPoint) : null;
-  const progress = journeyProgress(phase, approachKm, approachStart?.ride === ride.id ? approachStart.km : null, remainKm, totalKm);
-  /** What is left on the street route, when the driver is on it. */
-  const leftKm = (() => { if (!street || !driverVehicle) return null; const s = snap(driverVehicle, street); return s.off <= OFF_ROAD ? (length(street) - s.d) / 1000 : null; })();
-  const roadKm = (km: number) => leftKm ?? km * 1.35;
+  const roadKm = (km: number) => leg?.leftKm ?? km * 1.35;
   const etaMin = (km: number) => Math.max(1, Math.round(roadKm(km) / 0.33));
   const driverEtaText = phase === 'in_progress'
     ? (remainKm == null ? null : `~${etaMin(remainKm)} min to destination · arrive about ${new Date(Date.now() + etaMin(remainKm) * 60_000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${roadKm(remainKm).toFixed(1)} km`)
     : phase === 'arriving' ? 'Your driver is here'
     : approachKm == null ? null : `Driver ~${etaMin(approachKm)} min away · ${roadKm(approachKm).toFixed(1)} km`;
-  const middleLabel = phase === 'accepted' ? 'Driver en route' : phase === 'arriving' ? 'At pickup' : phase === 'completed' ? 'Arrived' : 'In trip';
+  const over = phase === 'completed';
+  const there = phase === 'in_progress' && (leg?.at ?? 0) >= 1;
+  const leftText = leg && leg.at < 1 ? `${etaMin(leg.leftKm)} min · ${leg.leftKm < 1 ? `${Math.max(10, Math.round(leg.leftKm * 100) * 10)} m` : `${leg.leftKm.toFixed(1)} km`}` : null;
+  // Before the PIN the driver comes to the pickup; after it, the passenger goes to the destination.
+  const tripLive: Live = { at: phase === 'in_progress' ? leg?.at ?? 0 : 0, done: over, moving: phase === 'in_progress', left: phase === 'in_progress' ? leftText : null };
+  const line = phase === 'accepted' || phase === 'arriving'
+    ? { from: 'Your driver', to: 'Pickup', live: { at: phase === 'arriving' ? 1 : leg?.at ?? 0, moving: true } as Live, middle: phase === 'arriving' ? undefined : leftText ?? undefined }
+    : { from: 'Pickup', to: 'Destination', live: phase === 'searching' ? { at: 0 } as Live : tripLive, middle: tripLive.left ?? undefined };
   const noDriver = !early && !unpaid && phase === 'searching' && searchSecs >= NO_DRIVER_SECS;
 
   return (
@@ -374,14 +361,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <>
                 <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#047857]" role="status" aria-live="polite">
                   {phase === 'completed' ? <CheckCircle2 size={18} /> : unpaid ? <Clock size={18} className="text-[#B45309]" /> : <LogoMark size={24} mode="loop" title="" />}
-                  {unpaid ? <span className="text-[#B45309]">Waiting for your payment</span> : phaseLabels[phase]}{phase === 'searching' && !unpaid && searchSecs > 0 ? ` (${searchSecs}s)` : ''}
+                  {unpaid ? <span className="text-[#B45309]">Waiting for your payment</span> : there ? 'You have arrived. Your driver ends the trip.' : over ? 'You have arrived at your destination' : phaseLabels[phase]}{phase === 'searching' && !unpaid && searchSecs > 0 ? ` (${searchSecs}s)` : ''}
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-[#F1F5F9]">
-                  <div className="h-full rounded-full bg-gradient-to-r from-[#047857] to-[#10B981] transition-all duration-1000" style={{ width: `${progress}%` }} />
-                </div>
-                <div className="mt-2 flex justify-between text-[11px] text-[#5B6B82]">
-                  <span>Pickup</span><span>{middleLabel}{phase === 'in_progress' || phase === 'accepted' ? ` · ${Math.round(progress)}%` : ''}</span><span>Destination</span>
-                </div>
+                <LiveLine {...line} />
                 {phase === 'arriving' && (
                   <div className="mt-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3.5" role="status" aria-live="polite">
                     <p className="text-sm font-semibold text-[#065F46]">{ride.driver_name?.split(' ')[0] ?? 'Your driver'} is waiting at the pickup{ride.arrived_at ? ` since ${new Date(ride.arrived_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}.</p>
@@ -480,7 +462,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
           </Card>
           <Card className="p-5">
             <div className="space-y-3 text-sm">
-              <RouteStops pickup={ride.pickup} destination={ride.destination} className="pb-1" />
+              <RouteStops pickup={ride.pickup} destination={ride.destination} className="pb-1" live={phase === 'in_progress' || over ? tripLive : null} />
               <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Fare</span><span className="text-right">{(ride.promo_amount ?? 0) > 0 ? <DealPrice full={tripValue(ride)} off={ride.promo_amount!} /> : <span className="font-semibold">{formatXaf(ride.fare)}</span>}</span></div>
               <div className="flex items-start justify-between gap-4"><span className="shrink-0 text-[#5B6B82]">Payment</span><span className="flex min-w-0 flex-col items-end gap-1 text-right font-semibold sm:flex-row sm:items-center sm:gap-2"><span>{(ride.payment_method ?? '').replace(/ \(.*\)$/, '')}</span><PaymentStatusChip status={ride.payment_status} /></span></div>
               {Boolean(ride.luggage_count) && <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Luggage</span><span className="font-semibold">{ride.luggage_count} suitcase{ride.luggage_count === 1 ? '' : 's'}</span></div>}

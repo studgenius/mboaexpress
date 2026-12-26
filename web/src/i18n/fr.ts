@@ -5241,5 +5241,8 @@ const fr: Record<string, string> = {
   "Private cars": "Voitures privées",
   "Follow the driver": "Suivre le chauffeur",
   "Test: simulated drive": "Test : trajet simulé",
+  "You have arrived. Your driver ends the trip.": "Vous êtes arrivé. Votre chauffeur termine la course.",
+  "You have arrived at your destination": "Vous êtes arrivé à destination",
+  "You are at the destination": "Vous êtes à destination",
 };
 export default fr;

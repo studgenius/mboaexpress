@@ -5106,6 +5106,12 @@ BEGIN
   PERFORM t_as(u::text); SELECT * INTO r FROM trip_driver_position(x); IF NOT r.simulated OR r.lat NOT BETWEEN 4.057 AND 4.0595 OR round(r.heading) <> 180 THEN PERFORM t_fail('simulated drive: ' || r::text); END IF;
   PERFORM t_as(''); UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
   PERFORM t_as(u::text); SELECT * INTO r FROM trip_driver_position(x); IF r.simulated THEN PERFORM t_fail('simulated outside the test project'); END IF;
+  -- The simulated car arrives by the rules of a real one; a real driver is never moved.
+  PERFORM t_as(u::text); PERFORM simulated_step(x); IF (SELECT latitude FROM user_locations WHERE user_id = d) <> 4.06123456 THEN PERFORM t_fail('moved outside the test project'); END IF;
+  PERFORM t_as(''); UPDATE app_settings SET value = 'true' WHERE key = 'demo_wallet_topups'; UPDATE trip_routes SET made_at = now() - interval '1 hour' WHERE ride_id = x;
+  PERFORM t_as(o::text); PERFORM simulated_step(x); IF (SELECT status FROM ride_requests WHERE id = x) <> 'accepted' THEN PERFORM t_fail('a stranger moves the car'); END IF;
+  PERFORM t_as(u::text); PERFORM simulated_step(x); IF (SELECT status FROM ride_requests WHERE id = x) <> 'arrived' THEN PERFORM t_fail('no arrival'); END IF;
+  PERFORM t_as(''); UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
   -- The day's limit.
   PERFORM t_as(''); UPDATE route_gate SET last_at = '-infinity', day = current_date, n = 1500; UPDATE ride_requests SET status = 'in_progress' WHERE id = x;
   PERFORM t_as(u::text); IF (trip_route_context(x) ->> 'ask')::boolean THEN PERFORM t_fail('over the daily limit'); END IF;

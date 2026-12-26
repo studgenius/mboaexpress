@@ -23,7 +23,8 @@ import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner, Price }
 import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { LiveMap } from '@/components/LiveMap';
-import { useAssignedDriver, useTestDrive, useTripRoad, TEST_DRIVE_AVAILABLE, type MapVehicle } from '@/lib/live-map';
+import { LiveLine } from '@/components/LiveLine';
+import { useAssignedDriver, useLegProgress, useTestDrive, useTripRoad, TEST_DRIVE_AVAILABLE, type MapVehicle } from '@/lib/live-map';
 import { FlightPopup } from '@/components/FlightPopup';
 import { DeluxeDetails } from '@/components/DeluxeViews';
 import { CallButton } from '@/components/TripActions';
@@ -871,6 +872,11 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
   const mine = useAssignedDriver(activeRide?.id, Boolean(activeRide));
   const here: MapVehicle | null = simulated ? { ...simulated, kind: /moto/i.test(profile?.vehicle_type ?? '') ? 'moto' : 'car', assigned: true } : mine;
   const street = useTripRoad(activeRide?.id, activeRide?.status, here);
+  const legNow = activeRide?.status === 'in_progress' ? 'trip' : activeRide?.status === 'accepted' ? 'approach' : null;
+  const fromAt = activeRide?.pickup_lat != null && activeRide.pickup_lng != null ? { lat: activeRide.pickup_lat, lng: activeRide.pickup_lng } : null;
+  const toAt = activeRide?.destination_lat != null && activeRide.destination_lng != null ? { lat: activeRide.destination_lat, lng: activeRide.destination_lng } : null;
+  const leg = useLegProgress(activeRide?.id, legNow, here, street, fromAt, legNow === 'trip' ? toAt : fromAt);
+  const leftText = leg && leg.at < 1 ? `${Math.max(1, Math.round(leg.leftKm / 0.33))} min · ${leg.leftKm < 1 ? `${Math.max(10, Math.round(leg.leftKm * 100) * 10)} m` : `${leg.leftKm.toFixed(1)} km`}` : null;
 
   const [finished, setFinished] = useState<RideRequest | null>(null);
   const [cashBusy, setCashBusy] = useState(false);
@@ -1041,6 +1047,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               <p className="mt-0.5 text-sm text-[#D1FAE5]">{finished.completed_by === 'auto' ? 'Completed automatically at the drop-off' : 'Completed by you'} · {finished.destination.split(',')[0]}</p>
             </div>
             <div className="space-y-4 p-6">
+              <RouteStops pickup={finished.pickup} destination={finished.destination} live={{ at: 1, done: true }} />
               <div className="flex items-center justify-between text-sm"><span className="text-[#5B6B82]">Fare</span><span className="font-display text-xl font-bold">{formatXaf(tripValue(finished))}</span></div>
               {(finished.promo_amount ?? 0) > 0 && <p className="text-xs text-[#5B6B82]">{`The passenger pays ${formatXaf(finished.fare)}. MboaExpress adds ${formatXaf(finished.promo_amount ?? 0)} to your wallet.`}</p>}
               {finished.payment_status === 'paid' ? (
@@ -1078,7 +1085,8 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               </span>
             </div>
             <div className="p-5">
-              <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} />
+              {legNow === 'approach' && leg && <div className="mb-4"><LiveLine from="You" to="Pickup" live={{ at: leg.at, moving: true }} middle={leftText ?? undefined} /></div>}
+              <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} live={started ? { at: leg?.at ?? 0, moving: true, left: leftText ?? (leg ? 'You are at the destination' : null) } : null} />
               {passenger?.name && <p className="mt-3 text-sm font-semibold text-[#0F172A]">Passenger: {passenger.name}{passenger.rating != null ? ` · ${passenger.rating} ★` : ''}{passenger.for_someone && <span className="block text-xs font-normal text-[#5B6B82]">Booked by {passenger.booked_by}. Call button: {passenger.name}.</span>}</p>}
               <p className="mt-3 text-[12px] text-[#5B6B82]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}{activeRide.luggage_count ? ` · ${activeRide.luggage_count} bag${activeRide.luggage_count > 1 ? 's' : ''}` : ''}</p>
               {activeRide.flight_number && (

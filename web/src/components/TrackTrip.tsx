@@ -1,5 +1,6 @@
 // Public page for a shared trip: /?track=<token>. No sign-in. Shows first
 // names, vehicle, route, status and (while under way) the car's position.
+import { haversineKm } from '@/lib/geo';
 import { useEffect, useState } from 'react';
 import { CarFront, CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -42,6 +43,9 @@ export function TrackTrip({ token }: { token: string }) {
 
   const pt = (lat: number | null, lng: number | null) => (lat != null && lng != null ? { lat, lng } : null);
   const car = trip ? pt(trip.driver_lat, trip.driver_lng) : null;
+  // Shared link: in a straight line, enough to see how far they are.
+  const [a, b] = trip ? [pt(trip.pickup_lat, trip.pickup_lng), pt(trip.destination_lat, trip.destination_lng)] : [null, null];
+  const way = car && a && b ? Math.max(0.01, Math.min(1, 1 - haversineKm(car, b) / Math.max(0.1, haversineKm(a, b)))) : 0;
   const time = (s: string | null) => (s ? new Date(s).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null);
 
   return (
@@ -67,7 +71,7 @@ export function TrackTrip({ token }: { token: string }) {
                 {trip.passenger ? `${trip.passenger}: ` : ''}{STATUS[trip.status] ?? trip.status}
                 {trip.status === 'completed' && time(trip.completed_at) ? ` at ${time(trip.completed_at)}` : ''}
               </p>
-              <RouteStops pickup={trip.pickup} destination={trip.destination} />
+              <RouteStops pickup={trip.pickup} destination={trip.destination} live={trip.status === 'completed' ? { at: 1, done: true } : trip.status === 'in_progress' && way ? { at: way, moving: true } : null} />
               {trip.driver && (
                 <div className="flex items-center gap-3 rounded-xl bg-[#F8FAFC] p-3 text-sm">
                   <CarFront size={18} className="text-[#047857]" />

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase, SUPABASE_KEY } from '@/lib/supabase';
 import type { LatLng } from '@/lib/geo';
-import { road, snap, OFF_ROAD, type Road } from '@/lib/road';
+import { length, road, snap, OFF_ROAD, type Road } from '@/lib/road';
 import { isDataSaver } from '@/lib/connectivity';
 import { translate } from '@/i18n';
 import { isNative, nativePost, startNativeLocation } from '@/lib/native';
@@ -70,6 +70,8 @@ export function useAssignedDriver(rideId: string | null | undefined, active: boo
     const load = async () => {
       const { data } = await supabase.rpc('trip_driver_position', { p_ride: rideId });
       const row = (data as Array<{ lat: number; lng: number; heading: number | null; kind: VehicleKind; simulated?: boolean }> | null)?.[0];
+      // Test project: the simulated car also arrives, by the same rules as a real one.
+      if (row?.simulated) supabase.rpc('simulated_step', { p_ride: rideId }).then(() => {}, () => {}); // sent only once awaited
       if (alive) setVehicle(row ? { lat: row.lat, lng: row.lng, heading: row.heading, kind: row.kind ?? 'car', assigned: true, simulated: Boolean(row.simulated) } : null);
     };
     load();
@@ -264,4 +266,23 @@ export function useTripRoad(rideId: string | null | undefined, status: string | 
     if (lost.current >= 3) { lost.current = -10; void ask.current(true); }
   }, [at?.lat, at?.lng, mine]);
   return mine;
+}
+
+/** How much of the current part is done, from the street route or, without it, in a straight line. */
+export interface LegProgress { at: number; leftKm: number }
+export function useLegProgress(rideId: string | undefined, leg: 'approach' | 'trip' | null, from: LatLng | null, street: Road | null, start: LatLng | null, goal: LatLng | null): LegProgress | null {
+  const seen = useRef<{ key: string; total: number; best: number }>({ key: '', total: 0, best: 0 });
+  if (!rideId || !leg || !from || !goal) return null;
+  const km = (a: LatLng, b: LatLng) => Math.hypot((b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat) * 111.2 * 1.35;
+  const s = street ? snap(from, street) : null;
+  const onRoad = Boolean(s && s.off <= OFF_ROAD);
+  const leftKm = onRoad ? (length(street!) - s!.d) / 1000 : km(from, goal);
+  const key = `${rideId}-${leg}`;
+  if (seen.current.key !== key) seen.current = { key, total: 0, best: 0 };
+  const k = seen.current;
+  // The whole way: the longest seen, so that a new road on the way does not start again from zero.
+  k.total = Math.max(k.total, leftKm, onRoad ? length(street!) / 1000 : 0, leg === 'trip' && start && !street ? km(start, goal) : 0);
+  // Never backwards for a detour; within forty metres the vehicle is there.
+  k.best = Math.max(k.best, leftKm < .04 ? 1 : k.total > 0 ? 1 - leftKm / k.total : 0);
+  return { at: Math.min(1, k.best), leftKm };
 }

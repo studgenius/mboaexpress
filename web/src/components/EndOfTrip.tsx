@@ -206,6 +206,7 @@ type Pending = { kind: 'ride'; ride: RideRequest } | { kind: 'errand'; id: strin
 export function FeedbackPrompt({ userId, hold, onBookAgain }: { userId: string; hold: boolean; onBookAgain: () => void }) {
   const [p, setP] = useState<Pending | null>(null);
   const open = useRef<string | null>(null);
+  const seen = useRef<string | null>(null);
   const load = useCallback(async () => {
     if (open.current) {
       // Follow the payment while the window is open.
@@ -216,6 +217,8 @@ export function FeedbackPrompt({ userId, hold, onBookAgain }: { userId: string; 
     const { data } = await supabase.rpc('pending_feedback');
     const f = data as { kind: 'ride' | 'errand'; id: string; at: string; code?: string; driver?: string } | null;
     if (!f || snoozed(f.id) || (hold && Date.now() - new Date(f.at).getTime() > 5 * 60_000)) return;
+    // A trip that has just ended: the green dot reaches the destination first.
+    if (seen.current !== f.id) { seen.current = f.id; window.setTimeout(() => void latest.current(), 3500); return; }
     if (f.kind === 'errand') { open.current = f.id; setP({ kind: 'errand', id: f.id, code: f.code ?? '', driver: f.driver || 'your courier' }); return; }
     const { data: ride } = await supabase.from('ride_requests').select('*').eq('id', f.id).maybeSingle();
     if (ride && !open.current) { open.current = f.id; setP({ kind: 'ride', ride: ride as RideRequest }); }
