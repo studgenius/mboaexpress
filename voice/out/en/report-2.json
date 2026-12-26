@@ -1,0 +1,47 @@
+[
+ {
+  "id": "95eaab52",
+  "lang": "en",
+  "text": "See the price first. Say where you go and see the price before you book.",
+  "score": 1.0,
+  "heard": "See the price first. Say where you go and see the price before you book.",
+  "seconds": 4.2,
+  "seed": 11
+ },
+ {
+  "id": "d49c06ba",
+  "lang": "en",
+  "text": "A parcel from abroad. Family abroad sends it with a partner forwarder. Follow it here, see what is due, and receive it at your door with your 4-digit code.",
+  "score": 1.0,
+  "heard": "A parcel from abroad, family abroad sends it with a partner forwarder. Follow it here, see what is due, and receive it at your door with your four digit code.",
+  "seconds": 9.0,
+  "seed": 11
+ },
+ {
+  "id": "717e9441",
+  "lang": "en",
+  "text": "Send your papers. Your photo, your licence and the papers of the vehicle. Our team checks them.",
+  "score": 0.94,
+  "heard": "Send your papers, your photo, your license and the papers of the vehicle. Our team checks them.",
+  "seconds": 6.5,
+  "seed": 11
+ },
+ {
+  "id": "c4e5af9c",
+  "lang": "en",
+  "text": "Parcels from abroad. Accept a delivery to see the address. Hand the parcel over only against the 4-digit code.",
+  "score": 0.95,
+  "heard": "Parcel from abroad. Accept a delivery to see the address. Hand the parcel over only against the four digit code.",
+  "seconds": 6.9,
+  "seed": 11
+ },
+ {
+  "id": "90833c23",
+  "lang": "en",
+  "text": "Accept the order. You have 15 minutes to accept, then you prepare it. Check the order number with the courier who collects it.",
+  "score": 1.0,
+  "heard": "Accept the order, you have 15 minutes to accept, then you prepare it. Check the order number with the courier who collects it.",
+  "seconds": 7.6,
+  "seed": 11
+ }
+]
