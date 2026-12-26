@@ -17,7 +17,12 @@ concurrency:
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [fr, en]
+        part: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Tools
@@ -28,10 +33,12 @@ jobs:
           pip install -q qwen-tts soundfile faster-whisper
           pip freeze | grep -iE "qwen|torch|transformers|whisper"
       - name: Record
-        run: . /tmp/v/bin/activate && python voice/record.py
+        run: . /tmp/v/bin/activate && python voice/record.py ${{ matrix.lang }} ${{ matrix.part }} 4
       - name: Keep the result on this branch
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add voice/out && git commit -qm "Awa voice: recordings" && git pull -q --rebase origin voice-lab && git push -q origin HEAD:voice-lab || echo "nothing to keep"
+          git add voice/out && git commit -qm "Awa voice: ${{ matrix.lang }} ${{ matrix.part }}" || exit 0
+          for i in 1 2 3 4 5 6; do git pull -q --rebase origin voice-lab && git push -q origin HEAD:voice-lab && exit 0; sleep $((RANDOM % 15 + 5)); done
+          exit 1
