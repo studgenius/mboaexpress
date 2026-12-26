@@ -577,7 +577,7 @@ DO $$ DECLARE eid uuid; r jsonb; iso uuid; BEGIN
   IF (SELECT description FROM siem_events WHERE id = eid) = 'nothing happened' THEN PERFORM t_fail('admin rewrote an event'); END IF;
   IF (SELECT status FROM siem_events WHERE id = eid) <> 'resolved' THEN PERFORM t_fail('admin could not resolve an event'); END IF;
   IF (SELECT resolved_by FROM siem_events WHERE id = eid) <> auth.uid() THEN PERFORM t_fail('resolver not recorded'); END IF;
-  DELETE FROM siem_events WHERE id = eid;
+  BEGIN DELETE FROM siem_events WHERE id = eid; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   IF NOT EXISTS (SELECT 1 FROM siem_events WHERE id = eid) THEN PERFORM t_fail('admin deleted an event'); END IF;
 
   r := run_security_scan();
@@ -1496,7 +1496,7 @@ BEGIN
   IF bal <> 200000 - (r ->> 'hold')::int THEN PERFORM t_fail('hold not taken from the wallet'); END IF;
   IF NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE errand_id = (r ->> 'id')::uuid AND reference LIKE 'ERH-%') THEN PERFORM t_fail('no hold transaction'); END IF;
   INSERT INTO t_err VALUES ('market', r ->> 'id'), ('hold', r ->> 'hold');
-  UPDATE errands SET status = 'delivered', hold_amount = 1 WHERE id = (r ->> 'id')::uuid;
+  BEGIN UPDATE errands SET status = 'delivered', hold_amount = 1 WHERE id = (r ->> 'id')::uuid; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   IF (SELECT status FROM errands WHERE id = (r ->> 'id')::uuid) <> 'searching' THEN PERFORM t_fail('customer changed an errand directly'); END IF;
   BEGIN PERFORM errand_wallet(auth.uid(), NULL, 'credit', 1000, 'X', 'x', 'x'); PERFORM t_fail('errand_wallet callable'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM channel_errand_create('237690000301', 'sms', p); PERFORM t_fail('channel errand callable by a user'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -2787,7 +2787,7 @@ DO $$ BEGIN
   BEGIN PERFORM set_vendor_hold((SELECT v::uuid FROM t_j WHERE k = 'vendor'), 60); PERFORM t_fail('customer changed the hold time'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM shelf_hold_sweep(); PERFORM t_fail('customer ran the shelf sweep'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM return_to_shelf('ad001000-0000-0000-0000-000000000001', 'x'); PERFORM t_fail('customer returned goods for a refund'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-  UPDATE errands SET vendor_hold_until = now() + interval '9 days' WHERE id = 'ad001000-0000-0000-0000-000000000001';
+  BEGIN UPDATE errands SET vendor_hold_until = now() + interval '9 days' WHERE id = 'ad001000-0000-0000-0000-000000000001'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   IF EXISTS (SELECT 1 FROM errands WHERE id = 'ad001000-0000-0000-0000-000000000001' AND vendor_hold_until IS NOT NULL) THEN PERFORM t_fail('customer moved the deadline'); END IF;
 END $$;
 RESET ROLE;
@@ -2994,7 +2994,7 @@ SET ROLE authenticated;
 DO $$ DECLARE o jsonb := my_courier_offers(); BEGIN
   IF jsonb_array_length(o) <> 1 OR (o -> 0 ->> 'pay')::int <> 1150 OR o::text LIKE '%952%' THEN PERFORM t_fail('courier offer wrong: ' || o); END IF;
   IF EXISTS (SELECT 1 FROM courier_offers WHERE driver_id <> auth.uid()) THEN PERFORM t_fail('courier sees other offers'); END IF;
-  UPDATE errands SET courier_bonus = 5000 WHERE code = 'E-DISP1';
+  BEGIN UPDATE errands SET courier_bonus = 5000 WHERE code = 'E-DISP1'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM decline_courier_offer('af200001-0000-0000-0000-000000000001');
   IF jsonb_array_length(my_courier_offers()) <> 0 THEN PERFORM t_fail('declined offer still shown'); END IF;
 END $$;
@@ -4258,7 +4258,7 @@ DO $$ DECLARE f text; n int; BEGIN
     'UPDATE ride_requests SET destination = ''Yaoundé'' WHERE id = ' || quote_literal(current_setting('t.c')), 'UPDATE ride_requests SET approved_hours = 12 WHERE id = ' || quote_literal(current_setting('t.a')), 'UPDATE ride_requests SET scheduled_time = now() WHERE id = ' || quote_literal(current_setting('t.c'))] LOOP
     BEGIN EXECUTE f; PERFORM t_fail('passenger did: ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   END LOOP;
-  DELETE FROM ride_requests WHERE id = current_setting('t.c')::uuid; GET DIAGNOSTICS n = ROW_COUNT; IF n > 0 THEN PERFORM t_fail('trip erased'); END IF;
+  BEGIN DELETE FROM ride_requests WHERE id = current_setting('t.c')::uuid; GET DIAGNOSTICS n = ROW_COUNT; EXCEPTION WHEN insufficient_privilege THEN NULL; END; IF n > 0 THEN PERFORM t_fail('trip erased'); END IF;
   UPDATE ride_requests SET pickup_lat = 4.05, pickup_lng = 9.70, destination_lat = 4.03, destination_lng = 9.69, luggage_count = 1 WHERE id = current_setting('t.c')::uuid;
   BEGIN UPDATE ride_requests SET destination_lat = 3.8 WHERE id = current_setting('t.c')::uuid; PERFORM t_fail('point moved after booking'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   UPDATE ride_requests SET status = 'cancelled' WHERE id = current_setting('t.c')::uuid;
@@ -4312,7 +4312,7 @@ INSERT INTO corides (id, owner_id, pickup, destination, departure_time, total_se
 SELECT t_as('b9720001-0000-0000-0000-000000000001'); SET ROLE authenticated;
 INSERT INTO coride_bookings (coride_id, passenger_id, seats_booked) VALUES ('b9720c01-0000-0000-0000-000000000001', auth.uid(), 3);
 DO $$ DECLARE n int; BEGIN
-  UPDATE coride_bookings SET seats_booked = 1; GET DIAGNOSTICS n = ROW_COUNT; IF n > 0 THEN PERFORM t_fail('seats changed directly'); END IF;
+  BEGIN UPDATE coride_bookings SET seats_booked = 1; GET DIAGNOSTICS n = ROW_COUNT; EXCEPTION WHEN insufficient_privilege THEN NULL; END; IF n > 0 THEN PERFORM t_fail('seats changed directly'); END IF;
   PERFORM cancel_coride_seat((SELECT id FROM coride_bookings WHERE passenger_id = auth.uid())); PERFORM cancel_coride_seat((SELECT id FROM coride_bookings WHERE passenger_id = auth.uid()));
   IF (SELECT available_seats || status FROM corides WHERE id = 'b9720c01-0000-0000-0000-000000000001') <> '3open' THEN PERFORM t_fail('seats not given back'); END IF;
   INSERT INTO coride_bookings (coride_id, passenger_id, seats_booked) VALUES ('b9720c01-0000-0000-0000-000000000001', auth.uid(), 1);
@@ -4705,5 +4705,51 @@ INSERT INTO app_settings (key, value) VALUES ('admin_security', '{"require_code"
 SELECT t_as('b9710002-0000-0000-0000-000000000001');
 DO $$ BEGIN IF my_admin_gate() IS NOT NULL THEN PERFORM t_fail('gate for a customer'); END IF; END $$;
 SELECT t_as('');
+
+-- ===========================================================================
+\echo '79. The monthly attack test: who starts it, its log book, alerts opened and closed'
+-- ===========================================================================
+RESET ROLE; SELECT t_as('b9710002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['SELECT attack_test_start()', 'SELECT attack_test_catalog()', 'SELECT attack_test_state(ARRAY[auth.uid()])', 'SELECT attack_test_clean(ARRAY[auth.uid()])', 'SELECT attack_test_finish(gen_random_uuid(), ''[]'')', 'SELECT attack_test_due()',
+    'DELETE FROM siem_events', 'DELETE FROM security_scans', 'UPDATE wallet_transactions SET amount = 1', 'INSERT INTO payment_attempts (user_id, amount) VALUES (auth.uid(), 1)'] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('allowed: ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $$;
+RESET ROLE;
+DO $$ DECLARE n text; BEGIN
+  SELECT string_agg(c ->> 'id', ', ') INTO n FROM jsonb_array_elements(attack_test_catalog() -> 'checks') c WHERE c -> 'ok' = 'false' AND c ->> 'id' <> 'db-admin-mfa' AND coalesce(c ->> 'detail', '') !~ '^t_\w+(, t_\w+)*$'; -- the tests' own tables
+  IF n IS NOT NULL THEN PERFORM t_fail('locks open: ' || n); END IF;
+  -- No right to write without a rule that uses it.
+  SELECT string_agg(DISTINCT c.relname || ' ' || k, ', ') INTO n FROM pg_class c, unnest(ARRAY['INSERT', 'UPDATE', 'DELETE']) k WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND has_table_privilege('authenticated', c.oid, k)
+    AND NOT EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname AND p.cmd IN (k, 'ALL'));
+  IF n IS NOT NULL THEN PERFORM t_fail('unused write rights: ' || n); END IF;
+END $$;
+SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+SELECT set_config('t.at', attack_test_start()::text, false);
+DO $$ BEGIN BEGIN PERFORM attack_test_start(); PERFORM t_fail('two tests at once'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'WAIT%' THEN RAISE; END IF; END; END $$;
+RESET ROLE; SELECT t_as('');
+SELECT attack_test_finish(current_setting('t.at')::uuid, '[{"id":"x-hole","title":"A door","ok":false,"severity":"critical","detail":"open"},{"id":"x-ok","title":"B","ok":true,"severity":"high"},{"id":"x-none","title":"C","ok":null,"severity":"high"}]', 'One got through.', 'rules');
+DO $$ DECLARE s security_scans; BEGIN
+  SELECT * INTO s FROM security_scans WHERE id = current_setting('t.at')::uuid;
+  IF s.status <> 'completed' OR s.anomalies_found <> 1 OR s.severity_summary <> '{"passed":1,"failed":1,"not_tried":1}' THEN PERFORM t_fail('log book: ' || s::text); END IF;
+  IF (SELECT severity || status FROM siem_events WHERE fingerprint = 'attack:x-hole') IS DISTINCT FROM 'criticallogged' THEN PERFORM t_fail('no alert for a hole'); END IF;
+  IF attack_test_due() THEN PERFORM t_fail('due again the same day'); END IF;
+END $$;
+-- Next month: the hole is closed, so is its alert. Then a test that cannot run.
+UPDATE security_scans SET started_at = now() - interval '36 days', completed_at = now() - interval '36 days' WHERE id = current_setting('t.at')::uuid;
+DO $$ DECLARE i uuid; BEGIN
+  IF NOT attack_test_due() OR (SELECT severity FROM siem_events WHERE fingerprint = 'attack:not-run' AND status = 'logged') <> 'high' THEN PERFORM t_fail('late test not reported'); END IF;
+  i := attack_test_start();
+  PERFORM attack_test_finish(i, '[{"id":"x-hole","title":"A door","ok":true,"severity":"critical"}]', 'ok', 'rules');
+  IF EXISTS (SELECT 1 FROM siem_events WHERE fingerprint IN ('attack:x-hole', 'attack:not-run') AND status <> 'resolved') THEN PERFORM t_fail('alert left open'); END IF;
+  UPDATE security_scans SET started_at = now() - interval '20 minutes' WHERE id = i;
+  i := attack_test_start(); PERFORM attack_test_finish(i, NULL);
+  IF (SELECT status FROM security_scans WHERE id = i) <> 'failed' OR NOT EXISTS (SELECT 1 FROM siem_events WHERE fingerprint = 'attack:not-run' AND status = 'logged') THEN PERFORM t_fail('a failed run passes for a success'); END IF;
+END $$;
+-- Only the robot's own accounts are cleaned.
+DO $$ DECLARE e uuid := siem_log('suspicious_activity', 'high', 'b9710002-0000-0000-0000-000000000001', 'real alert'); BEGIN
+  IF attack_test_clean(ARRAY['b9710002-0000-0000-0000-000000000001']::uuid[]) <> 0 OR (SELECT status FROM siem_events WHERE id = e) <> 'logged' OR attack_test_state(ARRAY['b9710002-0000-0000-0000-000000000001']::uuid[]) IS NOT NULL THEN PERFORM t_fail('the robot touched a real person'); END IF;
+END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

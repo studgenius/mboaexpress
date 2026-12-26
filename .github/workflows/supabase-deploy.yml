@@ -160,3 +160,21 @@ jobs:
             echo "→ $name"
             supabase functions deploy "$name" --remote="$PROJECT_ID" --no-verify-jwt --yes
           done
+
+      # Starts the monthly attack test if one is due (always true the first time).
+      # This log is public: counts only. The results are in the Security center.
+      - name: Attack test, if due
+        if: steps.check.outputs.ready == 'true'
+        continue-on-error: true
+        env:
+          POOLER_HOST: ${{ steps.pooler.outputs.host }}
+          POOLER_USER: ${{ steps.pooler.outputs.user }}
+        run: |
+          q() { PGPASSWORD="$SUPABASE_DB_PASSWORD" psql "host=$POOLER_HOST port=5432 user=$POOLER_USER dbname=postgres sslmode=require" -tAc "$1"; }
+          [ "$(q 'SELECT public.attack_test_due()')" = "t" ] || { echo "Not due yet."; exit 0; }
+          for i in $(seq 1 18); do
+            sleep 10
+            r="$(q "SELECT status || ' ' || coalesce(severity_summary::text, '') FROM public.security_scans WHERE scan_type = 'attack_test' ORDER BY started_at DESC LIMIT 1")"
+            case "$r" in completed*|failed*) break;; esac
+          done
+          echo "Attack test: ${r:-did not start}"

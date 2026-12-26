@@ -16,6 +16,7 @@ import { language } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { formatRelative } from '@/lib/utils';
 import { PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
+import { AttackTest } from '@/components/AttackTest';
 import { BarChart, RankBars, StackedBars } from '@/components/Charts';
 import { approxArea } from '@/lib/device';
 
@@ -596,7 +597,7 @@ export function AiSecurityScanner() {
 
   const load = useCallback(async () => {
     const [s, i] = await Promise.all([
-      supabase.from('security_scans').select('*').order('started_at', { ascending: false }).limit(20),
+      supabase.from('security_scans').select('*').neq('scan_type', 'attack_test').order('started_at', { ascending: false }).limit(20),
       supabase.from('isolated_users').select('*').eq('status', 'isolated').order('isolated_at', { ascending: false }),
     ]);
     setScans((s.data as Scan[]) ?? []);
@@ -627,6 +628,8 @@ export function AiSecurityScanner() {
       <PageHeader title="Scans & isolation" subtitle="Automatic checks for fraud, payment problems, data-protection deadlines and risky settings." action={
         <button onClick={runScan} disabled={busy} className={btnPrimary}>{busy ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />} {busy ? 'Scanning…' : 'Run scan now'}</button>
       } />
+
+      <AttackTest />
 
       <div className="mb-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Tile label="Security score" value={latest?.score != null ? `${latest.score}/100` : '–'} hint="from the last scan" icon={<Gauge size={16} />} tone={(latest?.score ?? 100) >= 90 ? 'green' : 'amber'} />

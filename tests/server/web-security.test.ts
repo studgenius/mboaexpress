@@ -29,7 +29,7 @@ test("every script written in a printed document is the one the site allows", ()
 });
 test("no secret key in the code", () => {
   for (const f of [...files("web/src"), ...files("web/public"), ...files("supabase/functions"), ...files(".github")].filter((x) => /\.(tsx?|js|html|yml|json)$/.test(x)))
-    assert.ok(!/sb_secret_[A-Za-z0-9]{10}|sk_live_|sk-ant-|-----BEGIN [A-Z ]*PRIVATE KEY/.test(readFileSync(f, "utf8")), f);
+    assert.ok(!/sb_secret_[A-Za-z0-9]{10}|sk_live_[A-Za-z0-9]{8}|sk-ant-[A-Za-z0-9]{4}|-----BEGIN [A-Z ]*PRIVATE KEY/.test(readFileSync(f, "utf8")), f);
 });
 test("the build steps use exact versions of outside tools", () => {
   for (const f of files(".github/workflows")) for (const m of readFileSync(f, "utf8").matchAll(/uses: *(\S+)/g)) assert.match(m[1], /@[0-9a-f]{40}$/, `${f}: ${m[1]}`);

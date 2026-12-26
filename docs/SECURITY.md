@@ -18,7 +18,7 @@ not test on other people's accounts and give us time to fix it before telling an
 | Script planted in a page | Only our own scripts run; the site cannot be shown inside another one | `tests/server/web-security.test.ts` |
 | Bad files | Pictures and PDFs only, size limits, private folders; a checked paper cannot be swapped | group 78 |
 | Lost phone | Sessions and devices can be ended; blocked devices | Security center |
-| Quiet abuse | Security center: alerts, scans, a log that cannot be rewritten | groups 16, 78 |
+| Quiet abuse | Security center: alerts, scans, a log that cannot be rewritten | groups 16, 78, 79 |
 | Compromised build tool | Outside build tools at an exact version; no secret in the code | `web-security.test.ts` |
 
 ## Review of 26 December 2026
@@ -36,6 +36,27 @@ not test on other people's accounts and give us time to fix it before telling an
 | Build tools followed a moving version | Low | Exact versions |
 
 New tables and views are now closed to users until a migration opens them.
+
+## The monthly attack test
+
+`security-robot` (Edge Function, `_shared/siem/attack.ts`) attacks this project once a month, from the
+database's nightly timer (`attack_test_due()`), or from Admin > Scans & isolation > **Test now**.
+
+* It plays a **visitor** (private tables, admin pages, forged sessions, internal jobs), a **dishonest
+  customer** (other people's data, promotion to admin, invented payments, erasing the log, someone else's
+  papers) and looks at the **website** (headers, forgotten files, secret keys) and the **database's locks**.
+* It uses two throwaway accounts, deleted at the end (and at the next start if a run was cut). It reads
+  counts, never content, sends no message, books no ride, and attacks no other server.
+* A hole becomes an alert in the Security center. The alert is resolved when a later test finds it closed.
+  An attack that could not be tried is never shown as stopped, and a missing test is itself an alert.
+* **AI attacker**, on when `ANTHROPIC_API_KEY` is set: it chooses up to 10 more doors to try, through two
+  read-only tools that answer with a status, a count and column names. No personal data reaches the AI. Its
+  findings are "medium, to check", and only for a door that really opened.
+* When you add a table with personal data, add it to `PRIVATE_TABLES`; a new public function goes in the
+  list of `attack_test_catalog()`.
+
+It finds known kinds of mistakes, every month. It does not replace a person who invents new ones: keep the
+yearly test by an independent expert.
 
 ## Before real customers
 
