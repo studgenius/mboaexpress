@@ -4580,4 +4580,37 @@ DO $$ DECLARE m jsonb; j jsonb; BEGIN
 END $$;
 RESET ROLE; SELECT t_as(''); DELETE FROM market_rules WHERE slug = 't';
 
+\echo '77. Countries under study hidden; minimum income of drivers worked out and paid once'
+DO $$ DECLARE d uuid := 'b7400000-0000-4000-8000-000000000003'; u uuid := 'b7400000-0000-4000-8000-000000000002'; mo date := (date_trunc('month', now()) - interval '1 month')::date; t timestamptz := mo + interval '10 days 12 hours'; r uuid; o driver_pay_months%ROWTYPE; b int; i int; BEGIN
+  IF bus_country_open('US') OR bus_country_open('BE') THEN PERFORM t_fail('a studied country can be chosen'); END IF;
+  IF pay_guarantee_sweep(mo) <> 0 THEN PERFORM t_fail('paid without a rule'); END IF;
+  -- The time of acceptance comes from the database.
+  r := t_ride(u, NULL, 1500, 'searching'); UPDATE ride_requests SET driver_id = d, status = 'accepted', accepted_at = now() - interval '5 hours' WHERE id = r;
+  IF (SELECT accepted_at FROM ride_requests WHERE id = r) < now() - interval '1 minute' THEN PERFORM t_fail('acceptance time sent by the phone'); END IF;
+  UPDATE ride_requests SET status = 'searching', driver_id = NULL WHERE id = r; IF (SELECT accepted_at FROM ride_requests WHERE id = r) IS NOT NULL THEN PERFORM t_fail('acceptance kept after the driver left'); END IF;
+  SET LOCAL session_replication_role = replica;
+  DELETE FROM ride_requests WHERE id = r; DELETE FROM driver_earnings WHERE driver_id = d AND created_at < date_trunc('month', now());
+  UPDATE ride_requests SET completed_at = now() WHERE driver_id = d AND status = 'completed'; UPDATE profiles SET wallet_balance = 0 WHERE id = d; DELETE FROM cash_dues WHERE driver_id = d; DELETE FROM driver_tax WHERE driver_id = d;
+  INSERT INTO market_rules (country_code, slug, area, who, status, how, key, value, body_en, body_fr, source) VALUES ('CM', 't', 'fares', 'driver', 'in_force', 'app', 'min_driver_pay', '{"per_ride": 900, "per_km": 100, "per_hour": 3000}', 'x', 'x', 'x');
+  -- Now: 12 min to come, 24 min of ride. Booked ahead: 40 min of ride, so 5 min of approach (15% would be 6).
+  FOR i IN 1..2 LOOP r := gen_random_uuid();
+    INSERT INTO ride_requests (id, pickup, destination, vehicle_type, service_type, fare, user_id, driver_id, status, payment_method, payment_status, created_at, scheduled_time, accepted_at, started_at, completed_at)
+    VALUES (r, 'A', 'B', 'Car', 'standard', 1000, u, d, 'completed', 'Card', 'paid', t - interval '1 day', CASE WHEN i = 2 THEN t END, t, t + CASE WHEN i = 1 THEN interval '12 min' ELSE interval '50 min' END, t + CASE WHEN i = 1 THEN interval '36 min' ELSE interval '90 min' END);
+    INSERT INTO driver_earnings (driver_id, amount, payment_method, description, ride_id, tax_withheld, created_at) VALUES (d, CASE WHEN i = 1 THEN 700 ELSE 1190 END, 'Card', 'x', r, 10, t); END LOOP;
+  SET LOCAL session_replication_role = origin;
+  o := driver_pay_check(d, mo);
+  -- Hours: 24 + 40 + 12 + 5 = 81 min = 4,050. Income 710 + 1,200 = 1,910. First ride 190 short of 900.
+  IF o.rides <> 2 OR o.ride_min <> 64 OR o.approach_min <> 17 OR o.revenue <> 1910 OR o.ride_gap <> 190 OR o.hour_gap <> 4050 - 1910 - 190 THEN PERFORM t_fail('minimum income: ' || to_jsonb(o)); END IF;
+  IF pay_guarantee_sweep(mo) <> 1 OR pay_guarantee_sweep(mo) <> 0 THEN PERFORM t_fail('not once'); END IF;
+  SELECT wallet_balance INTO b FROM profiles WHERE id = d; IF b <> 2140 THEN PERFORM t_fail('paid ' || b); END IF;
+  IF pay_guarantee_sweep(now()::date) <> 0 THEN PERFORM t_fail('paid a month still running'); END IF;
+END $$;
+SELECT t_as('b7400000-0000-4000-8000-000000000003'); SET ROLE authenticated;
+DO $$ BEGIN
+  IF my_pay_guarantee() -> 'months' -> 0 ->> 'hour_gap' <> '1950' THEN PERFORM t_fail('driver cannot see it'); END IF;
+  BEGIN PERFORM pay_guarantee_sweep('2026-01-01'); PERFORM t_fail('driver paid himself'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN UPDATE driver_pay_months SET hour_gap = 9; PERFORM t_fail('table open'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE; SELECT t_as(''); DELETE FROM market_rules WHERE slug = 't';
+
 \echo 'ALL SECURITY TESTS PASSED'

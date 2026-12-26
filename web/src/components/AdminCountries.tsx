@@ -14,7 +14,7 @@ import { CountryRulesAdmin } from '@/components/CountryRules';
 
 type Status = 'planned' | 'preparing' | 'pilot' | 'live' | 'paused';
 interface Readiness {
-  code: string; name: string; flag: string | null; status: Status; cities: string[]; currency: string;
+  code: string; name: string; flag: string | null; status: Status; study?: boolean; cities: string[]; currency: string;
   target_launch: string | null; launched_at: string | null; tasks: number; done: number; required_open: number;
   by_area: Record<string, { done: number; total: number }>; users: number;
   channels: { whatsapp?: string; sms?: string; ussd?: string; phone?: string }; payment_methods: string[];
@@ -54,7 +54,7 @@ export function AdminCountries() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const counts = useMemo(() => (rows ?? []).reduce<Record<string, number>>((a, r) => ({ ...a, [r.status]: (a[r.status] ?? 0) + 1 }), {}), [rows]);
+  const counts = useMemo(() => (rows ?? []).filter((r) => !r.study).reduce<Record<string, number>>((a, r) => ({ ...a, [r.status]: (a[r.status] ?? 0) + 1 }), {}), [rows]);
 
   return (
     <>
@@ -75,7 +75,7 @@ export function AdminCountries() {
           </div>
           {rows.length === 0 ? <Card><EmptyState icon={<Globe2 size={22} />} title="No countries yet" subtitle="Add the first country to start its launch checklist." /></Card> : (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {rows.map((r) => {
+              {[...rows].sort((x, y) => Number(Boolean(x.study)) - Number(Boolean(y.study))).map((r) => {
                 const pct = r.tasks ? Math.round((r.done / r.tasks) * 100) : r.status === 'live' ? 100 : 0;
                 return (
                   <button key={r.code} onClick={() => setOpen(r.code)} className="group rounded-3xl border border-[#E2E8F0] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#A7F3D0] hover:shadow-md">
@@ -84,7 +84,7 @@ export function AdminCountries() {
                         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAFC] text-2xl">{r.flag ?? <Flag size={20} />}</span>
                         <div><p className="font-display text-base font-semibold text-[#0F172A]">{r.name}</p><p className="text-[12px] text-[#5B6B82]">{r.code} · {r.currency}{r.cities.length ? ` · ${r.cities.join(', ')}` : ''}</p></div>
                       </div>
-                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS[r.status].chip}`}>{STATUS[r.status].label}</span>
+                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${r.study ? 'bg-[#EDE9FE] text-[#5B21B6]' : STATUS[r.status].chip}`}>{r.study ? 'Under study' : STATUS[r.status].label}</span>
                     </div>
                     <div className="mt-4">
                       <div className="flex items-baseline justify-between text-[12px]"><span className="font-semibold text-[#334155]">Launch checklist</span><span className="text-[#5B6B82]">{r.tasks ? `${r.done}/${r.tasks}` : 'no tasks'}</span></div>
