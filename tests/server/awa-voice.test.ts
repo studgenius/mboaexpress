@@ -11,8 +11,8 @@ test("every sentence of the tour has its recording, in both languages, and none 
   const steps = [...Object.values(TOUR).flat().map((s) => [s.title, s.text]), ["You are ready!", "You can see this tour again from Help & support."]];
   const want = { fr: new Set<string>(), en: new Set<string>() };
   for (const [a, b] of steps) { want.fr.add(clipId(spoken(t(a), t(b))) + ".mp3"); want.en.add(clipId(spoken(a, b)) + ".mp3"); }
-  for (const lang of ["fr", "en"] as const) {
-    for (const f of want[lang]) assert.ok(existsSync(new URL(`${lang}/${f}`, dir)), `${lang}/${f}`);
-    assert.equal(readdirSync(new URL(`${lang}/`, dir)).length, want[lang].size);
+  for (const who of ["", "bato/"]) for (const lang of ["fr", "en"] as const) {
+    for (const f of want[lang]) assert.ok(existsSync(new URL(`${who}${lang}/${f}`, dir)), `${who}${lang}/${f}`);
+    assert.equal(readdirSync(new URL(`${who}${lang}/`, dir)).length, want[lang].size);
   }
 });

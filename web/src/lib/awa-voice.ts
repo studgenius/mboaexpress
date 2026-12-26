@@ -2,7 +2,7 @@
 // (see voice/README.md) and downloaded only when the voice is on.
 import { guideName, type GuideName } from './guide';
 /** Whose voice is recorded: without one, the tour has no voice button. */
-const DONE: Record<GuideName, boolean> = { awa: true, bato: false };
+const DONE: Record<GuideName, boolean> = { awa: true, bato: true };
 export const recorded = (who: GuideName = guideName()): boolean => DONE[who];
 /** The name of a recording comes from its words: changed words never play an old recording. */
 export function clipId(words: string): string {
