@@ -9,7 +9,7 @@ import { PageHeader, Card, EmptyState, Spinner } from '@/components/ui';
 import type { WalletTransaction } from '@/lib/types';
 import { GiftCard, GiftToOpen } from '@/components/Gifts';
 import { EuropeNotice } from '@/components/EuropePayments';
-import { useEuropeClosed } from '@/lib/europe';
+import { useCreditClosed } from '@/lib/europe';
 
 function methodStyle(method: string): { dot: string; icon: React.ReactNode } {
   const m = method.toLowerCase();
@@ -166,7 +166,7 @@ export function WalletCenter() {
     setTopUpOpen(null);
   };
 
-  const europe = useEuropeClosed();
+  const europe = useCreditClosed();
   const methodCards = [
     ...topUpMethods,
     'MboaExpress Wallet',
@@ -228,7 +228,7 @@ export function WalletCenter() {
         </div>
 
         <div>
-          {europe ? <EuropeNotice /> : <GiftCard onDone={() => { refreshProfile(); loadTransactions(); }} />}
+          {europe ? <EuropeNotice region={europe} /> : <GiftCard onDone={() => { refreshProfile(); loadTransactions(); }} />}
         </div>
       </div>
 

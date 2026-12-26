@@ -214,7 +214,7 @@ ${briefing ? `<h2>Analyst briefing (${escapeHtml(briefing.ai_model === 'rules' ?
 <h2>Payments</h2><p>${report.payments.attempts} attempts · ${report.payments.succeeded} succeeded · ${report.payments.failed} failed · ${report.payments.pending} pending · volume ${escapeHtml(xaf(report.payments.volume_xaf))}</p>
 <h2>Personal data (Law No. 2024/017)</h2><p>${report.privacy.pending_deletions} deletion requests pending (${report.privacy.overdue_deletions} overdue) · ${report.privacy.exports_in_period} data exports · ${report.privacy.open_incidents} incidents not yet reported to the Authority · ${report.privacy.marketing_consents} marketing consents</p>
 <h2>Access</h2><p>${report.access.admins} administrators · ${report.access.isolated_accounts} isolated accounts · ${report.access.admin_actions_in_period} admin actions · demo top-ups ${report.access.demo_topups_on ? '<b>ON</b>' : 'off'}</p>
-<script>window.onload=()=>window.print()</script></body></html>`;
+<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`;
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   window.open(url, '_blank');
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);

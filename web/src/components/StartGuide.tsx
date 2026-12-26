@@ -1,6 +1,6 @@
 // Right after the account is created: what is needed for this kind of account,
 // in order, each paper sent from here. Stops and resumes at any time.
-import { useEuropeClosed } from '@/lib/europe';
+import { useCreditClosed } from '@/lib/europe';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Camera, Check, ChevronRight, Clock, FileText, Gift, IdCard, Loader2, Map as MapIcon, ShieldCheck, Upload, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -184,7 +184,7 @@ function Next({ n, title, sub, ok, onClick }: { n: number; title: string; sub: s
 export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile, refreshProfile } = useAuth();
   const { start, reload } = useStart();
-  const europe = useEuropeClosed();
+  const europe = useCreditClosed();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   if (!start) return <Spinner />;

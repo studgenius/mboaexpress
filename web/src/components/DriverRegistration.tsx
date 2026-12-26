@@ -122,7 +122,7 @@ export default function DriverRegistration({ onNavigate }: { onNavigate?: (view:
     const uploads = await Promise.all(Object.entries(photos).map(async ([photoType, selected]) => {
       if (!selected) return null;
       const path = `${user.id}/${app.id}/${photoType}-${Date.now()}-${selected.file.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`;
-      const upload = await supabase.storage.from('driver-documents').upload(path, selected.file, { upsert: true, contentType: selected.file.type });
+      const upload = await supabase.storage.from('driver-documents').upload(path, selected.file, { upsert: false, contentType: selected.file.type });
       if (upload.error) return upload.error;
       const row = await supabase.from('driver_vehicle_photos').insert({ application_id: app.id, driver_id: user.id, photo_type: photoType, storage_path: path });
       return row.error;

@@ -5,7 +5,7 @@ import { CountryProvider, useCountry } from '@/lib/country-config';
 import { Sidebar, canOpen, pageTitle } from '@/components/Sidebar';
 import Login from '@/components/Login';
 import { WeatherTrafficChip } from '@/components/WeatherTrafficChip';
-import { MfaChallenge, useMfaGate } from '@/components/Mfa';
+import { AdminSetUp, MfaChallenge, useAdminSetUp, useMfaGate } from '@/components/Mfa';
 import { ConsentGate, LegalPage, PhoneGate } from '@/components/Legal';
 import { roleLabel } from '@/lib/roles';
 import { useBell } from '@/lib/notifications';
@@ -418,12 +418,14 @@ function AppInner() {
   const { user, loading, deviceBlocked } = useAuth();
   const mfa = useMfaGate();
   const [mfaPassed, setMfaPassed] = useState(false);
+  const adminSetUp = useAdminSetUp();
   useEffect(() => { if (!user) setMfaPassed(false); }, [user]);
   if (loading || (user && mfa === 'checking')) return <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]"><Spinner /></div>;
   if (deviceBlocked && !user) return <DeviceBlocked />;
   if (!user) return <Login />;
   // The password was right; accounts with two-step verification enter the code.
   if (mfa === 'challenge' && !mfaPassed) return <MfaChallenge onDone={() => setMfaPassed(true)} />;
+  if (adminSetUp) return <AdminSetUp />;
   return <><Dashboard /><PhoneGate /><ConsentGate />{chosenType() && <Suspense fallback={null}><PendingAccountType /></Suspense>}</>;
 }
 

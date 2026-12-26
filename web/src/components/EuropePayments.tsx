@@ -1,4 +1,4 @@
-// Paying from Europe: what a person there sees instead of top-ups and gifts, and
+// Paying from Europe or the United States: what a person there sees instead of top-ups and gifts, and
 // the switch of the team (Admin › Countries & rollout).
 import { useEffect, useState } from 'react';
 import { HeartHandshake, Info, Landmark, Loader2, Smartphone } from 'lucide-react';
@@ -6,7 +6,7 @@ import { Card } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { plainError } from '@/lib/jobs';
 
-export function EuropeNotice() {
+export function EuropeNotice({ region }: { region: 'EU' | 'US' }) {
   const ways = [
     [HeartHandshake, 'Pay for one ride', 'Your relative opens Book, chooses “Ask a relative to pay” and sends you the link. You pay that ride by card.'],
     [Smartphone, 'Send money to their phone', 'Use the transfer service you already know to send to their MTN MoMo or Orange Money. They then pay in the app themselves.'],
@@ -15,8 +15,8 @@ export function EuropeNotice() {
     <Card className="p-5">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#0F172A]"><Info size={18} /></span>
-        <div><h3 className="font-display text-base font-semibold">Helping family from Europe</h3>
-          <p className="mt-1 text-sm text-[#475569]">Wallet top-ups and gifts of credit are not open yet for people in Europe. The money already in your wallet can still be used. In the meantime:</p></div>
+        <div><h3 className="font-display text-base font-semibold">{region === 'US' ? 'Helping family from the United States' : 'Helping family from Europe'}</h3>
+          <p className="mt-1 text-sm text-[#475569]">{region === 'US' ? 'Wallet top-ups and gifts of credit are not open yet for people in the United States. The money already in your wallet can still be used. In the meantime:' : 'Wallet top-ups and gifts of credit are not open yet for people in Europe. The money already in your wallet can still be used. In the meantime:'}</p></div>
       </div>
       <ul className="mt-4 space-y-3">{ways.map(([Icon, title, text]) => (
         <li key={title} className="flex gap-3 rounded-xl bg-[#F8FAFC] p-3.5"><Icon size={20} className="mt-0.5 shrink-0 text-[#047857]" /><span><span className="block text-sm font-semibold">{title}</span><span className="mt-0.5 block text-sm text-[#475569]">{text}</span></span></li>
@@ -26,32 +26,43 @@ export function EuropeNotice() {
 }
 
 interface Rule { closed: boolean; reference: string | null; changed_at: string | null }
+type Regions = { EU: Rule | null; US: Rule | null };
+const REGIONS = [
+  ['EU', 'Top-ups and gifts from Europe', 'Open for Europe'],
+  ['US', 'Top-ups and gifts from the United States', 'Open for the United States'],
+] as const;
+
+/** The team's switches, one for each region (Admin › Countries & rollout). */
 export function EuropePaymentsCard() {
-  const [r, setR] = useState<Rule | null>(null);
+  const [all, setAll] = useState<Regions | null>(null);
+  useEffect(() => { void supabase.rpc('admin_credit_regions').then(({ data }) => { if (data) setAll(data as Regions); }); }, []);
+  if (!all) return null;
+  return <div className="mb-5 grid gap-4 lg:grid-cols-2">{REGIONS.map((t) => <RegionCard key={t[0]} t={t} r={all[t[0]] ?? { closed: true, reference: null, changed_at: null }} onSaved={setAll} />)}</div>;
+}
+
+function RegionCard({ t: [code, title, action], r, onSaved }: { t: (typeof REGIONS)[number]; r: Rule; onSaved: (a: Regions) => void }) {
   const [ask, setAsk] = useState(false);
   const [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  useEffect(() => { void supabase.rpc('admin_europe_payments').then(({ data }) => { if (data) setR(data as Rule); }); }, []);
-  if (!r) return null;
   const save = async (closed: boolean) => {
     setBusy(true); setMsg('');
-    const { data, error } = await supabase.rpc('admin_set_europe_payments', { p_closed: closed, p_reference: closed ? null : ref });
+    const { data, error } = await supabase.rpc('admin_set_credit_region', { p_region: code, p_closed: closed, p_reference: closed ? null : ref });
     setBusy(false);
     if (error) { setMsg(plainError(error.message)); return; }
-    setR(data as Rule); setAsk(false); setRef('');
+    onSaved(data as Regions); setAsk(false); setRef('');
   };
   return (
-    <Card className="mb-5 p-5">
+    <Card className="p-5">
       <div className="flex items-start gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#0F172A]"><Landmark size={20} /></span>
-        <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Top-ups and gifts from Europe</p>
+        <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{title}</p>
           <p className="mt-0.5 text-sm text-[#475569]">Paying for one ride for a relative always stays possible.</p></div>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${r.closed ? 'bg-[#FFFBEB] text-[#B45309]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{r.closed ? 'Closed to Europe' : 'Open to Europe'}</span>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${r.closed ? 'bg-[#FFFBEB] text-[#B45309]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{r.closed ? 'Closed' : 'Open'}</span>
       </div>
       {r.reference && <p className="mt-3 text-sm text-[#475569]"><span>Legal answer</span>: <span translate="no">{r.reference}</span></p>}
       {!r.closed ? <button onClick={() => save(true)} disabled={busy} className="mt-4 min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold disabled:opacity-60">Close again</button>
-        : !ask ? <button onClick={() => setAsk(true)} className="mt-4 min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold">Open for Europe</button> : (
+        : !ask ? <button onClick={() => setAsk(true)} className="mt-4 min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold">{action}</button> : (
           <div className="mt-4 rounded-xl bg-[#F8FAFC] p-4">
             <label className="block text-sm font-semibold">Who gave the written legal answer, and when?<input value={ref} onChange={(e) => setRef(e.target.value.slice(0, 200))} placeholder="Name of the lawyer or authority, date" className="mt-2 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-sm font-normal outline-none focus:border-[#047857]" /></label>
             <div className="mt-3 flex flex-wrap gap-2">

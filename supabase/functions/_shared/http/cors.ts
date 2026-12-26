@@ -51,3 +51,14 @@ export function corsHeaders(request: Request, appOrigin: string | undefined): Re
 /** The first address of APP_ORIGIN, for links back to the app. */
 export const appUrl = (appOrigin: string | undefined) =>
   ((appOrigin ?? '').split(',').map((o) => o.trim()).find((o) => o && !o.includes('*')) ?? '').replace(/\/$/, '');
+
+/**
+ * The address written in our own messages. The caller's address is used only when
+ * it is one of ours: otherwise a message signed MboaExpress could carry any link.
+ */
+export function linkOrigin(caller: string | null, publicUrl: string | undefined, appOrigin: string | undefined): string {
+  if (publicUrl) return publicUrl.replace(/\/$/, '');
+  const list = (appOrigin ?? '').split(',').map((o) => o.trim().replace(/\/$/, '')).filter((o) => o && o !== '*');
+  if (caller && (originAllowed(caller, list) || vercelSibling(caller, list))) return caller;
+  return appUrl(appOrigin) || 'https://mboaexpress.vercel.app';
+}

@@ -6,7 +6,7 @@
 import { database, DbError } from '../_shared/payments/db.ts';
 import { sendSms } from '../_shared/sms/sms.ts';
 import { accidentEmail, accidentSms, reportLink, type ShareInfo } from '../_shared/accident/share.ts';
-import { corsHeaders } from '../_shared/http/cors.ts';
+import { corsHeaders, linkOrigin } from '../_shared/http/cors.ts';
 
 const env = (name: string) => Deno.env.get(name);
 let cors: Record<string, string> = {};
@@ -31,9 +31,10 @@ Deno.serve(async (request: Request) => {
   const body = await request.json().catch(() => ({}));
   const db = database(env);
   try {
-    const info = await db.rpcAsUser('accident_share_info', { p_id: body.report_id }, jwt) as (ShareInfo & { claims_phone: string | null; claims_email: string | null }) | null;
+    const info = await db.rpcAsUser('accident_share_info', { p_id: body.report_id }, jwt) as (ShareInfo & { claims_phone: string | null; claims_email: string | null; sent_today?: number }) | null;
     if (!info?.token) return json({ error: 'Report not found or its link has expired.' }, 404);
-    const origin = env('PUBLIC_APP_URL') || request.headers.get('origin') || env('APP_ORIGIN') || '';
+    if ((info.sent_today ?? 0) >= 10) return json({ error: 'You have sent this report many times today. Copy the link and send it yourself.' }, 429);
+    const origin = linkOrigin(request.headers.get('origin'), env('PUBLIC_APP_URL'), env('APP_ORIGIN'));
     if (!/^https?:\/\//.test(origin)) return json({ error: 'PUBLIC_APP_URL is not set.' }, 500);
     const link = reportLink(origin, info.token);
     const phone = body.target === 'insurer' ? info.claims_phone : body.target === 'phone' ? String(body.phone ?? '') : null;

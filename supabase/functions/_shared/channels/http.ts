@@ -1,12 +1,12 @@
 // Small helpers shared by the channel Edge Functions.
 import type { Env } from '../payments/types.ts';
+import { sameSecret } from '../http/same.ts';
 
 export const env: Env = (name) => Deno.env.get(name);
 
 /** Africa's Talking does not sign its callbacks: the URL carries a secret (?key=...). */
 export function keyOk(url: URL): boolean {
-  const secret = env('CHANNEL_WEBHOOK_SECRET');
-  return Boolean(secret) && url.searchParams.get('key') === secret;
+  return sameSecret(url.searchParams.get('key'), env('CHANNEL_WEBHOOK_SECRET'));
 }
 
 export async function formBody(request: Request): Promise<Record<string, string>> {

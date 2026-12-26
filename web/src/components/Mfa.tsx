@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 type Factor = { id: string; friendly_name?: string | null; status: string; created_at?: string };
 
 const friendly = (m: string) =>
-  /disabled|not enabled|mfa_.*disabled/i.test(m) ? 'Two-step verification is not switched on for this server yet. In VS Code run the task “MboaExpress: Turn on two-step sign-in”, then reload this page.'
+  /disabled|not enabled|mfa_.*disabled/i.test(m) ? 'Two-step verification is not switched on for this server yet. Contact the MboaExpress team.'
     : /invalid|expired|code/i.test(m) ? 'That code is not valid. Check the 6 digits in your app and try again.'
       : /aal2|assurance/i.test(m) ? 'For your security, sign in with your code first, then try again.'
         : 'Something went wrong. Please try again.';
@@ -70,6 +70,36 @@ export function MfaChallenge({ onDone }: { onDone: () => void }) {
         <button type="button" onClick={signOut} className="mt-3 flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-[#5B6B82] hover:text-[#0F172A]"><LogOut size={13} /> Use another account</button>
         <p className="mt-5 text-[12px] leading-relaxed text-[#5B6B82]">Lost your phone? Contact our team from another account or by email; we confirm your identity before removing the second step.</p>
       </form>
+    </div>
+  );
+}
+
+/** An administrator of a real project sets up the code before anything else opens (the server refuses until then). */
+export function useAdminSetUp(): boolean {
+  const { profile } = useAuth();
+  const [need, setNeed] = useState(false);
+  const admin = profile?.role === 'admin';
+  useEffect(() => {
+    if (!admin) { setNeed(false); return; }
+    let live = true;
+    const check = () => { void supabase.rpc('my_admin_gate').then(({ data }) => { if (live) setNeed(data === 'set_up'); }); };
+    check();
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => { if (event === 'MFA_CHALLENGE_VERIFIED') window.setTimeout(check, 0); });
+    return () => { live = false; sub.subscription.unsubscribe(); };
+  }, [admin]);
+  return need;
+}
+
+export function AdminSetUp() {
+  const { signOut } = useAuth();
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 py-8">
+      <div className="w-full max-w-md rounded-3xl bg-white ring-1 ring-[#E2E8F0]">
+        <div className="px-5 pt-6"><h1 className="font-display text-2xl font-bold text-[#0F172A]">Protect the team account</h1>
+          <p className="mt-1.5 text-sm text-[#475569]">This app has real customers. The administration opens once two-step verification is on.</p></div>
+        <MfaSettings />
+        <div className="px-5 pb-6"><button onClick={signOut} className="flex min-h-[44px] w-full items-center justify-center gap-1.5 text-sm font-semibold text-[#475569]"><LogOut size={15} /> Use another account</button></div>
+      </div>
     </div>
   );
 }

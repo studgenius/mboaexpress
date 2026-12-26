@@ -5,11 +5,12 @@
 import { env, keyOk, text } from '../_shared/channels/http.ts';
 import { flushOutbox } from '../_shared/channels/backend.ts';
 import { database } from '../_shared/payments/db.ts';
+import { sameSecret } from '../_shared/http/same.ts';
 import { internalCall } from '../_shared/http/internal.ts';
 
 Deno.serve(async (request: Request) => {
   const auth = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!keyOk(new URL(request.url)) && auth !== env('SUPABASE_SERVICE_ROLE_KEY') && !(await internalCall(request, database(env)))) return text('Forbidden', 403);
+  if (!keyOk(new URL(request.url)) && !sameSecret(auth, env('SUPABASE_SERVICE_ROLE_KEY')) && !(await internalCall(request, database(env)))) return text('Forbidden', 403);
   try {
     const r = await flushOutbox(env);
     return new Response(JSON.stringify(r), { headers: { 'Content-Type': 'application/json' } });

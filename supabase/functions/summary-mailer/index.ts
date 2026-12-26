@@ -10,6 +10,7 @@
 import { loadCurrency } from '../_shared/money.ts';
 import { database, DbError } from '../_shared/payments/db.ts';
 import { corsHeaders, appUrl } from '../_shared/http/cors.ts';
+import { sameSecret } from '../_shared/http/same.ts';
 import { internalCall } from '../_shared/http/internal.ts';
 import { keyOk } from '../_shared/channels/http.ts';
 import { flushOutbox } from '../_shared/channels/backend.ts';
@@ -46,7 +47,7 @@ Deno.serve(async (request: Request) => {
   const service = env('SUPABASE_SERVICE_ROLE_KEY');
 
   // Scheduled run.
-  if (keyOk(new URL(request.url)) || (service && bearer === service) || (await internalCall(request, database(env)))) {
+  if (keyOk(new URL(request.url)) || sameSecret(bearer, service) || (await internalCall(request, database(env)))) {
     try {
       const emails = await flushEmails(50);
       const messages = await flushOutbox(env).catch((e) => { console.error('outbox', e); return { sent: 0, failed: 0 }; });

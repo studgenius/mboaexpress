@@ -26,6 +26,13 @@ $$;
 CREATE OR REPLACE FUNCTION public.t_fail(msg text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'FAIL: %', msg; END $$;
 GRANT EXECUTE ON FUNCTION public.t_as(text), public.t_fail(text) TO authenticated;
+-- Answers no user can ask for any more, for the tests only.
+CREATE OR REPLACE FUNCTION public.t_isolated(u uuid) RETURNS boolean LANGUAGE sql SECURITY DEFINER AS $$ SELECT public.is_isolated(u) $$;
+CREATE OR REPLACE FUNCTION public.t_premium() RETURNS boolean LANGUAGE sql SECURITY DEFINER AS $$ SELECT public.is_premium() $$;
+CREATE OR REPLACE FUNCTION public.t_vset(k text) RETURNS jsonb LANGUAGE sql SECURITY DEFINER AS $$ SELECT public.verification_setting(k) $$;
+GRANT EXECUTE ON FUNCTION public.t_isolated(uuid), public.t_premium(), public.t_vset(text) TO authenticated;
+-- Most groups use an administrator without a code; group 78 checks that rule.
+INSERT INTO app_settings (key, value) VALUES ('admin_security', '{"require_code": false}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
 -- Test-only peek at a ride's PIN (what the passenger would read out).
 CREATE OR REPLACE FUNCTION public.t_pin(rid uuid) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$
   SELECT pin FROM public.ride_pins WHERE ride_id = rid;
@@ -582,7 +589,7 @@ DO $$ DECLARE eid uuid; r jsonb; iso uuid; BEGIN
 
   BEGIN PERFORM isolate_user(auth.uid(), 'x'); PERFORM t_fail('admin isolated self'); EXCEPTION WHEN OTHERS THEN NULL; END;
   iso := isolate_user('00000000-0000-0000-0000-0000000000f1', 'Booking burst and card sharing', 'high');
-  IF NOT is_isolated('00000000-0000-0000-0000-0000000000f1') THEN PERFORM t_fail('isolation not recorded'); END IF;
+  IF NOT t_isolated('00000000-0000-0000-0000-0000000000f1') THEN PERFORM t_fail('isolation not recorded'); END IF;
   PERFORM set_config('t.iso', iso::text, false);
 END $$;
 
@@ -832,7 +839,7 @@ DO $$ DECLARE n int; q record; rid uuid; BEGIN
   IF n <> 0 THEN PERFORM t_fail('non-member saw Deluxe prices'); END IF;
   BEGIN PERFORM enroll_premium('yearly'); PERFORM t_fail('yearly plan without enough wallet money'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INSUFFICIENT_WALLET_BALANCE%' THEN RAISE; END IF; END;
   PERFORM enroll_premium('monthly');
-  IF NOT is_premium() THEN PERFORM t_fail('membership not active after paying'); END IF;
+  IF NOT t_premium() THEN PERFORM t_fail('membership not active after paying'); END IF;
   IF (SELECT wallet_balance FROM profiles WHERE id = auth.uid()) <> 5000 THEN PERFORM t_fail('membership not debited from the wallet'); END IF;
   SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0061, 9.7193, 1) WHERE service_type = 'deluxe_sedan';
   IF q.quote_id IS NULL THEN PERFORM t_fail('member sees no Deluxe price'); END IF;
@@ -979,9 +986,9 @@ DO $$ DECLARE app uuid; r jsonb; BEGIN
   PERFORM save_my_document('vehicle_registration', auth.uid() || '/papers/car.jpg', 'LT 900 VV');
   r := submit_verification();
   IF (r ->> 'ok')::boolean OR NOT (r -> 'missing') @> '["document:transport_authorization", "document:blue_card", "document:technical_inspection", "document:capacity_certificate"]' THEN PERFORM t_fail('submitted without the transport papers: ' || r::text); END IF;
-  INSERT INTO storage.objects (bucket_id, name) SELECT 'driver-documents', auth.uid() || '/papers/' || t || '.jpg' FROM jsonb_array_elements_text(verification_setting('transport_documents')) t;
+  INSERT INTO storage.objects (bucket_id, name) SELECT 'driver-documents', auth.uid() || '/papers/' || t || '.jpg' FROM jsonb_array_elements_text(t_vset('transport_documents')) t;
   BEGIN PERFORM save_my_document('transport_authorization', auth.uid() || '/papers/transport_authorization.jpg', 'S1'); PERFORM t_fail('licence without expiry date'); EXCEPTION WHEN raise_exception THEN NULL; END;
-  PERFORM save_my_document(t, auth.uid() || '/papers/' || t || '.jpg', 'N1', current_date + 400) FROM jsonb_array_elements_text(verification_setting('transport_documents')) t;
+  PERFORM save_my_document(t, auth.uid() || '/papers/' || t || '.jpg', 'N1', current_date + 400) FROM jsonb_array_elements_text(t_vset('transport_documents')) t;
   r := submit_verification();
   IF NOT (r ->> 'ok')::boolean THEN PERFORM t_fail('could not submit: ' || r::text); END IF;
   PERFORM set_config('t.case', r ->> 'case_id', false);
@@ -1393,7 +1400,7 @@ DO $$ DECLARE tok text := (SELECT substr(name, 5) FROM t_ids WHERE name LIKE 'ac
   r := accident_report_public(tok);
   IF r IS NULL OR r -> 'other_party' ->> 'plate' <> 'LT 123 AB' THEN PERFORM t_fail('public accident page missing'); END IF;
   IF accident_report_public('nope') IS NOT NULL OR accident_report_public(substr(tok, 1, 30)) IS NOT NULL THEN PERFORM t_fail('bad token accepted'); END IF;
-  IF EXISTS (SELECT 1 FROM accident_reports) THEN PERFORM t_fail('anon read accident table'); END IF;
+  BEGIN PERFORM 1 FROM accident_reports; PERFORM t_fail('anon read accident table'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;
 SELECT t_as('00000000-0000-0000-0000-00000000000a');
@@ -1615,7 +1622,7 @@ DO $$ DECLARE tok text := (SELECT v FROM t_err WHERE k = 'token'); r jsonb; BEGI
   IF r IS NULL OR r ->> 'status' <> 'accepted' OR r ->> 'recipient' <> 'Maman' THEN PERFORM t_fail('recipient page wrong'); END IF;
   IF r::text LIKE '%690000%' THEN PERFORM t_fail('recipient page shows a phone number'); END IF;
   IF errand_public(substr(tok, 1, 63) || 'x') IS NOT NULL THEN PERFORM t_fail('bad token accepted'); END IF;
-  IF EXISTS (SELECT 1 FROM errands) THEN PERFORM t_fail('anon reads errands'); END IF;
+  BEGIN PERFORM 1 FROM errands; PERFORM t_fail('anon reads errands'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;
 
@@ -1850,9 +1857,9 @@ UPDATE app_settings SET value = 'true'::jsonb WHERE key = 'demo_wallet_topups';
 SELECT t_as('00000000-0000-0000-0000-0000000ff002');
 SET ROLE authenticated;
 DO $$ DECLARE before1 int := (SELECT 0); r jsonb; BEGIN
-  r := start_payment('gift_topup', 'card', '+15595550100', NULL, NULL, (SELECT v::uuid FROM t_v WHERE k = 'gift'));
+  r := start_payment('gift_topup', 'card', '+15145550100', NULL, NULL, (SELECT v::uuid FROM t_v WHERE k = 'gift'));
   IF NOT (r ->> 'demo')::boolean THEN PERFORM t_fail('demo gift payment'); END IF;
-  BEGIN PERFORM start_payment('gift_topup', 'card', '+15595550100', NULL, NULL, (SELECT v::uuid FROM t_v WHERE k = 'gift')); PERFORM t_fail('gift paid twice'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM start_payment('gift_topup', 'card', '+15145550100', NULL, NULL, (SELECT v::uuid FROM t_v WHERE k = 'gift')); PERFORM t_fail('gift paid twice'); EXCEPTION WHEN raise_exception THEN NULL; END;
 END $$;
 RESET ROLE;
 UPDATE app_settings SET value = 'false'::jsonb WHERE key = 'demo_wallet_topups';
@@ -2570,10 +2577,9 @@ DO $$ DECLARE pid uuid := (SELECT id FROM t_ids WHERE name = 'parcel_pickup'); r
   IF (SELECT count(*) FROM parcel_events WHERE shipment_id = pid) < 2 THEN PERFORM t_fail('pick-up not logged'); END IF;
 END $$;
 RESET ROLE;
+SELECT set_config('t.ptok', (SELECT track_token FROM parcel_shipments WHERE id = (SELECT id FROM t_ids WHERE name = 'parcel_home')), false);
 SET ROLE anon;
-DO $$ DECLARE r jsonb := parcel_public((SELECT track_token FROM parcel_shipments WHERE id = (SELECT id FROM t_ids WHERE name = 'parcel_home'))); BEGIN
-  NULL;
-END $$;
+DO $$ BEGIN IF parcel_public(current_setting('t.ptok')) IS NULL THEN PERFORM t_fail('parcel link closed to visitors'); END IF; END $$;
 RESET ROLE;
 DO $$ DECLARE r jsonb := parcel_public((SELECT track_token FROM parcel_shipments WHERE id = (SELECT id FROM t_ids WHERE name = 'parcel_home'))); BEGIN
   IF r ->> 'status' <> 'delivered' OR r ? 'recipient_phone' OR r::text LIKE '%690000951%' OR r::text LIKE '%' || t_parcel_code((SELECT id FROM t_ids WHERE name = 'parcel_home')) || '"%' THEN
@@ -2646,20 +2652,20 @@ END $$;
 SELECT t_as_session('00000000-0000-0000-0000-0000000fd002', '11111111-0000-4000-8000-000000000001');
 SET ROLE authenticated;
 DO $$ BEGIN
-  IF NOT is_isolated(auth.uid()) THEN PERFORM t_fail('blocked device not isolated'); END IF;
+  IF NOT t_isolated(auth.uid()) THEN PERFORM t_fail('blocked device not isolated'); END IF;
   IF register_device('shared-install-id-0000000000000001', '{}') ->> 'status' <> 'blocked' THEN PERFORM t_fail('blocked device registered as active'); END IF;
 END $$;
 RESET ROLE;
 SELECT t_as_session('00000000-0000-0000-0000-0000000fd002', '11111111-0000-4000-8000-000000000002');
 SET ROLE authenticated;
 DO $$ BEGIN
-  IF is_isolated(auth.uid()) THEN PERFORM t_fail('the other device of the account was blocked too'); END IF;
+  IF t_isolated(auth.uid()) THEN PERFORM t_fail('the other device of the account was blocked too'); END IF;
 END $$;
 RESET ROLE;
 SELECT t_as_session('00000000-0000-0000-0000-0000000fd003', '11111111-0000-4000-8000-000000000003');
 SET ROLE authenticated;
 DO $$ BEGIN
-  IF is_isolated(auth.uid()) THEN PERFORM t_fail('an account-only block reached another account'); END IF;
+  IF t_isolated(auth.uid()) THEN PERFORM t_fail('an account-only block reached another account'); END IF;
 END $$;
 RESET ROLE;
 -- Then on every account (fraud ring), and back.
@@ -2672,7 +2678,7 @@ RESET ROLE;
 SELECT t_as_session('00000000-0000-0000-0000-0000000fd003', '11111111-0000-4000-8000-000000000003');
 SET ROLE authenticated;
 DO $$ BEGIN
-  IF NOT is_isolated(auth.uid()) THEN PERFORM t_fail('device blocked on every account still works'); END IF;
+  IF NOT t_isolated(auth.uid()) THEN PERFORM t_fail('device blocked on every account still works'); END IF;
   BEGIN PERFORM sign_out_my_device((SELECT id FROM t_ids WHERE name = 'dev_fd002')); PERFORM t_fail('signed out someone else''s device'); EXCEPTION WHEN raise_exception THEN NULL; END;
 END $$;
 RESET ROLE;
@@ -2683,7 +2689,7 @@ RESET ROLE;
 SELECT t_as_session('00000000-0000-0000-0000-0000000fd003', '11111111-0000-4000-8000-000000000003');
 SET ROLE authenticated;
 DO $$ BEGIN
-  IF is_isolated(auth.uid()) THEN PERFORM t_fail('unblocked device still isolated'); END IF;
+  IF t_isolated(auth.uid()) THEN PERFORM t_fail('unblocked device still isolated'); END IF;
   IF register_device('shared-install-id-0000000000000001', '{}') ->> 'status' <> 'active' THEN PERFORM t_fail('unblocked device not active'); END IF;
   IF jsonb_array_length(export_my_devices()) <> 1 THEN PERFORM t_fail('devices missing from the export'); END IF;
 END $$;
@@ -4180,7 +4186,7 @@ DO $$ DECLARE f text; r jsonb; BEGIN
   END LOOP;
   r := pay_ride_request(current_setting('t.tok'), 'payment');
   PERFORM start_payment('gift_topup', 'card', '+33612345678', NULL, NULL, (r ->> 'gift_id')::uuid);
-  FOREACH f IN ARRAY ARRAY['SELECT europe_closed()', 'SELECT admin_europe_payments()', 'SELECT admin_set_europe_payments(false, ''I say so, today'')'] LOOP
+  FOREACH f IN ARRAY ARRAY['SELECT europe_closed()', 'SELECT admin_credit_regions()', 'SELECT admin_set_credit_region(''EU'', false, ''I say so, today'')'] LOOP
     BEGIN EXECUTE f; PERFORM t_fail('customer ran ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   END LOOP;
 END $$;
@@ -4193,16 +4199,16 @@ RESET ROLE; SELECT t_as('b9710003-0000-0000-0000-000000000001'); SELECT set_conf
 DO $$ BEGIN
   IF my_money_limits() ->> 'europe_closed' <> 'true' THEN PERFORM t_fail('connected from France'); END IF;
   PERFORM set_config('request.headers', '{"cf-ipcountry":"FR","x-mbx-country":"US"}', true);
-  PERFORM start_payment('wallet_topup', 'card', '+15595550100', 1000);
+  BEGIN PERFORM start_payment('wallet_topup', 'card', '+15595550100', 1000); PERFORM t_fail('credit from the US'); EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM NOT LIKE 'EUROPE_CLOSED%' THEN RAISE; END IF; END;
 END $$;
 RESET ROLE; SELECT set_config('request.headers', '', false); SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
 DO $$ BEGIN
-  BEGIN PERFORM admin_set_europe_payments(false, 'ok'); PERFORM t_fail('opened without a legal answer'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'REFERENCE%' THEN RAISE; END IF; END;
-  PERFORM admin_set_europe_payments(false, 'ACPR letter, 1 March 2027');
+  BEGIN PERFORM admin_set_credit_region('EU', false, 'ok'); PERFORM t_fail('opened without a legal answer'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'REFERENCE%' THEN RAISE; END IF; END;
+  PERFORM admin_set_credit_region('EU', false, 'ACPR letter, 1 March 2027');
 END $$;
 RESET ROLE; SELECT t_as('b9710001-0000-0000-0000-000000000001'); SET ROLE authenticated;
 SELECT prepare_gift('690710002', 2000);
-RESET ROLE; SELECT t_as(current_setting('t.adm')); SET ROLE authenticated; SELECT admin_set_europe_payments(true);
+RESET ROLE; SELECT t_as(current_setting('t.adm')); SET ROLE authenticated; SELECT admin_set_credit_region('EU', true);
 RESET ROLE; SELECT t_as('');
 
 -- ===========================================================================
@@ -4612,5 +4618,92 @@ DO $$ BEGIN
   BEGIN UPDATE driver_pay_months SET hour_gap = 9; PERFORM t_fail('table open'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE; SELECT t_as(''); DELETE FROM market_rules WHERE slug = 't';
+
+-- ===========================================================================
+\echo '78. Credit closed for the US; review of 26 December: driver list, two-step code, files, visitors'
+-- ===========================================================================
+RESET ROLE; SELECT t_as(''); SELECT set_config('request.headers', '', false);
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['+1 559 555 0100', '0015595550100', '15595550100', '+17875551234', '+13405551234'] LOOP IF NOT us_phone(f) THEN PERFORM t_fail('not US: ' || f); END IF; END LOOP;
+  FOREACH f IN ARRAY ARRAY['+14734401234', '+12464291234', '+15145551234', '+18765551234', '+237690001122', '690001122', '+33612345678', '5595550100', ''] LOOP IF us_phone(f) THEN PERFORM t_fail('US: ' || f); END IF; END LOOP;
+  IF us_phone(NULL) THEN PERFORM t_fail('no number is US'); END IF;
+END $$;
+SELECT t_as('b9710003-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE f text; BEGIN
+  IF my_money_limits() ->> 'region' IS DISTINCT FROM 'US' THEN PERFORM t_fail('US person not told'); END IF;
+  FOREACH f IN ARRAY ARRAY['SELECT start_payment(''wallet_topup'', ''mtn'', ''670000000'', 5000)', 'SELECT wallet_topup(5000, ''Card'', ''x'')', 'SELECT send_wallet_gift(''690710002'', 2000)', 'SELECT prepare_gift(''690710002'', 2000)'] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('credit from the US: ' || f); EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM NOT LIKE 'EUROPE_CLOSED%' THEN RAISE; END IF; END;
+  END LOOP;
+END $$;
+-- Paying one ride for a relative stays open.
+RESET ROLE; SELECT t_as('');
+INSERT INTO ride_pay_requests (requester_id, pickup, destination, service_type, amount) VALUES ('b9710002-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'standard', 2500);
+SELECT set_config('t.tok', (SELECT token FROM ride_pay_requests WHERE requester_id = 'b9710002-0000-0000-0000-000000000001' AND destination = 'Deido'), false);
+SELECT t_as('b9710003-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE r jsonb; BEGIN r := pay_ride_request(current_setting('t.tok'), 'payment'); PERFORM start_payment('gift_topup', 'card', '+15595550100', NULL, NULL, (r ->> 'gift_id')::uuid); END $$;
+-- A Cameroonian traveller in the United States keeps the wallet.
+RESET ROLE; SELECT t_as('b9710002-0000-0000-0000-000000000001'); SELECT set_config('request.headers', '{"cf-ipcountry":"US"}', false); SET ROLE authenticated;
+DO $$ BEGIN IF my_money_limits() ->> 'region' IS NOT NULL THEN PERFORM t_fail('traveller closed'); END IF; END $$;
+RESET ROLE; SELECT set_config('request.headers', '', false);
+-- The team opens each region with its own legal answer.
+SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM admin_set_credit_region('US', false, 'ok'); PERFORM t_fail('US opened without an answer'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM admin_set_credit_region('CA', true); PERFORM t_fail('unknown region'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  IF admin_set_credit_region('US', false, 'US counsel, 2 May 2027') #>> '{EU,closed}' <> 'true' THEN PERFORM t_fail('Europe opened with the US'); END IF;
+  PERFORM admin_set_credit_region('US', true);
+END $$;
+
+-- Nobody writes through the list of approved drivers.
+RESET ROLE; SELECT t_as('b9710002-0000-0000-0000-000000000001'); SET ROLE authenticated;
+DO $$ DECLARE f text; BEGIN
+  PERFORM count(*) FROM public_driver_profiles;
+  FOREACH f IN ARRAY ARRAY['DELETE FROM public_driver_profiles', 'UPDATE public_driver_profiles SET full_name = ''x''', 'INSERT INTO public_driver_profiles (id) VALUES (gen_random_uuid())',
+    'SELECT security_posture()', 'SELECT siem_threshold(''rides_10min'', 1)', 'SELECT is_isolated(auth.uid())', 'SELECT is_premium(auth.uid())', 'SELECT credit_closed_region()', 'SELECT admin_code_required()', 'SELECT admin_credit_regions()'] LOOP
+    BEGIN EXECUTE f; PERFORM t_fail('allowed: ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $$;
+RESET ROLE;
+DO $$ DECLARE n text; BEGIN
+  SELECT string_agg(c.relname, ', ') INTO n FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'v' AND (has_table_privilege('authenticated', c.oid, 'INSERT,UPDATE,DELETE') OR has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE'));
+  IF n IS NOT NULL THEN PERFORM t_fail('views users can write to: ' || n); END IF;
+  -- Every admin rule asks for the two-step code.
+  SELECT string_agg(tablename || '.' || policyname, ', ') INTO n FROM pg_policies WHERE schemaname IN ('public', 'storage') AND coalesce(qual, '') || coalesce(with_check, '') ~ 'role\s*=\s*''admin''';
+  IF n IS NOT NULL THEN PERFORM t_fail('admin rules without the code: ' || n); END IF;
+  -- Visitors: three public tables, and the pages opened from a link.
+  SELECT string_agg(c.relname, ', ') INTO n FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'v') AND c.relname NOT IN ('cameroonian_locations', 'countries', 'currencies') AND has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE');
+  IF n IS NOT NULL THEN PERFORM t_fail('tables open to visitors: ' || n); END IF;
+  SELECT string_agg(p.proname, ', ') INTO n FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname NOT LIKE 't\_%' AND has_function_privilege('anon', p.oid, 'execute') AND p.proname <> ALL (ARRAY['shared_trip', 'accident_report_public', 'verify_tax_statement', 'errand_public',
+    'errand_review_page', 'rate_errand_link', 'parcel_public', 'ride_payment_info', 'public_summary', 'home_country', 'city_centres', 'waitlist_join', 'waitlist_leave', 'is_admin', 'is_client_request']);
+  IF n IS NOT NULL THEN PERFORM t_fail('functions open to visitors: ' || n); END IF;
+  SELECT string_agg(id, ', ') INTO n FROM storage.buckets WHERE file_size_limit IS NULL OR allowed_mime_types IS NULL OR allowed_mime_types::text ~ 'html|svg|\*';
+  IF n IS NOT NULL THEN PERFORM t_fail('files without limits: ' || n); END IF;
+  SELECT string_agg(policyname, ', ') INTO n FROM pg_policies WHERE schemaname = 'storage' AND cmd IN ('UPDATE', 'ALL');
+  IF n IS NOT NULL THEN PERFORM t_fail('files that can be swapped: ' || n); END IF;
+END $$;
+SET ROLE anon;
+DO $$ BEGIN PERFORM home_country(); PERFORM count(*) FROM countries; PERFORM count(*) FROM currencies; PERFORM shared_trip('x'); END $$;
+RESET ROLE;
+
+-- A stolen password is not enough: the rules above follow the code too.
+INSERT INTO auth.mfa_factors (user_id, status) VALUES (current_setting('t.adm')::uuid, 'verified');
+INSERT INTO complaints (user_id, category, subject, description) SELECT 'b9710002-0000-0000-0000-000000000001', 'other', 'Test 78', 'x' WHERE NOT EXISTS (SELECT 1 FROM complaints);
+SELECT t_as(current_setting('t.adm')); SET ROLE authenticated;
+DO $$ BEGIN
+  IF my_admin_gate() <> 'code' THEN PERFORM t_fail('gate: code'); END IF;
+  IF (SELECT count(*) FROM complaints WHERE user_id <> auth.uid()) + (SELECT count(*) FROM siem_events) + (SELECT count(*) FROM user_locations WHERE user_id <> auth.uid()) > 0 THEN PERFORM t_fail('admin data without the code'); END IF;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', auth.uid(), 'role', 'authenticated', 'aal', 'aal2')::text, false);
+  IF my_admin_gate() <> 'ok' OR (SELECT count(*) FROM siem_events) = 0 THEN PERFORM t_fail('admin with the code refused'); END IF;
+END $$;
+RESET ROLE; DELETE FROM auth.mfa_factors WHERE user_id = current_setting('t.adm')::uuid; SELECT t_as(current_setting('t.adm'));
+-- With real customers, no code means no admin rights.
+UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups'; DELETE FROM app_settings WHERE key = 'admin_security';
+DO $$ BEGIN IF is_admin() OR my_admin_gate() <> 'set_up' THEN PERFORM t_fail('real project: admin without a code'); END IF; END $$;
+UPDATE app_settings SET value = 'true' WHERE key = 'demo_wallet_topups';
+DO $$ BEGIN IF NOT is_admin() OR my_admin_gate() <> 'ok' THEN PERFORM t_fail('test project: admin refused'); END IF; END $$;
+INSERT INTO app_settings (key, value) VALUES ('admin_security', '{"require_code": false}');
+SELECT t_as('b9710002-0000-0000-0000-000000000001');
+DO $$ BEGIN IF my_admin_gate() IS NOT NULL THEN PERFORM t_fail('gate for a customer'); END IF; END $$;
+SELECT t_as('');
 
 \echo 'ALL SECURITY TESTS PASSED'

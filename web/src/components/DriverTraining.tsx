@@ -35,7 +35,7 @@ function printCertificate(m: Module, name: string) {
   @media print{body{background:#fff}}</style></head><body><div class="c"><div class="k">MboaExpress driver training</div><h1>Certificate of completion</h1>
   <p class="f" style="margin-top:6px">This certifies that</p><div class="n">${esc(name)}</div><p>has completed and passed</p><div class="t"><b>${esc(m.title)}</b></div>
   <p>on ${esc(date)}</p><div class="f">Certificate no. ${esc(m.certificate_no ?? '')} · Score ${m.best_score}% · Verify with MboaExpress support</div></div>
-  <script>setTimeout(function(){window.print()},300)</script></body></html>`);
+  <script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
   w.document.close();
 }
 

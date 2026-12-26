@@ -1,0 +1,70 @@
+# Checks the web app after every change: types, build, known weaknesses in the
+# packages, then the live site in a real browser (blocked scripts, headers).
+# It only reads: no secret is used here.
+name: Check web app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - '.github/workflows/web-check.yml'
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SITE: https://mboaexpress.vercel.app
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: web
+        run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - name: Types and build
+        working-directory: web
+        run: npx tsc --noEmit -p tsconfig.json && npx vite build
+      - name: Known weaknesses in what customers download
+        working-directory: web
+        run: npm audit --omit=dev --audit-level=high
+      - name: Known weaknesses in the build tools (for information)
+        working-directory: web
+        run: npm audit || true
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: package-lock
+          path: web/package-lock.json
+          retention-days: 7
+
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Wait for the new version
+        if: github.event_name == 'push'
+        run: sleep 150
+      - name: Headers
+        run: |
+          curl -fsSI "$SITE/" | tee /tmp/h | grep -iE '^(content-security-policy|strict-transport|x-frame|x-content-type|referrer)'
+          for h in content-security-policy strict-transport-security x-frame-options x-content-type-options; do grep -qi "^$h:" /tmp/h || { echo "::error::$h is missing"; exit 1; }; done
+      - name: Open the pages in Chrome
+        run: |
+          bad=0
+          for p in / /bientot /privacy /terms; do
+            google-chrome --headless=new --no-sandbox --disable-gpu --window-size=390,844 --virtual-time-budget=12000 --enable-logging=stderr --v=0 --dump-dom "$SITE$p" > /tmp/dom.html 2> /tmp/log.txt || true
+            size="$(python3 -c 'import re,sys; s=open("/tmp/dom.html").read(); s=re.sub(r"<(script|style|noscript)[^>]*>.*?</\1>","",s,flags=re.S); print(len(re.sub(r"<[^>]+>|\s+"," ",s).strip()))')"
+            echo "$p: $size characters of text"
+            if [ "$size" -lt 80 ]; then echo "::error::$p is blank"; bad=1; fi
+            if grep -E 'Content Security Policy|Refused to' /tmp/log.txt; then echo "::error::$p: the browser policy blocked something"; bad=1; fi
+          done
+          exit $bad

@@ -68,7 +68,8 @@ Wallet top-ups and gifts of credit are **closed for people in Europe** until a l
 
 * Who is "in Europe" (`europe_closed()`): a European phone number, the payer's or the account's; or a connection from Europe when the number is not from one of our countries. A traveller from Douala keeps the wallet in Paris. The country of the connection is compared, never stored. This is a reasonable check, not proof of residence.
 * Still open: rides, errands, shops, a balance already held, and "Ask a relative to pay". **To confirm with the lawyer:** that payment is credited to the passenger's wallet for the ride and stays there if the ride is cancelled. It may have to go back to the payer instead.
-* Admin > Countries & rollout > **Top-ups and gifts from Europe**: opening needs the name and date of the legal answer; every change is in the audit log.
+* Since 26 December 2026 the same rule applies to **the United States** (`credit_closed_region()`): US numbers (Canada and the Caribbean share +1 and stay open; Puerto Rico, the US Virgin Islands and Guam are American) and connections from the US. Money transmission is licensed State by State there: a US lawyer must answer first.
+* Admin > Countries & rollout has one switch per region (**Top-ups and gifts from Europe**, **… from the United States**): opening needs the name and date of the legal answer; every change is in the audit log.
 * Money transfer apps (Taptap Send, Sendwave): no link in the app. The relative receives the money on MTN MoMo or Orange Money and pays in the app. The personal accounts of Taptap Send forbid business use.
 
 

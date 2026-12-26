@@ -9,6 +9,7 @@
 import { database, DbError } from '../_shared/payments/db.ts';
 import { bridgeXml, placeBridgedCall, voiceMode } from '../_shared/voice/voice.ts';
 import { corsHeaders } from '../_shared/http/cors.ts';
+import { sameSecret } from '../_shared/http/same.ts';
 
 const env = (name: string) => Deno.env.get(name);
 let cors: Record<string, string> = {};
@@ -25,8 +26,7 @@ Deno.serve(async (request: Request) => {
 
   // Provider callback: the user answered, tell the provider whom to dial.
   if (url.searchParams.has('callback')) {
-    const secret = env('VOICE_CALLBACK_SECRET');
-    if (!secret || url.searchParams.get('callback') !== secret) return new Response('Forbidden', { status: 403 });
+    if (!sameSecret(url.searchParams.get('callback'), env('VOICE_CALLBACK_SECRET'))) return new Response('Forbidden', { status: 403 });
     const form = new URLSearchParams(await request.text());
     if (form.get('isActive') !== '1') return xml('<?xml version="1.0" encoding="UTF-8"?><Response/>');
     const session = form.get('clientRequestId') ?? '';
