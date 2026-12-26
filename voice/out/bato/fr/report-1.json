@@ -1,0 +1,20 @@
+[
+ {
+  "id": "d9dd0818",
+  "lang": "fr",
+  "text": "Le prix d’abord. Dites où vous allez, choisissez une voiture ou une moto, et voyez le prix avant de réserver.",
+  "score": 1.0,
+  "heard": "Le prix, d'abord. Dites où vous allez, choisissez une voiture ou une moto et voyez le prix avant de réserver.",
+  "seconds": 7.6,
+  "seed": 11
+ },
+ {
+  "id": "2580ff65",
+  "lang": "fr",
+  "text": "Jamais seul. Partagez votre trajet avec votre famille. En cas de danger, le bouton SOS est présent sur chaque course.",
+  "score": 1.0,
+  "heard": "Jamais seul, partagez votre trajet avec votre famille. En cas de danger, le bouton SOS est présent sur chaque course.",
+  "seconds": 8.6,
+  "seed": 11
+ }
+]
