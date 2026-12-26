@@ -1,0 +1,20 @@
+[
+ {
+  "id": "99f67d51",
+  "lang": "en",
+  "text": "Send a parcel home. Book it here and take it to the partner’s depot near you. Your family pays what is due, if anything, and receives it at the door with a code.",
+  "score": 0.97,
+  "heard": "Send the parcel home. Book it here and take it to the partner's depot near you. Your family pays what is due, if anything, and receives it at the door with a code.",
+  "seconds": 11.0,
+  "seed": 11
+ },
+ {
+  "id": "1c0446f4",
+  "lang": "en",
+  "text": "Your 4-digit PIN. Check the plate, then give your PIN to the driver. Without it, the trip cannot start.",
+  "score": 1.0,
+  "heard": "Your 4-digit pin. Check the plate, then give your pin to the driver. Without it, the trip cannot start.",
+  "seconds": 7.9,
+  "seed": 11
+ }
+]
