@@ -1,0 +1,47 @@
+[
+ {
+  "id": "2774be3e",
+  "lang": "fr",
+  "text": "Les bus près de vous. Lignes, arrêts, tarifs et bus en circulation. Vous payez à bord.",
+  "score": 1.0,
+  "heard": "Les bus près de vous, lignes, arrêts, tarifs et bus en circulation, vous payez à bord.",
+  "seconds": 6.0,
+  "seed": 11
+ },
+ {
+  "id": "10f6bd31",
+  "lang": "fr",
+  "text": "Services et boutiques. Marché, gaz, eau, repas : un coursier les apporte à votre porte.",
+  "score": 0.79,
+  "heard": "Services et boutiques, marchés, gaz, eaux, repas, un courtier les apporte à votre porte.",
+  "seconds": 5.7,
+  "seed": 23
+ },
+ {
+  "id": "6d2d59cf",
+  "lang": "fr",
+  "text": "Passer en ligne. Faites glisser le bouton. Vous recevez les demandes proches de vous, et vous pouvez refuser.",
+  "score": 0.94,
+  "heard": "Passez en ligne, faites glisser le bouton, vous recevez les demandes proches de vous et vous pouvez refuser.",
+  "seconds": 6.0,
+  "seed": 11
+ },
+ {
+  "id": "0748ca88",
+  "lang": "fr",
+  "text": "Suivez votre argent. Chaque course montre votre gain, la commission et l’impôt. Retirez votre argent depuis le portefeuille.",
+  "score": 1.0,
+  "heard": "Suivez votre argent. Chaque course montre votre gain, la commission et l'impôt. Retirez votre argent depuis le portefeuille.",
+  "seconds": 6.6,
+  "seed": 11
+ },
+ {
+  "id": "9b74de14",
+  "lang": "fr",
+  "text": "Soyez payé. Vos ventes et votre solde sont sur la page d’accueil, avec chaque versement.",
+  "score": 0.94,
+  "heard": "Soyez payés. Vos ventes et votre solde sont sur la page d'accueil avec chaque versement.",
+  "seconds": 5.3,
+  "seed": 11
+ }
+]
