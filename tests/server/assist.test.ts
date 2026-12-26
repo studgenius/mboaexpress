@@ -67,3 +67,13 @@ test("survey AI output is validated", async () => {
   assert.equal(r.actions[0].impact, "medium");
   assert.equal(r.themes[0].id, "price");
 });
+
+test("each country gives its own emergency numbers, and none is invented", async () => {
+  const { helpLine, helpNumbers, policeNumber } = await import("../../supabase/functions/_shared/emergency");
+  const bb = helpNumbers([{ label: "Fire", number: "311" }, { label: "Ambulance", number: "511" }, { label: "Police", number: "211" }]);
+  assert.equal(helpLine(bb), "police 211, ambulance 511"); assert.equal(policeNumber(bb), "211");
+  assert.equal(policeNumber(helpNumbers([{ label: "Emergency (police, gendarmerie, fire)", number: "112" }])), "112");
+  assert.doesNotMatch(rulesSupport("I am in danger", FAQS, bb).answer, /117|113/);
+  assert.match(rulesSupport("I am in danger", FAQS, []).answer, /call for help now, then/);
+  assert.deepEqual(helpNumbers([{ label: "x", number: "javascript:1" }]), []);
+});

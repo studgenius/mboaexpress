@@ -12,6 +12,7 @@
 // delivery place -> estimate and wallet hold -> YES. GAZ / EAU order from the
 // catalogue (cash allowed). OK approves the basket the shopper sent.
 
+import { CAMEROON, helpLine, type HelpNumber } from '../emergency.ts';
 import { moneyText } from '../money.ts';
 export type Channel = 'whatsapp' | 'sms' | 'ussd' | 'voice';
 export type Lang = 'en' | 'fr';
@@ -84,7 +85,7 @@ const T = {
       : `Your last trip (${s.pickup.split(',')[0]} → ${s.destination.split(',')[0]}) is ${STATUS_EN[s.status] ?? s.status}. Reply 1 to book again.`,
     cancelled: 'Your trip is cancelled.',
     nothingToCancel: 'There is no trip to cancel.',
-    help: (cities: string) => `MboaExpress books moto and car rides${cities ? ` in ${cities}` : ''}.\nEmergency: police 117, gendarmerie 113.\nHelp: reply "agent" to have our team call you back.`,
+    help: (cities: string, sos: string) => `MboaExpress books moto and car rides${cities ? ` in ${cities}` : ''}.${sos ? `\nEmergency: ${sos}.` : ''}\nHelp: reply "agent" to have our team call you back.`,
     agent: 'Our team has your request and will contact you on this number. Reply MENU to go back.',
     activeRide: 'You already have a trip in progress. Reply 2 to follow it or 3 to cancel it.',
     intercity: 'For trips between cities, please book in the app or call us.',
@@ -128,7 +129,7 @@ const T = {
       : `Votre dernière course (${s.pickup.split(',')[0]} → ${s.destination.split(',')[0]}) est ${STATUS_FR[s.status] ?? s.status}. Répondez 1 pour réserver.`,
     cancelled: 'Votre course est annulée.',
     nothingToCancel: "Il n'y a pas de course à annuler.",
-    help: (cities: string) => `MboaExpress réserve des motos et voitures${cities ? ` : ${cities}` : ''}.\nUrgence : police 117, gendarmerie 113.\nAide : répondez « agent » pour être rappelé par notre équipe.`,
+    help: (cities: string, sos: string) => `MboaExpress réserve des motos et voitures${cities ? ` : ${cities}` : ''}.${sos ? `\nUrgence : ${sos}.` : ''}\nAide : répondez « agent » pour être rappelé par notre équipe.`,
     agent: 'Notre équipe a reçu votre demande et vous contactera sur ce numéro. Répondez MENU pour revenir.',
     activeRide: 'Vous avez déjà une course en cours. Répondez 2 pour la suivre ou 3 pour l’annuler.',
     intercity: "Pour un trajet entre deux villes, réservez dans l'application ou appelez-nous.",
@@ -180,7 +181,7 @@ export function parseOneLiner(text: string): { from: string; to: string; service
 
 const choicesText = (list: Place[]) => list.map((p, i) => `${i + 1} ${p.name}`).join('\n');
 
-export async function converse(opts: { channel: Channel; registered: boolean; name?: string | null; state: State; input: Input; backend: Backend; inbox?: boolean; cities?: string | null }): Promise<Reply> {
+export async function converse(opts: { channel: Channel; registered: boolean; name?: string | null; state: State; input: Input; backend: Backend; inbox?: boolean; cities?: string | null; emergency?: HelpNumber[] }): Promise<Reply> {
   const { channel, backend } = opts;
   const state: State = { ...opts.state };
   const text = (opts.input.text ?? '').trim();
@@ -215,7 +216,7 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
 
     // --- Commands that work from anywhere -------------------------------------
     if (/^(menu|hi|hello|hey|bonjour|bonsoir|salut)$/.test(n) || (n === '' && !opts.input.location && !opts.input.items?.length && !state.step)) return home();
-    if ((!state.step && n === '0') || /^(help|aide)$/.test(n)) return reply(L.help(opts.cities ?? ''), { lang: state.lang });
+    if ((!state.step && n === '0') || /^(help|aide)$/.test(n)) return reply(L.help(opts.cities ?? '', helpLine(opts.emergency ?? CAMEROON, state.lang === 'fr')), { lang: state.lang });
     if (/^(agent|human|humain|conseiller)$/.test(n)) {
       await backend.callBack?.();
       return reply(L.agent, { lang: state.lang, ...(opts.inbox ? { human: true } : {}) }, isUssd);

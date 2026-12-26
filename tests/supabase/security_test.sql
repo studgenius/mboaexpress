@@ -4525,4 +4525,59 @@ DO $$ DECLARE d uuid := 'b7400000-0000-4000-8000-000000000003'; j jsonb; BEGIN
 END $$;
 RESET ROLE;
 
+\echo '76. Rules of each country: applied by the app, and a written answer before opening'
+SELECT t_as('b7400000-0000-4000-8000-000000000003'); SET ROLE authenticated;
+DO $$ BEGIN
+  BEGIN PERFORM admin_market_rules('CI'); PERFORM t_fail('driver read the team rules'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM market_rules; PERFORM t_fail('table open'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM market_value('hide_nearby', 'FR'); PERFORM t_fail('helper open'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE; SELECT t_as('');
+DO $$ DECLARE d uuid := 'b7400000-0000-4000-8000-000000000003'; u uuid := 'b7400000-0000-4000-8000-000000000002'; y int := extract(year FROM now()); r uuid; BEGIN
+  SET LOCAL session_replication_role = replica;
+  DELETE FROM provider_vehicles WHERE provider_id = d;
+  INSERT INTO provider_vehicles (provider_id, vehicle_type, make, model, year, registration_number, seat_count) VALUES (d, 'Car', 'Toyota', 'Corolla', y - 9, 'LT 1', 4);
+  IF cardinality(vehicle_rule_problems(d)) <> 0 THEN PERFORM t_fail('Cameroon has no age limit'); END IF;
+  UPDATE profiles SET country_code = 'CI', is_online = false WHERE id = d;
+  IF vehicle_rule_problems(d) <> '{vehicle:too_old}' OR NOT driver_papers_block(d) THEN PERFORM t_fail('old car accepted in CI'); END IF;
+  UPDATE provider_vehicles SET year = y - 3, seat_count = 12 WHERE provider_id = d; IF vehicle_rule_problems(d) <> '{vehicle:seats}' THEN PERFORM t_fail('12 seats accepted'); END IF;
+  UPDATE provider_vehicles SET year = NULL, seat_count = 4 WHERE provider_id = d; IF vehicle_rule_problems(d) <> '{vehicle:year}' THEN PERFORM t_fail('no year accepted'); END IF;
+  UPDATE profiles SET country_code = 'FR' WHERE id = d; UPDATE provider_vehicles SET year = y - 9, energy = 'hybrid' WHERE provider_id = d;
+  IF cardinality(vehicle_rule_problems(d)) <> 0 THEN PERFORM t_fail('hybrid refused in France'); END IF;
+  UPDATE provider_vehicles SET energy = 'diesel' WHERE provider_id = d; IF vehicle_rule_problems(d) <> '{vehicle:too_old}' THEN PERFORM t_fail('old diesel accepted in France'); END IF;
+  SET LOCAL session_replication_role = origin;
+  -- Proof of booking: the number of the passenger only in France, and only to the driver.
+  r := t_ride(u, d, 1500, 'accepted');
+  SET LOCAL session_replication_role = replica; UPDATE profiles SET phone = '+33600000001' WHERE id = u; SET LOCAL session_replication_role = origin;
+  PERFORM t_as(d::text); IF booking_proof(r) ->> 'reference' IS NULL OR booking_proof(r) ->> 'phone' IS NULL THEN PERFORM t_fail('France asks for the contact'); END IF;
+  SET LOCAL session_replication_role = replica; UPDATE profiles SET country_code = 'CM' WHERE id = d; SET LOCAL session_replication_role = origin;
+  IF booking_proof(r) ->> 'phone' IS NOT NULL THEN PERFORM t_fail('phone shown in Cameroon'); END IF;
+  PERFORM t_as(u::text); BEGIN PERFORM booking_proof(r); PERFORM t_fail('proof given to someone else'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as('');
+  -- Nearby cars disappear when the rule applies to this database.
+  SET LOCAL session_replication_role = replica;
+  UPDATE profiles SET is_online = true, vehicle_type = 'Car' WHERE id = d; UPDATE user_locations SET updated_at = now(), latitude = 4.0452, longitude = 9.7331 WHERE user_id = d;
+  UPDATE ride_requests SET status = 'cancelled' WHERE driver_id = d AND status NOT IN ('completed', 'cancelled'); SET LOCAL session_replication_role = origin;
+  PERFORM t_as(u::text); IF NOT EXISTS (SELECT 1 FROM nearby_drivers(4.0452, 9.7331)) THEN PERFORM t_fail('test is empty: no car nearby'); END IF; PERFORM t_as('');
+  INSERT INTO market_rules (country_code, slug, area, who, status, how, key, body_en, body_fr, source) VALUES ('CM', 't', 'consumer', 'all', 'in_force', 'app', 'hide_nearby', 'x', 'x', 'x');
+  PERFORM t_as(u::text); IF EXISTS (SELECT 1 FROM nearby_drivers(4.0452, 9.7331)) THEN PERFORM t_fail('nearby cars still shown'); END IF; PERFORM t_as('');
+  -- Fares too low for the legal minimum of the driver.
+  UPDATE market_rules SET key = 'min_driver_pay', value = '{"per_ride": 900000, "per_km": 1}' WHERE slug = 't';
+END $$;
+SELECT t_as('00000000-0000-0000-0000-00000000000a'); SET ROLE authenticated;
+DO $$ DECLARE m jsonb; j jsonb; BEGIN
+  BEGIN PERFORM admin_set_country_service('CM', 'ride', '{"status": "on", "authority": "x", "reference": "y"}'); PERFORM t_fail('fares under the minimum pay'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'DRIVER_PAY%' THEN RAISE; END IF; END;
+  PERFORM t_as('00000000-0000-0000-0000-00000000000a');
+  UPDATE country_launch_tasks SET done = true WHERE country_code = 'CI';
+  BEGIN PERFORM admin_set_country_status('CI', 'pilot'); PERFORM t_fail('opened with open rules'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'RULES_OPEN%' THEN RAISE; END IF; END;
+  FOR m IN SELECT * FROM jsonb_array_elements(admin_market_rules('CI')) x WHERE (x ->> 'blocking')::boolean LOOP
+    PERFORM admin_set_market_rule((m ->> 'id')::uuid, m ->> 'status', 'Letter of the ministry, 3 January 2027'); END LOOP;
+  BEGIN PERFORM admin_set_country_status('CI', 'pilot'); PERFORM t_fail('opened without the data decision'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'DATA_DECISION%' THEN RAISE; END IF; END;
+  SELECT x INTO m FROM jsonb_array_elements(admin_market_rules('CI')) x WHERE x ->> 'key' = 'vehicle_limits';
+  BEGIN PERFORM admin_set_market_rule((m ->> 'id')::uuid, 'ended'); PERFORM t_fail('rule ended without a reference'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM admin_set_country_service('BB', 'coride', '{"status": "on", "authority": "x", "reference": "y"}'); PERFORM t_fail('private cars in Barbados'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TAXIS_ONLY%' THEN RAISE; END IF; END;
+  j := app_content('CM') -> 'rules'; IF jsonb_array_length(j) < 3 OR j::text ~ 'S10' THEN PERFORM t_fail('public rules: ' || j); END IF;
+END $$;
+RESET ROLE; SELECT t_as(''); DELETE FROM market_rules WHERE slug = 't';
+
 \echo 'ALL SECURITY TESTS PASSED'

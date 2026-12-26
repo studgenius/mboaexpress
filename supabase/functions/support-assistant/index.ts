@@ -5,6 +5,7 @@
 import { database, DbError } from '../_shared/payments/db.ts';
 import { rulesSupport, supportAnswer, type ChatTurn, type Faq } from '../_shared/assist/assist.ts';
 import { corsHeaders } from '../_shared/http/cors.ts';
+import { helpNumbers } from '../_shared/emergency.ts';
 
 const env = (name: string) => Deno.env.get(name);
 let cors: Record<string, string> = {};
@@ -22,13 +23,15 @@ Deno.serve(async (request: Request) => {
   if (!question) return json({ error: 'question required' }, 400);
   const faqs: Faq[] = Array.isArray(body.faqs) ? body.faqs.filter((f: Faq) => f && typeof f.q === 'string' && typeof f.a === 'string') : [];
   const history: ChatTurn[] = Array.isArray(body.history) ? body.history.filter((t: ChatTurn) => t && (t.from === 'me' || t.from === 'bot') && typeof t.text === 'string') : [];
+  const home = await database(env).rpcService('home_country', {}).catch(() => null) as { emergency?: unknown } | null;
+  const emergency = helpNumbers(home?.emergency);
   try {
     const allowance = await database(env).rpcAsUser('support_assist_allowance', {}, userJwt) as { role: string; allowed: boolean };
-    if (!allowance.allowed) return json(rulesSupport(question, faqs));
-    return json(await supportAnswer(env, { question, history, role: allowance.role, faqs }));
+    if (!allowance.allowed) return json(rulesSupport(question, faqs, emergency));
+    return json(await supportAnswer(env, { question, history, role: allowance.role, faqs, emergency }));
   } catch (error) {
     if (error instanceof DbError && error.message.includes('NOT_ALLOWED')) return json({ error: 'Sign in first.' }, 401);
     console.error('support-assistant failed', error);
-    return json(rulesSupport(question, faqs));
+    return json(rulesSupport(question, faqs, emergency));
   }
 });

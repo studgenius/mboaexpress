@@ -70,3 +70,26 @@ Wallet top-ups and gifts of credit are **closed for people in Europe** until a l
 * Still open: rides, errands, shops, a balance already held, and "Ask a relative to pay". **To confirm with the lawyer:** that payment is credited to the passenger's wallet for the ride and stays there if the ride is cancelled. It may have to go back to the payer instead.
 * Admin > Countries & rollout > **Top-ups and gifts from Europe**: opening needs the name and date of the legal answer; every change is in the audit log.
 * Money transfer apps (Taptap Send, Sendwave): no link in the app. The relative receives the money on MTN MoMo or Orange Money and pays in the app. The personal accounts of Taptap Send forbid business use.
+
+
+## Rules of every market (26 December 2026)
+
+Table `market_rules` (migration `20270117090000_market_rules.sql`), shown in Admin > Countries > a country > **Rules** and, for the rules that concern the public, in Help & support. Each rule has a state (in force, announced, not in force yet, to confirm), a source, the date it was last checked, and what applies it: the app, the team, or nobody (information). Research, not legal advice.
+
+| Market | Main points | Before opening |
+|---|---|---|
+| Côte d'Ivoire | Decree 2021-860: approval, 25% national capital, 20,000,000 FCFA, data centre in the country, cars under 5 years. Pilot authorisation, price ceiling and price comparison announced in August 2026. Patente transport since 1 March 2026 | Approval, ARTCI |
+| Burkina Faso | No rule for ride apps found. Law 037-2026/ALP on data | DGTTM, ARCOD or CIL |
+| Senegal | Decree 2024-847 signed, never published; new draft in April 2026. 1% tax per ride in the draft tax code | Ministry, CDP |
+| Gabon | No text for ride platforms, says the press | Ministry, APDPVP |
+| Congo | Moto-taxis: one passenger, Congolese drivers only | Ministry, data commission |
+| Barbados | Licensed taxis only, official fares. A law on ride apps is asked for | Transport Authority, Commissioner |
+| Grenada | Vehicle licensed as taxi or omnibus. Data Protection Act adopted, no starting date | Grenada Transport Commission |
+| France | VTC card by exam only since 12 August 2026; register; car under 7 years unless hybrid or electric; booking in advance with proof; no map of free cars; 9 € a ride, 1 € a km, 30 € an hour; withdrawal function since 19 June 2026; platform checks by 1 December 2027; directive 2024/2831 not transposed | Lawyer on the driver contract, mediator, CNIL file, own database |
+
+**What the database applies** (only while the rule is "in force"): `vehicle_limits` (file refused, driver kept offline; only the year is known, so the team reads the exact date), `licensed_taxis_only`, `booking_proof` (phone of the passenger only where asked), `hide_nearby`, `min_driver_pay` (car rides cannot open with fares under it; the 30 € an hour is **not** computed yet), `data_decision`.
+**Opening a country** needs, besides the checklist, a written answer recorded for each blocking rule, the decision of the data authority and the hosting.
+
+Emergency numbers in the driver report, the complaint form, the SOS text, the chat robot and WhatsApp now follow the country; they were Cameroonian everywhere.
+
+**Not covered:** the United States and South America (rules by State or city), the rest of the European Union country by country. **Not read again today:** the consumer mediator (L612-1), the GDPR articles, and the texts without a "checked on" date.

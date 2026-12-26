@@ -14,10 +14,10 @@ test('every change of a country meets a real paragraph', () => {
   }
 });
 test('no Cameroonian law, number or city is left in another country, in either language', () => {
-  for (const code of ['GD', 'BB', 'CI', 'BF']) for (const doc of ['terms', 'privacy'] as const) {
+  for (const code of ['GD', 'BB', 'CI', 'BF', 'SN', 'GA', 'CG', 'FR']) for (const doc of ['terms', 'privacy'] as const) {
     const all = legalText(doc, docs[doc], code).flatMap((s) => s.p).map((t) => (typeof t === 'string' ? t : `${t.en} ${t.fr}`)).join(' ');
-    assert.doesNotMatch(all, /Cameroon|Cameroun|Douala|OHADA|2024\/017|\b117\b|\b113\b|MTN|Orange Money/, `${code} ${doc}`);
-    assert.match(all, { GD: /Grenad/, BB: /Barbad/, CI: /Ivoire/, BF: /Burkina/ }[code]!);
+    assert.doesNotMatch(all, code === 'CG' ? /Cameroon|Cameroun|Douala|OHADA|2024\/017|\b113\b|MTN|Orange Money/ : /Cameroon|Cameroun|Douala|OHADA|2024\/017|\b117\b|\b113\b|MTN|Orange Money/, `${code} ${doc}`);
+    assert.match(all, { GD: /Grenad/, BB: /Barbad/, CI: /Ivoire/, BF: /Burkina/, SN: /Sénégal/, GA: /Gabon/, CG: /Congo/, FR: /France|GDPR/ }[code]!);
   }
   assert.deepEqual(legalText('terms', docs.terms, 'CM').map((s) => s.p), docs.terms.map((s) => s.p));
 });
@@ -28,6 +28,6 @@ test('every heading and paragraph has its French text', async () => {
   assert.deepEqual(missing.map((t) => t.slice(0, 60)), []);
 });
 test('people accept the text of their country', () => {
-  assert.equal(noticeVersion('2026-12-6', 'CM'), '2026-12-6'); assert.equal(noticeVersion('2026-12-6', 'GD'), '2026-12-6-GD'); assert.equal(noticeVersion('2026-12-6', 'FR'), '2026-12-6');
+  assert.equal(noticeVersion('2026-12-6', 'CM'), '2026-12-6'); assert.equal(noticeVersion('2026-12-6', 'GD'), '2026-12-6-GD'); assert.equal(noticeVersion('2026-12-6', 'FR'), '2026-12-6-FR'); assert.equal(noticeVersion('2026-12-6', 'US'), '2026-12-6');
   assert.equal(legalFor(undefined).code, 'CM');
 });

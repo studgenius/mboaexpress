@@ -59,7 +59,7 @@ export function DriverAccident({ onNavigate }: { onNavigate: (view: string) => v
     load();
   };
 
-  const steps = ['Hazard lights on, warning triangle out, vest on', 'Checked whether anyone is hurt (call 118 if so)', 'Photos of the positions, damage and plates', 'Names, phones, plates and insurers exchanged'];
+  const steps = ['Hazard lights on, warning triangle out, vest on', 'Checked whether anyone is hurt, and called for help if so', 'Photos of the positions, damage and plates', 'Names, phones, plates and insurers exchanged'];
 
   return (
     <>

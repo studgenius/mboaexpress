@@ -10,6 +10,7 @@ import { CountryServices } from '@/components/CountryServices';
 import { WaitlistCard } from '@/components/WaitlistCard';
 import { EuropePaymentsCard } from '@/components/EuropePayments';
 import { CountryPapers } from '@/components/CountryPapers';
+import { CountryRulesAdmin } from '@/components/CountryRules';
 
 type Status = 'planned' | 'preparing' | 'pilot' | 'live' | 'paused';
 interface Readiness {
@@ -139,7 +140,7 @@ function AddCountry({ onClose, onAdded }: { onClose: () => void; onAdded: (code:
 }
 
 function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: () => void; onChanged: () => void }) {
-  const [tab, setTab] = useState<'services' | 'papers' | 'checklist' | 'cities' | 'settings' | 'channels' | 'status'>('checklist');
+  const [tab, setTab] = useState<'rules' | 'services' | 'papers' | 'checklist' | 'cities' | 'settings' | 'channels' | 'status'>('checklist');
   const [c, setC] = useState<Country | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -195,7 +196,7 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
     setBusy(false);
     if (error) {
       const m = error.message;
-      flash(false, m.includes('CHECKLIST_OPEN') ? `Finish the required checklist first (${m.split(':')[1]?.trim() ?? ''}).` : m.includes('OTHER_CURRENCY') ? 'This country uses another currency: open it in its own database.' : m.includes('DEFAULT_COUNTRY') ? 'The default country cannot be paused.' : 'Could not change the status.');
+      flash(false, m.includes('CHECKLIST_OPEN') ? `Finish the required checklist first (${m.split(':')[1]?.trim() ?? ''}).` : m.includes('RULES_OPEN') ? 'Written answers are missing: open the Rules tab.' : m.includes('DATA_DECISION') ? 'Record the decision of the data authority and the hosting first (Settings).' : m.includes('OTHER_CURRENCY') ? 'This country uses another currency: open it in its own database.' : m.includes('DEFAULT_COUNTRY') ? 'The default country cannot be paused.' : 'Could not change the status.');
       return;
     }
     setReason(''); flash(true, `Moved to ${STATUS[to].label}.`); load(); onChanged();
@@ -212,12 +213,13 @@ function CountryDrawer({ code, onClose, onChanged }: { code: string; onClose: ()
       {!c ? <Spinner /> : (
         <>
           <div className="mb-4 flex overflow-x-auto rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
-            {([['checklist', 'Checklist'], ['services', 'Services'], ['papers', 'Driver papers'], ['cities', 'Cities'], ['settings', 'Settings'], ['channels', 'Channels & safety'], ['status', 'Launch']] as const).map(([k, l]) => (
+            {([['checklist', 'Checklist'], ['rules', 'Rules'], ['services', 'Services'], ['papers', 'Driver papers'], ['cities', 'Cities'], ['settings', 'Settings'], ['channels', 'Channels & safety'], ['status', 'Launch']] as const).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={`min-h-[40px] flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 ${tab === k ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82]'}`}>{l}</button>
             ))}
           </div>
           {msg && <p role="status" className={`mb-3 rounded-xl px-3 py-2 text-xs font-semibold ${msg.ok ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{msg.text}</p>}
 
+          {tab === 'rules' && <CountryRulesAdmin code={code} />}
           {tab === 'services' && <CountryServices code={code} />}
           {tab === 'papers' && <CountryPapers code={code} />}
           {tab === 'checklist' && (

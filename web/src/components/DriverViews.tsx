@@ -1,5 +1,6 @@
 import { MotoZoneNotice } from '@/components/MotoZones';
 import { CashDues } from '@/components/CashDues';
+import { BookingProof } from '@/components/BookingProof';
 import { MoneyInput } from '@/components/MoneyInput';
 import { StartReminder } from '@/components/StartGuide';
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -1080,6 +1081,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               {!started && arrived && <WaitClock rideId={activeRide.id} role="driver" onNoShow={noShow} busy={busy} />}
               <div className="mt-4 grid grid-cols-2 gap-3"><CallButton rideId={activeRide.id} label="Call passenger" /><MessageButton kind="ride" id={activeRide.id} label="Message" /></div>
               {started && <p className="mt-3 text-[12px] text-[#5B6B82]">The trip completes by itself when you reach the drop-off. You can also complete it here.</p>}
+              <BookingProof rideId={activeRide.id} />
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#047857] hover:bg-[#F8FAFC]">
                   <Navigation size={16} /> {started ? 'Directions to drop-off' : 'Directions to pickup'}

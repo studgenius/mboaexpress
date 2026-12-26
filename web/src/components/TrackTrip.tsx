@@ -76,7 +76,7 @@ export function TrackTrip({ token }: { token: string }) {
               )}
               {trip.position_at && <p className="text-[12px] text-[#5B6B82]">Car position updated {time(trip.position_at)}</p>}
               <p className="flex items-start gap-2 rounded-xl bg-[#FEF9C3] p-3 text-[12px] text-[#854D0E]">
-                <ShieldCheck size={14} className="mt-0.5 shrink-0" /> Worried? Call {trip.passenger || 'them'} first. In an emergency in Cameroon, call the police on 117.
+                <ShieldCheck size={14} className="mt-0.5 shrink-0" /> Worried? Call {trip.passenger || 'them'} first. In an emergency, call the police where the trip is.
               </p>
             </div>
           </div>

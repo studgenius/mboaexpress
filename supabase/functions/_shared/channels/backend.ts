@@ -1,6 +1,7 @@
 // Database side of the channel conversations (service role only), plus
 // account creation for new numbers and the outbox sender.
 
+import { helpNumbers } from '../emergency.ts';
 import { sendTemplate } from './templates.ts';
 import { useCurrency } from '../money.ts';
 import type { Env, FetchLike } from '../payments/types.ts';
@@ -12,7 +13,7 @@ import { parseList } from '../errands/ai.ts';
 
 const PRIVACY_NOTICE_VERSION = '2026-12-6'; // keep in step with web/src/lib/auth.tsx
 
-export interface Session { state: State; user_id: string | null; name: string | null; cities?: string | null; currency?: unknown }
+export interface Session { state: State; user_id: string | null; name: string | null; cities?: string | null; currency?: unknown; emergency?: unknown }
 
 export function channelData(env: Env, channel: Channel, phone: string, doFetch: FetchLike = fetch) {
   const db = database(env, doFetch);
@@ -118,7 +119,7 @@ export async function handleMessage(env: Env, channel: Channel, phone: string, i
   if (opts.messageId && state.lastId === opts.messageId) return null; // operator retry: already answered
   // A person of the team is answering in the shared inbox: the robot keeps quiet.
   if (opts.inbox && state.human && !/^(menu|robot|bot)$/i.test((input.text ?? '').trim())) { await data.save({ ...state, ...(opts.messageId ? { lastId: opts.messageId } : {}) } as State); return null; }
-  const reply = await converse({ channel, registered: Boolean(session.user_id), name: session.name, state, input, backend: data, inbox: opts.inbox, cities: session.cities });
+  const reply = await converse({ channel, registered: Boolean(session.user_id), name: session.name, state, input, backend: data, inbox: opts.inbox, emergency: session.emergency ? helpNumbers(session.emergency) : undefined, cities: session.cities });
   await data.save({ ...(reply.end ? { lang: reply.state.lang } : reply.state), ...(opts.messageId ? { lastId: opts.messageId } : {}) } as State);
   return reply;
 }

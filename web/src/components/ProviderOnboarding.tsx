@@ -1,3 +1,4 @@
+import { currentPlace, helpNumber } from '@/lib/place';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Banknote, Bike, Briefcase, Building2, CarFront, Check, CheckCircle2, ChevronRight, Download, FileCheck2, IdCard, LockKeyhole, MapPin, MessageSquareWarning, Package, Phone, Plane, Plus, Route, Shield, ShieldAlert, ShieldCheck, Siren, Upload, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -52,7 +53,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
   const { start } = useStart();
   const [identity, setIdentity] = useState({ fullName: profile?.full_name ?? '', dob: '', address: '', nationality: (profile?.country_code ?? 'CM') === 'CM' ? 'Cameroonian' : '', idType: 'National ID', idNumber: '' });
   const [credentials, setCredentials] = useState({ licenceNumber: '', category: profile?.country_code === 'GD' ? 'C' : 'B', expiry: '', transportNumber: '', capacityNumber: '' });
-  const [vehicleForm, setVehicleForm] = useState({ type: 'Car', make: '', model: '', year: '', color: '', registration: '', vin: '', seats: '4' });
+  const [vehicleForm, setVehicleForm] = useState({ type: 'Car', make: '', model: '', year: '', color: '', registration: '', vin: '', seats: '4', energy: '' });
   const [insurance, setInsurance] = useState({ provider: '', policyNumber: '', expiry: '', authorizationNumber: '' });
   const [safetyConfirmed, setSafetyConfirmed] = useState(false);
 
@@ -80,7 +81,7 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
       if (vehicleResult.data) {
         const record = vehicleResult.data as ProviderVehicle;
         setVehicle(record);
-        setVehicleForm({ type: record.vehicle_type, make: record.make, model: record.model, year: String(record.year ?? ''), color: record.color ?? '', registration: record.registration_number, vin: record.vin ?? '', seats: String(record.seat_count) });
+        setVehicleForm({ type: record.vehicle_type, make: record.make, model: record.model, year: String(record.year ?? ''), color: record.color ?? '', registration: record.registration_number, vin: record.vin ?? '', seats: String(record.seat_count), energy: record.energy ?? '' });
       }
       if (documentsResult.data) setDocuments(documentsResult.data as ProviderDocument[]);
       if (trainingResult.data) setTraining(trainingResult.data as SafetyTraining);
@@ -167,8 +168,8 @@ export default function ProviderOnboarding({ onNavigate }: { onNavigate?: (view:
       if (!vplan.vehicleOptions.includes(vehicleForm.type)) { setStatus(`Your services need a ${vplan.vehicleOptions.join(' or ').toLowerCase()}.`); setBusy(false); return; }
       if (vehicleForm.type !== 'Moto' && (Number(vehicleForm.seats) || 0) < vplan.minSeats) { setStatus(`Your services need at least ${vplan.minSeats} passenger seats.`); setBusy(false); return; }
       const result = vehicle
-        ? await supabase.from('provider_vehicles').update({ vehicle_type: vehicleForm.type, make: vehicleForm.make, model: vehicleForm.model, year: Number(vehicleForm.year) || null, color: vehicleForm.color || null, registration_number: vehicleForm.registration, vin: vehicleForm.vin || null, seat_count: Number(vehicleForm.seats) || 1 }).eq('id', vehicle.id).select().maybeSingle()
-        : await supabase.from('provider_vehicles').insert({ provider_id: user.id, vehicle_type: vehicleForm.type, make: vehicleForm.make, model: vehicleForm.model, year: Number(vehicleForm.year) || null, color: vehicleForm.color || null, registration_number: vehicleForm.registration, vin: vehicleForm.vin || null, seat_count: Number(vehicleForm.seats) || 1 }).select().maybeSingle();
+        ? await supabase.from('provider_vehicles').update({ vehicle_type: vehicleForm.type, make: vehicleForm.make, model: vehicleForm.model, year: Number(vehicleForm.year) || null, color: vehicleForm.color || null, registration_number: vehicleForm.registration, vin: vehicleForm.vin || null, seat_count: Number(vehicleForm.seats) || 1, ...(vehicleForm.energy ? { energy: vehicleForm.energy } : {}) }).eq('id', vehicle.id).select().maybeSingle()
+        : await supabase.from('provider_vehicles').insert({ provider_id: user.id, vehicle_type: vehicleForm.type, make: vehicleForm.make, model: vehicleForm.model, year: Number(vehicleForm.year) || null, color: vehicleForm.color || null, registration_number: vehicleForm.registration, vin: vehicleForm.vin || null, seat_count: Number(vehicleForm.seats) || 1, ...(vehicleForm.energy ? { energy: vehicleForm.energy } : {}) }).select().maybeSingle();
       if (result.error || !result.data) setStatus('We could not save the vehicle.');
       else { setVehicle(result.data as ProviderVehicle); await updateApplication({ lifecycle_stage: 'verification' }); setStep(4); }
     } else if (step === 4) {
@@ -372,7 +373,7 @@ function CredentialsStep({ value, onChange, services }: { value: Record<string, 
 function VehicleStep({ value, onChange, services }: { value: Record<string, string>; onChange: (value: Record<string, string>) => void; services: ServiceType[] }) {
   const plan = planFor(services);
   const options = plan.vehicleOptions;
-  return <div><SectionIntro icon={<CarFront size={21} />} title="Add your vehicle" subtitle={`For ${services.map((s) => SERVICE_LABEL[s]).join(', ') || 'your services'}: ${options.join(' or ')}${plan.minSeats > 1 ? `, at least ${plan.minSeats} passenger seats` : ''}.`} /><div className="grid gap-4 sm:grid-cols-2"><Select label="Vehicle type" value={value.type} options={options} onChange={(type) => onChange({ ...value, type })} /><Input label="Make" value={value.make} onChange={(make) => onChange({ ...value, make })} placeholder="Toyota, Honda..." /><Input label="Model" value={value.model} onChange={(model) => onChange({ ...value, model })} /><Input label="Year" value={value.year} onChange={(year) => onChange({ ...value, year })} placeholder="2022" /><Input label="Color" value={value.color} onChange={(color) => onChange({ ...value, color })} /><Input label="Registration number" value={value.registration} onChange={(registration) => onChange({ ...value, registration })} placeholder="CE-123-AA" /><Input label="VIN / chassis number" value={value.vin} onChange={(vin) => onChange({ ...value, vin })} /><Input label="Passenger seats" value={value.seats} onChange={(seats) => onChange({ ...value, seats })} /></div><div className="mt-5 grid gap-3 sm:grid-cols-3"><Requirement label="Registration / carte grise" /><Requirement label={value.type === 'Moto' ? 'Motorcycle registration' : 'Vehicle photos'} /><Requirement label="Technical inspection" /></div></div>;
+  return <div><SectionIntro icon={<CarFront size={21} />} title="Add your vehicle" subtitle={`For ${services.map((s) => SERVICE_LABEL[s]).join(', ') || 'your services'}: ${options.join(' or ')}${plan.minSeats > 1 ? `, at least ${plan.minSeats} passenger seats` : ''}.`} /><div className="grid gap-4 sm:grid-cols-2"><Select label="Vehicle type" value={value.type} options={options} onChange={(type) => onChange({ ...value, type })} /><Input label="Make" value={value.make} onChange={(make) => onChange({ ...value, make })} placeholder="Toyota, Honda..." /><Input label="Model" value={value.model} onChange={(model) => onChange({ ...value, model })} />{currentPlace()?.vehicle?.exempt && <label className="block"><span className="mb-1.5 block text-sm font-semibold">Engine</span><select value={value.energy} onChange={(e) => onChange({ ...value, energy: e.target.value })} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 text-base sm:text-sm"><option value="">Choose</option>{[['petrol', 'Petrol'], ['diesel', 'Diesel'], ['hybrid', 'Hybrid'], ['electric', 'Electric'], ['gas', 'Gas']].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}<Input label="Year" value={value.year} onChange={(year) => onChange({ ...value, year })} placeholder="2022" /><Input label="Color" value={value.color} onChange={(color) => onChange({ ...value, color })} /><Input label="Registration number" value={value.registration} onChange={(registration) => onChange({ ...value, registration })} placeholder="CE-123-AA" /><Input label="VIN / chassis number" value={value.vin} onChange={(vin) => onChange({ ...value, vin })} /><Input label="Passenger seats" value={value.seats} onChange={(seats) => onChange({ ...value, seats })} /></div><div className="mt-5 grid gap-3 sm:grid-cols-3"><Requirement label="Registration / carte grise" /><Requirement label={value.type === 'Moto' ? 'Motorcycle registration' : 'Vehicle photos'} /><Requirement label="Technical inspection" /></div></div>;
 }
 
 function InsuranceStep({ value, onChange, documents, requiredDocuments }: { value: Record<string, string>; onChange: (value: Record<string, string>) => void; documents: ProviderDocument[]; requiredDocuments: string[] }) {
@@ -464,7 +465,7 @@ export function ProviderSafetyCenter({ onNavigate }: { onNavigate: (view: string
       <Card className="mt-6 overflow-hidden">
         <div id="driver-incident" className="scroll-mt-6" />
         <div className="border-b border-[#F1F5F9] px-6 py-5">
-          <SectionIntro icon={<AlertTriangle size={21} />} title="Report an incident" subtitle="In danger now? Call 117 first. Then report here so the safety team can act and protect other drivers." />
+          <SectionIntro icon={<AlertTriangle size={21} />} title="Report an incident" subtitle={`In danger now? Call the emergency services first${helpNumber('police') ? ` (${helpNumber('police')})` : ''}. Then report here so the safety team can act and protect other drivers.`} />
           <ol className="-mt-2 flex items-center gap-2 text-[12px] font-semibold">
             {['What happened', 'Details', 'Check & send'].map((l, i) => (
               <li key={l} className="flex flex-1 items-center gap-2">
@@ -520,7 +521,7 @@ export function ProviderSafetyCenter({ onNavigate }: { onNavigate: (view: string
                 <div>
                   <span className="mb-1.5 block text-xs font-semibold text-[#334155]">Was anyone hurt?</span>
                   <div className="flex gap-2">{INJURY.map((i) => <button key={i.id} onClick={() => setInjury(i.id)} className={`flex-1 rounded-xl border-2 px-2 py-2.5 text-xs font-semibold ${injury === i.id ? (i.id === 'serious' ? 'border-[#DC2626] bg-[#FEF2F2] text-[#B91C1C]' : 'border-[#047857] bg-[#ECFDF5]') : 'border-[#E2E8F0]'}`}>{i.label}</button>)}</div>
-                  {injury === 'serious' && <a href="tel:118" className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#DC2626] py-2.5 text-sm font-semibold text-white"><Phone size={14} /> Call 118 now (fire brigade / rescue)</a>}
+                  {injury === 'serious' && helpNumber('medical') && <a href={`tel:${helpNumber('medical')}`} className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#DC2626] py-2.5 text-sm font-semibold text-white"><Phone size={14} /> {`Call ${helpNumber('medical')} now for medical help`}</a>}
                 </div>
               </div>
               <label className="block">
@@ -547,7 +548,7 @@ export function ProviderSafetyCenter({ onNavigate }: { onNavigate: (view: string
                 </div>
                 <p className="mt-3 border-t border-[#E2E8F0] pt-3 text-[#334155]">{description}</p>
               </div>
-              <p className="text-[12px] text-[#5B6B82]">Sent to the MboaExpress safety team only. If someone broke the law, also report it to the police (117) or gendarmerie (113).</p>
+              <p className="text-[12px] text-[#5B6B82]">Sent to the MboaExpress safety team only. If someone broke the law, also report it to the police.</p>
               {error && <p role="alert" className="text-xs font-semibold text-[#B91C1C]">{error}</p>}
               <div className="flex justify-between gap-2">
                 <button onClick={() => setStep(2)} className="rounded-xl border border-[#E2E8F0] px-4 py-2.5 text-sm font-semibold text-[#334155]">Edit</button>

@@ -41,7 +41,7 @@ function Edit({ code, row, onSaved }: { code: string; row: Row; onSaved: () => v
     const { error } = await supabase.rpc('admin_set_country_service', { p_country: code, p_service: row.service, p: f });
     setBusy(false);
     if (!error) { onSaved(); return; }
-    setMsg(error.message.includes('AGREEMENT_NEEDED') ? 'Write the authority and the reference of the agreement first.' : error.message.includes('AGREEMENT_ENDED') ? 'This agreement has already ended. Check the end date.' : 'Could not save. Try again.');
+    setMsg(error.message.includes('TAXIS_ONLY') ? 'Only licensed taxis may carry passengers here: seat sharing stays closed.' : error.message.includes('DRIVER_PAY') ? 'Your fares leave the driver less than the legal minimum. Raise them first.' : error.message.includes('AGREEMENT_NEEDED') ? 'Write the authority and the reference of the agreement first.' : error.message.includes('AGREEMENT_ENDED') ? 'This agreement has already ended. Check the end date.' : 'Could not save. Try again.');
   };
   return (
     <div className="grid grid-cols-2 gap-3 border-t border-[#F1F5F9] p-3.5">

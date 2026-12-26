@@ -79,6 +79,54 @@ export const LEGAL: Record<string, CountryLegal> = {
       'privacy:7:0': RIGHTS('You can also complain to ARCOD, or to the CIL until ARCOD is installed.', 'Vous pouvez aussi vous plaindre auprès de l’ARCOD, ou de la CIL tant que l’ARCOD n’est pas installée.'),
     },
   },
+  SN: {
+    law: { en: 'Law No. 2008-12', fr: 'loi n° 2008-12' }, reviewed: false, prevails: 'fr',
+    extra: EXTRA('Senegal', 'du Sénégal'),
+    changes: {
+      'terms:1:0': WHO('Senegal', 'du Sénégal'), 'terms:4:0': PAY, 'terms:8:0': GIFTS,
+      'terms:9:1': { en: 'In an emergency call the emergency number (112) first, then use SOS in the Safety center.', fr: 'En urgence, appelez d’abord le numéro d’urgence (112), puis utilisez SOS dans le Centre de sécurité.' },
+      'terms:10:1': { en: 'You keep all your rights under the consumer protection laws of Senegal. If we cannot settle a dispute amicably, the courts of Dakar have jurisdiction, unless the law gives you another choice.', fr: 'Vous gardez tous vos droits prévus par les lois du Sénégal sur la protection des consommateurs. Si un litige ne se règle pas à l’amiable, les tribunaux de Dakar sont compétents, sauf si la loi vous donne un autre choix.' },
+      'privacy:1:0': { en: 'We process personal data in line with Law No. 2008-12 of Senegal. We collect only what we need, keep it only as long as needed, and protect it.', fr: 'Nous traitons les données personnelles selon la loi n° 2008-12 du Sénégal. Nous ne collectons que le nécessaire, ne le gardons que le temps utile et le protégeons.' },
+      'privacy:6:0': KEEP,
+      'privacy:7:0': RIGHTS('You can also complain to the CDP, the data protection commission of Senegal.', 'Vous pouvez aussi vous plaindre auprès de la CDP, la commission des données personnelles du Sénégal.'),
+    },
+  },
+  GA: {
+    law: { en: 'Law No. 025/2023', fr: 'loi n° 025/2023' }, reviewed: false, prevails: 'fr',
+    extra: EXTRA('Gabon', 'du Gabon'),
+    changes: {
+      'terms:1:0': WHO('Gabon', 'du Gabon'), 'terms:4:0': PAY, 'terms:8:0': GIFTS,
+      'terms:9:1': { en: 'In an emergency call the police (177) or medical help (1300) first, then use SOS in the Safety center.', fr: 'En urgence, appelez d’abord la police (177) ou les secours médicaux (1300), puis utilisez SOS dans le Centre de sécurité.' },
+      'terms:10:1': { en: 'You keep all your rights under the consumer protection laws of Gabon. If we cannot settle a dispute amicably, the courts of Libreville have jurisdiction, unless the law gives you another choice.', fr: 'Vous gardez tous vos droits prévus par les lois du Gabon sur la protection des consommateurs. Si un litige ne se règle pas à l’amiable, les tribunaux de Libreville sont compétents, sauf si la loi vous donne un autre choix.' },
+      'privacy:1:0': { en: 'We process personal data in line with Law No. 025/2023 of Gabon. We collect only what we need, keep it only as long as needed, and protect it.', fr: 'Nous traitons les données personnelles selon la loi n° 025/2023 du Gabon. Nous ne collectons que le nécessaire, ne le gardons que le temps utile et le protégeons.' },
+      'privacy:6:0': KEEP,
+      'privacy:7:0': RIGHTS('You can also complain to the APDPVP, the data protection authority of Gabon.', 'Vous pouvez aussi vous plaindre auprès de l’APDPVP, l’autorité des données personnelles du Gabon.'),
+    },
+  },
+  CG: {
+    law: { en: 'Law No. 29-2019', fr: 'loi n° 29-2019' }, reviewed: false, prevails: 'fr',
+    extra: EXTRA('Congo', 'du Congo'),
+    changes: {
+      'terms:1:0': WHO('Congo', 'du Congo'), 'terms:4:0': PAY, 'terms:8:0': GIFTS,
+      'terms:9:1': { en: 'In an emergency call the police (117) or the fire brigade (118) first, then use SOS in the Safety center.', fr: 'En urgence, appelez d’abord la police (117) ou les pompiers (118), puis utilisez SOS dans le Centre de sécurité.' },
+      'terms:10:1': { en: 'You keep all your rights under the consumer protection laws of Congo. If we cannot settle a dispute amicably, the courts of Brazzaville have jurisdiction, unless the law gives you another choice.', fr: 'Vous gardez tous vos droits prévus par les lois du Congo sur la protection des consommateurs. Si un litige ne se règle pas à l’amiable, les tribunaux de Brazzaville sont compétents, sauf si la loi vous donne un autre choix.' },
+      'privacy:1:0': { en: 'We process personal data in line with Law No. 29-2019 of Congo. We collect only what we need, keep it only as long as needed, and protect it.', fr: 'Nous traitons les données personnelles selon la loi n° 29-2019 du Congo. Nous ne collectons que le nécessaire, ne le gardons que le temps utile et le protégeons.' },
+      'privacy:6:0': KEEP,
+      'privacy:7:0': RIGHTS('You can also complain to the national data protection commission once it is working.', 'Vous pouvez aussi vous plaindre auprès de la commission nationale des données personnelles dès qu’elle fonctionne.'),
+    },
+  },
+  FR: {
+    law: { en: 'GDPR', fr: 'RGPD' }, reviewed: false, prevails: 'fr',
+    extra: null,
+    changes: {
+      'terms:1:0': WHO('France', 'de France'), 'terms:4:0': PAY, 'terms:8:0': GIFTS, 'terms:9:2': null,
+      'terms:9:1': { en: 'In an emergency call 112 first, then use SOS in the Safety center.', fr: 'En urgence, appelez d’abord le 112, puis utilisez SOS dans le Centre de sécurité.' },
+      'terms:10:1': { en: 'You keep all your rights under French and European consumer law. For purchases covered by the 14-day right to change your mind, use “Withdraw from the contract here” in Help & support. The name of our consumer mediator will be written here before the service opens. You can bring a dispute before the court of the place where you live.', fr: 'Vous gardez tous vos droits prévus par le droit français et européen de la consommation. Pour les achats couverts par le délai de rétractation de 14 jours, utilisez « Renoncer au contrat ici » dans Aide et support. Le nom de notre médiateur de la consommation sera écrit ici avant l’ouverture du service. Vous pouvez porter un litige devant le tribunal de votre domicile.' },
+      'privacy:1:0': { en: 'We process personal data in line with the General Data Protection Regulation (GDPR) and the French Data Protection Act of 1978. We rely on the contract for your trips and payments, on the law for accounting, on our legitimate interest for safety and against fraud, and on your consent for the rest. We collect only what we need, keep it only as long as needed, and protect it.', fr: 'Nous traitons les données personnelles selon le Règlement général sur la protection des données (RGPD) et la loi Informatique et Libertés de 1978. Nous nous appuyons sur le contrat pour vos courses et paiements, sur la loi pour la comptabilité, sur notre intérêt légitime pour la sécurité et contre la fraude, et sur votre accord pour le reste. Nous ne collectons que le nécessaire, ne le gardons que le temps utile et le protégeons.' },
+      'privacy:6:0': KEEP,
+      'privacy:7:0': RIGHTS('You can also ask for a copy in a common format, for a limit on some uses, and for a person to review any decision made by a machine. You can complain to the CNIL.', 'Vous pouvez aussi demander une copie dans un format courant, la limitation de certains usages, et qu’une personne revoie toute décision prise par une machine. Vous pouvez vous plaindre auprès de la CNIL.'),
+    },
+  },
 };
 export const legalFor = (code: string | null | undefined): { code: string; legal: CountryLegal } => (code && LEGAL[code] ? { code, legal: LEGAL[code] } : { code: 'CM', legal: LEGAL.CM });
 

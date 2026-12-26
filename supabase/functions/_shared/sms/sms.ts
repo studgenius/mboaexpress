@@ -43,9 +43,9 @@ export function normalisePhone(raw: string, defaultCountry = '237'): string | nu
 const place = (a: string) => (a ?? '').split(',')[0].trim();
 
 /** One text, kept under 300 characters (two SMS at most). */
-export function buildSosMessage(ctx: SosContext, emergencyNumber = '117'): string {
+export function buildSosMessage(ctx: SosContext, emergencyNumber = '117', timezone = 'Africa/Douala'): string {
   const first = (ctx.user_name ?? 'Your contact').split(' ')[0];
-  const time = new Date(ctx.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Douala' });
+  const time = new Date(ctx.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: timezone });
   const parts = [`MboaExpress SOS: ${first} needs help (${time}).`];
   if (ctx.latitude != null && ctx.longitude != null) {
     parts.push(`Location: https://maps.google.com/?q=${ctx.latitude},${ctx.longitude}`);
@@ -56,7 +56,7 @@ export function buildSosMessage(ctx: SosContext, emergencyNumber = '117'): strin
     const vehicle = [ctx.ride.vehicle, ctx.ride.plate].filter(Boolean).join(' ');
     parts.push(`Trip ${place(ctx.ride.pickup)} > ${place(ctx.ride.destination)}${vehicle ? `, ${vehicle}` : ''}${ctx.ride.driver_name ? `, driver ${ctx.ride.driver_name.split(' ')[0]}` : ''}.`);
   }
-  parts.push(`Call ${first}. No answer? Police ${emergencyNumber}.`);
+  parts.push(emergencyNumber ? `Call ${first}. No answer? Police ${emergencyNumber}.` : `Call ${first}. No answer? Call the police.`);
   let text = parts.join(' ');
   if (text.length > 300) text = `${text.slice(0, 297)}...`;
   return text;

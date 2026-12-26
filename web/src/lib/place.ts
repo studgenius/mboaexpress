@@ -9,9 +9,10 @@ import { isAbroad } from '@/lib/abroad';
 import { nearestPlace, type PlaceRow } from '@/lib/place-core';
 
 export type Service = 'ride' | 'moto' | 'coride' | 'intercity' | 'delivery' | 'deluxe' | 'errands' | 'shops' | 'parcels' | 'coaches' | 'buses' | 'wallet' | 'gifts';
-export interface Place { code: string; name: string; flag: string | null; open: boolean; emergency: { label: string; number: string }[]; payments: string[]; law: string | null; motos: boolean; services: Partial<Record<Service, boolean>> }
+export interface Place { code: string; name: string; flag: string | null; open: boolean; emergency: { label: string; number: string }[]; payments: string[]; law: string | null; motos: boolean; vehicle?: { max_age: number; seats_min: number; seats_max: number; exempt?: string[] } | null; services: Partial<Record<Service, boolean>> }
 export interface ContentItem { id: string; kind: 'card' | 'faq'; title: { en: string; fr: string }; body: { en: string; fr: string }; action: string | null }
-export interface Content { country: Place; countries: { code: string; name: string; flag: string | null }[]; places: PlaceRow[]; items: ContentItem[]; at?: number }
+export interface Content { country: Place; countries: { code: string; name: string; flag: string | null }[]; places: PlaceRow[]; items: ContentItem[]; rules?: PublicRule[]; at?: number }
+export interface PublicRule { area: string; status: 'in_force' | 'announced'; app: boolean; body: { en: string; fr: string }; source: string; url: string | null }
 
 const KEPT = 'mbx:content', CHOICE = 'mbx:place';
 const read = <T,>(k: string): T | null => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } };
@@ -66,7 +67,7 @@ export function countryName(c: { code: string; name: string }): string {
 export const say = (t: { en: string; fr: string }) => t[language()];
 
 // ---- Details of the country inside the general answers -------------------------
-const FR_IN: Record<string, string> = { CM: 'au Cameroun', GA: 'au Gabon', CG: 'au Congo', CI: 'en Côte d’Ivoire', SN: 'au Sénégal', GD: 'à la Grenade', BB: 'à la Barbade', BF: 'au Burkina Faso' };
+const FR_IN: Record<string, string> = { CM: 'au Cameroun', GA: 'au Gabon', CG: 'au Congo', CI: 'en Côte d’Ivoire', SN: 'au Sénégal', GD: 'à la Grenade', BB: 'à la Barbade', BF: 'au Burkina Faso', FR: 'en France' };
 const NOT_MOBILE = /^(cash|esp|bank|card)/i;
 export function fillAnswer(text: string, p: Place | undefined): string {
   const out = translate(text);
@@ -86,5 +87,11 @@ export function fillAnswer(text: string, p: Place | undefined): string {
 }
 /** For texts shown when something goes wrong, without waiting for anything. */
 export const emergencyLine = (): string => fillAnswer('[emergency]', content?.country);
+/** The number for one kind of help where the person is; "" when not known. */
+export function helpNumber(kind: 'police' | 'medical'): string {
+  const list = content?.country.emergency ?? [];
+  const by = (r: RegExp) => list.find((e) => r.test(e.label))?.number;
+  return (kind === 'police' ? by(/police/i) ?? by(/emergenc/i) : by(/ambul|medic|samu/i) ?? by(/fire/i) ?? by(/emergenc/i)) ?? '';
+}
 /** The country shown now, for screens drawn before anything has loaded. */
 export const currentPlace = (): Place | undefined => content?.country;

@@ -11,7 +11,7 @@ export const CURRENCIES: Record<string, Currency> = {
   XCD: c('XCD', 'EC$', 2, true, 'en-US'), BBD: c('BBD', 'Bds$', 2, true, 'en-US'),
   TTD: c('TTD', 'TT$', 2, true, 'en-US'), EUR: c('EUR', '€', 2, false, 'fr-FR'), USD: c('USD', 'US$', 2, true, 'en-US'),
 };
-const BY_COUNTRY: Record<string, string> = { CM: 'XAF', GA: 'XAF', CG: 'XAF', CI: 'XOF', SN: 'XOF', GD: 'XCD', BB: 'BBD', TT: 'TTD', GP: 'EUR', MQ: 'EUR' };
+const BY_COUNTRY: Record<string, string> = { CM: 'XAF', GA: 'XAF', CG: 'XAF', CI: 'XOF', SN: 'XOF', GD: 'XCD', BB: 'BBD', TT: 'TTD', BF: 'XOF', FR: 'EUR', GP: 'EUR', MQ: 'EUR' };
 
 const KEY = 'mbx:currency';
 let now: Currency = CURRENCIES.XAF;

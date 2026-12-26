@@ -2,8 +2,9 @@ import { currency, formatMoney, isCfa } from '@/lib/money';
 import { SupportBot, SurveyCard } from '@/components/Feedback';
 import { Awa } from '@/components/Guide';
 import { isTourRole, openTour } from '@/lib/tour';
-import { say, fillAnswer, useContent } from '@/lib/place';
+import { currentPlace, say, fillAnswer, helpNumber, useContent } from '@/lib/place';
 import { CountryAnswers, CountryChoice } from '@/components/ForYou';
+import { CountryRules, Withdrawal } from '@/components/CountryRules';
 import { Play } from 'lucide-react';
 import { MfaSettings } from '@/components/Mfa';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
@@ -198,7 +199,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
     const circle = readOffline<OfflineCircle[]>(user?.id, 'circle') ?? [];
     const smsFallback = (why: string) => {
       setSosActive(false);
-      const body = sosSmsBody(profile?.full_name ?? '', position ? { lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy } : null);
+      const body = sosSmsBody(profile?.full_name ?? '', position ? { lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy } : null, new Date(), currentPlace() ? helpNumber('police') : undefined);
       setSosSms(circle.length ? smsLink(circle.map((c) => c.phone), body) : null);
       setSosStatus(`${why} Call the police now${circle.length ? ', and text your Ubuntu Circle with the button below (it uses your phone’s SMS, no internet needed)' : ''}.`);
     };
@@ -364,6 +365,8 @@ const DRIVER_FAQS: { q: string; a: string }[] = [
   { q: 'Why can I not edit My vehicle any more?', a: 'From the moment you submit, your details are locked so that what the authority approves is exactly what you drive. If something changes (new vehicle, new plate, renewed insurance), use “Request a change” on My vehicle: the team unlocks it and the new version is verified again.' },
   { q: 'How does commission work? Is a pass worth it?', a: 'By default you pay the service commission on each trip (10% on moto and car rides in town, 15–20% on other services). A day or week pass, paid from your wallet, lowers it to 5% while it runs. The Driver plan page compares the options using your real fares from the last 7 days.' },
   { q: 'A passenger paid cash. What do I do?', a: 'At the end of the trip, collect the fare shown and tap “Cash received” on the trip summary. The passenger’s app updates at once. Never accept more than the fare shown. You keep the cash; our commission and the tax are taken from your wallet. If you owe too much, cash trips pause until you top up; trips paid in the app continue.' },
+  { q: 'What is the proof of booking?', a: 'A page that shows the ride was booked in advance: when, by whom, from where to where, and your plate. Open the current trip and press Proof of booking if the police or the transport authority checks you. It also opens without network once the trip is on your phone.' },
+  { q: 'Can my car be refused because of its age?', a: 'In some countries, yes. The rules of your country are on this page, and the app checks the year and the seats of your vehicle when you send your file.' },
   { q: 'What if I cannot do a trip I accepted?', a: 'Give it back in the app and say why: another driver is called at once. Once in a while is normal. If too many of your trips are given back or cancelled, the team calls you before deciding anything. Never ask a passenger to cancel and pay you outside the app: you both lose the protection of the PIN, SOS and receipt.' },
   { q: "How long do I wait at the pickup?", a: "Until the countdown on your trip ends: it starts when you arrive, or at the booked time if you are early, and at landing for an airport pickup. Call or write to the passenger while you wait. When the time is over, tap “The passenger did not come”: you are free at once for another ride and it does not count against you." },
   { q: 'A passenger did not pay or ran off.', a: 'Do not chase them. Report it from Complaints (category Payment or Passenger) with the trip selected. If you were threatened, report it in Safety too and call [police].' },
@@ -394,6 +397,7 @@ const SAFETY_FAQS: { q: string; a: string }[] = [
   { q: 'How do I ride a moto-taxi safely?', a: 'Always wear a helmet and keep it fastened. One passenger per moto, no heavy luggage, hold on firmly and keep both feet on the footrests. Do not use your phone while riding. If the driver rides dangerously, ask to stop in a busy, lit place and end the trip.' },
   { q: 'Is it safe to travel at night?', a: 'Wait indoors until the app shows the driver has arrived, share your trip with someone you trust, and sit in the back seat of a car. Prefer well-lit pickup points such as a shop, a pharmacy or a petrol station.' },
   { q: 'What should I do in an emergency during a trip?', a: 'If you are in danger, call for help first: [emergency]. Then press SOS in the Safety center so our safety team gets your location. If you can, ask the driver to stop in a public place and get out.' },
+  { q: 'Who checks that MboaExpress follows the law of my country?', a: 'The transport and data authorities of each country. A service opens to the public only after their written agreement. The rules that apply where you are, with their source, are on this page.' },
   { q: 'What does my driver see about me?', a: 'Your name, pickup and destination. Your phone number and other contact details are only shown to the driver of your current trip, while the trip is under way.' },
   { q: 'I left something in the vehicle. How do I get it back?', a: 'Send a complaint as soon as possible with the date, the route and what you lost. We contact the driver for you and arrange how to get it back.' },
   { q: 'How do I report a safety problem after the trip?', a: 'Use Complaints and choose a safety category. Describe what happened, when and where. For a crime, also report it to the police or gendarmerie.' },
@@ -456,6 +460,8 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-5">
         {c && <CountryAnswers key={c.country.code} c={c} onNavigate={onNavigate} />}
+        {c && !isBusiness && <CountryRules key={`r${c.country.code}`} c={c} />}
+        {!isDriver && !isBusiness && <Withdrawal c={c} onNavigate={onNavigate} />}
         {isTourRole(profile?.role) && (
           <button onClick={openTour} className="flex w-full items-center gap-3.5 rounded-2xl border border-[#A7F3D0] bg-[#F0FDF9] p-4 text-left">
             <Awa size={56} />
@@ -716,7 +722,7 @@ export function ComplaintsView({ onNavigate }: { onNavigate?: (view: string) => 
             {category === 'safety' && (
               <div className="flex items-start gap-3 rounded-2xl bg-[#FEF2F2] p-4 ring-1 ring-[#FECACA]">
                 <Siren size={18} className="mt-0.5 shrink-0 text-[#DC2626]" />
-                <p className="text-xs leading-relaxed text-[#7F1D1D]"><strong>In danger now?</strong> Call the police on <a href="tel:117" className="font-bold underline">117</a> or use SOS in the Safety center. This form is for reporting after the fact.{onNavigate && <> <button onClick={() => onNavigate(isDriver ? 'psafety' : 'safety')} className="font-semibold underline">Open Safety center</button></>}</p>
+                <p className="text-xs leading-relaxed text-[#7F1D1D]"><strong>In danger now?</strong> Call the police{helpNumber('police') && <> (<a href={`tel:${helpNumber('police')}`} className="font-bold underline">{helpNumber('police')}</a>)</>} or use SOS in the Safety center. This form is for reporting after the fact.{onNavigate && <> <button onClick={() => onNavigate(isDriver ? 'psafety' : 'safety')} className="font-semibold underline">Open Safety center</button></>}</p>
               </div>
             )}
 

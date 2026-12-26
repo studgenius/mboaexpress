@@ -5,6 +5,7 @@
 import { database } from '../_shared/payments/db.ts';
 import { buildSosMessage, sendSms, type SosContext } from '../_shared/sms/sms.ts';
 import { corsHeaders } from '../_shared/http/cors.ts';
+import { helpNumbers, policeNumber } from '../_shared/emergency.ts';
 
 const env = (name: string) => Deno.env.get(name);
 let cors: Record<string, string> = {};
@@ -29,7 +30,8 @@ Deno.serve(async (request: Request) => {
     if (!ctx) return json({ sent: 0, reason: 'NOT_FOUND' }, 404);
     if (ctx.contacts.length === 0) return json({ sent: 0, contacts: 0, reason: 'NO_CONTACTS' });
 
-    const text = buildSosMessage(ctx, env('SOS_EMERGENCY_NUMBER') ?? '117');
+    const home = await db.rpcService('home_country', {}).catch(() => null) as { emergency?: unknown; timezone?: string } | null;
+    const text = buildSosMessage(ctx, env('SOS_EMERGENCY_NUMBER') || policeNumber(helpNumbers(home?.emergency)), home?.timezone);
     const results = await Promise.all(ctx.contacts.map(async (c) => {
       const r = await sendSms(env, c.phone, text);
       return { contact_id: c.id, contact_name: c.name, provider: r.provider, ok: r.ok, error: r.error ?? null };

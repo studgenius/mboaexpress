@@ -6,6 +6,7 @@
 
 import type { Env, FetchLike } from '../payments/types.ts';
 import { inLanguage } from './language.ts';
+import { CAMEROON, helpLine, type HelpNumber } from '../emergency.ts';
 
 export interface Faq { q: string; a: string }
 export interface ChatTurn { from: 'me' | 'bot'; text: string }
@@ -36,10 +37,10 @@ export function matchFaq(question: string, faqs: Faq[]): { faq: Faq; score: numb
   return best && best.score >= 2 ? best : null;
 }
 
-export function rulesSupport(question: string, faqs: Faq[]): SupportReply {
+export function rulesSupport(question: string, faqs: Faq[], emergency: HelpNumber[] = CAMEROON): SupportReply {
   const low = ` ${question.toLowerCase()} `;
   if (URGENT.some((k) => low.includes(k))) {
-    return { answer: 'If you are in danger, call the police on 117 or the gendarmerie on 113 now, then press SOS in the Safety center so our safety team gets your location. I am also passing this to a person on our team.', handoff: true, source: 'faq', urgent: true };
+    return { answer: `If you are in danger, call for help now${emergency.length ? ` (${helpLine(emergency)})` : ''}, then press SOS in the Safety center so our safety team gets your location. I am also passing this to a person on our team.`, handoff: true, source: 'faq', urgent: true };
   }
   if (HUMAN.some((k) => low.includes(k))) {
     return { answer: 'Of course. Tap “Talk to a person” and our team will reply in your Complaints page.', handoff: true, source: 'none', urgent: false };
@@ -49,10 +50,10 @@ export function rulesSupport(question: string, faqs: Faq[]): SupportReply {
   return { answer: 'I am not sure I understood. Could you say it another way, with a word like “payment”, “driver”, “lost item” or “safety”? You can also talk to a person.', handoff: true, source: 'none', urgent: false };
 }
 
-export const SUPPORT_SYSTEM = `You are Mboa, the support assistant of MboaExpress, a ride-hailing service in Cameroon (Douala first).
+export const SUPPORT_SYSTEM = `You are Mboa, the support assistant of MboaExpress, a ride-hailing service.
 Answer in the language of the user (French or English), in 1 to 4 short sentences, warmly and plainly.
 Use ONLY the help articles given; if they do not cover it, say so and offer a person. Never invent prices, refunds, policies or phone numbers.
-Emergency numbers you may give: police 117, gendarmerie 113. Never ask for a Mobile Money PIN, password, card number or SMS code, and tell the user never to share them.
+Emergency numbers you may give: [EMERGENCY]. Never ask for a Mobile Money PIN, password, card number or SMS code, and tell the user never to share them.
 Reply with JSON only: {"answer":"…","handoff":true|false,"urgent":true|false}. handoff=true when a person should follow up (refund, account problem, dispute, anything you cannot settle). urgent=true when someone may be in danger.`;
 
 function extractText(body: unknown): string {
@@ -71,10 +72,11 @@ export function parseSupport(text: string): SupportReply | null {
   } catch { return null; }
 }
 
-export async function supportAnswer(env: Env, input: { question: string; history: ChatTurn[]; role: string; faqs: Faq[] }, doFetch: FetchLike = fetch): Promise<SupportReply> {
+export async function supportAnswer(env: Env, input: { question: string; history: ChatTurn[]; role: string; faqs: Faq[]; emergency?: HelpNumber[] }, doFetch: FetchLike = fetch): Promise<SupportReply> {
   const question = input.question.slice(0, 1000);
   const faqs = input.faqs.slice(0, 30).map((f) => ({ q: String(f.q).slice(0, 200), a: String(f.a).slice(0, 800) }));
-  const fallback = rulesSupport(question, faqs);
+  const emergency = input.emergency ?? CAMEROON;
+  const fallback = rulesSupport(question, faqs, emergency);
   if (fallback.urgent) return fallback; // never wait on a model for an emergency
   const key = env('ANTHROPIC_API_KEY');
   if (!key) return fallback;
@@ -91,7 +93,7 @@ export async function supportAnswer(env: Env, input: { question: string; history
     const res = await doFetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model, max_tokens: 400, system: SUPPORT_SYSTEM, messages }),
+      body: JSON.stringify({ model, max_tokens: 400, system: SUPPORT_SYSTEM.replace('[EMERGENCY]', helpLine(emergency) || 'none, tell the user to call the emergency services of their country'), messages }),
     });
     if (!res.ok) throw new Error(`AI HTTP ${res.status}`);
     return parseSupport(extractText(await res.json())) ?? fallback;

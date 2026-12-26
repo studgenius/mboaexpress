@@ -481,6 +481,7 @@ export interface ProviderVehicle {
   registration_number: string;
   vin: string | null;
   seat_count: number;
+  energy?: string | null;
   status: 'pending' | 'verified' | 'rejected' | 'expiring' | 'expired';
   created_at: string;
 }

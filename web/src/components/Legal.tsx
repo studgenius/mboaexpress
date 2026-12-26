@@ -40,7 +40,7 @@ export const PRIVACY: Section[] = [
   { h: '8. Security', p: ['Data is encrypted in transit, access is limited by role, sensitive actions are logged, and accounts can use two-step verification. To keep working during power cuts and network loss, the app keeps a small copy of a few essentials on your phone only: your current trip PIN and driver, recent delivery codes, your emergency contacts (to send SOS by SMS) and actions waiting to be sent. Each item expires on its own (12 hours to 7 days) and all of it is erased when you sign out. Without network, SOS opens your phone’s messaging app; nothing is sent until you press send. If a shop’s device goes silent, the shop closes automatically and waiting orders are refunded; trips and errands waiting too long for a driver are cancelled and refunded, with an SMS. If a breach is likely to put you at risk, we will tell you and the authority as the law requires.'] },
 ];
 
-const NAMES: Record<string, string> = { CM: 'Cameroon', GD: 'Grenada', BB: 'Barbados', CI: 'Côte d’Ivoire', BF: 'Burkina Faso' };
+const NAMES: Record<string, string> = { CM: 'Cameroon', GD: 'Grenada', BB: 'Barbados', CI: 'Côte d’Ivoire', BF: 'Burkina Faso', SN: 'Senegal', GA: 'Gabon', CG: 'Congo', FR: 'France' };
 /** The country of the account; before sign-in, the one of the link or of the page. */
 export function useLegalCountry(): string {
   const { profile } = useAuth();
