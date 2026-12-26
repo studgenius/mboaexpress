@@ -1,0 +1,37 @@
+# Records Awa's voice with an open model. Runs only on the voice-lab branch, uses
+# no secret and no customer data: only the sentences of the tour.
+name: Awa voice
+
+on:
+  push:
+    branches: [voice-lab]
+    paths: ['voice/*.py', '.github/workflows/voice.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: voice
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox espeak-ng
+          python3 -m venv /tmp/v && . /tmp/v/bin/activate
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q qwen-tts soundfile faster-whisper
+          pip freeze | grep -iE "qwen|torch|transformers|whisper"
+      - name: Record
+        run: . /tmp/v/bin/activate && python voice/record.py
+      - name: Keep the result on this branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add voice/out && git commit -qm "Awa voice: recordings" && git pull -q --rebase origin voice-lab && git push -q origin HEAD:voice-lab || echo "nothing to keep"
