@@ -1,5 +1,5 @@
 import { Logo } from '@/components/Logo';
-import { BusFront, Navigation, LayoutDashboard, Map, Users, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package, Eye } from 'lucide-react';
+import { LayoutGrid, BusFront, Navigation, LayoutDashboard, Map, Users, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package, Eye } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/roles';
@@ -25,18 +25,20 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
     return {
       primary: [
         { id: 'home', label: 'Home', icon: LayoutDashboard },
+        { id: 'services', label: 'Services', icon: LayoutGrid },
         { id: 'book', label: 'Book a ride', icon: Map },
         { id: 'coride', label: 'Find a co-ride', icon: Users },
         { id: 'coaches', label: 'Intercity buses', icon: BusFront },
         { id: 'deluxe', label: 'Deluxe', icon: Crown },
-        { id: 'errands', label: 'Errands', icon: ShoppingBasket },
+        { id: 'errands', label: 'Market, gas, moving', icon: ShoppingBasket },
         { id: 'shops', label: 'Shops', icon: Store },
         { id: 'parcels', label: 'Parcels from abroad', icon: Package },
         { id: 'messages', label: 'Messages', icon: MessageSquare },
         { id: 'channels', label: 'WhatsApp / SMS', icon: MessageSquare },
-        { id: 'journey', label: 'Current ride', icon: Route },
+        { id: 'journey', label: 'Scheduled trips', icon: CalendarClock },
         { id: 'history', label: 'Trip history', icon: Clock3 },
         { id: 'wallet', label: 'Wallet', icon: Wallet },
+        { id: 'company', label: 'Company account', icon: Building2 },
       ],
       secondary: [
         { id: 'borders', label: 'Neighbouring countries', icon: Globe2 },
@@ -63,7 +65,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
     return {
       primary: [
         { id: 'home', label: 'Requests', icon: LayoutDashboard },
-        { id: 'navigation', label: 'Current trip', icon: Navigation },
+        { id: 'navigation', label: 'Current and scheduled trips', icon: Navigation },
         { id: 'derrands', label: 'Errands', icon: ShoppingBasket },
         { id: 'shifts', label: 'Shifts', icon: CalendarClock },
         { id: 'messages', label: 'Messages', icon: MessageSquare },
@@ -159,7 +161,7 @@ const GROUPS: Partial<Record<UserRole, [string, string[]][]>> = {
   customer: [
     ['Travel', ['book', 'journey', 'coride', 'coaches', 'buses', 'deluxe', 'history']],
     ['Send and buy', ['shops', 'errands', 'parcels']],
-    ['My account', ['wallet', 'messages', 'channels']],
+    ['My account', ['wallet', 'company', 'messages', 'channels']],
   ],
   driver: [
     ['Work', ['navigation', 'mybus', 'derrands', 'shifts', 'messages', 'dhistory']],

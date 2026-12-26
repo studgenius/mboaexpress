@@ -34,7 +34,7 @@ export function rideTypeLabel(vehicleType: string | null | undefined, serviceTyp
   if (s.includes('airport')) return /moto|bike/.test(v) ? 'Airport · Moto' : 'Airport · Car';
   if (s.includes('delivery')) return 'Delivery';
   if (v.includes('coride') || s.includes('coride')) return 'Shared taxi';
-  if (v.includes('private') || s.includes('private')) return 'Private driver';
+  if (v.includes('private') || s.includes('private')) return 'Private car';
   if (/moto|bike/.test(v)) return 'Moto';
   return 'Car';
 }

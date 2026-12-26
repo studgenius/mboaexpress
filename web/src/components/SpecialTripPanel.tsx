@@ -9,8 +9,8 @@ import { ServiceArt, type ArtName } from '@/components/ServiceArt';
 import { isAbroad, showTripTime, toTripInput, tripTime } from '@/lib/abroad';
 
 export type SpecialMode = 'airport' | 'intercity';
-/** A car with its driver, or a driver for the car of the passenger. */
-export type IntercityKind = 'intercity' | 'own_car';
+/** A car with its driver, a driver for the car of the passenger, or a seat in a car going there. */
+export type IntercityKind = 'intercity' | 'own_car' | 'coride';
 
 export interface SpecialQuote { quote_id: string; service_type: string; total: number; capacity: number; expires_at: string }
 export interface SpecialInfo { distance_km: number; duration_min: number; is_intercity: boolean }
@@ -61,11 +61,13 @@ interface Props extends FlightProps {
   /** Free wait after landing, in minutes. */
   waitMin: number;
   scheduledTime: string; onChooseTime: () => void;
-  /** Back to the normal cars from a transfer; or to the transfer, when an airport is on the route. */
-  onCar: (kind: 'standard' | 'moto') => void; onTransfer?: () => void;
+  /** Back to the normal cars from a transfer. */
+  onCar: (kind: 'standard' | 'moto') => void;
   plan: LongPlan; setPlan: (p: LongPlan) => void; people: number;
   intercityKind: IntercityKind; setIntercityKind: (k: IntercityKind) => void;
   info: SpecialInfo | null; quotes: Record<string, SpecialQuote>; loading: boolean; error: string;
+  /** Seats offered on this road by car owners; left out where carpooling is closed. */
+  pool?: { from: number | null; count: number; loading: boolean };
   formatCurrency: (n: number) => string; euros: ((n: number) => string) | null;
 }
 
@@ -129,7 +131,7 @@ export function SpecialTripPanel(p: Props) {
           <span className="block text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A]">{name}</span>
           <span className="mt-0.5 block text-[11px] leading-tight text-[#5B6B82]">{why ? why : <><UserRound size={11} className="-mt-0.5 inline text-[#0F172A]" /><b translate="no" className="font-semibold text-[#0F172A]">{seats}</b> · <span>{note}</span></>}</span>
         </span>
-        <span className="shrink-0 text-right">{quote && !why ? <><Price text={p.formatCurrency(quote.total)} />{p.euros && <small translate="no" className="text-[11px] text-[#5B6B82]">{p.euros(quote.total)}</small>}</> : p.loading ? <span className="text-[12px] text-[#5B6B82]">Getting fare...</span> : null}</span>
+        <span className="shrink-0 text-right">{quote && !why ? <><Price text={p.formatCurrency(quote.total)} />{p.euros && <small translate="no" className="block text-[11px] text-[#5B6B82]">{p.euros(quote.total)}</small>}</> : p.loading ? <span className="text-[12px] text-[#5B6B82]">Getting fare...</span> : null}</span>
       </button>
     );
   };
@@ -158,9 +160,16 @@ export function SpecialTripPanel(p: Props) {
             {p.quotes.standard && ride('car', 'taxi', 35, 'Car', 4, 'Door to door', p.quotes.standard, false, () => p.onCar('standard'))}
             {p.quotes.moto && ride('moto', 'moto', 25, 'Moto', 1, 'The fastest', p.quotes.moto, false, () => p.onCar('moto'))}
           </> : <>
-            {ride('intercity', 'taxi', 35, 'Car with driver', 4, 'Fuel included', p.quotes.intercity, p.intercityKind === 'intercity', () => p.setIntercityKind('intercity'), p.people > 4 ? '4 people at most' : null)}
-            {ride('own_car', 'private', 35, 'Driver for my car', 8, 'Fuel paid by you', p.quotes.own_car, p.intercityKind === 'own_car', () => p.setIntercityKind('own_car'))}
-            {p.onTransfer && ride('airport', 'plane', 30, 'Airport transfer', 4, `Follows your flight, waits ${p.waitMin} min`, p.quotes.airport ?? p.quotes.intercity, false, p.onTransfer)}
+            {ride('intercity', 'private', 36, 'Private driver with car', 4, 'Fuel included', p.quotes.intercity, p.intercityKind === 'intercity', () => p.setIntercityKind('intercity'), p.people > 4 ? '4 people at most' : null)}
+            {ride('own_car', 'steward', 23, 'Private driver', 8, 'Drives your car, fuel paid by you', p.quotes.own_car, p.intercityKind === 'own_car', () => p.setIntercityKind('own_car'))}
+            {p.pool && (
+              <button type="button" onClick={() => p.setIntercityKind('coride')} aria-pressed={p.intercityKind === 'coride'} className={`flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left transition ${p.intercityKind === 'coride' ? 'border-[#C9A227] bg-[#FDFBF4] shadow-[0_4px_14px_rgba(201,162,39,0.14)]' : 'border-transparent hover:bg-[#F8FAFC]'}`}>
+                <span className="flex w-[38px] shrink-0 justify-center"><ServiceArt name="pool" width={33} /></span>
+                <span className="min-w-0 flex-1"><span className="block text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A]">Carpool</span>
+                  <span className="mt-0.5 block text-[11px] leading-tight text-[#5B6B82]">{p.pool.count > 0 ? (p.pool.count === 1 ? '1 car on this road' : `${p.pool.count} cars on this road`) : p.pool.loading ? 'Looking for cars…' : 'A seat in a car going there'}</span></span>
+                <span className="shrink-0 text-right">{p.pool.from != null ? <><Price text={p.formatCurrency(p.pool.from)} /><small className="block text-[11px] text-[#5B6B82]">per seat</small></> : p.pool.loading ? null : <span className="text-[12px] text-[#5B6B82]">None yet</span>}</span>
+              </button>
+            )}
           </>}
         </div>
       )}

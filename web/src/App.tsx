@@ -29,6 +29,10 @@ import { useUnreadMessages } from '@/lib/messages';
 import { MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
 import { AwaHelp } from '@/components/AwaHelp';
 import { openAsk } from '@/lib/ask';
+import { useViewHistory } from '@/lib/history';
+import { useLiveTrip } from '@/lib/planned';
+import { SwipePages } from '@/components/SwipePages';
+import { PinPopup } from '@/components/PinPopup';
 
 // Each page is downloaded when it is first opened, so the app starts fast on a
 // weak connection. After an update the old files are gone: reload once.
@@ -69,6 +73,8 @@ const files = {
   JourneyViews: () => import('@/components/JourneyViews'),
   OwnerViews: () => import('@/components/OwnerViews'),
   ParcelsPage: () => import('@/components/ParcelsPage'),
+  ServicesPage: () => import('@/components/ServicesPage'),
+  CompanyPage: () => import('@/components/CompanyPage'),
   CoachesPage: () => import('@/components/CoachesPage'),
   AdminCoaches: () => import('@/components/AdminCoaches'),
   AdminContent: () => import('@/components/AdminContent'),
@@ -130,6 +136,8 @@ const AdminCountries = page(files.AdminCountries, 'AdminCountries');
 const DriverWallet = page(files.DriverMoney, 'DriverWallet');
 const AdminDriverServices = page(files.AdminDriverServices, 'AdminDriverServices');
 const ParcelsPage = page(files.ParcelsPage, 'ParcelsPage');
+const ServicesPage = page(files.ServicesPage, 'ServicesPage');
+const CompanyPage = page(files.CompanyPage, 'CompanyPage');
 const CoachesPage = page(files.CoachesPage, 'CoachesPage');
 const AdminCoaches = page(files.AdminCoaches, 'AdminCoaches');
 const Guide = lazy(() => import('@/components/Guide').then((m) => ({ default: m.Guide })));
@@ -172,7 +180,7 @@ const PayForPublic = page(files.FamilyRide, 'PayForPublic');
 const PayFor = page(files.FamilyRide, 'PayFor');
 // Fetched quietly in the background: the pages people need when the network drops.
 const ESSENTIAL: Record<string, (() => Promise<unknown>)[]> = {
-  customer: [files.CustomerViews, files.JourneyViews, files.Errands],
+  customer: [files.ServicesPage, files.CustomerViews, files.JourneyViews, files.Errands],
   driver: [files.DriverViews, files.ErrandsDriver],
   partner: [files.Partners], owner: [files.OwnerViews], admin: [files.AdminViews],
 };
@@ -180,21 +188,23 @@ const ESSENTIAL: Record<string, (() => Promise<unknown>)[]> = {
 function Dashboard() {
   const { profile, signOut } = useAuth();
   // A notification opens its page: /?open=derrands, or a message when the app is already open.
-  const [activeView, setActiveView] = useState(() => new URLSearchParams(window.location.search).get('open') ?? 'home');
+  const [firstView] = useState(() => new URLSearchParams(window.location.search).get('open') ?? 'home');
+  const pages = useViewHistory(firstView);
+  const { view: activeView, go: setActiveView } = pages;
   useEffect(() => {
-    if (window.location.search.includes('open=')) window.history.replaceState(null, '', '/');
     if (!('serviceWorker' in navigator)) return;
     const onMessage = (e: MessageEvent) => { const v = (e.data as { open?: unknown } | null)?.open; if (typeof v === 'string') setActiveView(v); };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
-  }, []);
+  }, [setActiveView]);
+  const goBack = pages.back;
   const [menuOpen, setMenuOpen] = useState(false);
-  // Android's back button: close the menu, then go to the home page.
+  // Android's back button: close the menu, then the page before.
   useEffect(() => {
-    const onBack = (e: Event) => { if (menuOpen) { e.preventDefault(); setMenuOpen(false); } else if (activeView !== 'home') { e.preventDefault(); setActiveView('home'); window.scrollTo({ top: 0 }); } };
+    const onBack = (e: Event) => { if (menuOpen) { e.preventDefault(); setMenuOpen(false); } else if (activeView !== 'home') { e.preventDefault(); goBack(); } };
     window.addEventListener(NATIVE_BACK, onBack);
     return () => window.removeEventListener(NATIVE_BACK, onBack);
-  }, [menuOpen, activeView]);
+  }, [menuOpen, activeView, goBack]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
@@ -239,6 +249,7 @@ function Dashboard() {
   // Drivers share their position while online, on every page.
   const locationProblem = useShareDriverLocation(profile?.id, profile?.role === 'driver' && Boolean(profile?.is_online));
   const content = useContent(profile?.id);
+  const liveTrip = useLiveTrip();
   const onTheBus = useShareBusPosition(profile?.id, profile?.role === 'driver', Boolean(profile?.is_online));
   if (!profile || (profile.role === 'admin' && !adminTexts)) return <Spinner />;
 
@@ -246,7 +257,7 @@ function Dashboard() {
 
   // A role can only open its own pages; anything else shows its home page.
   const view = canOpen(role, activeView) ? activeView : 'home';
-  const barTitle = view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : pageTitle(role, view);
+  const barTitle = view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : view === 'journey' && liveTrip ? 'Your trip' : pageTitle(role, view);
   const renderView = () => {
     // Closed in this country: said clearly, whatever link led here.
     if (content && !viewOpen(content, view)) return <ServiceClosed c={content} onNavigate={setActiveView} />;
@@ -256,6 +267,8 @@ function Dashboard() {
       case 'book': return <BookRide onNavigate={setActiveView} />;
       case 'journey': return <ActiveJourney onNavigate={setActiveView} />;
       case 'parcels': return <ParcelsPage onNavigate={setActiveView} />;
+      case 'services': return <ServicesPage onNavigate={setActiveView} />;
+      case 'company': return <CompanyPage onNavigate={setActiveView} />;
       case 'coaches': return <CoachesPage onNavigate={setActiveView} />;
       case 'acoaches': return <AdminCoaches />;
       case 'acontent': return <AdminContent />;
@@ -329,15 +342,15 @@ function Dashboard() {
       <main className="lg:ml-[248px]">
         <ConnectivityBanner />
         <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] flex min-h-[60px] items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[64px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]">
-          <div className="flex items-center gap-4">
-            <button className="rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
-            <div>
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <button className="shrink-0 rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
+            <div className="min-w-0">
               <p className="hidden text-sm font-medium text-[#475569] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-              <h1 className="font-display text-base font-semibold tracking-tight sm:hidden">{barTitle}</h1>
+              <h1 className="font-display text-base font-semibold leading-tight tracking-tight sm:hidden">{barTitle}</h1>
             </div>
             <span className="hidden sm:block"><WeatherTrafficChip /></span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             {/* Notifications */}
             <div ref={notifRef} className="relative">
               <button onClick={() => { setNotifOpen(!notifOpen); if (!notifOpen) window.setTimeout(bell.markSeen, 1500); }} aria-label="Notifications" className="relative rounded-xl border border-[#E2E8F0] p-2.5 text-[#334155] hover:bg-[#F8FAFC]">
@@ -407,6 +420,8 @@ function Dashboard() {
       {role === 'customer' && !payFor && <Suspense fallback={null}><FeedbackPrompt userId={profile.id} hold={['book', 'errands', 'safety'].includes(view)} onBookAgain={() => { setActiveView('book'); window.scrollTo({ top: 0 }); }} /></Suspense>}
       {role === 'driver' && <BackgroundLocationNotice online={Boolean(profile.is_online) || onTheBus} />}
       {isTourRole(role) && !payFor && <Suspense fallback={null}><Guide userId={profile.id} role={role} name={profile.full_name?.split(' ')[0] ?? ''} cfa={isCfa()} place={content?.country} quiet={!['home', 'start'].includes(view) || Boolean(profile.is_online) || menuOpen} onHelp={openAsk} /></Suspense>}
+      {role === 'customer' && !payFor && <PinPopup />}
+      {!menuOpen && <SwipePages canBack={pages.canBack} canForward={pages.canForward} onBack={pages.back} onForward={pages.forward} />}
       <AwaHelp above={VIEWS_WITH_OWN_BAR.includes(view) ? 'bar' : 'tabs'} />
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
       <MessageAlert unread={unreadMessages} hidden={view === 'messages'} onOpen={() => { setActiveView('messages'); window.scrollTo({ top: 0 }); }} />

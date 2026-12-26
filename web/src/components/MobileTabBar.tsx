@@ -1,6 +1,6 @@
 // Bottom tab bar for phones: the 4 places each role uses most, one thumb away,
 // and "More" for the full menu. Hidden from large screens (the sidebar shows).
-import { LayoutDashboard, Map, ShoppingBasket, Wallet, Menu, Navigation, TrendingUp, Store, LifeBuoy, Shield, Route, AlertCircle } from 'lucide-react';
+import { CalendarClock, LayoutGrid, LayoutDashboard, Map, ShoppingBasket, Wallet, Menu, Navigation, TrendingUp, Store, LifeBuoy, Shield, Route, AlertCircle } from 'lucide-react';
 import type { UserRole } from '@/lib/types';
 import { useContent } from '@/lib/place';
 import { viewOpen } from '@/components/ForYou';
@@ -10,8 +10,8 @@ type Tab = { id: string; label: string; icon: typeof Map };
 const TABS: Partial<Record<UserRole, Tab[]>> = {
   customer: [
     { id: 'home', label: 'Home', icon: LayoutDashboard },
-    { id: 'book', label: 'Ride', icon: Map },
-    { id: 'errands', label: 'Errands', icon: ShoppingBasket },
+    { id: 'services', label: 'Services', icon: LayoutGrid },
+    { id: 'journey', label: 'Trips', icon: CalendarClock },
     { id: 'wallet', label: 'Wallet', icon: Wallet },
   ],
   driver: [

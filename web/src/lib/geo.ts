@@ -19,10 +19,21 @@ const known = new Map<string, LatLng>();
 
 const norm = (address: string) => address.trim().toLowerCase();
 
+// Kept on the phone: a place found on the map must still have its position when the same
+// trip is booked again next week.
+const KEPT = 'mbx:coords';
+let kept: [string, number, number][] = [];
+try { kept = JSON.parse(localStorage.getItem(KEPT) ?? '[]') as typeof kept; for (const [k, lat, lng] of kept) known.set(k, { lat, lng }); } catch { kept = []; }
+
 /** Remember exact coordinates for a label (e.g. the user's GPS position). */
-export function rememberCoordinates(address: string, coords: LatLng) {
-  known.set(norm(address), coords);
+export function rememberCoordinates(address: string, coords: LatLng, keep = false) {
+  const k = norm(address);
+  known.set(k, coords); cache.delete(k);
+  if (!keep) return;
+  kept = [[k, coords.lat, coords.lng] as [string, number, number], ...kept.filter((x) => x[0] !== k)].slice(0, 60);
+  try { localStorage.setItem(KEPT, JSON.stringify(kept)); } catch { /* storage full */ }
 }
+export const knowsPlace = (address: string) => known.has(norm(address));
 
 export function haversineKm(a: LatLng, b: LatLng): number {
   const rad = (d: number) => (d * Math.PI) / 180;

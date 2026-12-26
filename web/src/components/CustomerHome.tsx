@@ -25,11 +25,11 @@ interface Offer { key: string; label: string; sub: string; go: () => void; tag?:
 interface Tab { key: string; art: ArtName; width: number; label: string; /** Sold by the hour: a small clock on the drawing. */ clock?: boolean; offers: Offer[] }
 
 /** The services, one icon each. An icon opens its options in a sheet. */
-function ServiceGroup({ title, tabs, openKey, onOpen }: { title: string; tabs: Tab[]; openKey?: string; onOpen: (t: Tab) => void }) {
+function ServiceGroup({ title, tabs, openKey, onOpen, onAll }: { title: string; tabs: Tab[]; openKey?: string; onOpen: (t: Tab) => void; onAll: () => void }) {
   if (tabs.length === 0) return null;
   return (
     <section aria-label={title} className="mb-3.5 rounded-3xl border border-[#ECE8DD] bg-white px-2 pb-4 pt-3.5 shadow-[0_6px_24px_rgba(15,23,42,0.05)] lg:pb-6 lg:pt-5">
-      <h2 className="mb-3 flex items-center gap-3 px-2.5 font-display text-[15px] font-semibold text-[#0F172A]"><span>{title}</span><span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-[#E9DDB4] to-transparent" /></h2>
+      <h2 className="mb-3 flex items-center gap-3 px-2.5 font-display text-[15px] font-semibold text-[#0F172A]"><span>{title}</span><span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-[#E9DDB4] to-transparent" /><button onClick={onAll} className="-my-2 flex min-h-[44px] items-center gap-0.5 font-sans text-[13px] font-semibold text-[#047857]"><span>See all</span><ChevronRight size={15} /></button></h2>
       <div className="flex justify-around">
         {tabs.map((t) => (
           <button key={t.key} aria-haspopup={t.offers.length > 1 ? 'dialog' : undefined} onClick={() => onOpen(t)} className="group flex min-w-0 flex-1 flex-col items-center gap-1.5 px-0.5 text-center outline-none">
@@ -129,7 +129,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
       )}
 
       {canBook && <ForecastStrip userId={profile?.id} onLater={() => book('schedule')} />}
-      <ServiceGroup title="Our services" tabs={tabs} openKey={shown?.key} onOpen={pick} />
+      <ServiceGroup title="Our services" tabs={tabs} openKey={shown?.key} onOpen={pick} onAll={() => onNavigate('services')} />
       {shown && <OfferSheet tab={shown} onClose={() => setShown(null)} />}
 
       <ForYou onNavigate={onNavigate} />

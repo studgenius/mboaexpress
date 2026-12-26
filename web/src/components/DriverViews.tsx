@@ -1,3 +1,6 @@
+import { HandOver, ParcelCard, RequestParcel, useParcel } from '@/components/ParcelForm';
+import { PlannedTrips } from '@/components/PlannedTrips';
+import { isAhead, usePlannedTrips, whenText } from '@/lib/planned';
 import { MotoZoneNotice } from '@/components/MotoZones';
 import { CashDues } from '@/components/CashDues';
 import { BookingProof } from '@/components/BookingProof';
@@ -89,7 +92,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
   // match the driver's registered vehicle (moto vs car) once approved.
   const loadRequests = useCallback(() => {
     if (!profile) return;
-    supabase.from('ride_requests').select('*').eq('status', 'searching').order('created_at', { ascending: false }).limit(10).then(({ data }) => {
+    supabase.from('ride_requests').select('*').eq('status', 'searching').order('created_at', { ascending: false }).limit(40).then(({ data }) => {
       // Seats in a shared taxi have their own card.
       const requests = ((data as RideRequest[]) ?? []).filter((r) => r.service_type !== 'coride');
       // Fetch airport regions for airport transfer requests
@@ -104,10 +107,10 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
           const filtered = driverRegion
             ? requests.filter((r) => r.service_type !== 'airport' || !r.airport_id || regionMap[r.airport_id] === driverRegion)
             : requests;
-          setPending(filtered.slice(0, 5));
+          setPending(filtered);
         });
       } else {
-        setPending(requests.slice(0, 5));
+        setPending(requests);
       }
     });
   }, [profile]);
@@ -129,6 +132,11 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
     return () => { supabase.removeChannel(channel); window.clearInterval(poll); };
   }, [profile, online, loadRequests]);
 
+  const planned = usePlannedTrips(profile?.id);
+  const mine = planned.list.filter((x) => x.mine);
+  const ahead = pending.filter((r) => isAhead(r.scheduled_time, 90)).sort((a, b) => a.scheduled_time!.localeCompare(b.scheduled_time!)).slice(0, 8);
+  const now = pending.filter((r) => !isAhead(r.scheduled_time, 90)).slice(0, 5);
+  const openTrip = (id: string) => { try { sessionStorage.setItem('mbx:stop', id); } catch { /* storage unavailable */ } onNavigate('navigation'); };
   const noVehicle = !profile?.vehicle_type?.trim();
   const shared = useSharedRun(online && /car/i.test(profile?.vehicle_type ?? ''));
 
@@ -173,19 +181,26 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
         </div>
       )}
       {profile?.provider_status && ['active', 'approved'].includes(profile.provider_status) && <PushSwitch why="Hear about rides near you even when your phone is locked or the app is closed." />}
+      {mine.length > 0 && <div className="mb-4"><PlannedTrips list={mine} onOpen={openTrip} title="My booked trips" /></div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <SectionHeader title="Incoming requests" subtitle={online ? `${profile?.vehicle_type ? `${profile.vehicle_type} requests near you` : 'Requests'} · updates live` : 'Go online to receive requests'} action={pending.length > 0 ? <span className="rounded-full bg-[#FFFBEB] px-2 py-1 text-[11px] font-bold text-[#B45309]">{pending.length}</span> : undefined} />
+          <SectionHeader title="Incoming requests" subtitle={online ? `${profile?.vehicle_type ? `${profile.vehicle_type} requests near you` : 'Requests'} · updates live` : 'Go online to receive requests'} action={now.length > 0 ? <span className="rounded-full bg-[#FFFBEB] px-2 py-1 text-[11px] font-bold text-[#B45309]">{now.length}</span> : undefined} />
           {!online ? (
             <EmptyState icon={<Power size={24} />} title="You're offline" subtitle="Go online to start receiving ride requests." />
-          ) : pending.length === 0 ? (
+          ) : now.length === 0 ? (
             <EmptyState icon={<Navigation size={24} />} title="No requests right now" subtitle="New requests will appear here." />
           ) : (
             <div className="divide-y divide-[#F1EEE5]">
-              {pending.map((req) => <RequestRow key={req.id} req={req} busyWith={current} onBusy={loadCurrent} onOpenJob={() => onNavigate(current ? jobPage(current) : 'navigation')} onAccept={() => onNavigate('navigation')} />)}
+              {now.map((req) => <RequestRow key={req.id} req={req} busyWith={current} onBusy={loadCurrent} onOpenJob={() => onNavigate(current ? jobPage(current) : 'navigation')} onAccept={() => onNavigate('navigation')} />)}
             </div>
           )}
         </Card>
+        {online && ahead.length > 0 && (
+          <Card>
+            <SectionHeader title="Trips to book ahead" subtitle="Take one now: it is yours, and we remind you." action={<span className="rounded-full border border-[#C9A227] px-2 py-1 text-[11px] font-bold text-[#7A5F0B]">{ahead.length}</span>} />
+            <div className="divide-y divide-[#F1EEE5]">{ahead.map((req) => <RequestRow key={req.id} req={req} busyWith={null} onBusy={loadCurrent} onOpenJob={() => undefined} onAccept={() => { void planned.reload(); loadRequests(); }} />)}</div>
+          </Card>
+        )}
         <Card className="p-5">
           <h3 className="font-display text-base font-semibold">Today's earnings</h3>
           <p className="mt-0.5 text-xs text-[#5B6B82]">Track your income in real time.</p>
@@ -273,11 +288,12 @@ function RequestRow({ req, busyWith, onBusy, onOpenJob, onAccept }: { req: RideR
               <p className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-semibold">
                 {req.booking_mode === 'hourly' && <span className="rounded-full border border-[#C9A227] px-2 py-0.5 text-[#7A5F0B]">{`Hired for ${req.approved_hours ?? req.requested_hours ?? 1} h`}</span>}
                 {req.flight_number && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#0F172A]">✈ {req.flight_number}</span>}
-                {(req.passenger_count ?? 1) > 1 && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.passenger_count} passengers</span>}
+                {(req.passenger_count ?? 1) > 1 && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{`${req.passenger_count} passengers`}</span>}
                 {req.luggage_count ? <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.luggage_count} bag{req.luggage_count > 1 ? 's' : ''}</span> : null}
                 {req.scheduled_time && <span className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[#B45309]">{new Date(req.scheduled_time).toLocaleString([], { timeZone: 'Africa/Douala', weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
               </p>
             )}
+            {req.service_type === 'delivery' && <RequestParcel rideId={req.id} />}
             <LongTripTags trip={req.long_trip} ownCar={req.service_type === 'own_car'} />
             {req.deluxe_details && <div className="mt-1.5"><DeluxeDetails details={req.deluxe_details} /></div>}
             {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[12px] font-medium text-[#047857]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ')}</span></p>}
@@ -869,10 +885,14 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
   const [showFlight, setShowFlight] = useState(false);
   const [testDrive, setTestDrive] = useState(true);
   const simulated = useTestDrive(profile?.id, activeRide, testDrive && Boolean(activeRide));
-  const mine = useAssignedDriver(activeRide?.id, Boolean(activeRide));
+  const parcel = useParcel(activeRide?.id, activeRide?.service_type === 'delivery', activeRide?.status);
+  const later = activeRide?.status === 'accepted' && isAhead(activeRide.scheduled_time);
+  const planned = usePlannedTrips(profile?.id);
+  const booked = planned.list.filter((x) => x.mine && x.id !== activeRide?.id);
+  const mine = useAssignedDriver(activeRide?.id, Boolean(activeRide) && !later);
   const here: MapVehicle | null = simulated ? { ...simulated, kind: /moto/i.test(profile?.vehicle_type ?? '') ? 'moto' : 'car', assigned: true } : mine;
-  const street = useTripRoad(activeRide?.id, activeRide?.status, here);
-  const legNow = activeRide?.status === 'in_progress' ? 'trip' : activeRide?.status === 'accepted' ? 'approach' : null;
+  const street = useTripRoad(activeRide?.id, later ? undefined : activeRide?.status, here);
+  const legNow = activeRide?.status === 'in_progress' ? 'trip' : activeRide?.status === 'accepted' && !later ? 'approach' : null;
   const fromAt = activeRide?.pickup_lat != null && activeRide.pickup_lng != null ? { lat: activeRide.pickup_lat, lng: activeRide.pickup_lng } : null;
   const toAt = activeRide?.destination_lat != null && activeRide.destination_lng != null ? { lat: activeRide.destination_lat, lng: activeRide.destination_lng } : null;
   const leg = useLegProgress(activeRide?.id, legNow, here, street, fromAt, legNow === 'trip' ? toAt : fromAt);
@@ -895,7 +915,8 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
       // The trip under way first, then the soonest one (some are booked for later).
       const rank = (r: RideRequest) => (r.status === 'in_progress' ? 0 : r.status === 'arrived' ? 1 : new Date(r.scheduled_time ?? r.created_at).getTime());
       const mine = ((data as RideRequest[]) ?? []).sort((x, y) => rank(x) - rank(y));
-      const ride = mine.find((x) => x.id === stop) ?? mine.find((x) => x.id === firstStop) ?? mine[0] ?? null;
+      // A trip booked for later opens only when it is chosen.
+      const ride = mine.find((x) => x.id === stop) ?? mine.find((x) => x.id === firstStop) ?? mine.find((x) => !(x.status === 'accepted' && isAhead(x.scheduled_time, 90))) ?? null;
       // The trip just ended (by you, or automatically at the drop-off): show the summary.
       if (!ride && lastRideId.current) {
         const { data: ended } = await supabase.from('ride_requests').select('*').eq('id', lastRideId.current).maybeSingle();
@@ -1069,7 +1090,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
           </Card>
         </div>
       ) : !activeRide ? (
-        <DriverIdle onNavigate={onNavigate} />
+        <>{booked.length > 0 && <div className="mb-5"><PlannedTrips list={booked} onOpen={(id) => { setLoading(true); setStop(id); }} title="My booked trips" /></div>}<DriverIdle onNavigate={onNavigate} /></>
       ) : (
         <div className="mx-auto max-w-lg">
           <Card className="overflow-hidden">
@@ -1081,7 +1102,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                 </button>
               )}
               <span className={`absolute left-3 top-3 z-[500] rounded-full px-3 py-1.5 text-[12px] font-semibold shadow-card ${started || arrived ? 'bg-[#047857] text-white' : 'bg-white text-[#0F172A]'}`}>
-                {started ? 'Trip in progress' : arrived ? 'At the pickup · passenger notified' : 'Heading to pickup'}
+                {started ? 'Trip in progress' : arrived ? 'At the pickup · passenger notified' : later ? whenText(activeRide.scheduled_time!) : 'Heading to pickup'}
               </span>
             </div>
             <div className="p-5">
@@ -1094,6 +1115,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                   <span>✈ Flight {activeRide.flight_number} · status and when to be there</span><span>Open</span>
                 </button>
               )}
+              {parcel && <div className="mt-3"><ParcelCard rideId={activeRide.id} status={activeRide.status} /></div>}
               {activeRide.service_type === 'own_car' && !started && <OwnerCarCheck rideId={activeRide.id} status={activeRide.status} />}
               {activeRide.long_trip && <div className="mt-3"><StayCard rideId={activeRide.id} role="driver" status={activeRide.status} onChanged={load} /></div>}
               {activeRide.deluxe_details && <div className="mt-3"><DeluxeDetails details={activeRide.deluxe_details} /></div>}
@@ -1108,10 +1130,11 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                 })()}
               </div>
 
-              {!started && !arrived && (
+              {later && <p className="mt-4 rounded-xl border border-[#E9DDB4] bg-[#FDFBF4] p-3.5 text-[13px] text-[#334155]">Booked for later. We remind you the day before, an hour before, and when it is time to set off from where you are.</p>}
+              {!started && !arrived && !later && (
                 <ActionButton look="line" onClick={() => void imHere()} phase={telling ? 'busy' : 'idle'} icon={<MapPin size={16} />} className="mt-5 w-full">I've arrived</ActionButton>
               )}
-              {!started && !arrived && <p className="mt-2 text-[12px] text-[#5B6B82]">This happens on its own when you reach the pickup. The PIN can only be entered once you have arrived.</p>}
+              {!started && !arrived && !later && <p className="mt-2 text-[12px] text-[#5B6B82]">This happens on its own when you reach the pickup. The PIN can only be entered once you have arrived.</p>}
               {arrived && (
                 <p className="mt-5 rounded-xl bg-[#F0FDF4] px-3 py-2.5 text-xs font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]">The passenger has been told you're here{activeRide.arrived_at ? ` (${new Date(activeRide.arrived_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}. Check their name, then ask for the PIN.</p>
               )}
@@ -1138,13 +1161,14 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
 
               {!started && arrived && <WaitClock rideId={activeRide.id} role="driver" onNoShow={noShow} busy={busy} />}
               <div className="mt-4 grid grid-cols-2 gap-3"><CallButton rideId={activeRide.id} label="Call passenger" /><MessageButton kind="ride" id={activeRide.id} label="Message" /></div>
-              {started && <p className="mt-3 text-[12px] text-[#5B6B82]">{activeRide.long_trip && activeRide.long_trip.back !== 'one_way' ? 'Complete the trip when the passenger is back home: it does not end by itself.' : 'The trip completes by itself when you reach the drop-off. You can also complete it here.'}</p>}
+              {started && parcel && <HandOver rideId={activeRide.id} onDone={() => { load(); }} />}
+              {started && !parcel && <p className="mt-3 text-[12px] text-[#5B6B82]">{activeRide.long_trip && activeRide.long_trip.back !== 'one_way' ? 'Complete the trip when the passenger is back home: it does not end by itself.' : 'The trip completes by itself when you reach the drop-off. You can also complete it here.'}</p>}
               <BookingProof rideId={activeRide.id} />
-              <div className={`mt-3 grid gap-3 ${started ? 'grid-cols-2' : ''}`}>
+              <div className={`mt-3 grid gap-3 ${started && !parcel ? 'grid-cols-2' : ''}`}>
                 <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-2xl mbx-line min-h-[48px] px-3 text-sm font-semibold text-[#047857]">
                   <Navigation size={16} /> {started ? 'Directions to drop-off' : 'Directions to pickup'}
                 </a>
-                {started && <ActionButton onClick={() => void completeTrip()} icon={<CheckCircle2 size={16} />} className="!px-3">Complete trip</ActionButton>}
+                {started && !parcel && <ActionButton onClick={() => void completeTrip()} icon={<CheckCircle2 size={16} />} className="!px-3">Complete trip</ActionButton>}
               </div>
               {!started && (leaving ? (
                 <div className="mt-4 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">

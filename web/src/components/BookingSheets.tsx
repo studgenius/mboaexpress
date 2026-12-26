@@ -6,6 +6,9 @@ import { language } from '@/i18n';
 import { showTripTime, toTripInput, tripTime } from '@/lib/abroad';
 import { riderOk, type Rider } from '@/components/TripExtras';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
+import { useBusiness } from '@/lib/business';
+import { supabase } from '@/lib/supabase';
+import { plainError } from '@/lib/jobs';
 
 export function Sheet({ title, onClose, action, onAction, ready = true, children }: { title: string; onClose: () => void; action?: string; onAction?: () => void; ready?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
@@ -117,16 +120,34 @@ export function RiderSheet({ rider, me, known, onClose, onDone }: { rider: Rider
 export interface Purpose { business: boolean; company: string }
 const COMPANY = 'mbx:company';
 export const lastCompany = () => { try { return localStorage.getItem(COMPANY) ?? ''; } catch { return ''; } };
-export function PurposeSheet({ value, onClose, onDone }: { value: Purpose; onClose: () => void; onDone: (p: Purpose) => void }) {
+export function PurposeSheet({ value, onClose, onDone, onCompany }: { value: Purpose; onClose: () => void; onDone: (p: Purpose) => void; onCompany?: () => void }) {
   const [business, setBusiness] = useState(value.business);
   const [company, setCompany] = useState(value.company || lastCompany());
+  const { business: account, set } = useBusiness();
+  const [code, setCode] = useState(''), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const mine = account?.account.status === 'active' ? account.account.name : null;
+  const join = async () => {
+    setBusy(true); setError('');
+    const { data, error: e } = await supabase.rpc('business_join', { p_code: code });
+    setBusy(false);
+    if (e) setError(plainError(e.message)); else { set(data as typeof account); setAsking(false); }
+  };
   return (
-    <Sheet title="Personal or for work?" onClose={onClose} action="Done" onAction={() => { if (business) { try { localStorage.setItem(COMPANY, company.trim()); } catch { /* private mode */ } } onDone({ business, company: business ? company.trim() : '' }); }}>
+    <Sheet title="Personal or for work?" onClose={onClose} action="Done" onAction={() => { const name = mine ?? company.trim(); if (business && !mine) { try { localStorage.setItem(COMPANY, name); } catch { /* private mode */ } } onDone({ business, company: business ? name : '' }); }}>
       <div role="radiogroup" aria-label="Personal or for work?">
         <Choice icon={<UserRound size={20} />} label="Personal" on={!business} onPick={() => setBusiness(false)} />
         <Choice icon={<Briefcase size={20} />} label="For work" sub="Marked in your trips, with the company on the receipt" on={business} onPick={() => setBusiness(true)} />
       </div>
-      {business && <input value={company} onChange={(e) => setCompany(e.target.value.slice(0, 80))} placeholder="Company name (optional)" aria-label="Company name (optional)" autoComplete="organization" className={`${field} mt-1`} />}
+      {business && (mine ? <p className="mt-1 rounded-xl border border-[#E9DDB4] bg-[#FDFBF4] p-3.5 text-[13px] text-[#475569]"><b translate="no" className="block text-[15px] text-[#0F172A]">{mine}</b><span>This trip appears on the company’s monthly statement.</span></p> : <>
+        <input value={company} onChange={(e) => setCompany(e.target.value.slice(0, 80))} placeholder="Company name (optional)" aria-label="Company name (optional)" autoComplete="organization" className={`${field} mt-1`} />
+        {asking ? (
+          <div className="mt-2.5">
+            <div className="flex gap-2"><input value={code} onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 14))} placeholder="Code from your company" aria-label="Code from your company" autoCapitalize="characters" autoComplete="off" className={field} /><button onClick={() => void join()} disabled={busy || code.replace(/[^A-Z0-9]/g, '').length < 10} className="min-h-[50px] shrink-0 rounded-xl bg-[#047857] px-5 text-sm font-semibold text-white">OK</button></div>
+            <p className="mt-1.5 text-xs text-[#5B6B82]">Your company will see your work trips only: date, districts and price.</p>
+            {error && <p role="alert" className="mt-1 text-xs font-semibold text-[#B91C1C]">{error}</p>}
+          </div>
+        ) : <p className="mt-1 flex flex-wrap gap-x-5 text-[13px] font-semibold text-[#047857]"><button onClick={() => setAsking(true)} className="min-h-[44px] underline underline-offset-2">I have a company code</button>{onCompany && <button onClick={onCompany} className="min-h-[44px] underline underline-offset-2">Open a company account</button>}</p>}
+      </>)}
     </Sheet>
   );
 }

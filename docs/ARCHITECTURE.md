@@ -846,3 +846,23 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - Road service: any OSRM server in `ROUTING_URL`. Default: FOSSGIS (OpenStreetMap), one question a second at most, credited on the map; **for testing only**. Before the opening, use a paid or own OSRM server. Two rounded points are sent, nothing about the people. Limits: 8 questions per part of a trip, `app_settings.routing.daily_max` a day.
 - Test project only: a `tester.…@mboa.test` driver whose phone sends no position drives along the road by himself (`trip_driver_position`, `simulated`), and the map says so.
 - **The moving dot** (`LiveLine.tsx`, `RouteStops`): the green dot goes from Pickup to Destination with the share of the road really done (`useLegProgress`; never backwards), on the passenger's page, the driver's and the shared link. Arrival within 150 m of the destination ends the trip by itself (`trip_geofence`): the dot becomes a tick, "Arrived", then the payment opens. In the test project a simulated car arrives by the same rules (`simulated_step`).
+
+## Trips booked ahead, the PIN and moto passengers (`20270201090000_booked_ahead.sql`)
+- `scheduled_sweep` (every minute): tells up to 30 suitable drivers once about a trip booked ahead (`ride_plans.announced_at`), reminds both sides the day before (`day_for`) and an hour before (`reminded_for`), and tells the driver to set off from the position of the phone, the drive plus ten minutes (`leave_for`). A trip given back starts again. Two trips at the same hour are refused (`trip_hours`, error `PLANNED`).
+- `planned_trips()` feeds the lists of both sides (`PlannedTrips.tsx`, `lib/planned.ts`). The page `journey` is "Scheduled trips"; a trip under way takes its place and is called "Your trip".
+- `pin_watch()` returns the PIN only when the driver is two minutes away (20 km/h by road) or there. `PinPopup.tsx` shows it on every page until the trip starts. `near_pickup` sends one notification, never with the PIN in it.
+- `moto_people(country)`: 1 unless the team says 2 (Rules and licences). The test project shows 2 in Cameroon. Decree 2008/3447/PM describes two seats and two helmets, driver included: ask the ministry before the opening.
+
+## Company accounts (`20270202090000_company_contracts.sql`, `CompanyPage.tsx`, `AdminBusinesses.tsx`)
+- Details, contract text written by the database (`business_contract_body`), signature (name, position, SHA-256 of the text), countersignature by an administrator, then a 10-character code for the staff. A signed text cannot change (`business_contract_fixed`). Outside the test project nobody can countersign before the RCCM of MboaExpress is entered in Partners.
+- `business_statement(month)`: work trips only, by district. No credit and no company money: each trip is paid when it is taken. **A lawyer must read the text before the first real signature.**
+
+## Addresses while typing (`20270203090000_place_search.sql`, `place-search`, `lib/places-search.ts`)
+- Our own places at once, accents ignored, then OpenStreetMap through a Photon server: `PLACES_URL`, default the public server of komoot, **for testing and light use only**. One question a second, 150 a day per person, 2,000 a day in all, answers kept 30 days without any link to a person. Chosen places keep their position on the phone (`mbx:coords`).
+
+## Parcels in the city (`20270204090000_parcel_size.sql`, `ParcelForm.tsx`, `lib/parcel-fit.ts`)
+- Usual items give a size to start from; the same rule on the phone and in `parcel_fits()` chooses moto, car or Moving. It is a rule, not an AI: it answers without a network and can be explained. Limits in `app_settings.parcel_fit` (change `ROOM` with them).
+- The recipient gets a code by SMS when the parcel leaves; `finish_delivery` is the only way to end it. Name and phone of the recipient are erased after 30 days.
+
+## Moving between pages (`lib/history.ts`, `SwipePages.tsx`)
+- Each page is an entry of the phone's history: the edge gesture of the iPhone, the Android button and our swipe (right: back, left: forward) all use it. The page does not zoom: fields are 16 px, `touch-action` stops two fingers outside the maps.

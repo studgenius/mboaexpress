@@ -6,6 +6,8 @@ import { prepareLanguage } from './i18n';
 import { isNative, setupNative } from './lib/native';
 
 setupNative();
+// Safari on iPhone ignores the page setting: two fingers must not enlarge the page there either.
+document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 void prepareLanguage().then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -76,14 +76,14 @@ export interface EligibleRideFares {
   perKmPrivate: number;
 }
 
-export function getEligibleRides(opts: { distanceKm: number; passengers: number; isIntercity: boolean; fares: EligibleRideFares }): EligibleRide[] {
-  const { distanceKm, passengers, isIntercity, fares } = opts;
+export function getEligibleRides(opts: { distanceKm: number; passengers: number; isIntercity: boolean; fares: EligibleRideFares; /** People allowed on a moto here. */ motoPeople?: number }): EligibleRide[] {
+  const { distanceKm, passengers, isIntercity, fares, motoPeople = 1 } = opts;
   const round = (n: number) => Math.max(500, Math.round(n / 50) * 50);
   const carFare = round(fares.baseCar + fares.perKmCar * distanceKm);
   const rides: EligibleRide[] = [];
 
-  if (passengers <= 1 && !isIntercity && distanceKm <= 25) {
-    rides.push({ id: 'moto', serviceType: 'moto', label: 'Moto', description: 'Fast motorcycle ride · 1 passenger', iconName: 'Bike', fare: round(fares.baseMoto + fares.perKmMoto * distanceKm), etaText: '3–6 min away', capacity: 1, badge: 'FASTEST' });
+  if (passengers <= motoPeople && !isIntercity && distanceKm <= 25) {
+    rides.push({ id: 'moto', serviceType: 'moto', label: 'Moto', description: 'Fast motorcycle ride', iconName: 'Bike', fare: round(fares.baseMoto + fares.perKmMoto * distanceKm), etaText: '3–6 min away', capacity: motoPeople, badge: 'FASTEST' });
   }
 
   rides.push({ id: 'standard', serviceType: 'standard', label: 'Standard Car', description: 'Comfortable everyday ride · up to 4', iconName: 'CarFront', fare: carFare, etaText: '5–9 min away', capacity: 4, badge: 'BEST VALUE' });
@@ -93,7 +93,7 @@ export function getEligibleRides(opts: { distanceKm: number; passengers: number;
     rides.push({ id: 'coride', serviceType: 'coride', label: 'Shared taxi', description: 'One seat, up to 4 people', iconName: 'Users', fare: 0, etaText: '6–12 min away', capacity: 4, badge: 'SHARED' });
   }
 
-  rides.push({ id: 'private_driver', serviceType: 'private_driver', label: 'Private Driver', description: 'Professional driver for your trip', iconName: 'Briefcase', fare: round(fares.basePrivate + fares.perKmPrivate * distanceKm), etaText: isIntercity ? 'Scheduled' : '7–12 min away', capacity: 4, badge: 'PREMIUM' });
+  rides.push({ id: 'private_driver', serviceType: 'private_driver', label: 'Private car', description: 'With its driver', iconName: 'Briefcase', fare: round(fares.basePrivate + fares.perKmPrivate * distanceKm), etaText: isIntercity ? 'Scheduled' : '7–12 min away', capacity: 4, badge: 'PREMIUM' });
 
   return rides;
 }

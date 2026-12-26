@@ -237,9 +237,9 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
 
   const isDriver = profile?.role === 'driver';
   const customerTools = [
-    { key: 'share', icon: <Navigation size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Share my trip', text: 'Send your live trip to family or friends from the Current ride screen.', action: 'Open current ride', go: () => onNavigate('journey') },
+    { key: 'share', icon: <Navigation size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Share my trip', text: 'Send your live trip to family or friends from the page of your trip.', action: 'Open my trips', go: () => onNavigate('journey') },
     { key: 'circle', icon: <Users size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Ubuntu Circle', text: circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} looking out for you.` : 'Add trusted people to contact first if you need help.', action: 'Manage my circle', go: () => onNavigate('circle') },
-    { key: 'call', icon: <Phone size={22} />, tint: 'bg-[#FFFBEB] text-[#B45309]', title: 'Call driver', text: 'Reach your driver from the Current ride screen once a driver accepts.', action: 'Open current ride', go: () => onNavigate('journey') },
+    { key: 'call', icon: <Phone size={22} />, tint: 'bg-[#FFFBEB] text-[#B45309]', title: 'Call driver', text: 'Reach your driver from the page of your trip, once a driver accepts.', action: 'Open my trips', go: () => onNavigate('journey') },
   ];
 
   const driverTools = [

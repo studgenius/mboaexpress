@@ -691,7 +691,7 @@ function VendorMoney({ vendor, onChange }: { vendor: Vendor; onChange: () => voi
 // ---------------------------------------------------------------------------
 export function Shops() {
   const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [cat, setCat] = useState<VendorCategory | 'all'>('all');
+  const [cat, setCat] = useState<VendorCategory | 'all'>(() => { try { const v = sessionStorage.getItem('mbx:shop'); sessionStorage.removeItem('mbx:shop'); return v && v in CATEGORY_LABEL ? v as VendorCategory : 'all'; } catch { return 'all'; } });
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Vendor | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);

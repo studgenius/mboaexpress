@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Bike } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
+import { useCountry } from '@/lib/country-config';
 import { Card } from '@/components/ui';
 
 interface Zone { id: string; name: string; lat: number; lng: number; radius_m: number; from_time: string | null; to_time: string | null; reference: string | null; is_active: boolean }
@@ -65,6 +66,7 @@ export function MotoZonesAdmin({ run }: { run: Run }) {
           </li>
         ))}
       </ul>
+      <MotoPeople run={run} />
       {edit && (
         <div className="mt-3 grid grid-cols-2 gap-3 rounded-2xl bg-[#F8FAFC] p-4">
           <label className="col-span-2"><span className={lab}>District</span><input value={f.name} onChange={set('name')} className={field} /></label>
@@ -80,5 +82,23 @@ export function MotoZonesAdmin({ run }: { run: Run }) {
         </div>
       )}
     </Card>
+  );
+}
+
+/** One passenger, or two where the authority allows it. */
+function MotoPeople({ run }: { run: Run }) {
+  const { country } = useCountry();
+  const [n, setN] = useState<number | null>(null);
+  const load = useCallback(() => { void supabase.rpc('moto_people', { p_country: country.code }).then(({ data }) => setN((data as number | null) ?? 1)); }, [country.code]);
+  useEffect(load, [load]);
+  if (n === null) return null;
+  return (
+    <div className="mt-3 rounded-2xl border border-[#E9DDB4] bg-[#FDFBF4] p-4">
+      <p className="text-sm font-semibold">Passengers on a moto <span translate="no">({country.name})</span></p>
+      <p className="mt-0.5 text-xs text-[#475569]">In Cameroon, decree 2008/3447/PM describes a moto-taxi with two seats and two helmets: the driver and one passenger. Choose 2 only with a written answer from the ministry and the insurer.</p>
+      <div role="radiogroup" aria-label="Passengers on a moto" className="mt-3 flex gap-2">
+        {[1, 2].map((k) => <button key={k} role="radio" aria-checked={n === k} onClick={() => { if (n !== k) void run(async () => { const { error } = await supabase.rpc('admin_set_moto_people', { p_country: country.code, p_people: k }); if (error) throw new Error('Could not save. Try again.'); load(); }, 'Saved.'); }} className={`min-h-[44px] flex-1 rounded-xl text-sm font-semibold ${n === k ? 'bg-[#0F172A] text-white' : 'mbx-line'}`}>{k}</button>)}
+      </div>
+    </div>
   );
 }

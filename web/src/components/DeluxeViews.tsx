@@ -365,7 +365,7 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
           </div>
           <div className="mt-4 hidden lg:flex">{bookButton}</div>
           <div className="mt-2 hidden lg:block">{note}</div>
-          <p className="mt-3 flex items-start gap-1.5 text-[12px] text-[#5B6B82]"><MapPin size={12} className="mt-0.5 shrink-0" /> Door-to-door. Your chauffeur's name and vehicle appear in Current ride once assigned.</p>
+          <p className="mt-3 flex items-start gap-1.5 text-[12px] text-[#5B6B82]"><MapPin size={12} className="mt-0.5 shrink-0" /> Door-to-door. Your chauffeur's name and vehicle appear in Scheduled trips once assigned.</p>
         </Card>
       </div>
       <div className="fixed inset-x-0 bottom-0 z-[1041] border-t border-[#E2E8F0] bg-white px-4 py-3 shadow-[0_-8px_24px_rgba(13,47,53,0.10)] safe-bottom lg:hidden">

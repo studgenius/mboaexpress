@@ -4,19 +4,28 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
 import { pollMs } from '@/lib/connectivity';
+import { whenText, type Planned } from '@/lib/planned';
 
 export interface BellItem { id: string; title: string; desc: string; view?: string; urgent?: boolean }
 
 const count = async (q: PromiseLike<{ count: number | null }>) => (await q).count ?? 0;
 const since = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOString();
 
+/** Trips booked ahead: whose, when, and with which driver. */
+async function plannedItems(view: string): Promise<(BellItem & { mine: boolean })[]> {
+  const { data } = await supabase.rpc('planned_trips');
+  return ((data as Planned[]) ?? []).filter((p) => p.status === 'accepted').slice(0, 3).map((p) => ({ id: `plan-${p.id}-${p.at}`, mine: p.mine, view, urgent: false,
+    title: `Trip booked: ${whenText(p.at)}`, desc: p.mine ? `${p.pickup.split(',')[0]} → ${p.destination.split(',')[0]}` : [p.driver?.name, p.driver?.plate].filter(Boolean).join(' · ') }));
+}
+
 async function itemsFor(profile: Profile): Promise<BellItem[]> {
   const out: BellItem[] = [];
   const newAccount = profile.created_at && Date.now() - new Date(profile.created_at).getTime() < 7 * 86400_000;
   switch (profile.role) {
     case 'customer': {
+      out.push(...await plannedItems('journey'));
       const [rides, errands] = await Promise.all([
-        count(supabase.from('ride_requests').select('id', { count: 'exact', head: true }).eq('user_id', profile.id).in('status', ['searching', 'accepted', 'arrived', 'in_progress'])),
+        count(supabase.from('ride_requests').select('id', { count: 'exact', head: true }).eq('user_id', profile.id).in('status', ['searching', 'accepted', 'arrived', 'in_progress']).or(`scheduled_time.is.null,scheduled_time.lte.${new Date(Date.now() + 3600_000).toISOString()}`)),
         count(supabase.from('errands').select('id', { count: 'exact', head: true }).eq('customer_id', profile.id).not('status', 'in', '(delivered,cancelled)')),
       ]);
       const parcels = await count(supabase.from('parcel_shipments').select('id', { count: 'exact', head: true }).eq('recipient_user_id', profile.id).in('status', ['awaiting_payment', 'ready', 'assigned', 'out_for_delivery']));
@@ -30,6 +39,7 @@ async function itemsFor(profile: Profile): Promise<BellItem[]> {
       break;
     }
     case 'driver': {
+      out.push(...(await plannedItems('navigation')).filter((x) => x.mine));
       const verified = ['approved', 'active'].includes(String(profile.provider_status ?? ''));
       if (!verified) out.push({ id: 'verify', title: 'Finish your verification', desc: 'You can take trips once your documents and vehicle are approved.', view: 'start', urgent: true });
       if (verified && profile.is_online) {

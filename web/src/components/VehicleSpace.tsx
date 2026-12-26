@@ -26,7 +26,7 @@ export function MyVehicleSpace() {
   return (
     <Card className="p-5 sm:p-6">
       <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Briefcase size={17} className="text-[#047857]" /> Room for passengers and luggage</h2>
-      {space.kind === 'moto' ? <p className="mt-1 text-sm text-[#475569]">A moto takes one passenger and no suitcases. Trips with luggage go to cars.</p> : (
+      {space.kind === 'moto' ? <p className="mt-1 text-sm text-[#475569]">{space.seats > 1 ? 'Your moto can take 2 passengers, each with a helmet, and no suitcases.' : 'A moto takes one passenger and no suitcases. Trips with luggage go to cars.'}</p> : (
         <>
           <p className="mt-1 text-sm text-[#475569]">You only receive rides whose passengers and suitcases fit. Count the boot, not the roof.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">

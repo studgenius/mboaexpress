@@ -1,8 +1,9 @@
+import { ParcelCard } from '@/components/ParcelForm';
 import { DealPrice } from '@/components/Deal';
 import { StayCard } from '@/components/LongTrip';
 import { SharedRideCard } from '@/components/SharedTaxi';
 import { useState, useEffect, useRef } from 'react';
-import { Bike, CarFront, ShieldCheck, Banknote, Wallet, Star, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, CreditCard } from 'lucide-react';
+import { Bike, CarFront, ShieldCheck, Banknote, Wallet, Star, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, CreditCard, ChevronLeft } from 'lucide-react';
 import { PushSwitch } from '@/components/CourierAlerts';
 import { SendToRider } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
@@ -25,6 +26,8 @@ import { fitting, useAssignedDriver, useNearbyDrivers, useLegProgress, useRideSe
 import { haversineKm } from '@/lib/geo';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { NoCurrentRide } from '@/components/NoCurrentRide';
+import { PlannedTrips } from '@/components/PlannedTrips';
+import { RIDE_CHANGED, isAhead, setLiveTrip, usePlannedTrips } from '@/lib/planned';
 import { FEEDBACK_CHECK, FEEDBACK_DONE, FinishTripModal } from '@/components/EndOfTrip';
 import { dropOffline, saveOffline, type OfflineTrip } from '@/lib/offline';
 
@@ -123,11 +126,19 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const [cancelError, setCancelError] = useState('');
   const searchTickRef = useRef<number | null>(null);
   const shownRide = useRef<string | null>(null);
+  // Trips booked ahead have their own list; one of them opens here when it is tapped.
+  const planned = usePlannedTrips(user?.id);
+  const [focus, setFocus] = useState<string | null>(null);
 
   useEffect(() => {
-    const loadLatest = () => supabase.from('ride_requests').select('*').eq('user_id', user?.id).order('created_at', { ascending: false }).limit(1).then(({ data }) => {
+    const loadLatest = () => supabase.from('ride_requests').select('*').eq('user_id', user?.id).order('created_at', { ascending: false }).limit(40).then(({ data }) => {
       if (!data) { setLoading(false); return; } // no connection: keep what is on the screen
-      const found = (data as RideRequest[])[0] ?? null;
+      const all = data as RideRequest[];
+      const running = all.filter((r) => !['completed', 'cancelled', 'expired'].includes(r.status));
+      // More than an hour away: in the list, unless it still has to be paid by card.
+      const unpaidCard = (r: RideRequest) => r.status === 'searching' && ['pending', 'failed'].includes(r.payment_status ?? '') && /card/i.test(r.payment_method ?? '');
+      const rank = (r: RideRequest) => (r.status === 'in_progress' ? 0 : r.status === 'arrived' ? 1 : new Date(r.scheduled_time ?? r.created_at).getTime());
+      const found = running.find((r) => r.id === focus) ?? running.filter((r) => !isAhead(r.scheduled_time) || unpaidCard(r)).sort((x, y) => rank(x) - rank(y))[0] ?? all.find((r) => r.status !== 'expired' && !running.includes(r)) ?? null;
       // A finished ride stays on screen only until it is dismissed, or 15 minutes after it ended.
       const ended = found && ['completed', 'cancelled'].includes(found.status);
       const endedAt = new Date(found?.completed_at ?? found?.created_at ?? 0).getTime();
@@ -135,6 +146,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
       const latest = ended && (rideDismissed(found.id) || (shownRide.current !== found.id && Date.now() - endedAt > 15 * 60_000)) ? null : found;
       shownRide.current = latest?.id ?? null;
       setRide(latest);
+      setLiveTrip(Boolean(latest));
       if (latest) setPhase(statusToPhase(latest.status));
       setLoading(false);
     });
@@ -144,8 +156,10 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     window.addEventListener('focus', onFocus);
     // A weak connection can drop the live line: ask again regularly.
     const poll = window.setInterval(() => { if (document.visibilityState === 'visible') void loadLatest(); }, pollMs(8000));
-    return () => { supabase.removeChannel(channel); window.removeEventListener('focus', onFocus); window.clearInterval(poll); };
-  }, [user]);
+    return () => { supabase.removeChannel(channel); window.removeEventListener('focus', onFocus); window.clearInterval(poll); setLiveTrip(false); };
+  }, [user, focus]);
+  // The PIN and the lists follow at once.
+  useEffect(() => { window.dispatchEvent(new Event(RIDE_CHANGED)); }, [ride?.id, ride?.status]);
 
   // Mobile-money rides: ask the server (which asks the provider) until the
   // payment is final, in case the provider's notification is slow or lost.
@@ -170,7 +184,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   }, [ride?.driver_id]);
 
   // The assigned driver's real position, while the trip is under way.
-  const trackDriver = Boolean(ride?.driver_id) && !['searching', 'completed', 'cancelled'].includes(ride?.status ?? '');
+  const trackDriver = Boolean(ride?.driver_id) && !['searching', 'completed', 'cancelled'].includes(ride?.status ?? '') && !(ride?.status === 'accepted' && isAhead(ride.scheduled_time));
   const driverVehicle = useAssignedDriver(ride?.id, trackDriver);
   const street = useTripRoad(ride?.id, trackDriver ? ride?.status : undefined, driverVehicle);
   // The radar turns while drivers are really being asked: not before the payment, nor for a trip much later.
@@ -201,11 +215,6 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     supabase.from('ride_pins').select('pin').eq('ride_id', ride.id).maybeSingle()
       .then(({ data }) => setTripPin((data as { pin: string } | null)?.pin ?? null));
   }, [ride?.id, pinNeeded, ride?.driver_id, ride?.status]);
-  // When the driver arrives, the passenger is prompted once with the PIN (and a vibration).
-  const [pinPromptSeen, setPinPromptSeen] = useState<string | null>(null);
-  const showPinPrompt = Boolean(ride && tripPin && ride.status === 'arrived' && pinPromptSeen !== ride.id);
-  useEffect(() => { if (showPinPrompt) navigator.vibrate?.([200, 100, 200]); }, [showPinPrompt]);
-
   // Kept on the phone for a power cut: PIN, driver's first name, plate, route.
   useEffect(() => {
     if (!user?.id || !ride) return;
@@ -256,12 +265,13 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const dismiss = () => { if (ride) dismissRide(ride.id); setShowFinish(false); setRide(null); };
 
   if (loading) return <Spinner />;
-  if (!ride) return <NoCurrentRide onNavigate={(v) => onNavigate?.(v)} />;
+  if (!ride) return <NoCurrentRide planned={planned.list} onOpen={(id) => { setFocus(id); window.scrollTo({ top: 0 }); }} onNavigate={(v) => onNavigate?.(v)} />;
+  const others = planned.list.filter((x) => x.id !== ride.id);
 
   if (phase === 'cancelled') {
     return (
       <>
-        <PageHeader title="Active ride" subtitle="Track your driver in real time." />
+        <PageHeader title="Your trip" subtitle="" />
         <Card className="p-8">
           <div className="mx-auto flex max-w-md flex-col items-center text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FEF2F2] text-[#DC2626]"><Ban size={26} /></div>
@@ -280,9 +290,10 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   }
 
   const unpaid = ride.status === 'searching' && !ride.driver_id && ['pending', 'failed'].includes(ride.payment_status ?? '') && /card/i.test(ride.payment_method ?? '');
-  // Booked for later: drivers are asked 90 minutes before, nothing is wrong until then.
-  const planned = ride.scheduled_time && ['searching', 'accepted'].includes(ride.status) && new Date(ride.scheduled_time).getTime() > Date.now() - 10 * 60_000 ? ride.scheduled_time : null;
-  const early = Boolean(planned) && phase === 'searching' && new Date(planned!).getTime() - Date.now() > 90 * 60_000;
+  // Booked for later: drivers are told at once and asked again 90 minutes before; nothing is wrong until then.
+  const plannedAt = ride.scheduled_time && ['searching', 'accepted'].includes(ride.status) && new Date(ride.scheduled_time).getTime() > Date.now() - 10 * 60_000 ? ride.scheduled_time : null;
+  const early = Boolean(plannedAt) && phase === 'searching' && new Date(plannedAt!).getTime() - Date.now() > 90 * 60_000;
+  const booked = phase === 'accepted' && isAhead(ride.scheduled_time);
   const driverName = ride.driver_name ?? (unpaid || early ? 'Your driver comes next' : 'Finding driver...');
   const driverInitial = ride.driver_name?.charAt(0).toUpperCase() ?? '?';
   const driverAssigned = Boolean(ride.driver_id) && ride.status !== 'searching';
@@ -308,7 +319,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
 
   return (
     <>
-      <PageHeader title="Active ride" subtitle="Track your driver's journey in real time." />
+      <PageHeader title="Your trip" subtitle="Your driver, the way and the price." />
+      {focus && <button onClick={() => { setFocus(null); setRide(null); setLiveTrip(false); }} className="-mt-2 mb-2 flex min-h-[44px] items-center gap-1 text-[13px] font-semibold text-[#047857]"><ChevronLeft size={16} /> <span>All my trips</span></button>}
       {['searching', 'accepted'].includes(ride.status) && <PushSwitch quiet why="We tell you when a driver accepts and when they are at your door, even with the app closed." />}
       {unpaid && <PayAnotherWay ride={ride} balance={profile?.wallet_balance ?? 0} onChange={async () => { const { data } = await supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle(); if (data) setRide(data as RideRequest); setKeepLookingKey((k) => k + 1); void refreshProfile(); }} />}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.4fr_1fr]">
@@ -337,7 +349,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               </div>
             )}
             {driverVehicle?.simulated && <span className="absolute bottom-3 left-3 z-[400] rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#5B6B82]">Test: simulated drive</span>}
-            {!driverVehicle && driverAssigned && (
+            {!driverVehicle && driverAssigned && !booked && (
               <div className="absolute left-3 top-3 z-[500] rounded-full bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-[#5B6B82] shadow-card">Waiting for the driver's location…</div>
             )}
             {!driverVehicle && (
@@ -348,8 +360,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             )}
           </div>
           <div className="p-5">
-            {planned && !unpaid && <RideTime rideId={ride.id} time={planned} onMoved={async () => { const { data } = await supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle(); if (data) setRide(data as RideRequest); }} />}
-            {early && !unpaid ? <p role="status" className="text-sm text-[#475569]">Your ride is booked. We ask the drivers 90 minutes before, and tell you as soon as one accepts.</p> : noDriver ? (
+            {plannedAt && !unpaid && <RideTime rideId={ride.id} time={plannedAt} onMoved={async () => { const { data } = await supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle(); if (data) setRide(data as RideRequest); }} />}
+            {early && !unpaid ? <p role="status" className="text-sm text-[#475569]">Your trip is booked. Drivers have been told, and are asked again 90 minutes before. We tell you as soon as one accepts.</p> : noDriver ? (
               <div className="flex items-start gap-3 rounded-xl border border-[#f0d8a8] bg-[#FFFBEB] p-3.5" role="status" aria-live="polite">
                 <LogoMark size={28} mode="loop" title="" />
                 <div>
@@ -361,9 +373,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <>
                 <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#047857]" role="status" aria-live="polite">
                   {phase === 'completed' ? <CheckCircle2 size={18} /> : unpaid ? <Clock size={18} className="text-[#B45309]" /> : <LogoMark size={24} mode="loop" title="" />}
-                  {unpaid ? <span className="text-[#B45309]">Waiting for your payment</span> : there ? 'You have arrived. Your driver ends the trip.' : over ? 'You have arrived at your destination' : phaseLabels[phase]}{phase === 'searching' && !unpaid && searchSecs > 0 ? ` (${searchSecs}s)` : ''}
+                  {unpaid ? <span className="text-[#B45309]">Waiting for your payment</span> : there ? 'You have arrived. Your driver ends the trip.' : over ? 'You have arrived at your destination' : booked ? 'Your driver is booked' : phaseLabels[phase]}{phase === 'searching' && !unpaid && searchSecs > 0 ? ` (${searchSecs}s)` : ''}
                 </div>
-                <LiveLine {...line} />
+                {booked ? <p className="text-sm text-[#475569]">We remind you the day before and an hour before. The map and the PIN open when the driver comes.</p> : <LiveLine {...line} />}
                 {phase === 'arriving' && (
                   <div className="mt-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3.5" role="status" aria-live="polite">
                     <p className="text-sm font-semibold text-[#065F46]">{ride.driver_name?.split(' ')[0] ?? 'Your driver'} is waiting at the pickup{ride.arrived_at ? ` since ${new Date(ride.arrived_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}.</p>
@@ -400,20 +412,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
         </Card>
 
         <div className="space-y-4">
-          {showPinPrompt && ride && tripPin && (
-            <div role="dialog" aria-modal="true" aria-labelledby="pin-prompt-title" className="fixed inset-0 z-[2000] flex items-end justify-center bg-[#0F172A]/60 p-4 sm:items-center">
-              <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
-                <DriverFace driverId={ride.driver_id} name={ride.driver_name} size={88} className="mx-auto" />
-                <h2 id="pin-prompt-title" className="mt-3 font-display text-xl font-semibold">{ride.driver_name?.split(' ')[0] ?? 'Your driver'} has arrived</h2>
-                <p className="mt-1 text-sm text-[#475569]">Check the plate{driverProfile?.vehicle_plate ? ` ${driverProfile.vehicle_plate}` : ''} and the driver's face, then say this PIN out loud. The driver types it to start the trip.</p>
-                <div className="mt-4 flex gap-2" aria-label={`Trip PIN ${tripPin.split('').join(' ')}`}>
-                  {tripPin.split('').map((d, i) => <span key={i} className="flex h-16 flex-1 items-center justify-center rounded-xl bg-[#0F172A] font-display text-4xl font-bold text-[#FACC15]">{d}</span>)}
-                </div>
-                <p className="mt-3 text-[12px] text-[#5B6B82]">Wrong car or driver? Do not give the PIN. Cancel and contact support.</p>
-                <button onClick={() => setPinPromptSeen(ride.id)} className="mt-4 w-full rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white">I've checked, the PIN is given</button>
-              </div>
-            </div>
-          )}
+          {ride.service_type === 'delivery' && phase !== 'completed' && <ParcelCard rideId={ride.id} status={ride.status} sender />}
           {ride.rider_name && ride.rider_phone && ride.status !== 'in_progress' && <SendToRider name={ride.rider_name} phone={ride.rider_phone} pin={tripPin} driver={ride.driver_name ?? null} plate={driverProfile?.vehicle_plate ?? null} pickup={ride.pickup} />}
           {pinNeeded && tripPin && (
             <div className="rounded-2xl bg-[#0F172A] p-5 text-white shadow-card">
@@ -495,6 +494,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
           )}
         </div>
       </div>
+
+      {others.length > 0 && <div className="mt-5"><PlannedTrips list={others} onOpen={(id) => { setFocus(id); window.scrollTo({ top: 0 }); }} /></div>}
 
       {showFinish && (
         <FinishTripModal ride={ride} driverName={driverName} onClose={dismiss} onBookAgain={() => { dismiss(); onNavigate?.('book'); }} />

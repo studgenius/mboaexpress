@@ -1,23 +1,22 @@
-// "Current ride" when nothing is in progress: start the next trip fast, see
-// the last one (book again, return trip, rate, lost item), wallet and safety.
+// The passenger's trips when none is under way: those booked ahead, then the recent ones
+// (book again, return trip, rate, lost item).
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, Briefcase, CalendarClock, ChevronRight, Crown, Home, MapPin, MessageCircle, Package, Plane, RotateCcw, Search, ShieldCheck, Star, Users, Wallet } from 'lucide-react';
+import { ArrowLeftRight, CalendarClock, RotateCcw, ShieldCheck, Star } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
 import { Card, PageHeader } from '@/components/ui';
 import { RouteLine } from '@/components/RouteStops';
+import { PlannedTrips } from '@/components/PlannedTrips';
+import type { Planned } from '@/lib/planned';
+import { ActionButton } from '@/components/ActionButton';
 import { setBookIntent, setRouteIntent, type ServiceKey } from '@/components/ServicePicker';
-import { useSavedPlaces } from '@/lib/use-saved-places';
-import { useMembership } from '@/lib/premium';
 import { FinishTripModal } from '@/components/EndOfTrip';
 import { UnpaidTrip } from '@/components/UnpaidTrip';
 import type { RideRequest } from '@/lib/types';
 
-export function NoCurrentRide({ onNavigate }: { onNavigate: (view: string) => void }) {
-  const { user, profile } = useAuth();
-  const { places } = useSavedPlaces();
-  const { active: deluxe } = useMembership();
+export function NoCurrentRide({ planned, onOpen, onNavigate }: { planned: Planned[]; onOpen: (id: string) => void; onNavigate: (view: string) => void }) {
+  const { user } = useAuth();
   const [trips, setTrips] = useState<RideRequest[]>([]);
   const [reviewed, setReviewed] = useState<Set<string>>(new Set());
   const [circle, setCircle] = useState<number | null>(null);
@@ -26,7 +25,7 @@ export function NoCurrentRide({ onNavigate }: { onNavigate: (view: string) => vo
   useEffect(() => {
     if (!user) return;
     supabase.from('ride_requests').select('*').eq('user_id', user.id).eq('status', 'completed')
-      .order('created_at', { ascending: false }).limit(5)
+      .order('created_at', { ascending: false }).limit(8)
       .then(async ({ data }) => {
         const list = (data as RideRequest[]) ?? [];
         setTrips(list);
@@ -46,50 +45,21 @@ export function NoCurrentRide({ onNavigate }: { onNavigate: (view: string) => vo
   };
 
   const last = trips[0];
-  const actions: { label: string; icon: React.ReactNode; tint: string; go: () => void }[] = [
-    { label: 'Ride now', icon: <MapPin size={18} />, tint: 'bg-[#ECFDF5] text-[#047857]', go: () => book() },
-    { label: 'Schedule', icon: <CalendarClock size={18} />, tint: 'bg-[#F1F5F9] text-[#0F172A]', go: () => book(undefined, 'schedule') },
-    { label: 'Airport', icon: <Plane size={18} />, tint: 'bg-[#ECFDF5] text-[#047857]', go: () => book(undefined, 'airport') },
-    { label: 'Delivery', icon: <Package size={18} />, tint: 'bg-[#FFFBEB] text-[#B45309]', go: () => book(undefined, 'delivery') },
-    { label: 'Co-ride', icon: <Users size={18} />, tint: 'bg-[#FEF9C3] text-[#854D0E]', go: () => onNavigate('coride') },
-    deluxe
-      ? { label: 'Deluxe', icon: <Crown size={18} />, tint: 'bg-[#0F172A] text-[#FACC15]', go: () => onNavigate('deluxe') }
-      : { label: 'WhatsApp', icon: <MessageCircle size={18} />, tint: 'bg-[#DCFCE7] text-[#15803D]', go: () => onNavigate('channels') },
-  ];
-
   return (
     <>
-      <PageHeader title="Current ride" subtitle="No trip in progress. Your next one is a tap away." />
+      <PageHeader title="Scheduled trips" subtitle="Your trips booked ahead, then the recent ones." />
       <UnpaidTrip />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-5">
-          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#123326] to-[#047857] p-6 text-white shadow-card sm:p-7">
-            <div className="pointer-events-none absolute -right-16 -top-20 h-60 w-60 rounded-full bg-[#FACC15]/15 blur-3xl" aria-hidden="true" />
-            <p className="relative text-xs font-semibold uppercase tracking-[0.16em] text-[#A7F3D0]">Hello {profile?.full_name?.split(' ')[0] ?? 'there'}</p>
-            <h2 className="relative mt-1 font-display text-2xl font-bold sm:text-3xl">Where to next?</h2>
-            <button onClick={() => book()} className="relative mt-5 flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left text-[#0F172A] shadow-lg transition hover:-translate-y-0.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FACC15]"><Search size={20} /></span>
-              <span className="flex-1"><span className="block text-sm font-semibold">Enter a destination</span><span className="block text-[12px] text-[#5B6B82]">Fixed price shown before you book</span></span>
-              <ChevronRight size={18} className="text-[#5B6B82]" />
-            </button>
-            {places.length > 0 && (
-              <div className="relative mt-4 flex flex-wrap gap-2">
-                {places.slice(0, 4).map((p) => (
-                  <button key={p.id} onClick={() => book({ destination: p.address })} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/20 hover:bg-white/20">
-                    {p.type === 'home' ? <Home size={13} /> : p.type === 'work' ? <Briefcase size={13} /> : <MapPin size={13} />} {p.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-3 xl:grid-cols-6">
-            {actions.map((a) => (
-              <button key={a.label} onClick={a.go} className="flex flex-col items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-3 text-[12px] font-semibold text-[#334155] transition hover:-translate-y-0.5 hover:shadow-sm">
-                <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${a.tint}`}>{a.icon}</span>{a.label}
-              </button>
-            ))}
-          </div>
+          <PlannedTrips list={planned} onOpen={onOpen} />
+          {planned.length === 0 && (
+            <Card className="flex flex-col items-center p-6 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] text-[#A8861B] shadow-[0_0_0_1px_#ECE8DD]"><CalendarClock size={22} /></span>
+              <p className="mt-3 text-base font-semibold text-[#0F172A]">No trip booked ahead</p>
+              <p className="mt-1 text-sm text-[#5B6B82]">An early flight, a meeting? Choose the day and the time: the price is fixed now.</p>
+              <ActionButton look="line" onClick={() => book(undefined, 'schedule')} icon={<CalendarClock size={16} />} className="mt-4">Schedule a trip</ActionButton>
+            </Card>
+          )}
 
           {last && (
             <Card className="p-5">
@@ -132,18 +102,6 @@ export function NoCurrentRide({ onNavigate }: { onNavigate: (view: string) => vo
 
         <div className="space-y-4">
           <Card className="p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-[#5B6B82]">MboaExpress Wallet</p>
-                <p className="mt-0.5 font-display text-2xl font-bold">{formatXaf(profile?.wallet_balance ?? 0)}</p>
-              </div>
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857]"><Wallet size={20} /></span>
-            </div>
-            <button onClick={() => onNavigate('wallet')} className="mt-4 w-full rounded-xl bg-[#047857] py-2.5 text-xs font-semibold text-white hover:bg-[#065F46]">Add money</button>
-            <p className="mt-2 text-[12px] text-[#5B6B82]">Pay rides in one tap, no cash needed.</p>
-          </Card>
-
-          <Card className="p-5">
             <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck size={17} className="text-[#047857]" /> Ready for your next trip</p>
             <ul className="mt-3 space-y-2.5 text-xs text-[#475569]">
               <li className="flex items-start gap-2">
@@ -152,7 +110,7 @@ export function NoCurrentRide({ onNavigate }: { onNavigate: (view: string) => vo
                   <button onClick={() => onNavigate('circle')} className="font-semibold text-[#047857] underline">{circle ? 'Manage' : 'Set up'}</button></span>
               </li>
               <li className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#10B981]" /><span>Check the plate, then give your 4-digit trip PIN. Never share it by message.</span></li>
-              <li className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#10B981]" /><span>Share your trip live with family from the Current ride screen.</span></li>
+              <li className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#10B981]" /><span>Share your trip live with family from the trip page.</span></li>
             </ul>
             <button onClick={() => onNavigate('safety')} className="mt-4 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">Safety center</button>
           </Card>

@@ -5121,4 +5121,124 @@ BEGIN
   IF has_function_privilege('authenticated', 'public.keep_trip_route(uuid,text,jsonb,numeric,numeric)', 'EXECUTE') OR has_table_privilege('authenticated', 'trip_routes', 'SELECT') OR has_function_privilege('anon', 'public.trip_route_context(uuid,boolean)', 'EXECUTE') THEN PERFORM t_fail('open to all'); END IF;
 END $$;
 
+\echo '90. Trips booked ahead: told, reminded and given once; the PIN only when the driver is close; two on a moto only where allowed'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9870000-0000-0000-0000-00000000000d'; o uuid := 'b9860000-0000-0000-0000-000000000002'; adm uuid; x uuid; y uuid; j jsonb; flag jsonb := (SELECT value FROM app_settings WHERE key = 'demo_wallet_topups');
+BEGIN
+  SELECT id INTO adm FROM profiles WHERE role = 'admin' LIMIT 1;
+  PERFORM t_as(''); UPDATE ride_requests SET status = 'cancelled' WHERE driver_id = d AND status IN ('accepted', 'arrived', 'in_progress'); UPDATE ride_requests SET status = 'cancelled' WHERE user_id = u AND status IN ('searching', 'accepted', 'arrived');
+  DELETE FROM push_outbox; INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (u, 'https://fcm.googleapis.com/t90u', 'k', 'a'), (d, 'https://fcm.googleapis.com/t90d', 'k', 'a') ON CONFLICT DO NOTHING;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, payment_method, pickup_lat, pickup_lng, destination_lat, destination_lng, scheduled_time) VALUES (u, NULL, 'Akwa, Douala', 'Bali, Douala', 1000, 'searching', 'standard', 'Cash', 4.05, 9.7, 4.04, 9.69, now() + interval '30 hours') RETURNING id INTO x;
+  UPDATE ride_requests SET driver_id = d, status = 'accepted' WHERE id = x;
+  IF (SELECT count(*) FROM push_outbox WHERE tag IN ('trip-' || left(x::text, 8), 'plan-' || left(x::text, 8))) < 2 THEN PERFORM t_fail('both sides told: ' || (SELECT count(*) FROM push_outbox)::text); END IF;
+  PERFORM t_as(u::text); j := planned_trips(); IF j -> 0 ->> 'id' <> x::text OR j -> 0 #>> '{driver,id}' <> d::text THEN PERFORM t_fail('passenger list: ' || j::text); END IF;
+  PERFORM t_as(d::text); j := planned_trips(); IF NOT (j -> 0 ->> 'mine')::boolean OR j::text LIKE '%full_name%' THEN PERFORM t_fail('driver list: ' || j::text); END IF;
+  PERFORM t_as(o::text); IF planned_trips()::text LIKE '%' || x || '%' THEN PERFORM t_fail('a stranger sees the trip'); END IF;
+  PERFORM t_as(u::text); IF pin_watch() IS NOT NULL THEN PERFORM t_fail('PIN a day early'); END IF;
+  -- A second trip at the same hour is refused; an evening trip is not.
+  PERFORM t_as(''); INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type, payment_method, pickup_lat, pickup_lng, destination_lat, destination_lng, scheduled_time) VALUES (o, 'A', 'B', 1000, 'searching', 'standard', 'Cash', 4.05, 9.7, 4.04, 9.69, now() + interval '30 hours 20 minutes') RETURNING id INTO y;
+  PERFORM t_as(d::text); BEGIN UPDATE ride_requests SET driver_id = d, status = 'accepted' WHERE id = y; IF FOUND THEN PERFORM t_fail('two trips at once'); END IF; EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'PLANNED%' THEN RAISE; END IF; END;
+  PERFORM t_as(''); UPDATE ride_requests SET status = 'cancelled' WHERE id = y;
+  -- The day before, once.
+  SET LOCAL session_replication_role = replica; UPDATE ride_requests SET scheduled_time = now() + interval '23 hours', accepted_at = now() - interval '2 days' WHERE id = x; SET LOCAL session_replication_role = origin; DELETE FROM push_outbox;
+  PERFORM scheduled_sweep(); PERFORM scheduled_sweep(); IF (SELECT count(*) FROM push_outbox WHERE tag = 'plan-' || left(x::text, 8)) <> 2 THEN PERFORM t_fail('day reminder: ' || (SELECT count(*) FROM push_outbox)::text); END IF;
+  -- 20 km away: told to set off more than an hour before; nearby: not yet.
+  UPDATE profiles SET is_online = true WHERE id = d; UPDATE ride_requests SET scheduled_time = now() + interval '80 minutes' WHERE id = x; UPDATE user_locations SET latitude = 4.055, longitude = 9.7, updated_at = now() WHERE user_id = d; DELETE FROM push_outbox;
+  PERFORM scheduled_sweep(); IF EXISTS (SELECT 1 FROM push_outbox) THEN PERFORM t_fail('too early'); END IF;
+  UPDATE user_locations SET latitude = 4.24, updated_at = now() WHERE user_id = d; PERFORM scheduled_sweep(); PERFORM scheduled_sweep(); IF (SELECT count(*) FROM push_outbox WHERE url = '/?open=navigation') <> 1 THEN PERFORM t_fail('set off'); END IF;
+  -- Close to the pickup: one message, and the PIN comes out.
+  UPDATE ride_requests SET scheduled_time = now() + interval '5 minutes' WHERE id = x; UPDATE user_locations SET latitude = 4.08, updated_at = now() WHERE user_id = d; DELETE FROM push_outbox;
+  PERFORM t_as(u::text); j := pin_watch(); IF j ->> 'pin' IS NOT NULL OR (j ->> 'minutes')::int < 5 THEN PERFORM t_fail('PIN too early: ' || j::text); END IF;
+  PERFORM t_as(''); UPDATE user_locations SET latitude = 4.0535, updated_at = now() WHERE user_id = d; UPDATE user_locations SET latitude = 4.0534, updated_at = now() WHERE user_id = d;
+  IF (SELECT count(*) FROM push_outbox) <> 1 OR EXISTS (SELECT 1 FROM push_outbox b, ride_pins k WHERE k.ride_id = x AND b.body LIKE '%' || k.pin || '%') THEN PERFORM t_fail('near message'); END IF;
+  PERFORM t_as(u::text); j := pin_watch(); IF j ->> 'pin' IS NULL OR (j ->> 'minutes')::int > 2 THEN PERFORM t_fail('no PIN: ' || j::text); END IF;
+  PERFORM t_as(d::text); IF pin_watch() IS NOT NULL THEN PERFORM t_fail('the driver reads the PIN'); END IF;
+  PERFORM t_as(o::text); IF pin_watch() IS NOT NULL THEN PERFORM t_fail('a stranger reads the PIN'); END IF;
+  PERFORM t_as(''); UPDATE ride_requests SET status = 'cancelled' WHERE id = x;
+  -- Passengers on a moto.
+  DELETE FROM app_settings WHERE key = 'moto_people'; INSERT INTO app_settings VALUES ('demo_wallet_topups', 'false') ON CONFLICT (key) DO UPDATE SET value = 'false'; IF moto_people('CM') <> 1 THEN PERFORM t_fail('two on a moto before a decision'); END IF;
+  PERFORM t_as(u::text); BEGIN PERFORM admin_set_moto_people('CM', 2); PERFORM t_fail('changed by a passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(adm::text); PERFORM admin_set_moto_people('CM', 2); BEGIN PERFORM admin_set_moto_people('CM', 3); PERFORM t_fail('three on a moto'); EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'INVALID' THEN RAISE; END IF; END;
+  PERFORM t_as(u::text); IF NOT EXISTS (SELECT 1 FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 2) z WHERE z.service_type = 'moto' AND z.capacity = 2) OR EXISTS (SELECT 1 FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 3) z WHERE z.service_type = 'moto') THEN PERFORM t_fail('price for two on a moto'); END IF;
+  PERFORM t_as(''); DELETE FROM app_settings WHERE key = 'moto_people'; IF flag IS NULL THEN DELETE FROM app_settings WHERE key = 'demo_wallet_topups'; ELSE UPDATE app_settings SET value = flag WHERE key = 'demo_wallet_topups'; END IF;
+  IF has_function_privilege('anon', 'public.pin_watch()', 'EXECUTE') OR has_function_privilege('anon', 'public.planned_trips()', 'EXECUTE') OR has_table_privilege('authenticated', 'ride_near', 'SELECT') THEN PERFORM t_fail('open to all'); END IF;
+END $$;
+
+\echo '91. Company contracts: signed by the company, then by the team; the code gives access; the statement shows work trips only'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9870000-0000-0000-0000-00000000000d'; adm uuid; x uuid; y uuid; c uuid; h text; k text; j jsonb; flag jsonb := (SELECT value FROM app_settings WHERE key = 'demo_wallet_topups');
+  f jsonb := '{"name":"Brasserie <b>Test</b>","city":"Douala","contact_name":"Awa Ndi","contact_title":"Directrice","email":"a@b.cm","phone":"690000000"}';
+BEGIN
+  SELECT id INTO adm FROM profiles WHERE role = 'admin' LIMIT 1;
+  PERFORM t_as(d::text); BEGIN PERFORM business_save(f); PERFORM t_fail('a driver opens a company'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(u::text); BEGIN PERFORM business_save(f - 'email'); PERFORM t_fail('incomplete'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INCOMPLETE%' THEN RAISE; END IF; END;
+  j := business_save(f); c := (j #>> '{contract,id}')::uuid; h := j #>> '{contract,body_hash}';
+  IF j #>> '{account,name}' LIKE '%<%' OR j #>> '{account,code}' IS NOT NULL OR h <> encode(sha256(convert_to(j #>> '{contract,body}', 'UTF8')), 'hex') THEN PERFORM t_fail('contract: ' || left(j::text, 200)); END IF;
+  BEGIN PERFORM business_sign(c, 'x', 'Awa Ndi', 'Directrice', 'Awa Ndi', true); PERFORM t_fail('another text'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CHANGED%' THEN RAISE; END IF; END;
+  BEGIN PERFORM business_sign(c, h, 'Awa Ndi', 'Directrice', 'Awa Ndi', false); PERFORM t_fail('no power to sign'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'AGREE%' THEN RAISE; END IF; END;
+  PERFORM t_as(o::text); BEGIN PERFORM business_sign(c, h, 'Awa Ndi', 'Directrice', 'Awa Ndi', true); PERFORM t_fail('signed by a stranger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(u::text); PERFORM business_sign(c, h, 'Awa Ndi', 'Directrice', 'awa ndi', true);
+  BEGIN PERFORM business_save(f); PERFORM t_fail('changed after the signature'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'SIGNED%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_answer_business(c, true, 'X Y Z', 'CEO'); PERFORM t_fail('the company answers itself'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(''); BEGIN UPDATE business_contracts SET body = body || 'x' WHERE id = c; PERFORM t_fail('text changed'); EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'CONTRACT_FIXED' THEN RAISE; END IF; END;
+  UPDATE app_settings SET value = jsonb_set(value, '{company,rccm}', '""') WHERE key = 'vendors';
+  INSERT INTO app_settings VALUES ('demo_wallet_topups', 'false') ON CONFLICT (key) DO UPDATE SET value = 'false';
+  PERFORM t_as(adm::text); BEGIN PERFORM admin_answer_business(c, true, 'Le Gérant', 'CEO'); PERFORM t_fail('signed before MboaExpress is registered'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_REGISTERED%' THEN RAISE; END IF; END;
+  PERFORM t_as(''); UPDATE app_settings SET value = 'true' WHERE key = 'demo_wallet_topups';
+  PERFORM t_as(adm::text); IF admin_answer_business(c, true, 'Le Gérant', 'CEO')::text LIKE '%"code"%' THEN PERFORM t_fail('the team reads the code'); END IF;
+  PERFORM t_as(u::text); k := my_business() #>> '{account,code}'; IF length(k) <> 10 THEN PERFORM t_fail('code: ' || coalesce(k, '-')); END IF;
+  PERFORM t_as(o::text); BEGIN PERFORM business_join('ABCDEFGHJK'); PERFORM t_fail('wrong code'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'WRONG_CODE%' THEN RAISE; END IF; END;
+  j := business_join(lower(k)); IF j ->> 'role' <> 'member' OR j::text LIKE '%' || k || '%' THEN PERFORM t_fail('member view: ' || j::text); END IF;
+  PERFORM t_as(''); INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, payment_method) VALUES (o, d, 'Akwa, Rue 5', 'Bali, Rue 9', 1000, 'accepted', 'standard', 'Cash') RETURNING id INTO x;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, payment_method) VALUES (o, d, 'Home', 'Clinic', 1000, 'accepted', 'standard', 'Cash') RETURNING id INTO y;
+  PERFORM t_as(o::text); PERFORM set_trip_purpose(x, true, 'Autre nom'); PERFORM t_as(''); UPDATE ride_requests SET status = 'completed', completed_at = now() WHERE id IN (x, y);
+  IF business_statement(current_date) <> '[]' THEN PERFORM t_fail('statement for nobody'); END IF;
+  PERFORM t_as(o::text); IF business_statement(current_date) <> '[]' THEN PERFORM t_fail('a member reads the statement'); END IF;
+  PERFORM t_as(u::text); j := business_statement((now() AT TIME ZONE 'Africa/Douala')::date); IF jsonb_array_length(j) <> 1 OR j::text LIKE '%Rue%' OR j::text LIKE '%Clinic%' THEN PERFORM t_fail('statement: ' || j::text); END IF;
+  PERFORM t_as(o::text); PERFORM business_leave(u); IF (SELECT count(*) FROM business_trips WHERE ride_id = x AND company LIKE 'Brasserie%') <> 1 THEN PERFORM t_fail('company of the trip'); END IF;
+  PERFORM t_as(''); IF NOT EXISTS (SELECT 1 FROM business_members WHERE user_id = u) THEN PERFORM t_fail('a member removes the owner'); END IF;
+  PERFORM t_as(u::text); PERFORM business_leave(o); PERFORM t_as(o::text); IF my_business() IS NOT NULL THEN PERFORM t_fail('still a member'); END IF;
+  PERFORM t_as(''); IF flag IS NULL THEN DELETE FROM app_settings WHERE key = 'demo_wallet_topups'; ELSE UPDATE app_settings SET value = flag WHERE key = 'demo_wallet_topups'; END IF;
+  IF has_table_privilege('authenticated', 'business_accounts', 'SELECT') OR has_function_privilege('authenticated', 'public.business_new_code(uuid)', 'EXECUTE') OR has_function_privilege('anon', 'public.business_join(text)', 'EXECUTE') THEN PERFORM t_fail('open to all'); END IF;
+END $$;
+
+\echo '92. A parcel: the size decides the vehicle, the code of the recipient ends the delivery, each one sees only what is needed'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9870000-0000-0000-0000-00000000000d'; o uuid := 'b9860000-0000-0000-0000-000000000002'; x uuid; j jsonb; c text; i int; ok jsonb := '{"item":"Cake","l":40,"w":40,"h":25,"kg":3,"n":1,"fragile":true,"to":"Paul","phone":"690 00 00 00"}';
+BEGIN
+  IF NOT parcel_fits('moto', 30, 50, 40, 10, 1) OR parcel_fits('moto', 60, 20, 20, 2, 1) OR parcel_fits('moto', 30, 30, 30, 21, 1) OR parcel_fits('moto', 45, 45, 50, 5, 1) OR parcel_fits('moto', 20, 20, 20, 5, 3) OR NOT parcel_fits('car', 85, 50, 20, 50, 1) OR parcel_fits('car', 190, 140, 20, 20, 1) THEN PERFORM t_fail('what fits'); END IF;
+  PERFORM t_as(''); UPDATE ride_requests SET status = 'cancelled' WHERE driver_id = d AND status IN ('accepted', 'arrived', 'in_progress');
+  INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type, vehicle_type, delivery_vehicle, payment_method, pickup_lat, pickup_lng, destination_lat, destination_lng) VALUES (u, 'Akwa', 'Bali', 1300, 'searching', 'delivery', 'Moto', 'moto', 'Cash', 4.05, 9.7, 4.04, 9.69) RETURNING id INTO x;
+  PERFORM t_as(o::text); BEGIN PERFORM set_parcel_details(x, ok); PERFORM t_fail('a stranger writes the parcel'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(u::text); BEGIN PERFORM set_parcel_details(x, ok || '{"l":120}'); PERFORM t_fail('too long for a moto'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_BIG%' THEN RAISE; END IF; END;
+  BEGIN PERFORM set_parcel_details(x, ok || '{"l":"abc"}'); PERFORM t_fail('letters as a size'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'SIZE%' THEN RAISE; END IF; END;
+  BEGIN PERFORM set_parcel_details(x, ok - 'phone'); PERFORM t_fail('no recipient'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'RECIPIENT%' THEN RAISE; END IF; END;
+  PERFORM set_parcel_details(x, ok); c := parcel_of(x) ->> 'code'; IF c !~ '^[0-9]{4}$' THEN PERFORM t_fail('sender without a code'); END IF;
+  PERFORM t_as(o::text); IF parcel_of(x) IS NOT NULL THEN PERFORM t_fail('a stranger sees the parcel'); END IF;
+  PERFORM t_as(''); UPDATE ride_requests SET driver_id = d, status = 'accepted' WHERE id = x;
+  PERFORM t_as(d::text); j := parcel_of(x); IF j ->> 'to' <> 'Paul' OR j ? 'code' THEN PERFORM t_fail('courier view: ' || j::text); END IF;
+  PERFORM t_as(''); DELETE FROM channel_outbox; UPDATE ride_requests SET status = 'in_progress', started_at = now() - interval '10 minutes' WHERE id = x;
+  IF (SELECT count(*) FROM channel_outbox WHERE body LIKE '%' || c || '%') <> 1 THEN PERFORM t_fail('SMS to the recipient'); END IF;
+  -- Being near the address, or saying it is done, does not end it.
+  UPDATE user_locations SET latitude = 4.04, longitude = 9.69, updated_at = now() WHERE user_id = d; IF (SELECT status FROM ride_requests WHERE id = x) <> 'in_progress' THEN PERFORM t_fail('ended by the position'); END IF;
+  PERFORM t_as(d::text); BEGIN UPDATE ride_requests SET status = 'completed' WHERE id = x; PERFORM t_fail('ended without the code'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CODE%' THEN RAISE; END IF; END;
+  PERFORM t_as(o::text); BEGIN PERFORM finish_delivery(x, c); PERFORM t_fail('ended by a stranger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(d::text); FOR i IN 1 .. 5 LOOP j := finish_delivery(x, 'zzzz'); END LOOP; IF finish_delivery(x, c) ->> 'reason' <> 'LOCKED' THEN PERFORM t_fail('codes can be tried for ever'); END IF;
+  PERFORM t_as(''); UPDATE parcel_details SET locked_until = NULL WHERE ride_id = x;
+  PERFORM t_as(d::text); IF NOT (finish_delivery(x, c) ->> 'ok')::boolean THEN PERFORM t_fail('right code refused'); END IF;
+  IF (SELECT status FROM ride_requests WHERE id = x) <> 'completed' OR parcel_of(x) ? 'phone' THEN PERFORM t_fail('after the handover'); END IF;
+  PERFORM t_as(''); UPDATE parcel_details SET created_at = now() - interval '31 days' WHERE ride_id = x; PERFORM parcel_forget(); IF (SELECT recipient_phone FROM parcel_details WHERE ride_id = x) <> '' THEN PERFORM t_fail('recipient kept too long'); END IF;
+  IF has_table_privilege('authenticated', 'parcel_details', 'SELECT') OR has_function_privilege('authenticated', 'public.parcel_forget()', 'EXECUTE') OR has_function_privilege('anon', 'public.parcel_of(uuid)', 'EXECUTE') THEN PERFORM t_fail('open to all'); END IF;
+END $$;
+
+\echo '93. Address search: letters only, with limits, and no trace of who asked'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; j jsonb;
+BEGIN
+  PERFORM t_as(''); UPDATE place_gate SET last_at = '-infinity', n = 0;
+  PERFORM t_as(u::text); IF (place_question('ab', 'CM') ->> 'ask')::boolean OR (place_question('690 00 00 00', 'CM') ->> 'ask')::boolean THEN PERFORM t_fail('short text or a phone number leaves'); END IF;
+  j := place_question('  Rue   Joffre ', 'cm'); IF NOT (j ->> 'ask')::boolean OR j ->> 'q' <> 'rue joffre' THEN PERFORM t_fail('question: ' || j::text); END IF;
+  IF (place_question('rue foch', 'CM') ->> 'ask')::boolean THEN PERFORM t_fail('two questions in one second'); END IF;
+  PERFORM t_as(''); PERFORM keep_places('rue joffre', 'CM', '[{"name":"Rue Joffre"}]'); UPDATE place_gate SET last_at = '-infinity';
+  PERFORM t_as(u::text); j := place_question('rue joffre', 'CM'); IF (j ->> 'ask')::boolean OR jsonb_array_length(j -> 'places') <> 1 THEN PERFORM t_fail('kept answer'); END IF;
+  PERFORM t_as(''); UPDATE place_askers SET n = 150 WHERE user_id = u; PERFORM t_as(u::text); IF (place_question('rue pau', 'CM') ->> 'ask')::boolean THEN PERFORM t_fail('no daily limit'); END IF;
+  PERFORM t_as(''); IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'place_answers' AND column_name LIKE '%user%') OR has_table_privilege('authenticated', 'place_answers', 'SELECT') OR has_function_privilege('authenticated', 'public.keep_places(text,text,jsonb)', 'EXECUTE') OR has_function_privilege('anon', 'public.place_question(text,text)', 'EXECUTE') THEN PERFORM t_fail('open to all'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

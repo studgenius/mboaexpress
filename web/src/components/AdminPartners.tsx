@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Save, Send, Store, Banknote, Star, CheckCircle2, XCircle, Building2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Card, EmptyState, PageHeader, SectionHeader, StatCard } from '@/components/ui';
+import { AdminBusinesses } from '@/components/AdminBusinesses';
 import { Drawer, DetailRow } from '@/components/Drawer';
 import { ContractText } from '@/components/Partners';
 import { ContractDocumentById } from '@/components/ContractDocument';
@@ -71,6 +72,7 @@ export function AdminPartners() {
           )}
         </Card>
         <div className="space-y-5">
+          <AdminBusinesses />
           <PayoutQueue payouts={payouts} onChange={load} />
           <CompanySettings />
         </div>
