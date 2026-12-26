@@ -52,7 +52,7 @@ const DEFAULT_CONFIG: CountryConfig = {
   base_fare_moto: 150,
   base_fare_moto_pro: 3500,
   base_fare_private_driver: 7000,
-  base_fare_airport: 8000,
+  base_fare_airport: 2500,
   per_km_car: 130,
   per_km_moto: 75,
   per_km_private_driver: 500,

@@ -57,6 +57,9 @@ export function AdminPricing() {
 
   if (loading) return <Spinner />;
   const active = configs.filter((c) => c.is_active);
+  // The airport transfer is the price of the car plus its own base fare (service_fare in SQL).
+  const car = configs.find((c) => c.service_type === 'standard');
+  const full = (c: ServiceConfig) => priceOf(c, km, mins) + (c.service_type === 'airport' && car ? priceOf(car, km, mins) : 0);
   const avgCommission = active.length ? Math.round(active.reduce((s, c) => s + c.commission_rate, 0) / active.length) : 0;
   const num = (k: keyof Draft, v: string) => setDraft((d) => (d ? { ...d, [k]: Math.max(0, Math.round(Number(v) || 0)) } : d));
 
@@ -77,8 +80,9 @@ export function AdminPricing() {
             <input type="number" min={1} max={500} value={km} onChange={(e) => setKm(Math.max(1, Number(e.target.value) || 1))} className="w-20 rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-sm" /> km
             <input type="number" min={1} max={600} value={mins} onChange={(e) => setMins(Math.max(1, Number(e.target.value) || 1))} className="w-20 rounded-lg border border-[#E2E8F0] px-2 py-1.5 text-sm" /> min
           </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">{active.slice(0, 8).map((c) => <span key={c.id} className="rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[12px] ring-1 ring-[#E2E8F0]"><strong>{c.label}</strong> {formatXaf(priceOf(c, km, mins))}</span>)}</div>
+          <div className="mt-3 flex flex-wrap gap-1.5">{active.slice(0, 8).map((c) => <span key={c.id} className="rounded-full bg-[#F8FAFC] px-2.5 py-1 text-[12px] ring-1 ring-[#E2E8F0]"><strong>{c.label}</strong> {formatXaf(full(c))}</span>)}</div>
           <p className="mt-2 text-[11px] text-[#5B6B82]">Base + per km + per min, at least the minimum fare. Before any busy-time increase or promotion.</p>
+          <p className="mt-1 text-[11px] text-[#5B6B82]">Airport transfer: the price of the car, plus this base fare as a supplement.</p>
         </Card>
       </div>
 
@@ -123,8 +127,8 @@ export function AdminPricing() {
             </div>
             <div className="rounded-2xl border border-[#E2E8F0] p-4">
               <p className="text-xs font-semibold">Example: {km} km, {mins} min</p>
-              <p className="mt-1 font-display text-2xl font-bold">{formatXaf(priceOf(draft as ServiceConfig, km, mins))}</p>
-              <p className="text-[12px] text-[#5B6B82]">Driver keeps {formatXaf(Math.round(priceOf(draft as ServiceConfig, km, mins) * (100 - draft.commission_rate) / 100))} · MboaExpress {draft.commission_rate}%</p>
+              <p className="mt-1 font-display text-2xl font-bold">{formatXaf(full(draft as ServiceConfig))}</p>
+              <p className="text-[12px] text-[#5B6B82]">Driver keeps {formatXaf(Math.round(full(draft as ServiceConfig) * (100 - draft.commission_rate) / 100))} · MboaExpress {draft.commission_rate}%</p>
             </div>
             {msg?.tone === 'error' && <p className="text-xs font-semibold text-[#B91C1C]">{msg.text}</p>}
           </div>

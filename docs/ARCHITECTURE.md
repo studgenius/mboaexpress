@@ -192,6 +192,11 @@ Migration `20261206120000_airport_intercity_and_flights.sql`, UI in
   number format, the time window and moto rules. Intercity needs a departure
   time and an intercity-distance quote. The app can no longer insert these
   rides directly, and other direct inserts cannot go below the minimum fare.
+- The booking page has no airport or intercity button: `lib/trip-shape.ts`
+  recognises an airport in the address, and the distance tells another city.
+  From an airport, the transfer is one more choice beside the normal cars.
+- Transfer price = the car on the same trip + `airport_supplement()` (the base
+  fare of the `airport` service, 2,500 FCFA; `20270123090000`).
 - Timing advice: pickup at arrivals = landing + 45 min (international) or
   25 min (domestic); drop-off = 3 h (international) or 1 h 30 (domestic)
   before departure, minus the drive and 15 min.

@@ -4788,4 +4788,20 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM business_trips WHERE ride_id = current_setting('t.biz')::uuid) THEN PERFORM t_fail('still business'); END IF;
 END $$; SELECT t_as('');
 
+\echo '82. The airport transfer costs the car plus the supplement, at any distance; Deluxe stays with its members'
+DO $$ DECLARE a uuid := 'b9820001-0000-0000-0000-000000000001'; car int; air int; s int; km numeric; BEGIN
+  INSERT INTO auth.users (id, email) VALUES (a, 'air.a@test.cm') ON CONFLICT DO NOTHING;
+  INSERT INTO profiles (id, full_name, role) VALUES (a, 'Air A', 'customer') ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role;
+  SELECT base_fare INTO s FROM service_config WHERE service_type = 'airport';
+  FOREACH km IN ARRAY ARRAY[1, 7.1, 28, 45] LOOP
+    PERFORM t_as(a::text);
+    SELECT max(total) FILTER (WHERE service_type = 'standard'), max(total) FILTER (WHERE service_type = 'airport') INTO car, air FROM quote_rides('CM', km, km * 3, 1);
+    IF air IS DISTINCT FROM car + s THEN PERFORM t_fail(km || ' km: car ' || car || ', transfer ' || air); END IF;
+    IF EXISTS (SELECT 1 FROM quote_rides('CM', km, km * 3, 1) WHERE service_type LIKE 'deluxe%') THEN PERFORM t_fail('Deluxe price without a membership'); END IF;
+    PERFORM t_as('');
+  END LOOP;
+  IF service_fare('airport', 7.1, 20) <> service_fare('standard', 7.1, 20) + s THEN PERFORM t_fail('two formulas'); END IF;
+  IF has_function_privilege('authenticated', 'public.airport_supplement()', 'EXECUTE') THEN PERFORM t_fail('supplement open'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Bike, CarFront, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, MapPin, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, X, ChevronDown, Archive, Download, Store } from 'lucide-react';
+import { Bike, CarFront, Lock, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Plane, Package, UserRound, Briefcase, ChevronRight, MapPin, ArrowRight, ArrowLeftRight, CalendarDays, Repeat, Shield, Building2, Sparkles, Wand2, TrendingUp, AlertTriangle, Home, Check, X, ChevronDown, Archive, Download, Store } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { LogoMark } from '@/components/Logo';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
@@ -21,7 +21,7 @@ import { assessJourney, matchCoRides } from '@/lib/journey-ai';
 import type { CoRideMatch } from '@/lib/journey-ai';
 import type { RideRequest, CoRide, VehicleType, ServiceType, TripType, Airport, JourneyAssessment } from '@/lib/types';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
-import { SpecialTripPanel, cleanFlightNumber, type SpecialMode, type IntercityKind, type SpecialQuote, type SpecialInfo } from '@/components/SpecialTripPanel';
+import { FlightCard, SpecialTripPanel, cleanFlightNumber, type SpecialMode, type IntercityKind, type SpecialQuote, type SpecialInfo } from '@/components/SpecialTripPanel';
 import { feeFor, loadNoShow, type NoShow } from '@/components/NoShowRules';
 import { BookingMap } from '@/components/BookingMap';
 import { ServiceArt } from '@/components/ServiceArt';
@@ -30,6 +30,8 @@ import { useAirports } from '@/lib/airports';
 import { CITIES, airportLabel, airportOf } from '@/lib/trip-shape';
 import { useCoaches } from '@/lib/coaches';
 import { CitySheet, PlaceSheet, PurposeSheet, RiderSheet, WhenSheet, type Purpose } from '@/components/BookingSheets';
+import { DeluxeJoinSheet } from '@/components/DeluxeJoin';
+import { useMembership } from '@/lib/premium';
 import { PlaceList } from '@/components/PlaceList';
 import { useSavedPlaces } from '@/lib/use-saved-places';
 import { useRecentRoutes } from '@/lib/recent-routes';
@@ -132,7 +134,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const [luggage, setLuggage] = useState(0);
   const [rider, setRider] = useState<Rider>(NO_RIDER);
   const [purpose, setPurpose] = useState<Purpose>({ business: false, company: '' });
-  const [sheet, setSheet] = useState<'when' | 'later' | 'rider' | 'purpose' | 'home' | 'work' | 'city' | null>(null);
+  const [sheet, setSheet] = useState<'when' | 'later' | 'rider' | 'purpose' | 'home' | 'work' | 'city' | 'deluxe' | null>(null);
+  const deluxe = useMembership();
   // The line of the route box being filled: a place tapped in the list goes there.
   const [line, setLine] = useState<'pickup' | 'destination'>('destination');
   const [showPeople, setShowPeople] = useState(false);
@@ -195,7 +198,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   }, [pickup, destination, airports]);
   // The server has the last word (a border, a trip too short): then it is a normal ride.
   const special: SpecialMode | null = category !== 'daily' || !farOpen || townRoute === routeKey ? null
-    : air && transfer ? 'airport' : tripCoords && estimateTrip(tripCoords.pickup, tripCoords.destination).isIntercity ? 'intercity' : null;
+    : air?.direction === 'pickup' && transfer ? 'airport' : tripCoords && estimateTrip(tripCoords.pickup, tripCoords.destination).isIntercity ? 'intercity' : null;
   const specialMode: SpecialMode = special ?? 'airport';
   const isAirport = special !== null;
   const selectedAirport = special === 'airport' ? air?.airport ?? null : null;
@@ -207,7 +210,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   useEffect(() => {
     if (isAirport && !airportMotoAllowed && vehicle === 'Moto') setVehicle('Car');
   }, [isAirport, airportMotoAllowed, vehicle]);
-  useEffect(() => { if (!air) setTransfer(false); }, [air]);
+  useEffect(() => { if (air?.direction !== 'pickup') setTransfer(false); }, [air]);
   const isDelivery = category === 'travel_delivery';
   const isMoto = isDaily && selectedRideId === 'moto';
   const isMotoPro = isMoto && motoPro;
@@ -817,6 +820,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     setPickup(place.address); setLine('destination');
     if (place.landmark || place.note) { setLandmark(place.landmark ?? ''); setPickupNote(place.note ?? ''); setShowLandmark(true); }
   };
+  /** The trip typed here goes along, now or after joining or topping up. */
+  const keepRoute = () => setRouteIntent({ pickup, destination, ...(scheduledTime ? { at: scheduledTime } : {}) });
+  const openDeluxe = () => { keepRoute(); onNavigate('deluxe'); };
   const people = <>
                 <button onClick={() => setShowPeople(!showPeople)} aria-expanded={showPeople} className="flex min-h-[40px] w-full items-center gap-2 text-left text-[13px] font-semibold text-[#0F172A]">
                   <Users size={16} className="text-[#047857]" /> <span>{passengers === 1 ? '1 passenger' : `${passengers} passengers`}</span><span aria-hidden="true">·</span><span>{luggage === 0 ? 'No suitcase' : luggage === 1 ? '1 suitcase' : `${luggage} suitcases`}</span><span className="ml-auto text-[#047857] underline underline-offset-2">{showPeople ? 'OK' : 'Change'}</span>
@@ -830,11 +836,11 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 {!isMoto && <GroupFit luggage={luggage} passengers={passengers} />}
   </>;
   const deluxeRow = <>
-                {!border && serviceOpen(content, 'deluxe') && (Object.keys(quotes).length > 0 || specialInfo !== null) && (
-                  <button onClick={() => { setRouteIntent({ pickup, destination, ...(scheduledTime ? { at: scheduledTime } : {}) }); onNavigate('deluxe'); }} className="flex min-h-[50px] w-full items-center gap-2.5 rounded-xl bg-[#0F172A] px-2.5 py-1.5 text-left text-white">
-                    <span className="flex w-[38px] shrink-0 justify-center rounded-full bg-[#F6F3EA] py-2.5"><ServiceArt name="private" width={30} /></span>
-                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-tight">Deluxe</span><span className="block text-xs text-[#CBD5E1]">Luxury car with a chauffeur</span></span>
-                    <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-[#E9D48A]">See <ChevronRight size={16} /></span>
+                {!border && serviceOpen(content, 'deluxe') && !deluxe.loading && (Object.keys(quotes).length > 0 || specialInfo !== null) && (
+                  <button onClick={() => { if (deluxe.active) openDeluxe(); else setSheet('deluxe'); }} aria-haspopup={deluxe.active ? undefined : 'dialog'} className={`flex min-h-[50px] w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left ${deluxe.active ? 'bg-[#0F172A] text-white' : 'border border-dashed border-[#C9A227] bg-white'}`}>
+                    <span className={`flex w-[38px] shrink-0 justify-center rounded-full bg-[#F6F3EA] py-2.5 ${deluxe.active ? '' : 'opacity-60'}`}><ServiceArt name="private" width={30} /></span>
+                    <span className="min-w-0 flex-1"><span className={`block text-sm font-semibold leading-tight ${deluxe.active ? '' : 'text-[#0F172A]'}`}>Deluxe</span><span className={`block text-xs ${deluxe.active ? 'text-[#CBD5E1]' : 'text-[#5B6B82]'}`}>{deluxe.active ? 'Luxury car with a chauffeur' : 'For members only'}</span></span>
+                    {deluxe.active ? <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-[#E9D48A]">See <ChevronRight size={16} /></span> : <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#7A5F0B]"><Lock size={14} /> <span>Join</span></span>}
                   </button>
                 )}
   </>;
@@ -900,6 +906,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   <div className="flex items-center justify-between rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[12px] text-[#DC2626]"><span>{quotesError}</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white">Retry</button></div>
                 )}
                 {people}
+                {air?.direction === 'dropoff' && !border && <FlightCard direction="dropoff" airportName={`${air.airport.name} · ${air.airport.iata_code}`} flightTime={flightTime} setFlightTime={setFlightTime} international={flightInternational} setInternational={setFlightInternational}
+                  setScheduledTime={(at) => { setScheduledTime(at); setScheduled(Boolean(at)); }} driveMin={routeInfo?.estimatedDurationMin ?? null} />}
                 <div className="space-y-1">
                 {!border && eligibleRides.map((option) => {
                   const active = selectedRideId === option.id;
@@ -915,10 +923,10 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                     <span className="shrink-0 text-right">{priced ? <><strong className="block text-sm font-bold leading-tight text-[#0F172A]">{formatCurrency(q.total)}</strong>{q.busy_reason === 'ceiling' && <small className="block text-[11px] font-semibold text-[#047857]">Official taxi limit</small>}{q.busy_pct > 0 && q.base_total ? <small className="block text-[11px] text-[#5B6B82] line-through">{formatCurrency(q.base_total)}</small> : null}{abroad && <small className="text-[11px] text-[#5B6B82]">{euros(q.total)}</small>}</> : <span className="text-[12px] text-[#5B6B82]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
                   </button>;
                 })}
-                {air && farOpen && !border && quotes.airport && (
+                {air?.direction === 'pickup' && farOpen && !border && quotes.airport && (
                   <button onClick={() => { setVehicle('Car'); setTransfer(true); }} className="flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-1.5 text-left hover:bg-[#F8FAFC]">
                     <span className="flex w-[38px] shrink-0 justify-center"><ServiceArt name="plane" width={30} /></span>
-                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-tight text-[#0F172A]">Airport transfer</span><span className="block text-xs text-[#5B6B82]">Follows your flight</span></span>
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-tight text-[#0F172A]">Airport transfer</span><span className="block text-xs text-[#5B6B82]">{`Follows your flight, waits ${waitRules?.airport_min ?? 45} min`}</span></span>
                     <span className="shrink-0 text-right"><strong className="block text-sm font-bold leading-tight text-[#0F172A]">{formatCurrency(quotes.airport.total)}</strong>{abroad && <small className="text-[11px] text-[#5B6B82]">{euros(quotes.airport.total)}</small>}</span>
                   </button>
                 )}
@@ -952,7 +960,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   flightNumber={flightNumber} setFlightNumber={setFlightNumber} flightTime={flightTime} setFlightTime={setFlightTime}
                   international={flightInternational} setInternational={setFlightInternational}
                   scheduledTime={scheduledTime} setScheduledTime={(at) => { setScheduledTime(at); setScheduled(Boolean(at)); }} onChooseTime={() => setSheet('later')}
-                  onCar={(kind) => { setWanted(kind); setTransfer(false); }} onTransfer={air ? () => setTransfer(true) : undefined}
+                  onCar={(kind) => { setWanted(kind); setTransfer(false); }} onTransfer={air?.direction === 'pickup' ? () => setTransfer(true) : undefined} waitMin={waitRules?.airport_min ?? 45}
                   intercityKind={intercityKind} setIntercityKind={setIntercityKind}
                   info={specialInfo} quotes={specialQuotes} loading={specialLoading || !specialCoords} error={!specialCoords && geoFailed ? 'We could not find one of these places. Try a landmark or a district.' : specialError}
                   formatCurrency={formatCurrency} euros={abroad ? euros : null}
@@ -1009,12 +1017,12 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
               {rider.on && <SummaryRow label="Travelling" value={rider.name} />}
               {busy && isDaily && selectedQuote && selectedQuote.busy_pct > 0 && <SummaryRow label="Busy time" value={`+${Math.round(selectedQuote.busy_pct)}%`} />}
               <div className="mt-1 space-y-2 rounded-xl bg-[#F8FAFC] p-3.5">
-                {isDaily || isDelivery
+                {isAirport ? null : isDaily || isDelivery
                   ? <div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Distance & time</span><span className="font-semibold text-[#334155]">~{routeInfo?.estimatedDistanceKm ?? '—'} km · {routeInfo?.estimatedDurationMin ?? '—'} min</span></div>
                   : <><div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Base fare</span><span className="font-semibold text-[#334155]">{formatCurrency(baseFare)}</span></div><div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Distance & time</span><span className="font-semibold text-[#334155]">Included</span></div></>}
                 {promoOff > 0 && <div className="flex items-center justify-between text-[12px] font-semibold text-[#047857]"><span>Discount code <span translate="no">{promo?.code}</span></span><span>−{formatCurrency(promoOff)}</span></div>}
                 {discount > 0 && <div className="flex items-center justify-between text-[12px] text-[#854D0E]"><span>Duration discount</span><span className="font-semibold">−{discount}%</span></div>}
-                <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2"><span className="text-xs font-semibold text-[#0F172A]">Total {isDaily || isDelivery ? 'fixed fare' : 'estimate'}</span><span className="font-display text-lg font-semibold text-[#0F172A]">{formatCurrency(fare)}</span></div>
+                <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2"><span className="text-xs font-semibold text-[#0F172A]">Total {isDaily || isDelivery || isAirport ? 'fixed fare' : 'estimate'}</span><span className="font-display text-lg font-semibold text-[#0F172A]">{formatCurrency(fare)}</span></div>
               </div>
             </div>
             <div className="mt-4 flex items-center gap-2">{payPill}{confirmButton}</div>
@@ -1034,6 +1042,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       <div className="h-32 xl:hidden" />
       {(sheet === 'when' || sheet === 'later') && <WhenSheet value={scheduledTime} later={sheet === 'later'} abroad={abroad} onClose={() => setSheet(null)} onDone={(at) => { setScheduled(Boolean(at)); setScheduledTime(at); setSheet(null); }} />}
       {sheet === 'city' && <CitySheet cities={CITIES.filter((c) => c !== pickup && c !== destination)} onClose={() => setSheet(null)} onPick={(c) => { fillPlace({ address: c }); setSheet(null); }} />}
+      {sheet === 'deluxe' && <DeluxeJoinSheet membership={deluxe} onClose={() => setSheet(null)} onJoined={openDeluxe} onTopUp={() => { keepRoute(); onNavigate('wallet'); }} />}
       {sheet === 'rider' && <RiderSheet rider={rider} me={profile?.full_name ?? ''} known={loved} onClose={() => setSheet(null)} onDone={(r) => { setRider(r); setSheet(null); }} />}
       {sheet === 'purpose' && <PurposeSheet value={purpose} onClose={() => setSheet(null)} onDone={(p) => { setPurpose(p); setSheet(null); }} />}
       {(sheet === 'home' || sheet === 'work') && <PlaceSheet type={sheet} onClose={() => setSheet(null)} onSave={async (address) => { await addPlace(translate(sheet === 'home' ? 'My home' : 'My work'), address, sheet); setSheet(null); }} />}

@@ -44,14 +44,20 @@ export function suggestPickupTime(direction: 'pickup' | 'dropoff', flightTime: s
   return { at, text: `To reach the airport ${international ? '3 h' : '1 h 30'} before departure (about ${driveMin ?? 30} min drive + 15 min margin), leave at ${hhmm(at)}.` };
 }
 
-interface Props {
-  mode: SpecialMode;
+interface FlightProps {
   direction: 'pickup' | 'dropoff' | null;
   airportName: string;
-  flightNumber: string; setFlightNumber: (s: string) => void;
+  /** Left out when only the time matters: on the way to the airport. */
+  flightNumber?: string; setFlightNumber?: (s: string) => void;
   flightTime: string; setFlightTime: (s: string) => void;
   international: boolean; setInternational: (b: boolean) => void;
-  scheduledTime: string; setScheduledTime: (s: string) => void; onChooseTime: () => void;
+  setScheduledTime: (s: string) => void;
+}
+interface Props extends FlightProps {
+  mode: SpecialMode;
+  /** Free wait after landing, in minutes. */
+  waitMin: number;
+  scheduledTime: string; onChooseTime: () => void;
   /** Back to the normal cars from a transfer; or to the transfer, when an airport is on the route. */
   onCar: (kind: 'standard' | 'moto') => void; onTransfer?: () => void;
   intercityKind: IntercityKind; setIntercityKind: (k: IntercityKind) => void;
@@ -64,11 +70,52 @@ const label = 'mb-1 block text-[12px] font-semibold text-[#475569]';
 const half = (on: boolean) => `min-h-[44px] flex-1 rounded-lg px-3 text-[13px] font-semibold transition ${on ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`;
 const hours = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ''}`.trim() : `${min} min`);
 
-export function SpecialTripPanel(p: Props) {
+/** The flight: its time gives the time to leave, or to be at arrivals. */
+export function FlightCard(p: FlightProps & { driveMin: number | null }) {
   const [open, setOpen] = useState(false);
+  const flight = cleanFlightNumber(p.flightNumber ?? '');
+  const suggestion = p.direction ? suggestPickupTime(p.direction, p.flightTime, p.international, p.driveMin) : null;
+  return (
+    <div className="rounded-xl border border-[#ECE8DD] bg-[#FDFBF4]">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[52px] w-full items-center gap-3 px-3 text-left">
+        <Plane size={18} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
+        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">{p.direction === 'pickup' ? 'Which flight are you landing on?' : 'What time is your flight?'}</span>
+          {flight || suggestion ? <span translate="no" className="block text-xs text-[#5B6B82]">{[flight, p.flightTime ? showTripTime(tripTime(p.flightTime) ?? new Date()) : ''].filter(Boolean).join(' · ')}</span> : <span className="block text-xs text-[#5B6B82]">{p.setFlightNumber ? 'Optional, for your driver' : 'We tell you when to leave'}</span>}</span>
+        <ChevronDown size={18} className={`shrink-0 text-[#A8861B] transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="space-y-3 border-t border-[#ECE8DD] p-3">
+          <p translate="no" className="text-xs font-semibold text-[#475569]">{p.airportName}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {p.setFlightNumber && <label className="block min-w-0"><span className={label}>Flight number</span>
+              <input value={p.flightNumber} onChange={(e) => p.setFlightNumber?.(e.target.value)} placeholder="e.g. AF 946" autoCapitalize="characters" className={`${field} ${flight === '' ? 'border-[#FCA5A5]' : ''}`} />
+              {flight === '' && <span className="mt-1 block text-[12px] text-[#B91C1C]">Use the airline code and number, e.g. AF946 or QC101.</span>}
+            </label>}
+            <label className="block min-w-0"><span className={label}>{p.direction === 'pickup' ? 'Landing time' : 'Departure time'}</span>
+              <input type="datetime-local" value={p.flightTime} onChange={(e) => p.setFlightTime(e.target.value)} min={toLocalInput(new Date())} className={field} />
+            </label>
+          </div>
+          <div className="flex rounded-xl bg-white p-1 ring-1 ring-[#ECE8DD]">
+            <button type="button" aria-pressed={p.international} onClick={() => p.setInternational(true)} className={half(p.international)}>International</button>
+            <button type="button" aria-pressed={!p.international} onClick={() => p.setInternational(false)} className={half(!p.international)}>Domestic</button>
+          </div>
+          {suggestion && (
+            <div className="flex items-start gap-2.5 rounded-xl bg-white p-3 ring-1 ring-[#ECE8DD]">
+              <Sparkles size={16} className="mt-0.5 shrink-0 text-[#A8861B]" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-[#334155]">{suggestion.text}</p>
+                <button type="button" onClick={() => { p.setScheduledTime(toLocalInput(suggestion.at)); setOpen(false); }} className="mt-2 min-h-[44px] rounded-lg bg-[#0F172A] px-3 text-[13px] font-semibold text-white">Use {hhmm(suggestion.at)} as pickup time</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SpecialTripPanel(p: Props) {
   const airport = p.mode === 'airport';
-  const flight = cleanFlightNumber(p.flightNumber);
-  const suggestion = airport && p.direction ? suggestPickupTime(p.direction, p.flightTime, p.international, p.info?.duration_min ?? null) : null;
   const ride = (key: string, art: ArtName, width: number, name: string, seats: number, note: string, quote: SpecialQuote | undefined, on: boolean, pick: () => void, why?: string | null) => {
     const off = !quote || Boolean(why);
     return (
@@ -86,41 +133,7 @@ export function SpecialTripPanel(p: Props) {
   return (
     <div className="space-y-1.5">
       {airport ? (
-        <div className="rounded-xl border border-[#ECE8DD] bg-[#FDFBF4]">
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[52px] w-full items-center gap-3 px-3 text-left">
-            <Plane size={18} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">{p.direction === 'pickup' ? 'Which flight are you landing on?' : 'What time is your flight?'}</span>
-              {flight || suggestion ? <span translate="no" className="block text-xs text-[#5B6B82]">{[flight, p.flightTime ? showTripTime(tripTime(p.flightTime) ?? new Date()) : ''].filter(Boolean).join(' · ')}</span> : <span className="block text-xs text-[#5B6B82]">Optional, for your driver</span>}</span>
-            <ChevronDown size={18} className={`shrink-0 text-[#A8861B] transition ${open ? 'rotate-180' : ''}`} />
-          </button>
-          {open && (
-            <div className="space-y-3 border-t border-[#ECE8DD] p-3">
-              <p translate="no" className="text-xs font-semibold text-[#475569]">{p.airportName}</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block min-w-0"><span className={label}>Flight number</span>
-                  <input value={p.flightNumber} onChange={(e) => p.setFlightNumber(e.target.value)} placeholder="e.g. AF 946" autoCapitalize="characters" className={`${field} ${flight === '' ? 'border-[#FCA5A5]' : ''}`} />
-                  {flight === '' && <span className="mt-1 block text-[12px] text-[#B91C1C]">Use the airline code and number, e.g. AF946 or QC101.</span>}
-                </label>
-                <label className="block min-w-0"><span className={label}>{p.direction === 'pickup' ? 'Landing time' : 'Departure time'}</span>
-                  <input type="datetime-local" value={p.flightTime} onChange={(e) => p.setFlightTime(e.target.value)} min={toLocalInput(new Date())} className={field} />
-                </label>
-              </div>
-              <div className="flex rounded-xl bg-white p-1 ring-1 ring-[#ECE8DD]">
-                <button type="button" aria-pressed={p.international} onClick={() => p.setInternational(true)} className={half(p.international)}>International</button>
-                <button type="button" aria-pressed={!p.international} onClick={() => p.setInternational(false)} className={half(!p.international)}>Domestic</button>
-              </div>
-              {suggestion && (
-                <div className="flex items-start gap-2.5 rounded-xl bg-white p-3 ring-1 ring-[#ECE8DD]">
-                  <Sparkles size={16} className="mt-0.5 shrink-0 text-[#A8861B]" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs text-[#334155]">{suggestion.text}</p>
-                    <button type="button" onClick={() => { p.setScheduledTime(toLocalInput(suggestion.at)); setOpen(false); }} className="mt-2 min-h-[44px] rounded-lg bg-[#0F172A] px-3 text-[13px] font-semibold text-white">Use {hhmm(suggestion.at)} as pickup time</button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        <FlightCard {...p} driveMin={p.info?.duration_min ?? null} />
       ) : p.scheduledTime ? null : (
         <button type="button" onClick={p.onChooseTime} className="flex min-h-[52px] w-full items-center gap-3 rounded-xl border border-[#C9A227] bg-[#FDFBF4] px-3 text-left">
           <CalendarClock size={18} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
@@ -134,13 +147,13 @@ export function SpecialTripPanel(p: Props) {
       {p.error ? <p role="status" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C]">{p.error}</p> : (
         <div className="space-y-1">
           {airport ? <>
-            {ride('airport', 'plane', 30, 'Airport transfer', 4, 'Follows your flight', p.quotes.airport ?? p.quotes.intercity, true, () => undefined)}
+            {ride('airport', 'plane', 30, 'Airport transfer', 4, `Follows your flight, waits ${p.waitMin} min`, p.quotes.airport ?? p.quotes.intercity, true, () => undefined)}
             {p.quotes.standard && ride('car', 'taxi', 35, 'Car', 4, 'Door to door', p.quotes.standard, false, () => p.onCar('standard'))}
             {p.quotes.moto && ride('moto', 'moto', 25, 'Moto', 1, 'The fastest', p.quotes.moto, false, () => p.onCar('moto'))}
           </> : <>
             {ride('intercity', 'taxi', 35, 'Car', 4, 'Direct trip', p.quotes.intercity, p.intercityKind === 'intercity', () => p.setIntercityKind('intercity'))}
             {ride('private_driver', 'private', 35, 'Private driver', 4, 'At your service', p.quotes.private_driver, p.intercityKind === 'private_driver', () => p.setIntercityKind('private_driver'))}
-            {p.onTransfer && ride('airport', 'plane', 30, 'Airport transfer', 4, 'Follows your flight', p.quotes.airport ?? p.quotes.intercity, false, p.onTransfer)}
+            {p.onTransfer && ride('airport', 'plane', 30, 'Airport transfer', 4, `Follows your flight, waits ${p.waitMin} min`, p.quotes.airport ?? p.quotes.intercity, false, p.onTransfer)}
           </>}
         </div>
       )}
