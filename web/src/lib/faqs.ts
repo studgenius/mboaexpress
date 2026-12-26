@@ -31,6 +31,8 @@ export const PARTNER_FAQS: Faq[] = [
 ];
 
 export const SAFETY_FAQS: Faq[] = [
+  { q: 'How do I book a ride to the airport or another city?', a: 'Type it like any address: “Where are you going?” accepts an airport or a city, or tap Airport or Another city under the addresses. The app then shows the fixed prices. For an airport, a normal car or moto is enough; Airport transfer costs more, and the driver follows your flight. For another city, choose when you leave.' },
+  { q: 'How do I get a private driver or a Deluxe car?', a: 'Enter your route: Private driver and Deluxe are shown with the other cars, beside their prices.' },
   { q: 'How do I know I am getting into the right vehicle?', a: 'Before you get in, check that the plate number, the vehicle type and the driver’s name match what the app shows. Ask the driver to say your name rather than giving it yourself. Never get into a car or onto a moto that does not match.' },
   { q: 'Should I tell someone about my trip?', a: 'Yes, especially at night or on long trips. Share your trip from the Current ride screen, or tell someone in your Ubuntu Circle where you are going and when you expect to arrive.' },
   { q: 'Someone asked for my Mobile Money PIN or a code I received. What should I do?', a: 'Never share it. MboaExpress and its drivers will never ask for your Mobile Money PIN, password or the code sent to you by SMS. If anyone asks, end the conversation and report it from Complaints: our security team is alerted automatically.' },

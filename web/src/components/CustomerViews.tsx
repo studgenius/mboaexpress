@@ -25,8 +25,11 @@ import { SpecialTripPanel, cleanFlightNumber, type SpecialMode, type IntercityKi
 import { feeFor, loadNoShow, type NoShow } from '@/components/NoShowRules';
 import { BookingMap } from '@/components/BookingMap';
 import { ServiceArt } from '@/components/ServiceArt';
-import { translate } from '@/i18n';
-import { PlaceSheet, PurposeSheet, RiderSheet, WhenSheet, type Purpose } from '@/components/BookingSheets';
+import { language, translate } from '@/i18n';
+import { useAirports } from '@/lib/airports';
+import { CITIES, airportLabel, airportOf } from '@/lib/trip-shape';
+import { useCoaches } from '@/lib/coaches';
+import { CitySheet, PlaceSheet, PurposeSheet, RiderSheet, WhenSheet, type Purpose } from '@/components/BookingSheets';
 import { PlaceList } from '@/components/PlaceList';
 import { useSavedPlaces } from '@/lib/use-saved-places';
 import { useRecentRoutes } from '@/lib/recent-routes';
@@ -39,7 +42,7 @@ import { RouteLine } from '@/components/RouteStops';
 import { BorderCard, borderPlan, type BorderPlan } from '@/components/Borders';
 import { TripDetail, tripStatus } from '@/components/TripDetail';
 
-type Category = 'daily' | 'private_driver' | 'airport' | 'travel_delivery';
+type Category = 'daily' | 'private_driver' | 'travel_delivery';
 
 const CITY_TRIP_TYPES: { id: TripType; label: string; icon: React.ReactNode }[] = [
   { id: 'one_way', label: 'One-way', icon: <ArrowRight size={16} /> },
@@ -129,7 +132,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const [luggage, setLuggage] = useState(0);
   const [rider, setRider] = useState<Rider>(NO_RIDER);
   const [purpose, setPurpose] = useState<Purpose>({ business: false, company: '' });
-  const [sheet, setSheet] = useState<'when' | 'later' | 'rider' | 'purpose' | 'home' | 'work' | null>(null);
+  const [sheet, setSheet] = useState<'when' | 'later' | 'rider' | 'purpose' | 'home' | 'work' | 'city' | null>(null);
   // The line of the route box being filled: a place tapped in the list goes there.
   const [line, setLine] = useState<'pickup' | 'destination'>('destination');
   const [showPeople, setShowPeople] = useState(false);
@@ -162,39 +165,49 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const [nowTick, setNowTick] = useState(() => Date.now());
   const quoteReqRef = useRef(0);
   const submittingRef = useRef(false);
-  const [showSavePlace, setShowSavePlace] = useState(false);
-  const [savePlaceLabel, setSavePlaceLabel] = useState('');
-  const [savePlaceType, setSavePlaceType] = useState<'home' | 'work' | 'other'>('home');
 
   const [tripType, setTripType] = useState<TripType | null>(null);
   const [hours, setHours] = useState(1);
   const [driverOption, setDriverOption] = useState<'driver_only' | 'driver_and_vehicle'>('driver_and_vehicle');
   const [aiApplied, setAiApplied] = useState(false);
   const [privateScope, setPrivateScope] = useState<'city' | 'intercity' | null>(null);
-  const [airports, setAirports] = useState<Airport[]>([]);
-  const [airportDirection, setAirportDirection] = useState<'pickup' | 'dropoff' | null>(null);
-  const [selectedAirport, setSelectedAirport] = useState<Airport | null>(null);
-  const [airportSearch, setAirportSearch] = useState('');
+  const airports = useAirports();
   const [userRegion, setUserRegion] = useState<string | null>(null);
-  const [airportsLoading, setAirportsLoading] = useState(false);
   const [flightNumber, setFlightNumber] = useState('');
   const [flightTime, setFlightTime] = useState('');
   const [flightInternational, setFlightInternational] = useState(true);
-  const [specialMode, setSpecialMode] = useState<SpecialMode>('airport');
   const [intercityKind, setIntercityKind] = useState<IntercityKind>('intercity');
-  const airportAutoPicked = useRef(false);
   const [scheduledTime, setScheduledTime] = useState('');
   const [packageDesc, setPackageDesc] = useState('');
   const [deliveryVehicle, setDeliveryVehicle] = useState<'moto' | 'car'>('moto');
 
-  const isDaily = category === 'daily';
+  // The addresses say what kind of trip it is: an airport, another city, or the town.
+  const farOpen = serviceOpen(content, 'intercity');
+  const [tripCoords, setTripCoords] = useState<{ pickup: LatLng; destination: LatLng } | null>(null);
+  const [townRoute, setTownRoute] = useState('');
+  // An airport is an address like another, at the normal price. The transfer (the driver
+  // follows the flight and waits longer) is one more choice beside the cars.
+  const [transfer, setTransfer] = useState(false);
+  const routeKey = `${pickup}|${destination}`;
+  const air = useMemo<{ airport: Airport; direction: 'pickup' | 'dropoff' } | null>(() => {
+    const to = airportOf(destination, airports), from = airportOf(pickup, airports);
+    return to ? { airport: to, direction: 'dropoff' } : from ? { airport: from, direction: 'pickup' } : null;
+  }, [pickup, destination, airports]);
+  // The server has the last word (a border, a trip too short): then it is a normal ride.
+  const special: SpecialMode | null = category !== 'daily' || !farOpen || townRoute === routeKey ? null
+    : air && transfer ? 'airport' : tripCoords && estimateTrip(tripCoords.pickup, tripCoords.destination).isIntercity ? 'intercity' : null;
+  const specialMode: SpecialMode = special ?? 'airport';
+  const isAirport = special !== null;
+  const selectedAirport = special === 'airport' ? air?.airport ?? null : null;
+  const airportDirection = special === 'airport' ? air?.direction ?? null : null;
+  const isDaily = category === 'daily' && !isAirport;
   const isPrivateDriver = category === 'private_driver';
-  const isAirport = category === 'airport';
   // A moto takes no suitcase and one passenger, on every kind of trip.
   const airportMotoAllowed = luggage === 0 && passengers <= 1 && specialMode === 'airport';
   useEffect(() => {
     if (isAirport && !airportMotoAllowed && vehicle === 'Moto') setVehicle('Car');
   }, [isAirport, airportMotoAllowed, vehicle]);
+  useEffect(() => { if (!air) setTransfer(false); }, [air]);
   const isDelivery = category === 'travel_delivery';
   const isMoto = isDaily && selectedRideId === 'moto';
   const isMotoPro = isMoto && motoPro;
@@ -205,7 +218,6 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const isPrivateDriverCity = isPrivateDriver && privateScope === 'city';
   const isPrivateDriverIntercity = isPrivateDriver && privateScope === 'intercity';
 
-  const [tripCoords, setTripCoords] = useState<{ pickup: LatLng; destination: LatLng } | null>(null);
   const aiAssessment = useMemo(() => {
     if (!isPrivateDriver || !destination.trim()) return null;
     return assessJourney(pickup, destination, passengers, tripCoords && estimateTrip(tripCoords.pickup, tripCoords.destination));
@@ -250,6 +262,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     : (tripCoords?.pickup ?? pickupCoords);
   const { vehicles: nearby, loading: nearbyLoading } = useNearbyDrivers(mapPickup ?? DOUALA_CENTER);
 
+  const hasBuses = (useCoaches().companies ?? []).length > 0 && serviceOpen(content, 'coaches');
   const recentRoutes = useRecentRoutes(user?.id);
   const [geoFailed, setGeoFailed] = useState(false);
   const [away, setAway] = useState(false);
@@ -326,6 +339,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const fetchQuotes = useCallback(async () => {
     setBorder(null);
     if (!isDaily || !routeInfo || !tripCoords) {
+      quoteReqRef.current += 1; setQuotesLoading(false);
       setQuotes({}); setQuotesExpiresAt(null);
       setQuotesError(isDaily && geoFailed
         ? (googleGeocodingEnabled
@@ -383,24 +397,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   }, [aiAssessment, privateScope, aiApplied]);
 
   useEffect(() => {
-    if (airports.length > 0) return;
-    setAirportsLoading(true);
-    supabase.from('airports').select('*').eq('is_active', true).order('name').then(({ data }) => {
-      setAirports((data as Airport[]) ?? []);
-      setAirportsLoading(false);
-    });
-  }, [airports.length]);
-
-  useEffect(() => {
-    if (isAirport && !userRegion && profile?.region) setUserRegion(profile.region);
-  }, [isAirport, userRegion, profile]);
-
-  // Douala is the pilot city: preselect DLA once (the passenger can change it).
-  useEffect(() => {
-    if (!isAirport || airportAutoPicked.current || selectedAirport || airports.length === 0) return;
-    airportAutoPicked.current = true;
-    setSelectedAirport(airports.find((a) => a.iata_code === (userRegion === 'Centre' ? 'NSI' : 'DLA')) ?? null);
-  }, [isAirport, airports, selectedAirport, userRegion]);
+    if (!userRegion && profile?.region) setUserRegion(profile.region);
+  }, [userRegion, profile]);
 
   // Fixed price from the server for airport and intercity trips.
   const [specialQuotes, setSpecialQuotes] = useState<Record<string, SpecialQuote>>({});
@@ -422,7 +420,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       if (!alive) return;
       setSpecialLoading(false);
       const rows = (data ?? []) as Array<SpecialQuote & SpecialInfo>;
-      if (error || rows.length === 0) { setSpecialError(error?.message?.includes('CROSS_BORDER') ? 'This trip crosses a border. Use a daily ride to see the border posts.' : error?.message?.includes('TRIP_TOO_SHORT') ? 'Pickup and drop-off are the same place.' : 'Could not get a price. Check the addresses.'); return; }
+      // A border, or a trip inside one town after all: the normal page handles it.
+      if (error?.message?.includes('CROSS_BORDER') || (specialMode === 'intercity' && rows.length > 0 && (!rows[0].is_intercity || !rows.some((r) => r.service_type === 'intercity')))) { setTownRoute(routeKey); return; }
+      if (error || rows.length === 0) { setSpecialError(error?.message?.includes('TRIP_TOO_SHORT') ? 'Pickup and drop-off are the same place.' : 'Could not get a price. Check the addresses.'); return; }
       setSpecialQuotes(Object.fromEntries(rows.map((r) => [r.service_type, r])));
       setSpecialInfo({ distance_km: Number(rows[0].distance_km), duration_min: rows[0].duration_min, is_intercity: rows[0].is_intercity });
     });
@@ -434,6 +434,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       ? (specialInfo?.is_intercity ? specialQuotes[intercityKind] ?? null : null)
       : (vehicle === 'Moto' ? specialQuotes.moto : (specialQuotes.airport ?? specialQuotes.intercity)) ?? null;
   const airportMotoQuoted = Boolean(specialQuotes.moto);
+  useEffect(() => { if (isAirport && specialInfo && !airportMotoQuoted && vehicle === 'Moto') setVehicle('Car'); }, [isAirport, specialInfo, airportMotoQuoted, vehicle]);
   const specialExpired = specialQuote != null && nowTick > new Date(specialQuote.expires_at).getTime();
   useEffect(() => { if (specialExpired) setSpecialRefresh((n) => n + 1); }, [specialExpired]);
 
@@ -471,16 +472,17 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   // Where the phone already may use the position, the pickup fills in by itself.
   const placed = useRef(false);
   useEffect(() => {
-    if (placed.current || airports.length === 0 || pickup.trim() || isAirport) return;
+    if (placed.current || airports.length === 0 || pickup.trim()) return;
     placed.current = true;
     navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') detectLocation(); }).catch(() => null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [airports.length, pickup, isAirport]);
+  }, [airports.length, pickup]);
 
-  const sortedAirports = useMemo(() => {
-    const filtered = airportSearch ? airports.filter((a) => `${a.name} ${a.city} ${a.iata_code}`.toLowerCase().includes(airportSearch.toLowerCase())) : airports;
-    return userRegion ? [...filtered].sort((a, b) => (a.region === userRegion ? 0 : 1) - (b.region === userRegion ? 0 : 1)) : filtered;
-  }, [airports, airportSearch, userRegion]);
+  /** The airport of the passenger's town, else Douala. */
+  const nearAirport = () => {
+    const at = pickupCoords, near = at && [...airports].sort((a, b) => Math.hypot(a.latitude - at.lat, a.longitude - at.lng) - Math.hypot(b.latitude - at.lat, b.longitude - at.lng))[0];
+    return near || airports.find((a) => a.region === userRegion) || airports.find((a) => a.iata_code === 'DLA') || airports[0];
+  };
 
   const loved = useLovedOnes(user?.id);
   const baseFare = isMotoPro ? country.base_fare_moto_pro : isMoto ? country.base_fare_moto : isPrivateDriver ? country.base_fare_private_driver : isAirport ? country.base_fare_airport : country.base_fare_car;
@@ -515,19 +517,28 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     void Promise.all([ask(tripCoords.pickup), ask(tripCoords.destination)]).then(([a, b]) => { if (alive) setMotoZone(a || b); });
     return () => { alive = false; };
   }, [motoMissing, tripCoords, scheduledTime]);
-  const fullFare = isAirport ? (specialQuote?.total ?? 0) : isDelivery ? (deliveryPrice?.total ?? 0) : isDaily ? (selectedQuote?.total ?? selectedEligible?.fare ?? 0) : isHourly ? Math.round(hourlyRate * hours * (1 - discount / 100)) : isFullDay ? Math.round(hourlyRate * 12 * 0.75) : isMultiDay ? country.daily_rate * Math.max(1, Math.ceil(hours / 24)) : baseFare;
+  const fullFare = isAirport ? (specialQuote?.total ?? 0) : isDelivery ? (deliveryPrice?.total ?? 0) : isDaily ? (selectedQuote?.total ?? 0) : isHourly ? Math.round(hourlyRate * hours * (1 - discount / 100)) : isFullDay ? Math.round(hourlyRate * 12 * 0.75) : isMultiDay ? country.daily_rate * Math.max(1, Math.ceil(hours / 24)) : baseFare;
   const fare = fullFare - promoOff;
   const maxPassengers = selectedRideId === 'moto' ? 1 : selectedRideId === 'coride' ? 2 : 4;
 
   const dbServiceType: string = isDaily ? (selectedEligible?.serviceType ?? 'standard') : isPrivateDriver ? (privateScope === 'intercity' ? 'private_driver_intercity' : 'private_driver_city') : isAirport ? 'airport' : isDelivery ? 'delivery' : 'standard';
 
   const selectCategory = (cat: Category) => {
-    setCategory(cat); setStatus(''); setTripType(null); setPrivateScope(null); setSelectedAirport(null); setAirportDirection(null); setAiApplied(false);
-    airportAutoPicked.current = false; setFlightNumber(''); setFlightTime(''); setLuggage(0);
+    setCategory(cat); setStatus(''); setTripType(null); setPrivateScope(null); setAiApplied(false);
+    setFlightNumber(''); setFlightTime(''); setLuggage(0);
     setScheduledTime(''); setScheduled(false);
     setSelectedRideId(''); setRideChosen(false);
-    if (cat === 'daily' || cat === 'airport') setVehicle('Car');
+    if (cat === 'daily') setVehicle('Car');
   };
+
+  // "Airport" tapped elsewhere in the app: the nearest one is filled in, and can be changed.
+  const [toAirport, setToAirport] = useState(false);
+  useEffect(() => {
+    if (!toAirport || airports.length === 0) return;
+    setToAirport(false);
+    if (!destination.trim()) setDestination(airportLabel(nearAirport().city, language() === 'fr'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toAirport, airports.length]);
 
   // Open on the service the customer picked on the home screen.
   useEffect(() => {
@@ -540,10 +551,10 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       selectCategory('daily');
       if (route?.at) { setScheduled(true); setScheduledTime(route.at); } else setSheet('later');
     }
-    else if (intent === 'moto' || intent === 'moto_later') { selectCategory('daily'); setWanted('moto'); if (intent === 'moto_later') setSheet('later'); }
-    else if (intent === 'private') { selectCategory('daily'); setWanted('private_driver'); }
-    else if (intent === 'airport') selectCategory('airport');
-    else if (intent === 'intercity') { selectCategory('airport'); setSpecialMode('intercity'); }
+    else if (intent === 'moto' || intent === 'moto_later') { selectCategory('daily'); setWanted('moto'); setVehicle('Moto'); if (intent === 'moto_later') setSheet('later'); }
+    else if (intent === 'private') { selectCategory('daily'); setWanted('private_driver'); setIntercityKind('private_driver'); }
+    else if (intent === 'airport') setToAirport(true);
+    else if (intent === 'intercity') setSheet('city');
     else if (intent === 'delivery') selectCategory('travel_delivery');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -577,12 +588,6 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     if (aiAssessment.recommendedTripType === 'full_day') setHours(12);
     if (aiAssessment.recommendedTripType === 'multi_day') setHours(24);
     setAiApplied(true);
-  };
-
-  const savePlace = async () => {
-    if (!savePlaceLabel.trim() || !pickup.trim()) return;
-    await addPlace(savePlaceLabel.trim(), pickup.trim(), savePlaceType, landmark, pickupNote);
-    setSavePlaceLabel(''); setShowSavePlace(false);
   };
 
   /** The person travelling, when it is not the one who books; and a trip for work. */
@@ -748,11 +753,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const walletShort = isWallet && walletBalance < fare;
 
   const flightClean = cleanFlightNumber(flightNumber);
-  const routeReady = isAirport
-    ? (specialMode === 'intercity'
-        ? Boolean(pickup.trim() && destination.trim() && specialCoords)
-        : Boolean(selectedAirport && airportDirection && specialCoords))
-    : Boolean(pickup.trim() && (destination.trim() || destinationDisabled));
+  const routeReady = Boolean(pickup.trim() && (destination.trim() || destinationDisabled));
   const rideReady = isPrivateDriver ? Boolean(tripType) : isMotoPro ? helmetConfirmed : true;
   const privateVehicleReady = !(isDaily && selectedRideId === 'private_driver') || Boolean(driverOption);
   const scheduleReady = !scheduled || Boolean(scheduledTime);
@@ -763,23 +764,23 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const stage: 'route' | 'ride' | 'payment' | 'ready' =
     !routeReady ? 'route' : !rideStepDone ? 'ride' : !paymentReady ? 'payment' : 'ready';
 
-  const revealRide = isDaily ? routeReady : true;
+  const revealRide = isDaily || isAirport ? routeReady : true;
   const revealPayment = stage === 'payment' || stage === 'ready';
   const canSubmit = stage === 'ready' && (!isDaily || (Boolean(selectedQuote) && !quotesExpired)) && specialReady && riderOk(rider);
   const canOpenPayment = routeReady && rideStepDone && riderOk(rider);
 
   const pickService = (key: ServiceKey) => {
     if (key === 'coride') { onNavigate('coride'); return; }
-    if (key === 'ride' || key === 'moto') { selectCategory('daily'); return; }
-    selectCategory(key === 'airport' ? 'airport' : 'travel_delivery');
+    if (key !== 'delivery') { selectCategory('daily'); return; }
+    selectCategory('travel_delivery');
     setScheduled(false);
   };
   const blockingReason =
     isDaily && quotesExpired ? 'Your fare has expired. Refresh to continue'
     : isDaily && quotesError ? quotesError
     : isDelivery && deliveryError ? deliveryError
-    : stage === 'route' ? (isAirport && specialMode === 'airport' ? (!airportDirection ? 'Choose pickup at or drop-off to the airport' : !selectedAirport ? 'Choose the airport' : 'Enter the address to continue') : pickup.trim() && destination.trim() && geoFailed ? 'We could not find one of these places. Try a landmark or a district.' : 'Enter your pickup and destination to continue')
-    : stage === 'ride' ? ((isDaily && quotesLoading) || (isDelivery && !deliveryPrice) ? 'Getting live fares...' : isMotoPro && !helmetConfirmed ? 'Confirm the helmet requirement to continue' : isAirport ? (specialLoading ? 'Getting a fixed price…' : flightClean === '' ? 'Check the flight number' : specialMode === 'intercity' && specialInfo && !specialInfo.is_intercity ? 'This trip is within one city' : specialMode === 'intercity' && !scheduledTime ? 'Choose when you want to leave' : 'Complete the trip details to continue') : isPrivateDriver && !tripType ? 'Choose a trip type to continue' : 'Choose your ride to continue')
+    : stage === 'route' ? (pickup.trim() && destination.trim() && geoFailed ? 'We could not find one of these places. Try a landmark or a district.' : 'Enter your pickup and destination to continue')
+    : stage === 'ride' ? ((isDaily && quotesLoading) || (isDelivery && !deliveryPrice) ? 'Getting live fares...' : isMotoPro && !helmetConfirmed ? 'Confirm the helmet requirement to continue' : isAirport ? (!specialCoords && geoFailed ? 'We could not find one of these places. Try a landmark or a district.' : specialError ? specialError : specialLoading || !specialCoords ? 'Getting a fixed price…' : flightClean === '' ? 'Check the flight number' : specialMode === 'intercity' && !scheduledTime ? 'Choose when you want to leave' : 'Complete the trip details to continue') : isPrivateDriver && !tripType ? 'Choose a trip type to continue' : 'Choose your ride to continue')
     : stage === 'payment' ? (walletShort ? 'Top up your wallet or pick another payment method' : 'Choose how you want to pay')
     : !riderOk(rider) ? 'Add the name and the phone of the person travelling'
     : '';
@@ -793,7 +794,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const plain = 'bg-[#F1F5F9] text-[#0F172A]', changed = 'bg-[#0F172A] text-white';
   const pills = (
     <div className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 sm:-mx-6 sm:px-6">
-      {isDaily && <button onClick={() => setSheet('when')} className={`${pill} ${scheduledTime ? changed : plain}`}><Clock size={16} /> {scheduledTime ? <span translate="no">{showTripTime(tripTime(scheduledTime) ?? new Date())}</span> : <span>Leave now</span>} <ChevronDown size={15} /></button>}
+      {(isDaily || isAirport) && <button onClick={() => setSheet(special === 'intercity' ? 'later' : 'when')} className={`${pill} ${scheduledTime ? changed : plain}`}><Clock size={16} /> {scheduledTime ? <span translate="no">{showTripTime(tripTime(scheduledTime) ?? new Date())}</span> : <span>{special === 'intercity' ? 'Choose a time' : 'Leave now'}</span>} <ChevronDown size={15} /></button>}
       {!isDelivery && <button onClick={() => setSheet('rider')} className={`${pill} ${rider.on ? changed : plain}`}><UserRound size={16} /> {rider.on ? <span translate="no" className="max-w-[110px] truncate">{rider.name.trim().split(' ')[0]}</span> : <span>For me</span>} <ChevronDown size={15} /></button>}
       <button onClick={() => setSheet('purpose')} className={`${pill} ${purpose.business ? changed : plain}`}>{purpose.business ? <Briefcase size={16} /> : null}{purpose.business ? 'For work' : 'Personal'} <ChevronDown size={15} /></button>
     </div>
@@ -816,40 +817,30 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     setPickup(place.address); setLine('destination');
     if (place.landmark || place.note) { setLandmark(place.landmark ?? ''); setPickupNote(place.note ?? ''); setShowLandmark(true); }
   };
+  const people = <>
+                <button onClick={() => setShowPeople(!showPeople)} aria-expanded={showPeople} className="flex min-h-[40px] w-full items-center gap-2 text-left text-[13px] font-semibold text-[#0F172A]">
+                  <Users size={16} className="text-[#047857]" /> <span>{passengers === 1 ? '1 passenger' : `${passengers} passengers`}</span><span aria-hidden="true">·</span><span>{luggage === 0 ? 'No suitcase' : luggage === 1 ? '1 suitcase' : `${luggage} suitcases`}</span><span className="ml-auto text-[#047857] underline underline-offset-2">{showPeople ? 'OK' : 'Change'}</span>
+                </button>
+                {showPeople && (
+                  <div className="space-y-3 rounded-xl bg-[#F8FAFC] p-3.5">
+                    <NumberStepper inline label="Passengers" icon={<Users size={16} />} value={passengers} min={1} max={maxPassengers} onChange={setPassengers} hint={isMoto ? 'A moto carries 1 passenger.' : selectedRideId === 'coride' ? 'Co-Ride: up to 2 seats.' : 'Up to 4 passengers. The fare is fixed by distance.'} />
+                    {!isMoto && selectedRideId !== 'coride' ? <NumberStepper inline label="Suitcases" icon={<Briefcase size={16} />} value={luggage} min={0} max={10} onChange={setLuggage} unit={(n) => (n === 0 ? 'None' : String(n))} hint="Large bags for the boot. Hand bags do not count." /> : <p className="text-xs text-[#475569]">{isMoto ? 'No suitcase on a moto. Choose a car to add one.' : 'No suitcase on a shared ride. Choose a car to add one.'}</p>}
+                  </div>
+                )}
+                {!isMoto && <GroupFit luggage={luggage} passengers={passengers} />}
+  </>;
+  const deluxeRow = <>
+                {!border && serviceOpen(content, 'deluxe') && (Object.keys(quotes).length > 0 || specialInfo !== null) && (
+                  <button onClick={() => { setRouteIntent({ pickup, destination, ...(scheduledTime ? { at: scheduledTime } : {}) }); onNavigate('deluxe'); }} className="flex min-h-[50px] w-full items-center gap-2.5 rounded-xl bg-[#0F172A] px-2.5 py-1.5 text-left text-white">
+                    <span className="flex w-[38px] shrink-0 justify-center rounded-full bg-[#F6F3EA] py-2.5"><ServiceArt name="private" width={30} /></span>
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-tight">Deluxe</span><span className="block text-xs text-[#CBD5E1]">Luxury car with a chauffeur</span></span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-[#E9D48A]">See <ChevronRight size={16} /></span>
+                  </button>
+                )}
+  </>;
   const around = <>
     <NearbyAvailability vehicles={nearby} loading={nearbyLoading} hasPickup={Boolean(mapPickup)} />
     <BookAgain routes={recentRoutes} onPick={(r) => { selectCategory('daily'); setPickup(r.pickup); setDestination(r.destination); }} />
-  </>;
-  const savedSpots = <>
-            {places.length > 0 && (
-              <div className="mt-4">
-                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5B6B82]">Saved spots</p>
-                <div className="flex flex-wrap gap-2">
-                {places.map((place) => {
-                  const usePlace = () => {
-                    setPickup(place.address);
-                    if (place.landmark || place.note) {
-                      setLandmark(place.landmark ?? '');
-                      setPickupNote(place.note ?? '');
-                      setShowLandmark(true);
-                    }
-                  };
-                  return <button key={place.id} onClick={usePlace} title={place.landmark ? `Landmark: ${place.landmark}` : undefined} className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-[12px] font-semibold text-[#334155] transition hover:border-[#047857] hover:bg-[#ECFDF5]">{place.type === 'home' ? <Home size={13} className="text-[#047857]" /> : place.type === 'work' ? <Briefcase size={13} className="text-[#047857]" /> : <MapPin size={13} className="text-[#047857]" />} {place.label}</button>;
-                })}
-                </div>
-              </div>
-            )}
-            {pickup && (
-              <div className="mt-4">
-                {!showSavePlace ? <button onClick={() => setShowSavePlace(true)} className="text-xs font-semibold text-[#047857] hover:underline">+ Save this pickup location</button> : (
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#F8FAFC] p-3">
-                    <input value={savePlaceLabel} onChange={(e) => setSavePlaceLabel(e.target.value)} placeholder="Name this place" className="min-w-[130px] flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs outline-none focus:border-[#047857]" />
-                    <select value={savePlaceType} onChange={(e) => setSavePlaceType(e.target.value as 'home' | 'work' | 'other')} className="rounded-lg border border-[#E2E8F0] bg-white px-2 py-2 text-xs"><option value="home">Home</option><option value="work">Work</option><option value="other">Other</option></select>
-                    <button onClick={savePlace} className="rounded-lg bg-[#047857] px-3 py-2 text-xs font-semibold text-white">Save</button>
-                  </div>
-                )}
-              </div>
-            )}
   </>;
 
   return (
@@ -862,10 +853,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       <div role="tablist" aria-label="Service" className="mb-4 hidden w-full max-w-xl rounded-2xl border border-[#E2E8F0] bg-white p-1 shadow-card sm:flex sm:w-auto">
         {([
           { key: 'ride', label: 'Ride', icon: <CarFront size={16} /> },
-          { key: 'airport', label: 'Airport & intercity', icon: <Plane size={16} /> },
           { key: 'delivery', label: 'Delivery', icon: <Package size={16} /> },
-        ] as const).filter((t) => (t.key === 'ride' ? serviceOpen(content, 'ride') || serviceOpen(content, 'moto') : serviceOpen(content, t.key === 'airport' ? 'intercity' : 'delivery'))).map((t) => {
-          const on = (t.key === 'ride' && isDaily) || (t.key === 'airport' && isAirport) || (t.key === 'delivery' && isDelivery);
+        ] as const).filter((t) => (t.key === 'ride' ? serviceOpen(content, 'ride') || serviceOpen(content, 'moto') : serviceOpen(content, 'delivery'))).map((t) => {
+          const on = (t.key === 'ride' && category === 'daily') || (t.key === 'delivery' && isDelivery);
           return (
             <button key={t.key} role="tab" aria-selected={on} onClick={() => pickService(t.key)} className={`flex flex-1 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2 py-2.5 text-[12px] font-semibold leading-tight transition sm:flex-row sm:gap-2 sm:px-4 sm:text-xs ${on ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'}`}>
               <span className={on ? 'text-[#FACC15]' : 'text-[#047857]'}>{t.icon}</span>{t.label}
@@ -884,19 +874,21 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         <div className="order-1 space-y-4 xl:order-2">
           {/* One box for the whole trip: the route, then the rides for it. */}
           <Card className="overflow-visible p-4 sm:p-6">
-            {!isAirport && <>
             {pills}
             <div className="relative rounded-2xl border border-[#94A3B8] pl-10 pr-1 focus-within:border-[#047857]">
               <span className="absolute left-4 top-[18px] h-2.5 w-2.5 rounded-full bg-[#047857]" /><span className="absolute left-[20.5px] top-[31px] h-[31px] w-px bg-[#94A3B8]" /><span className="absolute left-4 top-[65px] h-2.5 w-2.5 rounded-[2px] bg-[#F97316]" />
-              <LocationAutocomplete compact onActive={() => setLine('pickup')} label="Pickup" value={pickup} onChange={setPickup} icon="pickup" placeholder="Pickup: district, landmark" showGeolocate onGeolocate={detectLocation} detecting={detecting} excludeValue={destination} />
+              <LocationAutocomplete compact onActive={() => setLine('pickup')} label="Pickup" value={pickup} onChange={setPickup} icon="pickup" placeholder="Pickup: district, landmark" far={farOpen && !isDelivery} showGeolocate onGeolocate={detectLocation} detecting={detecting} excludeValue={destination} />
               <div className="border-t border-[#E2E8F0]" />
-              <LocationAutocomplete compact onActive={() => setLine('destination')} label="Destination" value={destination} onChange={setDestination} icon="destination" placeholder="Where are you going?" excludeValue={pickup} />
+              <LocationAutocomplete compact onActive={() => setLine('destination')} label="Destination" value={destination} onChange={setDestination} icon="destination" placeholder="Where are you going?" excludeValue={pickup} far={farOpen && !isDelivery} />
             </div>
             {(away || abroad) && !pickup && <p className="mt-2 text-xs text-[#475569]">You are not in Cameroon: type the pickup place there.</p>}
-            {!routeReady && <PlaceList places={places} recent={recentRoutes} from={pickupCoords} hide={[pickup, destination]} onPick={fillPlace} onAdd={setSheet} onStar={(label, address) => { const kept = places.find((x) => x.address === address); if (kept) void removePlace(kept.id); else void addPlace(label, address); }} />}
-            </>}
-            {isAirport && pills}
-            {isAirport && (away || abroad) && !pickup && (specialMode === 'intercity' || airportDirection === 'dropoff') && <p className="mb-4 rounded-xl bg-[#F1F5F9] p-3 text-xs text-[#334155]">You are not in Cameroon: type the place where the person travelling will be picked up.</p>}
+            {!routeReady && <PlaceList places={places} recent={recentRoutes} from={pickupCoords} hide={[pickup, destination]} onPick={fillPlace} onAdd={setSheet} onStar={(label, address) => { const kept = places.find((x) => x.address === address); if (kept) void removePlace(kept.id); else void addPlace(label, address); }}
+              onAirport={farOpen && !isDelivery && !air && airports.length > 0 ? () => fillPlace({ address: airportLabel(nearAirport().city, language() === 'fr') }) : undefined} onCity={farOpen && !isDelivery ? () => setSheet('city') : undefined} />}
+            {air && farOpen && !isDelivery && (
+              <button onClick={() => { setPickup(destination); setDestination(pickup); /* another flight, another time */ if (flightTime || flightNumber) { setFlightNumber(''); setFlightTime(''); setScheduledTime(''); setScheduled(false); } }} className="mt-1 flex min-h-[44px] w-full items-center gap-2 text-left text-[13px] font-semibold text-[#0F172A]">
+                <Plane size={16} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" /> <span>{air.direction === 'pickup' ? 'From the airport' : 'To the airport'}</span><span className="ml-auto text-[#047857] underline underline-offset-2">{air.direction === 'pickup' ? 'I am flying out' : 'I am landing'}</span>
+              </button>
+            )}
             {revealRide && (
             <div className={isAirport ? '' : 'mt-1'}>
             {isDelivery && <h3 className="mb-3 text-sm font-semibold text-[#0F172A]">Your package</h3>}
@@ -907,16 +899,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 {quotesError && !border && (
                   <div className="flex items-center justify-between rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[12px] text-[#DC2626]"><span>{quotesError}</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white">Retry</button></div>
                 )}
-                <button onClick={() => setShowPeople(!showPeople)} aria-expanded={showPeople} className="flex min-h-[40px] w-full items-center gap-2 text-left text-[13px] font-semibold text-[#0F172A]">
-                  <Users size={16} className="text-[#047857]" /> <span>{passengers === 1 ? '1 passenger' : `${passengers} passengers`}</span><span aria-hidden="true">·</span><span>{luggage === 0 ? 'No suitcase' : luggage === 1 ? '1 suitcase' : `${luggage} suitcases`}</span><span className="ml-auto text-[#047857] underline underline-offset-2">{showPeople ? 'OK' : 'Change'}</span>
-                </button>
-                {showPeople && (
-                  <div className="space-y-3 rounded-xl bg-[#F8FAFC] p-3.5">
-                    <NumberStepper inline label="Passengers" icon={<Users size={16} />} value={passengers} min={1} max={maxPassengers} onChange={setPassengers} hint={isMoto ? 'A moto carries 1 passenger.' : selectedRideId === 'coride' ? 'Co-Ride: up to 2 seats.' : 'Up to 4 passengers. The fare is fixed by distance.'} />
-                    {!isMoto && selectedRideId !== 'coride' ? <NumberStepper inline label="Suitcases" icon={<Briefcase size={16} />} value={luggage} min={0} max={10} onChange={setLuggage} unit={(n) => (n === 0 ? 'None' : String(n))} hint="Large bags for the boot. Hand bags do not count." /> : <p className="text-xs text-[#475569]">{isMoto ? 'No suitcase on a moto. Choose a car to add one.' : 'No suitcase on a shared ride. Choose a car to add one.'}</p>}
-                  </div>
-                )}
-                {!isMoto && <GroupFit luggage={luggage} passengers={passengers} />}
+                {people}
                 <div className="space-y-1">
                 {!border && eligibleRides.map((option) => {
                   const active = selectedRideId === option.id;
@@ -932,13 +915,14 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                     <span className="shrink-0 text-right">{priced ? <><strong className="block text-sm font-bold leading-tight text-[#0F172A]">{formatCurrency(q.total)}</strong>{q.busy_reason === 'ceiling' && <small className="block text-[11px] font-semibold text-[#047857]">Official taxi limit</small>}{q.busy_pct > 0 && q.base_total ? <small className="block text-[11px] text-[#5B6B82] line-through">{formatCurrency(q.base_total)}</small> : null}{abroad && <small className="text-[11px] text-[#5B6B82]">{euros(q.total)}</small>}</> : <span className="text-[12px] text-[#5B6B82]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
                   </button>;
                 })}
-                {!border && serviceOpen(content, 'deluxe') && Object.keys(quotes).length > 0 && (
-                  <button onClick={() => { setRouteIntent({ pickup, destination, ...(scheduledTime ? { at: scheduledTime } : {}) }); onNavigate('deluxe'); }} className="flex min-h-[50px] w-full items-center gap-2.5 rounded-xl bg-[#0F172A] px-2.5 py-1.5 text-left text-white">
-                    <span className="flex w-[38px] shrink-0 justify-center rounded-full bg-[#F6F3EA] py-2.5"><ServiceArt name="private" width={30} /></span>
-                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-tight">Deluxe</span><span className="block text-xs text-[#CBD5E1]">Luxury car with a chauffeur</span></span>
-                    <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-[#E9D48A]">See <ChevronRight size={16} /></span>
+                {air && farOpen && !border && quotes.airport && (
+                  <button onClick={() => { setVehicle('Car'); setTransfer(true); }} className="flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-1.5 text-left hover:bg-[#F8FAFC]">
+                    <span className="flex w-[38px] shrink-0 justify-center"><ServiceArt name="plane" width={30} /></span>
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-tight text-[#0F172A]">Airport transfer</span><span className="block text-xs text-[#5B6B82]">Follows your flight</span></span>
+                    <span className="shrink-0 text-right"><strong className="block text-sm font-bold leading-tight text-[#0F172A]">{formatCurrency(quotes.airport.total)}</strong>{abroad && <small className="text-[11px] text-[#5B6B82]">{euros(quotes.airport.total)}</small>}</span>
                   </button>
                 )}
+                {deluxeRow}
                 </div>
                 {selectedRideId === 'private_driver' && (
                   <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
@@ -961,29 +945,28 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
               {isMultiDay && <NumberStepper label="Days" icon={<CalendarDays size={16} />} value={Math.max(1, Math.ceil(hours / 24))} min={1} max={14} onChange={(d) => setHours(d * 24)} unit={(n) => `${n} day${n > 1 ? 's' : ''}`} />}
             </div>}
             {isAirport && (
-              <SpecialTripPanel
-                mode={specialMode} setMode={(m) => { setSpecialMode(m); setScheduledTime(''); setVehicle('Car'); }}
-                direction={airportDirection} setDirection={setAirportDirection}
-                airports={sortedAirports} airportsLoading={airportsLoading} airportSearch={airportSearch} setAirportSearch={setAirportSearch}
-                selectedAirport={selectedAirport} setSelectedAirport={setSelectedAirport}
-                flightNumber={flightNumber} setFlightNumber={setFlightNumber}
-                flightTime={flightTime} setFlightTime={setFlightTime}
-                international={flightInternational} setInternational={setFlightInternational}
-                pickup={pickup} setPickup={setPickup} destination={destination} setDestination={setDestination}
-                scheduledTime={scheduledTime} setScheduledTime={setScheduledTime}
-                passengers={passengers} setPassengers={setPassengers}
-                luggage={luggage} setLuggage={setLuggage}
-                vehicle={vehicle} setVehicle={setVehicle}
-                motoReason={luggage > 0 ? 'No suitcases on a moto. Set luggage to None to choose it.' : passengers > 1 ? 'A moto carries one passenger.' : !airportMotoAllowed || (specialQuote && !airportMotoQuoted) ? 'Too far for a moto.' : null}
-                intercityKind={intercityKind} setIntercityKind={setIntercityKind}
-                info={specialInfo} quote={specialQuote} quotesLoading={specialLoading} quoteError={specialError}
-                formatCurrency={formatCurrency}
-                onLocate={detectLocation} locating={detecting}
-                onNormalRide={() => selectCategory('daily')} onCoRide={() => onNavigate('coride')}
-              />
+              <div className="space-y-1.5">
+                {people}
+                <SpecialTripPanel
+                  mode={specialMode} direction={airportDirection} airportName={selectedAirport ? `${selectedAirport.name} · ${selectedAirport.iata_code}` : ''}
+                  flightNumber={flightNumber} setFlightNumber={setFlightNumber} flightTime={flightTime} setFlightTime={setFlightTime}
+                  international={flightInternational} setInternational={setFlightInternational}
+                  scheduledTime={scheduledTime} setScheduledTime={(at) => { setScheduledTime(at); setScheduled(Boolean(at)); }} onChooseTime={() => setSheet('later')}
+                  onCar={(kind) => { setWanted(kind); setTransfer(false); }} onTransfer={air ? () => setTransfer(true) : undefined}
+                  intercityKind={intercityKind} setIntercityKind={setIntercityKind}
+                  info={specialInfo} quotes={specialQuotes} loading={specialLoading || !specialCoords} error={!specialCoords && geoFailed ? 'We could not find one of these places. Try a landmark or a district.' : specialError}
+                  formatCurrency={formatCurrency} euros={abroad ? euros : null}
+                />
+                {deluxeRow}
+                {special === 'intercity' && (hasBuses || serviceOpen(content, 'coride')) && (
+                  <p className="flex min-h-[44px] flex-wrap items-center gap-x-4 px-1 text-[13px] text-[#475569]"><span>Spend less:</span>
+                    {hasBuses && <button onClick={() => onNavigate('coaches')} className="min-h-[44px] font-semibold text-[#047857] underline underline-offset-2">Take the bus</button>}
+                    {serviceOpen(content, 'coride') && <button onClick={() => onNavigate('coride')} className="min-h-[44px] font-semibold text-[#047857] underline underline-offset-2">Share a car</button>}
+                  </p>
+                )}
+              </div>
             )}
             {isDelivery && <div className="space-y-3"><textarea value={packageDesc} onChange={(e) => setPackageDesc(e.target.value)} placeholder="What are you sending? Size, weight, contents..." rows={2} className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm outline-none focus:border-[#047857]" /><div className="grid grid-cols-2 gap-2"><button onClick={() => setDeliveryVehicle('moto')} className={`rounded-xl border p-3 text-left ${deliveryVehicle === 'moto' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><Bike size={18} className="text-[#047857]" /><p className="mt-1 text-xs font-semibold">Moto delivery</p><p className="text-[11px] text-[#5B6B82]">Small packages</p></button><button onClick={() => setDeliveryVehicle('car')} className={`rounded-xl border p-3 text-left ${deliveryVehicle === 'car' ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}><CarFront size={18} className="text-[#047857]" /><p className="mt-1 text-xs font-semibold">Car delivery</p><p className="text-[11px] text-[#5B6B82]">Larger items</p></button></div></div>}
-            {isAirport && (specialMode === 'intercity' || airportDirection === 'dropoff') && savedSpots}
             </div>
             )}
             {!isAirport && pickup.trim() && (
@@ -1050,6 +1033,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       </div>
       <div className="h-32 xl:hidden" />
       {(sheet === 'when' || sheet === 'later') && <WhenSheet value={scheduledTime} later={sheet === 'later'} abroad={abroad} onClose={() => setSheet(null)} onDone={(at) => { setScheduled(Boolean(at)); setScheduledTime(at); setSheet(null); }} />}
+      {sheet === 'city' && <CitySheet cities={CITIES.filter((c) => c !== pickup && c !== destination)} onClose={() => setSheet(null)} onPick={(c) => { fillPlace({ address: c }); setSheet(null); }} />}
       {sheet === 'rider' && <RiderSheet rider={rider} me={profile?.full_name ?? ''} known={loved} onClose={() => setSheet(null)} onDone={(r) => { setRider(r); setSheet(null); }} />}
       {sheet === 'purpose' && <PurposeSheet value={purpose} onClose={() => setSheet(null)} onDone={(p) => { setPurpose(p); setSheet(null); }} />}
       {(sheet === 'home' || sheet === 'work') && <PlaceSheet type={sheet} onClose={() => setSheet(null)} onSave={async (address) => { await addPlace(translate(sheet === 'home' ? 'My home' : 'My work'), address, sheet); setSheet(null); }} />}

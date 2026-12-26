@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { MapPin, Navigation, LocateFixed, Loader2, X } from 'lucide-react';
+import { Building2, MapPin, Navigation, LocateFixed, Loader2, Plane, X } from 'lucide-react';
+import { language } from '@/i18n';
+import { useAirports } from '@/lib/airports';
+import { airportLabel, airportOf, fold, suggestTrips } from '@/lib/trip-shape';
 import { supabase } from '@/lib/supabase';
 
 export interface CameroonianLocation {
@@ -26,6 +29,8 @@ interface LocationAutocompleteProps {
   /** One line of a route box: no label, no frame. */
   compact?: boolean;
   onActive?: () => void;
+  /** Also offer the airports and the other cities. */
+  far?: boolean;
 }
 
 export function LocationAutocomplete({
@@ -40,6 +45,7 @@ export function LocationAutocomplete({
   excludeValue,
   compact = false,
   onActive,
+  far = false,
 }: LocationAutocompleteProps) {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [popularLocations, setPopularLocations] = useState<CameroonianLocation[]>([]);
@@ -94,7 +100,15 @@ export function LocationAutocomplete({
   const excludeNorm = excludeValue?.trim().toLowerCase() ?? '';
   const notExcluded = (loc: CameroonianLocation) => !excludeNorm || formatLocation(loc).toLowerCase() !== excludeNorm;
 
-  const displayResults = value.trim().length >= 2 ? searchResults.filter(notExcluded) : [];
+  const airports = useAirports(far);
+  const trips = far ? suggestTrips(value, airports) : { airports: [], cities: [] };
+  const choose = (text: string) => { onChange(text); setShowSuggestions(false); };
+  // An airport is listed once, by its own line.
+  const displayResults = value.trim().length >= 2 ? searchResults.filter(notExcluded).filter((l) => !(trips.airports.length && airportOf(formatLocation(l), airports))) : [];
+  const special = [
+    ...trips.cities.map((c) => ({ key: c, Icon: Building2, text: c, sub: 'City centre', own: false })),
+    ...trips.airports.map((a) => ({ key: a.iata_code, Icon: Plane, text: airportLabel(a.city, language() === 'fr'), sub: `${a.name} · ${a.iata_code}`, own: true })),
+  ].filter((x) => fold(x.text) !== fold(value) && fold(x.text) !== fold(excludeValue ?? ''));
   const filteredPopular = popularLocations.filter(notExcluded);
   // A route box has its own list of places underneath.
   const showPopular = !compact && value.trim().length < 2 && showSuggestions;
@@ -137,8 +151,14 @@ export function LocationAutocomplete({
           <X size={14} />
         </button>
       )}
-      {showSuggestions && (displayResults.length > 0 || showPopular) && (
+      {showSuggestions && (displayResults.length > 0 || special.length > 0 || showPopular) && (
         <div className={`absolute z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white shadow-lg ${compact ? '-left-10 -right-1' : 'w-full'}`}>
+          {special.map(({ key, Icon, text, sub, own }) => (
+            <button key={key} onMouseDown={() => choose(text)} className="flex w-full items-center gap-2.5 border-b border-[#F1F5F9] px-4 py-3 text-left transition last:border-0 hover:bg-[#F8FAFC]">
+              <Icon size={15} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
+              <span className="min-w-0 flex-1"><span translate="no" className="block truncate text-xs font-semibold text-[#0F172A]">{text}</span><span {...(own ? { translate: 'no' as const } : {})} className="block truncate text-[11px] text-[#5B6B82]">{sub}</span></span>
+            </button>
+          ))}
           {loading && (
             <div className="flex items-center justify-center py-4">
               <Loader2 size={18} className="animate-spin text-[#047857]" />

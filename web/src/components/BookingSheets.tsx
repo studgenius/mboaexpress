@@ -141,3 +141,15 @@ export function PlaceSheet({ type, onClose, onSave }: { type: 'home' | 'work'; o
     </Sheet>
   );
 }
+
+/** Another city: one tap fills the address line. */
+export function CitySheet({ cities, onClose, onPick }: { cities: string[]; onClose: () => void; onPick: (city: string) => void }) {
+  return (
+    <Sheet title="Which city?" onClose={onClose}>
+      <div className="grid grid-cols-2 gap-2 py-2">
+        {cities.map((c) => <button key={c} translate="no" onClick={() => onPick(c)} className="min-h-[50px] rounded-xl border border-[#ECE8DD] bg-[#FDFBF4] px-3.5 text-left text-[15px] font-semibold text-[#0F172A] hover:border-[#C9A227]">{c}</button>)}
+      </div>
+      <p className="pb-1 text-xs text-[#5B6B82]">Going somewhere precise? Type the address instead.</p>
+    </Sheet>
+  );
+}

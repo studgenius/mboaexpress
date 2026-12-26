@@ -1,5 +1,7 @@
 // The passenger's home page: one question first ("Where to?"), then the services
-// in two places: getting around, and ordering or sending. Options open in a sheet.
+// in two places: getting around, and ordering or sending. An airport, another city, a
+// private driver or a Deluxe car are not buttons here: the booking page recognises the
+// first two from the address, and shows the others beside the prices.
 import { useState } from 'react';
 import { CalendarClock, ChevronRight, Clock, Home, Briefcase, MapPin, MessageCircle, Search } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -17,16 +19,22 @@ import { ServiceArt, type ArtName } from '@/components/ServiceArt';
 import { setBookIntent, setRouteIntent, type ServiceKey } from '@/components/ServicePicker';
 
 interface Offer { key: string; label: string; sub: string; go: () => void; tag?: string }
-interface Tab { key: string; art: ArtName; width: number; label: string; offers: Offer[] }
+interface Tab { key: string; art: ArtName; width: number; label: string; /** Shown when the place has room. */ note?: string; offers: Offer[] }
 
 /** One place on the page for each group of services. An icon opens its options in a sheet. */
 function ServiceGroup({ title, tabs, openKey, onOpen }: { title: string; tabs: Tab[]; openKey?: string; onOpen: (t: Tab) => void }) {
   if (tabs.length === 0) return null;
+  const wide = tabs.length <= 2 && tabs.every((t) => t.note);
   return (
     <section aria-label={title} className="mb-3.5 rounded-3xl border border-[#ECE8DD] bg-white px-2 pb-4 pt-3.5 shadow-[0_6px_24px_rgba(15,23,42,0.05)] lg:pb-6 lg:pt-5">
       <h2 className="mb-3 flex items-center gap-3 px-2.5 font-display text-[15px] font-semibold text-[#0F172A]"><span>{title}</span><span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-[#E9DDB4] to-transparent" /></h2>
-      <div className="flex justify-around">
-        {tabs.map((t) => (
+      <div className={wide ? 'grid grid-cols-2 divide-x divide-[#F1EEE5]' : 'flex justify-around'}>
+        {tabs.map((t) => wide ? (
+          <button key={t.key} onClick={() => onOpen(t)} className="group flex min-h-[56px] items-center gap-3 px-3 text-left outline-none">
+            <span className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] shadow-[0_0_0_1px_#ECE8DD] transition duration-200 group-hover:shadow-[0_0_0_1.5px_#C9A227] group-focus-visible:shadow-[0_0_0_2px_#047857] group-active:scale-95 lg:h-14 lg:w-14"><ServiceArt name={t.art} width={t.width} /></span>
+            <span className="min-w-0"><span className="block text-[15px] font-semibold leading-tight text-[#0F172A]">{t.label}</span><span className="block text-xs text-[#5B6B82]">{t.note}</span></span>
+          </button>
+        ) : (
           <button key={t.key} aria-haspopup={t.offers.length > 1 ? 'dialog' : undefined} onClick={() => onOpen(t)} className="group flex min-w-0 flex-1 flex-col items-center gap-1.5 px-0.5 text-center outline-none">
             <span className={`flex h-[50px] w-[50px] items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] transition duration-200 group-hover:shadow-[0_0_0_1.5px_#C9A227] group-focus-visible:shadow-[0_0_0_2px_#047857] group-active:scale-95 group-active:shadow-[0_0_0_1.5px_#C9A227] lg:h-14 lg:w-14 ${openKey === t.key ? 'shadow-[0_0_0_1.5px_#C9A227,0_0_0_4px_#fff,0_0_0_4.75px_#E9DDB4]' : 'shadow-[0_0_0_1px_#ECE8DD]'}`}><ServiceArt name={t.art} width={t.width} /></span>
             <span className="text-[11.5px] font-medium leading-tight text-[#334155]">{t.label}</span>
@@ -60,7 +68,7 @@ const Cloth = () => (
   </svg>
 );
 
-const TRAVEL = ['taxi', 'moto', 'private', 'trips', 'bus'];
+const TRAVEL = ['taxi', 'moto', 'bus'];
 
 export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
@@ -81,19 +89,10 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
 
   const only = (list: (Offer | false)[]) => list.filter((o): o is Offer => Boolean(o));
   const all: Tab[] = [
-    { key: 'taxi', art: 'taxi', width: 32, label: 'Taxi', offers: only([
-      open('ride') && { key: 'now', label: 'Go now', sub: 'A car comes to you, the price is shown first', go: () => book('ride') },
-      open('ride') && { key: 'later', label: 'Book ahead', sub: 'Choose the day and the time', go: () => book('schedule') },
-      open('coride') && { key: 'coride', label: 'Co-Ride', sub: 'Share the car and pay less', go: () => onNavigate('coride'), tag: '-30%' }]) },
-    { key: 'moto', art: 'moto', width: 25, label: 'Moto', offers: only([
-      open('moto') && { key: 'now', label: 'Go now', sub: 'The fastest, for one person', go: () => book('moto') },
-      open('moto') && { key: 'later', label: 'Book ahead', sub: 'Choose the day and the time', go: () => book('moto_later') }]) },
-    { key: 'private', art: 'private', width: 34, label: 'Private car', offers: only([
-      open('ride') && { key: 'driver', label: 'Private driver', sub: 'With our car, or driving yours', go: () => book('private') },
-      open('deluxe') && { key: 'deluxe', label: 'Deluxe', sub: 'Sedan, SUV or van with a chauffeur, for members', go: () => onNavigate('deluxe') }]) },
-    { key: 'trips', art: 'plane', width: 29, label: 'Airport, cities', offers: only([
-      open('intercity') && { key: 'airport', label: 'Airport', sub: 'Your driver follows the flight', go: () => book('airport') },
-      open('intercity') && { key: 'intercity', label: 'Another city', sub: 'By private car, at a fixed price', go: () => book('intercity') }]) },
+    { key: 'taxi', art: 'taxi', width: 38, label: 'Taxi', note: 'Fixed price', offers: only([
+      open('ride') && { key: 'now', label: 'Taxi', sub: 'A car comes to you, the price is shown first', go: () => book('ride') }]) },
+    { key: 'moto', art: 'moto', width: 29, label: 'Moto', note: 'The fastest', offers: only([
+      open('moto') && { key: 'now', label: 'Moto', sub: 'The fastest, for one person', go: () => book('moto') }]) },
     { key: 'bus', art: 'bus', width: 34, label: 'Bus', offers: only([
       coaches && open('coaches') && { key: 'coaches', label: 'Intercity buses', sub: 'Departures, prices, and a ride to the station', go: () => onNavigate('coaches') },
       lines && open('buses') && { key: 'lines', label: 'Bus lines', sub: 'Lines, fares and buses on the road now', go: () => onNavigate('buses') }]) },
@@ -126,9 +125,9 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
           <Cloth />
           <h1 className="relative px-1 font-display text-lg font-semibold text-white sm:text-2xl"><span>Hello</span> <span translate="no">{first}</span></h1>
           <div className="relative mt-2.5 flex items-stretch rounded-2xl bg-white p-1 shadow-lg">
-            <button onClick={() => onNavigate('book')} className="flex min-h-[46px] min-w-0 flex-1 items-center gap-3 rounded-xl px-2.5 text-left">
+            <button onClick={() => onNavigate('book')} className="flex min-h-[50px] min-w-0 flex-1 items-center gap-3 rounded-xl px-2.5 text-left">
               <Search size={20} strokeWidth={2} className="shrink-0 text-[#047857]" />
-              <span className="truncate font-display text-base font-semibold text-[#0F172A]">Where are you going?</span>
+              <span className="min-w-0"><span className="block truncate font-display text-base font-semibold leading-tight text-[#0F172A]">Where are you going?</span><span className="block truncate text-xs text-[#5B6B82]">Address, airport, another city</span></span>
             </button>
             <button onClick={() => book('schedule')} className="my-1.5 flex shrink-0 items-center gap-1.5 border-l border-[#ECE8DD] px-3.5 text-[13px] font-semibold text-[#065F46]"><CalendarClock size={16} strokeWidth={1.8} className="text-[#A8861B]" /> Later</button>
           </div>
