@@ -27,7 +27,7 @@ table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:7px 4px;bord
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export interface PassengerReceipt {
+export interface PassengerReceipt { company?: string;
   id: string; date: string; pickup: string; destination: string; service: string; driver: string | null; plate: string | null;
   fare: number; tip: number; paymentMethod: string; paymentStatus: string; passenger: string;
 }
@@ -40,7 +40,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:#0F172A;margin:32px;font-size:
 td{padding:7px 4px;border-bottom:1px solid #E2E8F0}h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#047857;margin:18px 0 4px}.foot{margin-top:24px;font-size:11px;color:#64748B}
 @media print{body{margin:14mm}}</style></head><body>
 <div class="head"><div><h1>MboaExpress</h1><div class="muted">Trip receipt</div></div><div style="text-align:right"><b>No. ${esc(r.id.slice(0, 8).toUpperCase())}</b><div class="muted">${esc(r.date)}</div></div></div>
-<h2>Trip</h2><table>${row('Passenger', r.passenger)}${row('From', r.pickup)}${row('To', r.destination)}${row('Service', r.service)}${row('Driver', r.driver ? `${r.driver}${r.plate ? ` · ${r.plate}` : ''}` : '—')}</table>
+<h2>Trip</h2><table>${row('Passenger', r.passenger)}${r.company ? row('Company', r.company) : ''}${row('From', r.pickup)}${row('To', r.destination)}${row('Service', r.service)}${row('Driver', r.driver ? `${r.driver}${r.plate ? ` · ${r.plate}` : ''}` : '—')}</table>
 <h2>Payment</h2><table>${row('Fare', xaf(r.fare))}${row('Tip', xaf(r.tip))}${row('Total', xaf(r.fare + r.tip), true)}${row('Method', r.paymentMethod)}${row('Status', r.paymentStatus)}</table>
 <p class="foot">MboaExpress, Douala, Cameroon. Keep this receipt for your expense claims.</p>
 <script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`;

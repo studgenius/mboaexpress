@@ -4767,4 +4767,25 @@ DO $$ DECLARE d uuid := 'b9800001-0000-0000-0000-000000000001'; o uuid := 'b9800
   IF has_function_privilege('anon', 'public.my_current_job()', 'EXECUTE') THEN PERFORM t_fail('open to visitors'); END IF;
 END $$;
 
+\echo '81. Business trips: only the person who booked marks and sees them'
+DO $$ DECLARE a uuid := 'b9810001-0000-0000-0000-000000000001'; b uuid := 'b9810002-0000-0000-0000-000000000002'; r uuid; n int; BEGIN
+  INSERT INTO auth.users (id, email) VALUES (a, 'biz.a@test.cm'), (b, 'biz.b@test.cm') ON CONFLICT DO NOTHING;
+  INSERT INTO profiles (id, full_name, role) VALUES (a, 'Biz A', 'customer'), (b, 'Biz B', 'driver') ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role;
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, payment_method, fare, status, user_id, driver_id, service_type) VALUES ('A', 'B', 'Car', 'Cash', 1500, 'accepted', a, b, 'standard') RETURNING id INTO r;
+  PERFORM t_as(b::text);
+  BEGIN PERFORM set_trip_purpose(r, true, 'Spy'); PERFORM t_fail('the driver marked it'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(a::text); PERFORM set_trip_purpose(r, true, '  Acme <b>  ');
+  PERFORM t_as(''); IF (SELECT company FROM business_trips WHERE ride_id = r) IS DISTINCT FROM 'Acme b' THEN PERFORM t_fail('company: ' || coalesce((SELECT company FROM business_trips WHERE ride_id = r), 'none')); END IF;
+  PERFORM set_config('t.biz', r::text, false);
+  IF has_table_privilege('authenticated', 'business_trips', 'INSERT') OR has_table_privilege('anon', 'business_trips', 'SELECT') THEN PERFORM t_fail('open table'); END IF;
+END $$;
+SELECT t_as('b9810002-0000-0000-0000-000000000002'); SET ROLE authenticated;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM business_trips) THEN RAISE EXCEPTION 'FAIL: the driver reads the company'; END IF; END $$;
+RESET ROLE; SELECT t_as('b9810001-0000-0000-0000-000000000001');
+DO $$ BEGIN
+  IF jsonb_array_length(export_my_data() -> 'business_trips') <> 1 THEN PERFORM t_fail('not in the export'); END IF;
+  PERFORM set_trip_purpose(current_setting('t.biz')::uuid, false);
+  IF EXISTS (SELECT 1 FROM business_trips WHERE ride_id = current_setting('t.biz')::uuid) THEN PERFORM t_fail('still business'); END IF;
+END $$; SELECT t_as('');
+
 \echo 'ALL SECURITY TESTS PASSED'

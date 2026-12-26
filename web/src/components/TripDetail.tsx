@@ -18,7 +18,7 @@ interface Extra {
   driver: { full_name: string | null; vehicle_type: string | null; vehicle_plate: string | null; phone: string | null } | null;
   passenger: { full_name: string | null; phone: string | null } | null;
   tip: number; review: { rating: number; comment: string | null } | null; earning: number | null;
-  complaints: number; pinLocked: boolean; receipt: TripReceipt | null; taxId: string | null;
+  work: string | null; complaints: number; pinLocked: boolean; receipt: TripReceipt | null; taxId: string | null;
 }
 
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : null);
@@ -39,7 +39,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
     setX(null);
     if (!ride) return;
     (async () => {
-      const [drv, pax, tip, rev, earn, comps, pin, rc, me] = await Promise.all([
+      const [drv, pax, tip, rev, earn, comps, pin, rc, me, wk] = await Promise.all([
         ride.driver_id ? supabase.from('profiles').select('full_name, vehicle_type, vehicle_plate, phone').eq('id', ride.driver_id).maybeSingle() : Promise.resolve({ data: null }),
         mode !== 'passenger' && ride.user_id ? supabase.from('profiles').select(mode === 'admin' ? 'full_name, phone' : 'full_name').eq('id', ride.user_id).maybeSingle() : Promise.resolve({ data: null }),
         supabase.from('ride_tips').select('amount, status').eq('ride_id', ride.id).maybeSingle(),
@@ -49,12 +49,14 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
         mode === 'admin' ? supabase.from('ride_pins').select('locked_until').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
         mode !== 'passenger' && ride.status === 'completed' ? supabase.from('trip_receipts').select('*').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
         mode === 'driver' && ride.driver_id ? supabase.from('profiles').select('tax_id').eq('id', ride.driver_id).maybeSingle() : Promise.resolve({ data: null }),
+        mode === 'passenger' ? supabase.from('business_trips').select('company').eq('ride_id', ride.id).maybeSingle() : Promise.resolve({ data: null }),
       ]);
       const t = tip.data as { amount: number; status: string } | null;
       setX({
         driver: (drv.data as Extra['driver']) ?? null, passenger: (pax.data as Extra['passenger']) ?? null,
         tip: t && t.status !== 'pledged' ? t.amount : 0, review: (rev.data as Extra['review']) ?? null,
         earning: (earn.data as { amount: number } | null)?.amount ?? null,
+        work: (wk.data as { company: string } | null)?.company ?? null,
         complaints: (comps as { count: number | null }).count ?? 0,
         pinLocked: Boolean((pin.data as { locked_until: string | null } | null)?.locked_until),
         receipt: (rc.data as TripReceipt | null) ?? null, taxId: (me.data as { tax_id: string | null } | null)?.tax_id ?? null,
@@ -82,7 +84,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
     <Drawer open onClose={onClose} title={`${ride.pickup.split(',')[0]} → ${ride.destination.split(',')[0]}`} subtitle={`${when(ride.created_at)} · ${rideTypeLabel(ride.vehicle_type, ride.service_type)}`}
       footer={mode === 'passenger' ? (
         <div className="grid grid-cols-2 gap-2">
-          {ride.status === 'completed' && <button onClick={() => printPassengerReceipt({ id: ride.id, date: when(ride.completed_at ?? ride.created_at) ?? '', pickup: ride.pickup, destination: ride.destination, service: rideTypeLabel(ride.vehicle_type, ride.service_type), driver: driverName, plate: x?.driver?.vehicle_plate ?? null, fare: ride.fare, tip: x?.tip ?? 0, paymentMethod: ride.payment_method ?? '—', paymentStatus: ride.payment_status === 'paid' ? 'Paid' : (ride.payment_status ?? '—').replace(/_/g, ' '), passenger: 'You' })} className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white"><Download size={16} /> Download receipt (PDF)</button>}
+          {ride.status === 'completed' && <button onClick={() => printPassengerReceipt({ company: x?.work ?? undefined, id: ride.id, date: when(ride.completed_at ?? ride.created_at) ?? '', pickup: ride.pickup, destination: ride.destination, service: rideTypeLabel(ride.vehicle_type, ride.service_type), driver: driverName, plate: x?.driver?.vehicle_plate ?? null, fare: ride.fare, tip: x?.tip ?? 0, paymentMethod: ride.payment_method ?? '—', paymentStatus: ride.payment_status === 'paid' ? 'Paid' : (ride.payment_status ?? '—').replace(/_/g, ' '), passenger: 'You' })} className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white"><Download size={16} /> Download receipt (PDF)</button>}
           {ride.status !== 'searching' && <SummaryActions kind="trip" id={ride.id} className="col-span-2" />}
           {onBookAgain && <button onClick={onBookAgain} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"><RotateCcw size={14} /> Book again</button>}
           {onArchive && <button onClick={() => onArchive(!archived)} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">{archived ? <><ArchiveRestore size={14} /> Restore</> : <><Archive size={14} /> Archive</>}</button>}
@@ -151,6 +153,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
         <div>
           <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Details</p>
           <div className="divide-y divide-[#F1F5F9]">
+            {x?.work != null && <DetailRow label="Business trip" value={x.work ? <span translate="no">{x.work}</span> : 'Yes'} />}
             <DetailRow label="Driver" value={driverName ? `${driverName}${x?.driver?.vehicle_plate ? ` · ${x.driver.vehicle_plate}` : ''}` : '—'} />
             {mode !== 'passenger' && <DetailRow label="Passenger" value={mode === 'driver' ? x?.passenger?.full_name?.split(' ')[0] ?? '—' : x?.passenger?.full_name ?? '—'} />}
             <DetailRow label="Distance (est.)" value={km ? `${km.toFixed(1)} km` : '—'} />

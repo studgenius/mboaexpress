@@ -44,7 +44,10 @@ export function CustomerErrands() {
   const [errands, setErrands] = useState<Errand[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [cycles, setCycles] = useState<HouseholdCycle[]>([]);
-  const [preset, setPreset] = useState<{ kind: ErrandKind; catalogId?: string } | null>(null);
+  const [preset, setPreset] = useState<{ kind: ErrandKind; catalogId?: string } | null>(() => {
+    // Chosen on the home page: market, gas and water, or moving.
+    try { const k = sessionStorage.getItem('mbx:errand'); sessionStorage.removeItem('mbx:errand'); return k === 'market' || k === 'essentials' || k === 'moving' ? { kind: k } : null; } catch { return null; }
+  });
 
   const load = async () => {
     if (!profile) return;

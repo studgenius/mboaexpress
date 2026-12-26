@@ -54,6 +54,7 @@ const files = {
   AdminViews: () => import('@/components/AdminViews'),
   ChannelBooking: () => import('@/components/ChannelBooking'),
   CustomerViews: () => import('@/components/CustomerViews'),
+  CustomerHome: () => import('@/components/CustomerHome'),
   DeluxeViews: () => import('@/components/DeluxeViews'),
   DriverFinances: () => import('@/components/DriverFinances'),
   DriverMoney: () => import('@/components/DriverMoney'),
@@ -86,7 +87,7 @@ const files = {
   UbuntuCircle: () => import('@/components/UbuntuCircle'),
   WalletViews: () => import('@/components/WalletViews'),
 };
-const CustomerHome = page(files.CustomerViews, 'CustomerHome');
+const CustomerHome = page(files.CustomerHome, 'CustomerHome');
 const BookRide = page(files.CustomerViews, 'BookRide');
 const FindCoRides = page(files.CustomerViews, 'FindCoRides');
 const TripHistory = page(files.CustomerViews, 'TripHistory');
@@ -214,7 +215,7 @@ function Dashboard() {
   // A new account opens on what it needs; only once on this phone.
   const [payFor, setPayFor] = useState(pendingPayLink);
   const isNew = Boolean(profile?.created_at && Date.now() - new Date(profile.created_at).getTime() < 24 * 3600_000);
-  const newId = isNew && profile?.role !== 'admin' && !['approved', 'active'].includes(String(profile?.provider_status)) && !payFor ? profile?.id : undefined;
+  const newId = isNew && profile?.role !== 'admin' && profile?.role !== 'customer' && !['approved', 'active'].includes(String(profile?.provider_status)) && !payFor ? profile?.id : undefined;
   useEffect(() => {
     if (!newId) return;
     try { if (localStorage.getItem('mbx:started') === newId) return; localStorage.setItem('mbx:started', newId); } catch { return; }

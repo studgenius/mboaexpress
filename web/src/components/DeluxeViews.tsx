@@ -14,6 +14,8 @@ import { useMembership, DELUXE_CLASSES } from '@/lib/premium';
 import { PageHeader, Card, NumberStepper, Spinner } from '@/components/ui';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { cleanFlightNumber } from '@/components/SpecialTripPanel';
+import { ServiceArt } from '@/components/ServiceArt';
+import { takeRouteIntent } from '@/components/ServicePicker';
 
 const OCCASIONS = [
   { id: 'airport', label: 'Airport', icon: Plane },
@@ -34,9 +36,29 @@ const AMENITIES = [
   { id: 'meet_greet', label: 'Meet & greet sign', icon: BadgeCheck },
 ] as const;
 
+/** What a passenger compares: people, suitcases, and what each vehicle suits. */
+function VehicleChoice({ id, price, chosen, reason, onChoose }: { id: string; price?: string; chosen?: boolean; reason?: string; onChoose?: () => void }) {
+  const c = DELUXE_CLASSES[id];
+  const inside = <>
+    <span className="flex w-[74px] shrink-0 h-[54px] items-center justify-center rounded-xl bg-[#FACC15]"><ServiceArt name={id === 'deluxe_suv' ? 'suv' : id === 'deluxe_van' ? 'van' : 'private'} width={62} /></span>
+    <span className="min-w-0 flex-1">
+      <span className="flex items-baseline justify-between gap-2"><span className="text-[15px] font-semibold text-[#0F172A]">{c?.label ?? id}</span>{price && <strong className="shrink-0 font-display text-base text-[#0F172A]" translate="no">{price}</strong>}</span>
+      <span className="mt-1.5 flex flex-wrap gap-1.5 text-xs font-semibold text-[#0F172A]">
+        <span className="flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-1"><Users size={13} className="text-[#047857]" /> <span>{`${c?.seats} people`}</span></span>
+        <span className="flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-1"><Briefcase size={13} className="text-[#047857]" /> <span>{`${c?.bags} suitcases`}</span></span>
+      </span>
+      <span className="mt-1.5 block text-xs text-[#334155]">{c?.best}</span>
+      <span className="block text-xs text-[#5B6B82]">{c?.examples}</span>
+      {reason && <span className="mt-1 block text-xs font-semibold text-[#B45309]">{reason}</span>}
+    </span>
+  </>;
+  if (!onChoose) return <div className="flex items-start gap-3 rounded-2xl bg-white p-3">{inside}</div>;
+  return <button type="button" onClick={onChoose} disabled={Boolean(reason)} aria-pressed={chosen} className={`flex w-full items-start gap-3 rounded-2xl border-2 p-3 text-left transition ${chosen && !reason ? 'border-[#0F172A] bg-[#FFFDF0]' : 'border-[#E2E8F0] hover:border-[#CBD5E1]'} ${reason ? 'opacity-70' : ''}`}>{inside}</button>;
+}
+
 const BENEFITS = [
   'Professional chauffeurs, approved by MboaExpress',
-  'Executive sedans, luxury SUVs and vans',
+  'Recent vehicle, inspected before it is accepted',
   'Booked ahead, door-to-door, on time',
   'Quiet, private cabin; water and chargers on request',
   'Meet & greet with your name at the airport',
@@ -72,7 +94,7 @@ export function DeluxePage({ onNavigate }: { onNavigate: (v: string) => void }) 
         const on = plan === p;
         return (
           <button key={p} type="button" onClick={() => setPlan(p)} aria-pressed={on} className={`relative rounded-2xl border-2 p-4 text-left transition ${on ? 'border-[#FACC15] bg-white/10' : 'border-white/15 hover:border-white/30'}`}>
-            {p === 'yearly' && yearlySaving > 0 && <span className="absolute right-3 top-3 rounded-full bg-[#FACC15] px-2 py-0.5 text-[11px] font-bold text-[#0F172A]">Save {yearlySaving}%</span>}
+            {p === 'yearly' && yearlySaving > 0 && <span className="absolute right-3 top-3 rounded-full bg-[#FACC15] px-2 py-0.5 text-[11px] font-bold text-[#0F172A]">{`Save ${yearlySaving}%`}</span>}
             <p className="text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">{p === 'monthly' ? 'Monthly' : 'Yearly'}</p>
             <p className="mt-1 font-display text-2xl font-bold text-white">{formatXaf(p === 'monthly' ? prices.monthly : prices.yearly)}</p>
             <p className="text-[12px] text-[#CBD5E1]">{p === 'monthly' ? 'per month' : 'per year'}</p>
@@ -95,6 +117,7 @@ export function DeluxePage({ onNavigate }: { onNavigate: (v: string) => void }) 
               <span className="inline-flex items-center gap-2 rounded-full bg-[#FACC15]/15 px-3 py-1.5 text-xs font-semibold text-[#FACC15] ring-1 ring-[#FACC15]/30"><Crown size={14} /> Premium membership</span>
               <h2 className="mt-4 font-display text-3xl font-bold leading-tight sm:text-4xl">Arrive in comfort.<br /><span className="text-[#FACC15]">Every time.</span></h2>
               <p className="mt-3 max-w-md text-sm text-[#CBD5E1]">For airport transfers, business meetings, weddings and evenings out: a professional chauffeur and a high-end vehicle, booked ahead.</p>
+              <div className="mt-5 space-y-2">{Object.keys(DELUXE_CLASSES).map((id) => <VehicleChoice key={id} id={id} />)}</div>
               <ul className="mt-5 space-y-2">
                 {BENEFITS.map((b) => <li key={b} className="flex items-start gap-2.5 text-sm text-[#E2E8F0]"><Check size={16} className="mt-0.5 shrink-0 text-[#FACC15]" />{b}</li>)}
               </ul>
@@ -112,15 +135,6 @@ export function DeluxePage({ onNavigate }: { onNavigate: (v: string) => void }) 
                 <button onClick={() => onNavigate('wallet')} className="mt-3 w-full rounded-xl bg-white py-3.5 text-sm font-bold text-[#0F172A] hover:bg-[#F1F5F9]">Top up {formatXaf(price - balance)} to join</button>
               )}
             </div>
-          </div>
-          <div className="relative mt-8 grid gap-3 sm:grid-cols-3">
-            {Object.entries(DELUXE_CLASSES).map(([id, c]) => (
-              <div key={id} className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10">
-                <p className="text-sm font-semibold">{c.label}</p>
-                <p className="mt-0.5 text-[12px] text-[#94A3B8]">{c.examples}</p>
-                <p className="mt-2 flex items-center gap-3 text-[12px] text-[#CBD5E1]"><span className="flex items-center gap-1"><Users size={12} /> {c.seats}</span><span className="flex items-center gap-1"><Briefcase size={12} /> {c.bags}</span></p>
-              </div>
-            ))}
           </div>
           <p className="relative mt-4 text-[12px] text-[#94A3B8]">Vehicles depend on the Deluxe chauffeurs available in your city, starting with Douala.</p>
         </section>
@@ -154,12 +168,15 @@ interface Quote { quote_id: string; service_type: string; total: number; capacit
 function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; leadMinutes: number; onDone: () => void }) {
   const { profile, refreshProfile } = useAuth();
   const { country } = useCountry();
-  const [occasion, setOccasion] = useState<(typeof OCCASIONS)[number]['id']>('airport');
-  const [pickup, setPickup] = useState('');
-  const [destination, setDestination] = useState('');
+  const [occasion, setOccasion] = useState<(typeof OCCASIONS)[number]['id']>('business');
+  // The trip already typed on the booking page comes along.
+  const [from] = useState(takeRouteIntent);
+  const [pickup, setPickup] = useState(from?.pickup ?? '');
+  const [destination, setDestination] = useState(from?.destination ?? '');
+  const [more, setMore] = useState(false);
   const [stops, setStops] = useState<string[]>([]);
   const earliest = useMemo(() => new Date(Date.now() + (leadMinutes + 5) * 60000), [leadMinutes]);
-  const [when, setWhen] = useState(() => toLocalInput(new Date(Date.now() + 2 * 3600000)));
+  const [when, setWhen] = useState(() => from?.at ?? toLocalInput(new Date(Math.ceil((Date.now() + 2 * 3600000) / 900000) * 900000)));
   const [passengers, setPassengers] = useState(1);
   const [luggage, setLuggage] = useState(0);
   const [amenities, setAmenities] = useState<string[]>(['water', 'chargers']);
@@ -201,7 +218,15 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coords, passengers, country.code]);
 
-  const quote = quotes.find((q) => q.service_type === chosen) ?? null;
+  // Too small for the people or the suitcases: said on the vehicle itself.
+  const tooSmall = (id: string) => { const c = DELUXE_CLASSES[id]; return !c ? undefined : passengers > c.seats ? `For ${c.seats} people at most` : luggage > c.bags ? `For ${c.bags} suitcases at most` : undefined; };
+  useEffect(() => {
+    if (!quotes.length || (quotes.some((q) => q.service_type === chosen) && !tooSmall(chosen))) return;
+    const fits = quotes.find((q) => !tooSmall(q.service_type));
+    if (fits) setChosen(fits.service_type);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quotes, chosen, passengers, luggage]);
+  const quote = quotes.find((q) => q.service_type === chosen && !tooSmall(q.service_type)) ?? null;
   const filledStops = stops.filter((s) => s.trim());
   const total = quote ? quote.total + stopFee * filledStops.length : 0;
   const flightClean = cleanFlightNumber(flight);
@@ -245,22 +270,20 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
   const field = 'w-full rounded-xl border border-[#E2E8F0] bg-white p-3 text-sm outline-none focus:border-[#047857] focus:ring-4 focus:ring-[#047857]/10';
   const label = 'mb-1.5 block text-xs font-semibold text-[#334155]';
 
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <div className="space-y-5">
-        <Card className="space-y-4 p-5 sm:p-6">
-          <h3 className="font-display text-base font-semibold">Occasion</h3>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {OCCASIONS.map(({ id, label: l, icon: Icon }) => (
-              <button key={id} type="button" aria-pressed={occasion === id} onClick={() => setOccasion(id)} className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 text-[12px] font-semibold transition ${occasion === id ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] text-[#334155] hover:bg-[#F8FAFC]'}`}>
-                <Icon size={18} className={occasion === id ? 'text-[#FACC15]' : 'text-[#B45309]'} />{l}
-              </button>
-            ))}
-          </div>
-        </Card>
+  const why = !coords ? 'Enter the pickup and the destination' : quoting ? 'Getting prices…' : tooSoon ? `Book at least ${leadMinutes} minutes ahead.` : !quote ? 'Choose a vehicle that fits' : flightClean === '' ? 'Check the flight number' : '';
+  const sent = /^(Booking|Booked)/.test(status);
+  const bookButton = (
+    <button onClick={book} disabled={!ready || busy} className={`flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-xl px-3 text-[15px] font-bold transition ${ready || busy ? 'bg-[#0F172A] text-white hover:bg-[#1E293B]' : 'bg-[#E2E8F0] text-[#5B6B82]'}`}>
+      {busy ? <Loader2 size={18} className="animate-spin" /> : <Crown size={18} className={ready ? 'text-[#FACC15]' : ''} />} <span>Book Deluxe</span>{quote && <span translate="no">· {formatXaf(total)}</span>}
+    </button>
+  );
+  const note = status || why ? <p role="status" className={`text-xs font-semibold ${status && !sent ? 'text-[#B91C1C]' : 'text-[#475569]'}`}>{status || why}</p> : null;
 
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="space-y-4">
         <Card className="space-y-4 p-5 sm:p-6">
-          <h3 className="font-display text-base font-semibold">Route and time</h3>
+          <h3 className="font-display text-base font-semibold">1. Where and when</h3>
           <LocationAutocomplete label="PICKUP" value={pickup} onChange={setPickup} icon="pickup" placeholder="Hotel, home, office, airport…" />
           {stops.map((s, i) => (
             <div key={i} className="flex items-end gap-2">
@@ -276,19 +299,39 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
             </span>
             {tooSoon && <span className="mt-1 block text-[12px] text-[#B91C1C]">Book at least {leadMinutes} minutes ahead.</span>}
           </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <NumberStepper inline label="People" icon={<Users size={16} />} value={passengers} min={1} max={6} onChange={setPassengers} />
+            <NumberStepper inline label="Suitcases" icon={<Briefcase size={16} />} value={luggage} min={0} max={6} onChange={setLuggage} unit={(n) => (n === 0 ? 'None' : String(n))} />
+          </div>
+        </Card>
+
+        <Card className="space-y-3 p-5 sm:p-6">
+          <h3 className="font-display text-base font-semibold">2. Choose your vehicle</h3>
+          <p className="text-xs text-[#475569]">Every Deluxe vehicle is recent, in excellent condition and inspected by our team. The chauffeur is approved one by one.</p>
+          {coords && quoting && <p className="flex items-center gap-2 text-xs text-[#5B6B82]"><Loader2 size={14} className="animate-spin" /> Getting prices…</p>}
+          {Object.keys(DELUXE_CLASSES).map((id) => {
+            const q = quotes.find((x) => x.service_type === id);
+            return <VehicleChoice key={id} id={id} price={q ? formatXaf(q.total) : undefined} chosen={chosen === id} reason={tooSmall(id) ?? (coords && !quoting && quotes.length > 0 && !q ? 'Not available on this route' : undefined)} onChoose={() => setChosen(id)} />;
+          })}
+          {!coords && <p className="text-xs text-[#5B6B82]">The fixed price of each vehicle appears once the route is set.</p>}
+          {quote && <p className="flex items-center gap-2 text-xs text-[#5B6B82]"><Route size={13} /> <span translate="no">~{quote.distance_km} km</span> <Clock size={13} /> <span translate="no">~{quote.duration_min} min</span></p>}
+        </Card>
+
+        <Card className="p-5 sm:p-6">
+          <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left"><span><span className="block font-display text-base font-semibold">3. Options</span><span className="block text-xs text-[#5B6B82]">Flight, name sign, child seat, note. Water and chargers are already chosen.</span></span><Plus size={20} className={`shrink-0 text-[#047857] transition-transform ${more ? 'rotate-45' : ''}`} /></button>
+          {more && <div className="mt-4 space-y-4">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {OCCASIONS.map(({ id, label: l, icon: Icon }) => (
+              <button key={id} type="button" aria-pressed={occasion === id} onClick={() => setOccasion(id)} className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 text-[12px] font-semibold transition ${occasion === id ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] text-[#334155] hover:bg-[#F8FAFC]'}`}>
+                <Icon size={18} className={occasion === id ? 'text-[#FACC15]' : 'text-[#B45309]'} />{l}
+              </button>
+            ))}
+          </div>
           {occasion === 'airport' && (
             <label className="block"><span className={label}>Flight number (optional)</span>
               <input value={flight} onChange={(e) => setFlight(e.target.value)} placeholder="e.g. AF 946" className={`${field} ${flightClean === '' ? 'border-[#FCA5A5]' : ''}`} />
             </label>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <NumberStepper label="Passengers" icon={<Users size={16} />} value={passengers} min={1} max={6} onChange={setPassengers} />
-            <NumberStepper label="Luggage" icon={<Briefcase size={16} />} value={luggage} min={0} max={12} onChange={setLuggage} unit={(n) => (n === 0 ? 'None' : String(n))} />
-          </div>
-        </Card>
-
-        <Card className="space-y-4 p-5 sm:p-6">
-          <h3 className="font-display text-base font-semibold">On board</h3>
           <div className="flex flex-wrap gap-2">
             {AMENITIES.map(({ id, label: l, icon: Icon }) => {
               const on = amenities.includes(id);
@@ -305,36 +348,11 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
           <label className="block"><span className={label}>Note for your chauffeur <span className="font-normal text-[#5B6B82]">(optional)</span></span>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value.slice(0, 500))} rows={2} placeholder="Dress code, gate code, flowers on the car…" className={field} />
           </label>
+          </div>}
         </Card>
       </div>
 
       <div className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-        <Card className="p-5">
-          <h3 className="mb-3 font-display text-base font-semibold">Vehicle</h3>
-          {!coords ? <p className="rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#5B6B82]">Enter pickup and destination to see fixed prices.</p>
-            : quoting ? <p className="flex items-center gap-2 text-xs text-[#5B6B82]"><Loader2 size={14} className="animate-spin" /> Getting prices…</p>
-            : quotes.length === 0 ? <p className="rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#B45309]">No Deluxe vehicle for {passengers} passengers on this route.</p>
-            : (
-              <div className="space-y-2">
-                {quotes.map((q) => {
-                  const c = DELUXE_CLASSES[q.service_type];
-                  const on = chosen === q.service_type;
-                  return (
-                    <button key={q.service_type} type="button" onClick={() => setChosen(q.service_type)} aria-pressed={on} className={`flex w-full items-center justify-between gap-3 rounded-2xl border-2 p-3 text-left transition ${on ? 'border-[#0F172A] bg-[#F8FAFC]' : 'border-[#E2E8F0] hover:border-[#CBD5E1]'}`}>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold">{c?.label ?? q.service_type}</span>
-                        <span className="block truncate text-[12px] text-[#5B6B82]">{c?.examples}</span>
-                        <span className="mt-1 flex items-center gap-3 text-[12px] text-[#475569]"><span className="flex items-center gap-1"><Users size={12} /> {q.capacity}</span><span className="flex items-center gap-1"><Briefcase size={12} /> {c?.bags ?? '-'}</span></span>
-                      </span>
-                      <span className="shrink-0 font-display text-base font-bold">{formatXaf(q.total)}</span>
-                    </button>
-                  );
-                })}
-                {quote && <p className="flex items-center gap-2 pt-1 text-[12px] text-[#5B6B82]"><Route size={12} /> ~{quote.distance_km} km <Clock size={12} /> ~{quote.duration_min} min</p>}
-              </div>
-            )}
-        </Card>
-
         <Card className="p-5">
           <h3 className="mb-3 font-display text-base font-semibold">Payment</h3>
           <select value={payment} onChange={(e) => setPayment(e.target.value)} aria-label="Payment method" className={field}>
@@ -345,12 +363,13 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
             {filledStops.length > 0 && <div className="flex justify-between"><span>{filledStops.length} extra stop{filledStops.length > 1 ? 's' : ''}</span><span>{formatXaf(stopFee * filledStops.length)}</span></div>}
             <div className="flex justify-between border-t border-[#F1F5F9] pt-2 text-sm font-bold text-[#0F172A]"><span>Total, fixed</span><span>{quote ? formatXaf(total) : '—'}</span></div>
           </div>
-          <button onClick={book} disabled={!ready || busy} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-bold text-white transition hover:bg-[#1E293B] disabled:opacity-50">
-            {busy ? <Loader2 size={18} className="animate-spin" /> : <Crown size={18} className="text-[#FACC15]" />} Book Deluxe ride
-          </button>
-          {status && <p role="status" className="mt-3 text-xs font-semibold text-[#334155]">{status}</p>}
+          <div className="mt-4 hidden lg:flex">{bookButton}</div>
+          <div className="mt-2 hidden lg:block">{note}</div>
           <p className="mt-3 flex items-start gap-1.5 text-[12px] text-[#5B6B82]"><MapPin size={12} className="mt-0.5 shrink-0" /> Door-to-door. Your chauffeur's name and vehicle appear in Current ride once assigned.</p>
         </Card>
+      </div>
+      <div className="fixed inset-x-0 bottom-0 z-[1041] border-t border-[#E2E8F0] bg-white px-4 py-3 shadow-[0_-8px_24px_rgba(13,47,53,0.10)] safe-bottom lg:hidden">
+        <div className="mx-auto max-w-lg">{note && <div className="mb-2">{note}</div>}<div className="flex">{bookButton}</div></div>
       </div>
     </div>
   );

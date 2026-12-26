@@ -23,6 +23,9 @@ interface LocationAutocompleteProps {
   onGeolocate?: () => void;
   detecting?: boolean;
   excludeValue?: string;
+  /** One line of a route box: no label, no frame. */
+  compact?: boolean;
+  onActive?: () => void;
 }
 
 export function LocationAutocomplete({
@@ -35,6 +38,8 @@ export function LocationAutocomplete({
   onGeolocate,
   detecting = false,
   excludeValue,
+  compact = false,
+  onActive,
 }: LocationAutocompleteProps) {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [popularLocations, setPopularLocations] = useState<CameroonianLocation[]>([]);
@@ -91,12 +96,13 @@ export function LocationAutocomplete({
 
   const displayResults = value.trim().length >= 2 ? searchResults.filter(notExcluded) : [];
   const filteredPopular = popularLocations.filter(notExcluded);
-  const showPopular = value.trim().length < 2 && showSuggestions;
+  // A route box has its own list of places underneath.
+  const showPopular = !compact && value.trim().length < 2 && showSuggestions;
 
   return (
     <div className="relative" ref={containerRef}>
-      <span className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]">{label}</span>
-      {icon === 'pickup' ? (
+      {!compact && <span className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-[#5B6B82]">{label}</span>}
+      {compact ? null : icon === 'pickup' ? (
         <Navigation size={16} className="absolute left-3 top-[33px] text-[#047857]" />
       ) : (
         <MapPin size={16} className="absolute left-3 top-[33px] text-[#F97316]" />
@@ -104,10 +110,11 @@ export function LocationAutocomplete({
       <input
         value={value}
         onChange={(e) => { onChange(e.target.value); setShowSuggestions(true); }}
-        onFocus={() => setShowSuggestions(true)}
+        onFocus={() => { setShowSuggestions(true); onActive?.(); }}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-10 text-sm outline-none transition focus:border-[#047857]"
-        style={{ paddingRight: showGeolocate ? 40 : 12 }}
+        aria-label={compact ? label : undefined}
+        className={compact ? 'min-h-[52px] w-full bg-transparent text-[15px] font-semibold text-[#0F172A] outline-none placeholder:font-medium placeholder:text-[#5B6B82]' : 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-10 text-sm outline-none transition focus:border-[#047857]'}
+        style={{ paddingRight: showGeolocate || compact ? 44 : 12 }}
         autoComplete="off"
       />
       {showGeolocate && (
@@ -115,7 +122,8 @@ export function LocationAutocomplete({
           onClick={onGeolocate}
           disabled={detecting}
           title="Use my location"
-          className="absolute right-3 top-[31px] flex h-7 w-7 items-center justify-center rounded-lg bg-[#ECFDF5] text-[#047857] transition hover:bg-[#E2E8F0] disabled:opacity-60"
+          aria-label="Use my location"
+          className={`absolute flex items-center ${compact ? 'right-0 top-1 h-11 w-11' : 'right-3 top-[31px] h-7 w-7'} justify-center rounded-lg bg-[#ECFDF5] text-[#047857] transition hover:bg-[#E2E8F0] disabled:opacity-60`}
         >
           {detecting ? <Loader2 size={14} className="animate-spin" /> : <LocateFixed size={14} />}
         </button>
@@ -123,13 +131,14 @@ export function LocationAutocomplete({
       {value && !showGeolocate && (
         <button
           onClick={() => onChange('')}
-          className="absolute right-3 top-[31px] flex h-7 w-7 items-center justify-center rounded-lg text-[#5B6B82] transition hover:bg-[#F1F5F9]"
+          aria-label="Clear"
+          className={`absolute flex items-center justify-center rounded-lg text-[#5B6B82] transition hover:bg-[#F1F5F9] ${compact ? 'right-0 top-1 h-11 w-11' : 'right-3 top-[31px] h-7 w-7'}`}
         >
           <X size={14} />
         </button>
       )}
       {showSuggestions && (displayResults.length > 0 || showPopular) && (
-        <div className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white shadow-lg">
+        <div className={`absolute z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white shadow-lg ${compact ? '-left-10 -right-1' : 'w-full'}`}>
           {loading && (
             <div className="flex items-center justify-center py-4">
               <Loader2 size={18} className="animate-spin text-[#047857]" />

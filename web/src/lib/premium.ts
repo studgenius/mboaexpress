@@ -6,10 +6,10 @@ import { useAuth } from '@/lib/auth';
 export interface Membership { plan: 'monthly' | 'yearly'; started_at: string; expires_at: string; last_paid: number }
 export interface PremiumPrices { monthly: number; yearly: number; stopFee: number; leadMinutes: number }
 
-export const DELUXE_CLASSES: Record<string, { label: string; examples: string; seats: number; bags: number }> = {
-  deluxe_sedan: { label: 'Executive sedan', examples: 'Mercedes-Benz E-Class, BMW 5 Series or similar', seats: 3, bags: 2 },
-  deluxe_suv: { label: 'Luxury SUV', examples: 'Range Rover, Toyota Land Cruiser or similar', seats: 4, bags: 4 },
-  deluxe_van: { label: 'Luxury van', examples: 'Mercedes-Benz V-Class or similar', seats: 6, bags: 6 },
+export const DELUXE_CLASSES: Record<string, { label: string; examples: string; seats: number; bags: number; best: string }> = {
+  deluxe_sedan: { label: 'Executive sedan', examples: 'Mercedes-Benz E-Class, BMW 5 Series or similar', seats: 3, bags: 2, best: 'Meetings, airport, evenings out' },
+  deluxe_suv: { label: 'Luxury SUV', examples: 'Range Rover, Toyota Land Cruiser or similar', seats: 4, bags: 4, best: 'Family, luggage, longer roads' },
+  deluxe_van: { label: 'Luxury van', examples: 'Mercedes-Benz V-Class or similar', seats: 6, bags: 6, best: 'Groups, weddings, delegations' },
 };
 
 export function useMembership() {

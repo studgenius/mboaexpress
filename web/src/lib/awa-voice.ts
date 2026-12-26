@@ -1,7 +1,7 @@
 // Awa's recorded voice: one short sound file per scene and language, made once
 // (see voice/README.md) and downloaded only when the voice is on.
-/** False while the recordings are being made: the tour then has no voice button. */
-export const RECORDED: boolean = false;
+/** False would hide the voice button of the tour. */
+export const RECORDED: boolean = true;
 /** The name of a recording comes from its words: changed words never play an old recording. */
 export function clipId(words: string): string {
   let h = 0x811c9dc5;
