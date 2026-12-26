@@ -126,8 +126,8 @@ export function SpecialTripPanel(p: Props) {
       <button key={key} type="button" onClick={pick} aria-pressed={on} disabled={off} className={`flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left transition ${on && !off ? 'border-[#C9A227] bg-[#FDFBF4] shadow-[0_4px_14px_rgba(201,162,39,0.14)]' : 'border-transparent hover:bg-[#F8FAFC]'} ${off ? 'cursor-not-allowed' : ''}`}>
         <span className={`flex w-[38px] shrink-0 justify-center ${off ? 'opacity-50' : ''}`}><ServiceArt name={art} width={width} /></span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold leading-tight text-[#0F172A]">{name}</span>
-          <span className="block text-xs text-[#5B6B82]">{why ? why : <><UserRound size={12} className="-mt-0.5 inline text-[#0F172A]" /><b translate="no" className="font-semibold text-[#0F172A]">{seats}</b> · <span>{note}</span></>}</span>
+          <span className="block text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A]">{name}</span>
+          <span className="mt-0.5 block text-[11px] leading-tight text-[#5B6B82]">{why ? why : <><UserRound size={11} className="-mt-0.5 inline text-[#0F172A]" /><b translate="no" className="font-semibold text-[#0F172A]">{seats}</b> · <span>{note}</span></>}</span>
         </span>
         <span className="shrink-0 text-right">{quote && !why ? <><Price text={p.formatCurrency(quote.total)} />{p.euros && <small translate="no" className="text-[11px] text-[#5B6B82]">{p.euros(quote.total)}</small>}</> : p.loading ? <span className="text-[12px] text-[#5B6B82]">Getting fare...</span> : null}</span>
       </button>

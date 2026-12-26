@@ -5093,7 +5093,7 @@ const fr: Record<string, string> = {
   "4 people at most": "4 personnes au maximum",
   "Driver for my car": "Chauffeur pour ma voiture",
   "Fuel and tolls paid by you": "Carburant et péages à votre charge",
-  "Fuel paid by you": "Carburant à votre charge",
+  "Fuel paid by you": "Carburant en plus",
   "Driver for the passenger’s car": "Chauffeur pour la voiture du passager",
   "Another city · Car": "Autre ville · Voiture",
   "Driver for my car, {0} h": "Chauffeur pour ma voiture, {0} h",
