@@ -217,7 +217,7 @@ export function AdminPromotions() {
         {!preview && (
           <div className="relative flex border-t border-white/10 text-xs">
             <button onClick={() => toggle(p)} className="flex-1 py-2.5 font-semibold text-white/90 hover:bg-white/10">{p.is_active ? 'Pause' : 'Resume'}</button>
-            <button onClick={() => { setForm({ code: randomCode(), title: `${p.title} (copy)`, description: p.description ?? '', discount_type: p.discount_type, discount_value: p.discount_value, service_type: p.service_type ?? 'all', max_redemptions: p.max_redemptions, valid_from: new Date().toISOString().slice(0, 10), valid_until: '' }); setOpen(true); }} className="flex-1 border-l border-white/10 py-2.5 font-semibold text-white/90 hover:bg-white/10">Duplicate</button>
+            <button onClick={() => { setForm({ code: randomCode(), title: `${p.title} (copy)`, description: p.description ?? '', first_trip_only: Boolean(p.first_trip_only), discount_type: p.discount_type, discount_value: p.discount_value, service_type: p.service_type ?? 'all', max_redemptions: p.max_redemptions, valid_from: new Date().toISOString().slice(0, 10), valid_until: '' }); setOpen(true); }} className="flex-1 border-l border-white/10 py-2.5 font-semibold text-white/90 hover:bg-white/10">Duplicate</button>
           </div>
         )}
       </div>

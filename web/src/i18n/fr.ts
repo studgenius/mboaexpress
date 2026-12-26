@@ -3741,8 +3741,6 @@ const fr: Record<string, string> = {
   "Name of the lawyer or authority, date": "Nom de l’avocat ou de l’autorité, date",
   "Open top-ups and gifts": "Ouvrir les recharges et les cadeaux",
   "Write who gave the legal answer and its date.": "Indiquez qui a donné la réponse juridique et sa date.",
-  "Closed to Europe": "Fermé à l’Europe",
-  "Open to Europe": "Ouvert à l’Europe",
   "See your balance, how you can pay, and every transaction.": "Consultez votre solde, vos moyens de paiement et chaque opération.",
   "Your last trip is not paid yet: {0}": "Votre dernière course n'est pas encore payée : {0}",
   "Pay it to book the next one. If you gave cash, ask your driver to confirm it in their app.": "Payez-la pour réserver la suivante. Si vous avez payé en espèces, demandez au chauffeur de le confirmer dans son application.",
@@ -4670,8 +4668,6 @@ const fr: Record<string, string> = {
   "Helping family from the United States": "Aider sa famille depuis les États-Unis",
   "Wallet top-ups and gifts of credit are not open yet for people in the United States. The money already in your wallet can still be used. In the meantime:": "Les recharges du portefeuille et les cadeaux de crédit ne sont pas encore ouverts aux personnes aux États-Unis. L’argent déjà dans votre portefeuille reste utilisable. En attendant :",
   "Top-ups and gifts from the United States": "Recharges et cadeaux depuis les États-Unis",
-  "Closed to the United States": "Fermé aux États-Unis",
-  "Open to the United States": "Ouvert aux États-Unis",
   "Open for the United States": "Ouvrir pour les États-Unis",
   "Adding wallet credit is not open yet for people in Europe and the United States.": "L’ajout de crédit au portefeuille n’est pas encore ouvert aux personnes en Europe et aux États-Unis.",
   "Two-step verification is not switched on for this server yet. Contact the MboaExpress team.": "La vérification en deux étapes n’est pas encore activée sur ce serveur. Contactez l’équipe MboaExpress.",
@@ -4695,5 +4691,7 @@ const fr: Record<string, string> = {
   "QR code to add MboaExpress to your authenticator app": "QR code pour ajouter MboaExpress à votre application d’authentification",
   "Can’t scan? Enter this key:": "Impossible de scanner ? Saisissez cette clé :",
   "You have sent this report many times today. Copy the link and send it yourself.": "Vous avez déjà envoyé ce constat plusieurs fois aujourd’hui. Copiez le lien et envoyez-le vous-même.",
+  "Top-ups closed": "Recharges fermées",
+  "Top-ups open": "Recharges ouvertes",
 };
 export default fr;

@@ -90,7 +90,7 @@ async function sendPosition(row: Record<string, unknown>) {
     const { data } = await supabase.auth.getSession();
     if (!data.session) return;
     const status = await nativePost(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/user_locations?on_conflict=user_id`, {
-      apikey: SUPABASE_KEY, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal',
+      apikey: SUPABASE_KEY ?? '', Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal',
     }, row);
     if (status >= 400) console.warn('position not saved', status);
   } catch (e) { console.warn('position not sent', e); }

@@ -58,7 +58,7 @@ function RegionCard({ t: [code, title, action], r, onSaved }: { t: (typeof REGIO
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#0F172A]"><Landmark size={20} /></span>
         <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{title}</p>
           <p className="mt-0.5 text-sm text-[#475569]">Paying for one ride for a relative always stays possible.</p></div>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${r.closed ? 'bg-[#FFFBEB] text-[#B45309]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{r.closed ? 'Closed' : 'Open'}</span>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${r.closed ? 'bg-[#FFFBEB] text-[#B45309]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{r.closed ? 'Top-ups closed' : 'Top-ups open'}</span>
       </div>
       {r.reference && <p className="mt-3 text-sm text-[#475569]"><span>Legal answer</span>: <span translate="no">{r.reference}</span></p>}
       {!r.closed ? <button onClick={() => save(true)} disabled={busy} className="mt-4 min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold disabled:opacity-60">Close again</button>

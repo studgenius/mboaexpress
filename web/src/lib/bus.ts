@@ -131,7 +131,7 @@ export function useShareBusPosition(userId: string | undefined, driver: boolean,
         if (native) {
           const { data } = await supabase.auth.getSession();
           if (!data.session) return;
-          const status = await nativePost(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/rpc/bus_ping`, { apikey: SUPABASE_KEY, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body);
+          const status = await nativePost(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/rpc/bus_ping`, { apikey: SUPABASE_KEY ?? '', Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body);
           if (status < 400) { answer(null); return; }
           if (status >= 500) { answer('SERVER'); return; }
         }
