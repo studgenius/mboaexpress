@@ -1,0 +1,47 @@
+[
+ {
+  "id": "d0f2e601",
+  "lang": "en",
+  "text": "Buses near you. Lines, stops, fares and the buses on the road now. You pay on board.",
+  "score": 0.94,
+  "heard": "Bus near you, lines, stops, fares and the buses on the road now, you pay on board.",
+  "seconds": 5.5,
+  "seed": 11
+ },
+ {
+  "id": "cafab261",
+  "lang": "en",
+  "text": "Errands and shops. Market, gas, water, meals: a courier brings them to your door.",
+  "score": 0.93,
+  "heard": "Airans and shops, market, gas, water, meals, a courier brings them to your door.",
+  "seconds": 6.2,
+  "seed": 23
+ },
+ {
+  "id": "e3936d5f",
+  "lang": "en",
+  "text": "Go online. Slide the button. You receive the requests near you, and you may refuse.",
+  "score": 1.0,
+  "heard": "Go online, slide the button, you receive the requests near you and you may refuse.",
+  "seconds": 5.8,
+  "seed": 11
+ },
+ {
+  "id": "d5fab23e",
+  "lang": "en",
+  "text": "Follow your money. Each trip shows your earnings, the commission and the tax. Take your money out from the wallet.",
+  "score": 1.0,
+  "heard": "Follow your money, each trip shows your earnings, the commission and the tax. Take your money out from the wallet.",
+  "seconds": 6.2,
+  "seed": 11
+ },
+ {
+  "id": "969e96e5",
+  "lang": "en",
+  "text": "Get paid. Your sales and your balance are on the home page, with each payout.",
+  "score": 1.0,
+  "heard": "Get paid. Your sales and your balance are on the home page with each payout.",
+  "seconds": 4.6,
+  "seed": 11
+ }
+]
