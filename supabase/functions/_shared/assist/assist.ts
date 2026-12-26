@@ -14,18 +14,21 @@ export interface SupportReply { answer: string; handoff: boolean; source: 'ai' |
 
 const maskNumbers = (s: string) => s.replace(/\+?\d[\d\s.-]{7,}\d/g, '[number]');
 const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[a-z0-9]{3,}/g) ?? [];
-const STOP = new Set(['the', 'and', 'for', 'you', 'your', 'how', 'what', 'can', 'does', 'with', 'this', 'that', 'les', 'des', 'est', 'pour', 'une', 'que', 'qui', 'mon', 'mes', 'comment', 'dans', 'pas', 'have', 'from', 'are', 'why', 'when', 'who', 'not']);
+// Words people use for the same thing, in both languages.
+const SAME: [RegExp, string][] = [[/^(voiture|vehicule|taxi|auto|vehicle|cars?)$/, 'vehicle'], [/^(oubli|perdu|perte|laisse|lost|left|forgot)/, 'lost'], [/^(sac|valise|telephone|objet|affaires|chose|quelque|something|item|bag|phone)s?$/, 'thing'], [/^(prix|tarif|cout|coute|combien|price|fare|cost|argent|money)s?$/, 'price'], [/^(rembours|refund)/, 'refund'], [/^(annul|cancel)/, 'cancel'], [/^(colis|paquet|parcel|package)s?$/, 'parcel'], [/^(chauffeur|conducteur|driver)s?$/, 'driver'], [/^(envo[iy]|send|expedi)/, 'send'], [/^(pay|paie|regle)/, 'pay']];
+const one = (w: string) => SAME.find(([r]) => r.test(w))?.[1] ?? w;
+const STOP = new Set(['the', 'and', 'for', 'you', 'your', 'how', 'what', 'can', 'does', 'with', 'this', 'that', 'les', 'des', 'est', 'pour', 'une', 'que', 'qui', 'mon', 'mes', 'comment', 'dans', 'pas', 'have', 'from', 'are', 'why', 'when', 'who', 'not', 'puis', 'fait', 'faire', 'vous', 'nous', 'sur', 'avec', 'son', 'ses', 'suis', 'quand', 'quoi', 'pourquoi']);
 const URGENT = ['danger', 'attack', 'agress', 'weapon', 'arme', 'police', 'accident', 'kidnap', 'enlev', 'vol ', 'stolen', 'threat', 'menac', 'sos', 'help me', 'aidez', 'bless', 'injur', 'hurt'];
 const HUMAN = ['agent', 'human', 'person', 'humain', 'quelqu', 'someone', 'conseiller', 'operator', 'speak to', 'parler'];
 
 /** Picks the help article that shares the most meaningful words with the question. */
 export function matchFaq(question: string, faqs: Faq[]): { faq: Faq; score: number } | null {
-  const q = new Set(words(question).filter((w) => !STOP.has(w)));
+  const q = new Set(words(question).filter((w) => !STOP.has(w)).map(one));
   if (q.size === 0) return null;
   let best: { faq: Faq; score: number } | null = null;
   for (const f of faqs) {
-    const qw = new Set(words(f.q).filter((w) => !STOP.has(w)));
-    const aw = new Set(words(f.a).filter((w) => !STOP.has(w)));
+    const qw = new Set(words(f.q).filter((w) => !STOP.has(w)).map(one));
+    const aw = new Set(words(f.a).filter((w) => !STOP.has(w)).map(one));
     let score = 0;
     for (const w of q) {
       // Prefix match so "payment" meets "pay", "paid", "payer".
@@ -50,7 +53,7 @@ export function rulesSupport(question: string, faqs: Faq[], emergency: HelpNumbe
   return { answer: 'I am not sure I understood. Could you say it another way, with a word like “payment”, “driver”, “lost item” or “safety”? You can also talk to a person.', handoff: true, source: 'none', urgent: false };
 }
 
-export const SUPPORT_SYSTEM = `You are Mboa, the support assistant of MboaExpress, a ride-hailing service.
+export const SUPPORT_SYSTEM = `You are Awa, the guide and support assistant of MboaExpress, an app for rides, deliveries, errands, shops, buses and parcels from abroad.
 Answer in the language of the user (French or English), in 1 to 4 short sentences, warmly and plainly.
 Use ONLY the help articles given; if they do not cover it, say so and offer a person. Never invent prices, refunds, policies or phone numbers.
 Emergency numbers you may give: [EMERGENCY]. Never ask for a Mobile Money PIN, password, card number or SMS code, and tell the user never to share them.
@@ -84,7 +87,7 @@ export async function supportAnswer(env: Env, input: { question: string; history
   const history = input.history.slice(-8).map((t) => ({ role: t.from === 'me' ? 'user' : 'assistant', content: maskNumbers(String(t.text).slice(0, 600)) }));
   // The conversation must start with the user and alternate.
   while (history.length && history[0].role !== 'user') history.shift();
-  const messages = [...history, { role: 'user', content: `Help articles (${input.role === 'driver' ? 'for drivers' : 'for passengers'}):\n${JSON.stringify(faqs)}\n\nUser message: ${maskNumbers(question)}` }]
+  const messages = [...history, { role: 'user', content: `Help articles (${({ driver: 'for drivers', partner: 'for shops', admin: 'for the MboaExpress team' } as Record<string, string>)[input.role] ?? 'for passengers'}):\n${JSON.stringify(faqs)}\n\nUser message: ${maskNumbers(question)}` }]
     .reduce<{ role: string; content: string }[]>((acc, m) => {
       if (acc.length && acc[acc.length - 1].role === m.role) acc[acc.length - 1].content += `\n${m.content}`; else acc.push({ ...m });
       return acc;

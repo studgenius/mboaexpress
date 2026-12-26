@@ -4752,4 +4752,19 @@ DO $$ DECLARE e uuid := siem_log('suspicious_activity', 'high', 'b9710002-0000-0
   IF attack_test_clean(ARRAY['b9710002-0000-0000-0000-000000000001']::uuid[]) <> 0 OR (SELECT status FROM siem_events WHERE id = e) <> 'logged' OR attack_test_state(ARRAY['b9710002-0000-0000-0000-000000000001']::uuid[]) IS NOT NULL THEN PERFORM t_fail('the robot touched a real person'); END IF;
 END $$;
 
+\echo '80. A busy driver sees the job that blocks him, and only his own'
+DO $$ DECLARE d uuid := 'b9800001-0000-0000-0000-000000000001'; o uuid := 'b9800002-0000-0000-0000-000000000002'; p uuid := 'b9800003-0000-0000-0000-000000000003'; r uuid; BEGIN
+  INSERT INTO auth.users (id, email) VALUES (d, 'job.d@test.cm'), (o, 'job.o@test.cm'), (p, 'job.p@test.cm') ON CONFLICT DO NOTHING;
+  INSERT INTO profiles (id, full_name, role) VALUES (d, 'Job D', 'driver'), (o, 'Job O', 'driver'), (p, 'Job P', 'customer') ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role;
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, payment_method, fare, status, user_id, driver_id, service_type) VALUES ('Akwa, Douala', 'Bonapriso, Douala', 'Car', 'Cash', 1500, 'accepted', p, d, 'standard') RETURNING id INTO r;
+  PERFORM t_as(d::text);
+  IF my_current_job() ->> 'id' IS DISTINCT FROM r::text OR my_current_job() ->> 'to' <> 'Bonapriso' OR NOT courier_busy(d) THEN PERFORM t_fail('the blocking trip is not shown: ' || coalesce(my_current_job()::text, 'nothing')); END IF;
+  PERFORM t_as(o::text); IF my_current_job() IS NOT NULL THEN PERFORM t_fail('another driver sees it'); END IF;
+  PERFORM t_as('');
+  UPDATE ride_requests SET scheduled_time = now() + interval '3 hours' WHERE id = r;
+  PERFORM t_as(d::text); IF my_current_job() IS NOT NULL OR courier_busy(d) THEN PERFORM t_fail('a trip for later blocks'); END IF;
+  PERFORM t_as('');
+  IF has_function_privilege('anon', 'public.my_current_job()', 'EXECUTE') THEN PERFORM t_fail('open to visitors'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

@@ -38,14 +38,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Hashed build assets never change: cache first.
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/fonts/')) {
+  // Hashed build assets and Awa's recordings never change: cache first.
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/voice/')) {
     event.respondWith(
       caches.match(request).then(
         (hit) =>
           hit ||
           fetch(request).then((response) => {
-            if (response.ok) {
+            // A missing file answers with the app's page: not kept.
+            if (response.ok && !(response.headers.get('content-type') || '').includes('text/html')) {
               const copy = response.clone();
               caches.open(VERSION).then((cache) => cache.put(request, copy));
             }

@@ -27,6 +27,8 @@ import { NATIVE_BACK } from '@/lib/native';
 import { MessageAlert } from '@/components/MessageAlert';
 import { useUnreadMessages } from '@/lib/messages';
 import { MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
+import { AwaHelp } from '@/components/AwaHelp';
+import { openAsk } from '@/lib/ask';
 
 // Each page is downloaded when it is first opened, so the app starts fast on a
 // weak connection. After an update the old files are gone: reload once.
@@ -393,7 +395,7 @@ function Dashboard() {
             </div>
           </div>
         </header>
-        <div className={`mx-auto max-w-[1450px] px-4 py-5 sm:px-8 sm:py-7 lg:px-10 lg:py-8 ${VIEWS_WITH_OWN_BAR.includes(view) ? '' : 'pb-28 lg:pb-9'}`}>
+        <div className={`mx-auto max-w-[1450px] px-4 py-5 sm:px-8 sm:py-7 lg:px-10 lg:py-8 ${VIEWS_WITH_OWN_BAR.includes(view) ? '' : 'pb-36 lg:pb-24'}`}>
           {role === 'driver' && profile.is_online && locationProblem && (
             <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]">{locationProblem}</p>
           )}
@@ -403,7 +405,8 @@ function Dashboard() {
       {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}
       {role === 'customer' && !payFor && <Suspense fallback={null}><FeedbackPrompt userId={profile.id} hold={['book', 'errands', 'safety'].includes(view)} onBookAgain={() => { setActiveView('book'); window.scrollTo({ top: 0 }); }} /></Suspense>}
       {role === 'driver' && <BackgroundLocationNotice online={Boolean(profile.is_online) || onTheBus} />}
-      {isTourRole(role) && !payFor && <Suspense fallback={null}><Guide userId={profile.id} role={role} name={profile.full_name?.split(' ')[0] ?? ''} cfa={isCfa()} place={content?.country} quiet={!['home', 'start'].includes(view) || Boolean(profile.is_online) || menuOpen} onHelp={() => { setActiveView('support'); window.scrollTo({ top: 0 }); }} /></Suspense>}
+      {isTourRole(role) && !payFor && <Suspense fallback={null}><Guide userId={profile.id} role={role} name={profile.full_name?.split(' ')[0] ?? ''} cfa={isCfa()} place={content?.country} quiet={!['home', 'start'].includes(view) || Boolean(profile.is_online) || menuOpen} onHelp={openAsk} /></Suspense>}
+      <AwaHelp above={VIEWS_WITH_OWN_BAR.includes(view) ? 'bar' : 'tabs'} />
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
       <MessageAlert unread={unreadMessages} hidden={view === 'messages'} onOpen={() => { setActiveView('messages'); window.scrollTo({ top: 0 }); }} />
       <MobileTabBar unread={unreadMessages} role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />
@@ -421,10 +424,10 @@ function AppInner() {
   const adminSetUp = useAdminSetUp();
   useEffect(() => { if (!user) setMfaPassed(false); }, [user]);
   if (loading || (user && mfa === 'checking')) return <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]"><Spinner /></div>;
-  if (deviceBlocked && !user) return <DeviceBlocked />;
-  if (!user) return <Login />;
+  if (deviceBlocked && !user) return <><DeviceBlocked /><AwaHelp visitor /></>;
+  if (!user) return <><Login /><AwaHelp visitor /></>;
   // The password was right; accounts with two-step verification enter the code.
-  if (mfa === 'challenge' && !mfaPassed) return <MfaChallenge onDone={() => setMfaPassed(true)} />;
+  if (mfa === 'challenge' && !mfaPassed) return <><MfaChallenge onDone={() => setMfaPassed(true)} /><AwaHelp visitor /></>;
   if (adminSetUp) return <AdminSetUp />;
   return <><Dashboard /><PhoneGate /><ConsentGate />{chosenType() && <Suspense fallback={null}><PendingAccountType /></Suspense>}</>;
 }
@@ -439,27 +442,27 @@ function Routes() {
   // Shared trip links (/?track=…) open without signing in.
   const params = new URLSearchParams(window.location.search);
   const legal = ({ '/terms': 'terms', '/privacy': 'privacy', '/delete-account': 'delete' } as const)[window.location.pathname.replace(/\/+$/, '') as '/terms'];
-  if (legal) return <LegalPage page={legal} />;
+  if (legal) return <><LegalPage page={legal} /><AwaHelp visitor /></>;
   const trackToken = params.get('track');
-  if (trackToken) return <TrackTrip token={trackToken} />;
+  if (trackToken) return <><TrackTrip token={trackToken} /><AwaHelp visitor /></>;
   // Accident reports shared with an insurer or the police (no sign-in).
   const accidentToken = params.get('accident');
-  if (accidentToken) return <AccidentPublic token={accidentToken} />;
+  if (accidentToken) return <><AccidentPublic token={accidentToken} /><AwaHelp visitor /></>;
   // Income statements a driver gives to the tax office.
   const statementToken = params.get('statement');
-  if (statementToken) return <StatementVerify token={statementToken} />;
+  if (statementToken) return <><StatementVerify token={statementToken} /><AwaHelp visitor /></>;
   // Errands sent to someone (e.g. paid by family abroad): the recipient follows them.
   const reviewToken = params.get('review');
-  if (reviewToken) return <PublicReview token={reviewToken} />;
+  if (reviewToken) return <><PublicReview token={reviewToken} /><AwaHelp visitor /></>;
   const errandToken = params.get('errand') ?? params.get('o');
-  if (errandToken) return <PublicErrand token={errandToken} />;
+  if (errandToken) return <><PublicErrand token={errandToken} /><AwaHelp visitor /></>;
   const parcelToken = params.get('parcel');
-  if (parcelToken) return <PublicParcel token={parcelToken} />;
+  if (parcelToken) return <><PublicParcel token={parcelToken} /><AwaHelp visitor /></>;
   // Summary of a trip or errand (live while under way, then the receipt).
   const payToken = params.get('payfor');
-  if (payToken && !paying) return <PayForPublic token={payToken} onContinue={() => { window.history.replaceState(null, '', '/'); setPaying(true); }} />;
+  if (payToken && !paying) return <><PayForPublic token={payToken} onContinue={() => { window.history.replaceState(null, '', '/'); setPaying(true); }} /><AwaHelp visitor /></>;
   const summaryToken = params.get('summary');
-  if (summaryToken) return <SummaryPage token={summaryToken} />;
+  if (summaryToken) return <><SummaryPage token={summaryToken} /><AwaHelp visitor /></>;
   return (
     <AuthProvider>
       <CountryProvider>

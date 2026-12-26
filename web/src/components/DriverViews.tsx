@@ -23,7 +23,7 @@ import { CallButton } from '@/components/TripActions';
 import { MessageButton } from '@/components/MessageThread';
 import { WaitClock } from '@/components/WaitClock';
 import { PushSwitch } from '@/components/CourierAlerts';
-import { job, plainError } from '@/lib/jobs';
+import { job, jobPage, plainError, type CurrentJob } from '@/lib/jobs';
 import { DriverIdle } from '@/components/DriverIdle';
 import { Drawer, DetailRow } from '@/components/Drawer';
 import { printDriverReceipt } from '@/lib/receipt';
@@ -103,6 +103,11 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
     });
   }, [profile]);
 
+  // A trip or a delivery already accepted: shown first, since it blocks new ones.
+  const [current, setCurrent] = useState<CurrentJob | null>(null);
+  const loadCurrent = useCallback(() => { void supabase.rpc('my_current_job').then(({ data, error }) => { if (!error) setCurrent((data as CurrentJob | null) ?? null); }); }, []);
+  useEffect(() => { loadCurrent(); const t = window.setInterval(loadCurrent, 15000); return () => window.clearInterval(t); }, [loadCurrent]);
+
   // Live: refresh when any ride changes (new request, taken by someone else),
   // with a slow poll as a fallback if the live connection drops.
   useEffect(() => {
@@ -122,6 +127,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
       <PageHeader title={`Hello, ${profile?.full_name?.split(' ')[0] ?? 'Driver'}`} subtitle={profile?.vehicle_type ? `${profile.vehicle_type}${profile.vehicle_plate ? ` · ${profile.vehicle_plate}` : ''}` : 'Ready to drive?'} action={
         <OnlineSwitch onBlocked={() => onNavigate('start')} />
       } />
+      {current && <CurrentJobCard j={current} onOpen={() => onNavigate(jobPage(current))} />}
       <CashDues compact onNavigate={onNavigate} />
       <MotoZoneNotice />
       <StartReminder onNavigate={onNavigate} />
@@ -160,7 +166,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
             <EmptyState icon={<Navigation size={24} />} title="No requests right now" subtitle="New requests will appear here." />
           ) : (
             <div className="divide-y divide-[#F1F5F9]">
-              {pending.map((req) => <RequestRow key={req.id} req={req} onAccept={() => onNavigate('navigation')} />)}
+              {pending.map((req) => <RequestRow key={req.id} req={req} busyWith={current} onBusy={loadCurrent} onOpenJob={() => onNavigate(current ? jobPage(current) : 'navigation')} onAccept={() => onNavigate('navigation')} />)}
             </div>
           )}
         </Card>
@@ -185,7 +191,22 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
   );
 }
 
-function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void }) {
+/** What the driver has to finish or give back before the next request. */
+function CurrentJobCard({ j, onOpen }: { j: CurrentJob; onOpen: () => void }) {
+  return (
+    <button onClick={onOpen} className="mb-5 flex w-full items-center gap-3 rounded-2xl bg-[#0F172A] p-4 text-left text-white shadow-lg">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FACC15] text-[#0F172A]">{j.job === 'ride' ? <Navigation size={20} /> : <Route size={20} />}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{j.job === 'ride' ? 'You have a trip under way' : 'You have a delivery under way'}</span>
+        <span translate="no" className="block truncate text-xs text-[#CBD5E1]">{[j.from, j.to].filter(Boolean).join(' → ')}</span>
+        <span className="mt-0.5 block text-xs text-[#CBD5E1]">Finish it or give it back to accept a new request.</span>
+      </span>
+      <span className="shrink-0 rounded-xl bg-white px-3 py-2.5 text-xs font-bold text-[#0F172A]">Open</span>
+    </button>
+  );
+}
+
+function RequestRow({ req, busyWith, onBusy, onOpenJob, onAccept }: { req: RideRequest; busyWith: CurrentJob | null; onBusy: () => void; onOpenJob: () => void; onAccept: () => void }) {
   const { profile } = useAuth();
   const [busy, setBusy] = useState(false);
   const [blockReason, setBlockReason] = useState('');
@@ -217,7 +238,7 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
     const { error } = await supabase.rpc('accept_ride', { p_ride: req.id });
     setBusy(false);
     if (error?.message.startsWith('TAKEN')) { setOutcome('taken'); return; }
-    if (error) { setBlockReason(plainError(error.message)); return; }
+    if (error) { if (error.message.startsWith('BUSY')) onBusy(); setBlockReason(plainError(error.message)); return; }
     // Earnings are recorded when the trip is completed, not on accept.
     setOutcome('accepted');
     window.setTimeout(onAccept, 800);
@@ -246,7 +267,8 @@ function RequestRow({ req, onAccept }: { req: RideRequest; onAccept: () => void 
         </div>
         <div className="flex shrink-0 items-center justify-between gap-3">
           <span className="text-right"><span className="block font-display text-lg font-bold">{formatXaf(tripValue(req))}</span>{(req.promo_amount ?? 0) > 0 && <span className="block text-[11px] text-[#5B6B82]">{`Passenger ${formatXaf(req.fare)} + MboaExpress ${formatXaf(req.promo_amount ?? 0)}`}</span>}</span>
-          <button onClick={accept} disabled={busy || outcome !== null} className="min-w-[120px] rounded-xl bg-[#047857] px-5 py-3 text-sm font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60">{busy ? '...' : outcome === 'accepted' ? 'Accepted ✓' : outcome === 'taken' ? 'Taken' : 'Accept'}</button>
+          {busyWith && !(req.scheduled_time && new Date(req.scheduled_time).getTime() > Date.now() + 3600_000) ? <button onClick={onOpenJob} className="min-h-[46px] min-w-[120px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#0F172A]">{busyWith.job === 'ride' ? 'Finish my trip first' : 'Finish my delivery first'}</button> :
+          <button onClick={accept} disabled={busy || outcome !== null} className="min-w-[120px] rounded-xl bg-[#047857] px-5 py-3 text-sm font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60">{busy ? '...' : outcome === 'accepted' ? 'Accepted ✓' : outcome === 'taken' ? 'Taken' : 'Accept'}</button>}
         </div>
       </div>
       {blockReason && <div className="mt-3 flex items-start gap-2 rounded-lg bg-[#FFFBEB] px-3 py-2 text-[12px] font-semibold text-[#B45309]"><ShieldCheck size={14} className="mt-0.5 shrink-0" />{blockReason}</div>}

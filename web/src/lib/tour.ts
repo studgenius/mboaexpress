@@ -1,6 +1,7 @@
 // The quick tour of the app: what each scene says. The pictures are drawn in
 // components/Guide.tsx, so the tour weighs almost nothing and is in both languages.
 import type { Place, Service } from '@/lib/place';
+import { openPlayer, voiceOn } from './awa-voice';
 
 export type Scene = 'price' | 'car' | 'lines' | 'pin' | 'share' | 'errand' | 'bus' | 'parcel' | 'send' | 'deliver' | 'help' | 'papers' | 'online' | 'request' | 'arrive' | 'money' | 'shop' | 'order' | 'payout';
 /** needs: shown only where one of these services is open. */
@@ -52,4 +53,4 @@ export function greeted(user: string, later: boolean, now = Date.now()) {
   try { localStorage.setItem(KEY(user), String(later && !localStorage.getItem(KEY(user)) ? now + 24 * 3600_000 : 8e15)); } catch { /* storage unavailable */ }
 }
 export const OPEN_TOUR = 'mbx:tour';
-export const openTour = () => window.dispatchEvent(new Event(OPEN_TOUR));
+export const openTour = () => { if (voiceOn()) openPlayer(); window.dispatchEvent(new Event(OPEN_TOUR)); };
