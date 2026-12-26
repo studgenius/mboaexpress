@@ -5371,7 +5371,7 @@ const fr: Record<string, string> = {
   "I have a company code": "J’ai un code d’entreprise",
   "Searching the map…": "Recherche sur la carte…",
   "Passengers on a moto": "Passagers sur une moto",
-  "In Cameroon, decree 2008/3447/PM describes a moto-taxi with two seats and two helmets: the driver and one passenger. Choose 2 only with a written answer from the ministry and the insurer.": "Au Cameroun, le décret 2008/3447/PM décrit une moto-taxi à deux places et deux casques : le conducteur et un passager. Choisissez 2 seulement avec une réponse écrite du ministère et de l’assureur.",
+  "In Cameroon, article 13 of decree 2008/3447/PM asks for a seat for two, driver included, and two helmets. Choose 2 only with a written answer from the ministry and the insurer.": "Au Cameroun, l’article 13 du décret 2008/3447/PM demande un siège à deux places, conducteur compris, et deux casques. Choisissez 2 seulement avec une réponse écrite du ministère et de l’assureur.",
   "Your moto can take 2 passengers, each with a helmet, and no suitcases.": "Votre moto peut prendre 2 passagers, chacun avec un casque, et aucune valise.",
   "Current and scheduled trips": "Courses en cours et programmées",
   "Trip booked: {0}": "Course réservée : {0}",
@@ -5505,5 +5505,11 @@ const fr: Record<string, string> = {
   "Market, gas, moving": "Marché, gaz, déménagement",
   "Enter your route — we look for private cars going your way.": "Entrez votre trajet : nous cherchons les voitures particulières qui vont dans votre direction.",
   "Company name": "Nom de l’entreprise",
+  "2nd passenger +{0}%": "2e passager +{0} %",
+  "Second passenger": "Deuxième passager",
+  "Added to the price of the trip": "Ajouté au prix de la course",
+  "Book again for two passengers, the price is different.": "Réservez de nouveau pour deux passagers, le prix est différent.",
+  "Can two people ride on one moto?": "Peut-on monter à deux passagers sur une moto ?",
+  "Only where the app offers it: it follows the rule of the country. Choose 2 passengers before you book. The second passenger pays a supplement, already in the price shown, and each one wears a helmet.": "Seulement là où l’application le propose : elle suit la règle du pays. Choisissez 2 passagers avant de réserver. Le deuxième passager paie un supplément, déjà compris dans le prix affiché, et chacun porte un casque.",
 };
 export default fr;

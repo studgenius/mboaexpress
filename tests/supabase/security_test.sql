@@ -5159,6 +5159,10 @@ BEGIN
   PERFORM t_as(u::text); BEGIN PERFORM admin_set_moto_people('CM', 2); PERFORM t_fail('changed by a passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM t_as(adm::text); PERFORM admin_set_moto_people('CM', 2); BEGIN PERFORM admin_set_moto_people('CM', 3); PERFORM t_fail('three on a moto'); EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'INVALID' THEN RAISE; END IF; END;
   PERFORM t_as(u::text); IF NOT EXISTS (SELECT 1 FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 2) z WHERE z.service_type = 'moto' AND z.capacity = 2) OR EXISTS (SELECT 1 FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 3) z WHERE z.service_type = 'moto') THEN PERFORM t_fail('price for two on a moto'); END IF;
+  -- The second one pays; a price for one does not carry two.
+  IF (SELECT z.total FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 2, '2027-03-01 11:00+01') z WHERE z.service_type = 'moto') IS DISTINCT FROM (SELECT (round(z.total * 1.5 / 50) * 50)::int FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1, '2027-03-01 11:00+01') z WHERE z.service_type = 'moto') THEN PERFORM t_fail('second passenger price'); END IF;
+  BEGIN PERFORM book_ride_from_quote((SELECT z.quote_id FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1) z WHERE z.service_type = 'moto'), 'Akwa', 'Bonamoussadi', 'Cash', 2); PERFORM t_fail('two for the price of one'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_MANY%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_set_moto_second(0); PERFORM t_fail('supplement changed by a passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM t_as(''); DELETE FROM app_settings WHERE key = 'moto_people'; IF flag IS NULL THEN DELETE FROM app_settings WHERE key = 'demo_wallet_topups'; ELSE UPDATE app_settings SET value = flag WHERE key = 'demo_wallet_topups'; END IF;
   IF has_function_privilege('anon', 'public.pin_watch()', 'EXECUTE') OR has_function_privilege('anon', 'public.planned_trips()', 'EXECUTE') OR has_table_privilege('authenticated', 'ride_near', 'SELECT') THEN PERFORM t_fail('open to all'); END IF;
 END $$;
