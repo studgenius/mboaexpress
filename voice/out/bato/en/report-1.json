@@ -1,0 +1,56 @@
+[
+ {
+  "id": "4e41530b",
+  "lang": "en",
+  "text": "See the price first. Say where you go, choose a car or a moto, and see the price before you book.",
+  "score": 1.0,
+  "heard": "See the price first. Say where you go, choose a car or a moto and see the price before you book.",
+  "seconds": 6.4,
+  "seed": 11
+ },
+ {
+  "id": "20d77f27",
+  "lang": "en",
+  "text": "Never alone. Share your trip with your family. In danger, the SOS button is on every trip.",
+  "score": 1.0,
+  "heard": "Never alone share your trip with your family in danger. The SOS button is on every trip",
+  "seconds": 6.6,
+  "seed": 11
+ },
+ {
+  "id": "dd8aa523",
+  "lang": "en",
+  "text": "We are here. Pay in cash, by mobile money or with your wallet. A question? Open Help & support.",
+  "score": 1.0,
+  "heard": "We are here. Pay in cash by mobile money or with your wallet. A question? Open help and support.",
+  "seconds": 8.2,
+  "seed": 11
+ },
+ {
+  "id": "5ffee5a7",
+  "lang": "en",
+  "text": "Ask for the PIN. At the pickup, tap that you have arrived and type the passenger’s PIN to start.",
+  "score": 1.0,
+  "heard": "Ask for the pin. At the pickup, tap that you have arrived and type the passenger's pin to start.",
+  "seconds": 6.6,
+  "seed": 11
+ },
+ {
+  "id": "cb6cc009",
+  "lang": "en",
+  "text": "Open your shop. Add your products with a photo, a price and what is in stock.",
+  "score": 1.0,
+  "heard": "Open your shop add your products with a photo a price and what is in stock?",
+  "seconds": 5.4,
+  "seed": 11
+ },
+ {
+  "id": "41f43e76",
+  "lang": "en",
+  "text": "You are ready ! You can see this tour again from Help & support.",
+  "score": 1.0,
+  "heard": "You are ready. You can see this tour again from help and support.",
+  "seconds": 3.8,
+  "seed": 11
+ }
+]
