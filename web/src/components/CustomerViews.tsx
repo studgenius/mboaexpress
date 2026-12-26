@@ -727,7 +727,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   // false only when the user must act (e.g. a wrong phone number).
   const payRideByMobileMoney = async (rideId: string): Promise<boolean> => {
     const operator = operatorFor(payment);
-    if (!operator) { setStatus('Ride request sent! Finding your driver...'); return true; }
+    if (!operator) { setStatus(scheduledTime ? 'Ride request sent! It is confirmed as soon as a driver accepts.' : 'Ride request sent! Finding your driver...'); return true; }
     try {
       const started = await startMobilePayment({ purpose: 'ride', operator, phone: profile?.phone ?? '', ride_id: rideId });
       if (started.action?.type === 'redirect') { window.location.assign(started.action.url); return true; }
@@ -819,7 +819,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const confirmButton = (
     <button onClick={() => void submit()} disabled={working || !canSubmit} aria-busy={working} className="flex min-h-[48px] min-w-0 flex-1 items-center justify-center rounded-2xl bg-[#047857] px-3 text-sm font-semibold text-white">
       <span key={working ? 'w' : 'c'} className="mbx-swap flex min-w-0 items-center justify-center gap-2.5">
-      {working ? <><LogoMark size={22} mode="loop" title="" /> <span className="text-[14px] leading-tight">{status.length <= 45 ? status : 'Ride requested'}</span></> : <><span>Confirm</span>{fare > 0 && <><span aria-hidden="true" className="h-4 w-px bg-current opacity-30" /><Price text={formatCurrency(fare)} light /></>}</>}
+      {working ? <><LogoMark size={22} mode="loop" title="" /> <span className="text-[14px] leading-tight">{status.length <= 45 ? status : 'Ride requested'}</span></> : <><span>{scheduledTime ? 'Request the trip' : 'Confirm'}</span>{fare > 0 && <><span aria-hidden="true" className="h-4 w-px bg-current opacity-30" /><Price text={formatCurrency(fare)} light /></>}</>}
       </span>
     </button>
   );

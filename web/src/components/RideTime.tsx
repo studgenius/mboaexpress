@@ -1,57 +1,63 @@
-// A ride booked for later: when it is, and a way to move it (late bus, late
-// plane) without cancelling. The server decides which times are allowed.
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Loader2 } from 'lucide-react';
+// A trip booked ahead: its day and time. While no driver has accepted, the passenger changes
+// them as needed; once accepted the trip is confirmed and can only be cancelled.
+import { useCallback, useEffect, useState } from 'react';
+import { BadgeCheck, CalendarClock, Hourglass } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { showTripTime } from '@/lib/abroad';
+import { plainError } from '@/lib/jobs';
+import { formatXaf } from '@/lib/utils';
+import { isAbroad, showTripTime, toTripInput, tripIso } from '@/lib/abroad';
+import { ActionButton } from '@/components/ActionButton';
+import { WhenSheet } from '@/components/BookingSheets';
 
-interface Plan { time: string; moves_left: number; from: string; until: string }
-const STEP = 15 * 60_000;
-const why = (m: string) => (m.includes('MOVED_TWICE') ? 'The time was already changed twice.' : m.includes('TOO_LATE') ? 'Your driver is already there: write to them instead.' : m.includes('TIME_NOT') ? 'This time is no longer possible. Choose another one.' : 'No connection, try again');
+const why = (m: string) => (/^(ACCEPTED|PRICE_PAID)/.test(m) ? plainError(m) : m.includes('MOVED') ? 'You have changed the time five times. Cancel and book again.' : m.includes('TOO_LATE') ? 'This trip can no longer be changed.' : m.includes('TIME_NOT') ? 'This time is no longer possible. Choose another one.' : m.includes('MOTO_ZONE') ? 'Motos are not allowed in this district at this time.' : 'No connection, try again');
 
-export function RideTime({ rideId, time, onMoved }: { rideId: string; time: string; onMoved: () => void }) {
-  const [plan, setPlan] = useState<Plan | null>(null);
+export function RideTime({ rideId, time, accepted, onMoved }: { rideId: string; time: string; accepted: boolean; onMoved: () => void }) {
+  const [left, setLeft] = useState(0);
   const [open, setOpen] = useState(false);
-  const [pick, setPick] = useState('');
+  const [ask, setAsk] = useState<{ at: string; fare: number; was: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const load = useCallback(async () => { const { data } = await supabase.rpc('ride_plan', { p_ride: rideId }); setPlan(data as Plan | null); }, [rideId]);
-  useEffect(() => { void load(); }, [load, time]);
-  const times = useMemo(() => {
-    if (!plan || !open) return [];
-    const out: string[] = [], now = new Date(time).getTime();
-    for (let t = Math.ceil(new Date(plan.from).getTime() / STEP) * STEP; t <= new Date(plan.until).getTime(); t += STEP) if (Math.abs(t - now) > 60_000) out.push(new Date(t).toISOString());
-    return out;
-  }, [plan, open, time]);
-  const save = async () => {
-    if (!pick || busy) return;
+  const load = useCallback(async () => { const { data } = await supabase.rpc('ride_plan', { p_ride: rideId }); setLeft((data as { moves_left: number } | null)?.moves_left ?? 0); }, [rideId]);
+  useEffect(() => { void load(); }, [load, time, accepted]);
+  // Accepted while the sheet was open: nothing left to choose.
+  useEffect(() => { if (accepted) { setOpen(false); setAsk(null); } }, [accepted]);
+  const save = async (at: string, fare: number) => {
     setBusy(true); setMsg('');
-    const { error } = await supabase.rpc('move_ride_time', { p_ride: rideId, p_time: pick });
+    const { error } = await supabase.rpc('change_trip_time', { p_ride: rideId, p_time: at, p_fare: fare });
+    setBusy(false); setAsk(null);
+    if (error) { setMsg(why(error.message)); void load(); onMoved(); return; }
+    onMoved();
+  };
+  const choose = async (local: string) => {
+    setOpen(false); setMsg('');
+    const at = tripIso(local);
+    if (!at || Math.abs(new Date(at).getTime() - new Date(time).getTime()) < 60_000) return;
+    setBusy(true);
+    const { data, error } = await supabase.rpc('trip_time_price', { p_ride: rideId, p_time: at });
     setBusy(false);
-    if (error) { setMsg(why(error.message)); void load(); return; }
-    setOpen(false); setPick(''); onMoved();
+    const p = data as { fare: number; was: number; can: boolean } | null;
+    if (error || !p) { setMsg(why(error?.message ?? '')); return; }
+    if (!p.can) { setMsg('The price is different at that time. Cancel, you get your money back, and book again.'); return; }
+    if (p.fare !== p.was) { setAsk({ at, fare: p.fare, was: p.was }); return; }
+    await save(at, p.fare);
   };
   return (
-    <div className="mb-4 rounded-2xl border border-[#CBD5E1] bg-[#F1F5F9] p-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F172A] text-white"><CalendarClock size={19} /></span>
-        <p className="min-w-[150px] flex-1"><span className="block text-xs text-[#334155]">Pickup planned</span><b translate="no" className="block text-sm text-[#0F172A]">{showTripTime(time)}</b></p>
-        {plan && plan.moves_left > 0 && !open && <button onClick={() => setOpen(true)} className="min-h-[44px] grow rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-xs font-semibold text-[#0F172A]">Change the time</button>}
+    <div className={`mb-4 rounded-2xl border p-4 ${accepted ? 'border-[#A7F3D0] bg-[#F0FDF4]' : 'border-[#E9DDB4] bg-[#FDFBF4]'}`}>
+      <div className="flex items-start gap-3">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white shadow-[0_0_0_1px_#ECE8DD] ${accepted ? 'text-[#047857]' : 'text-[#A8861B]'}`}><CalendarClock size={19} /></span>
+        <p className="min-w-0 flex-1"><b translate="no" className="block text-[15px] text-[#0F172A]">{showTripTime(time)}</b>
+          <span className={`mt-0.5 flex items-center gap-1.5 text-[13px] font-semibold ${accepted ? 'text-[#047857]' : 'text-[#7A5F0B]'}`}>{accepted ? <BadgeCheck size={15} /> : <Hourglass size={14} />}<span>{accepted ? 'Confirmed by your driver' : 'Waiting for a driver, not confirmed yet'}</span></span></p>
       </div>
-      {open && (
-        <div className="mt-3">
-          <p className="text-xs text-[#334155]">Bus or plane late? Same price, up to 3 hours earlier or later, twice at most. Your driver is told.</p>
-          <div className="mt-2 flex gap-2">
-            <select aria-label="New pickup time" value={pick} onChange={(e) => setPick(e.target.value)} className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3 text-base font-semibold sm:text-sm">
-              <option value="">New pickup time</option>
-              {times.map((t) => <option key={t} value={t} translate="no">{showTripTime(t)}</option>)}
-            </select>
-            <button onClick={save} disabled={!pick || busy} className="flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0F172A] px-5 text-sm font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={15} className="animate-spin" />} OK</button>
-          </div>
-          <button onClick={() => { setOpen(false); setMsg(''); }} className="mt-1 min-h-[40px] text-xs font-semibold text-[#475569]">Keep the time</button>
+      <p className="mt-2 text-xs text-[#475569]">{accepted ? 'The day and the time are now fixed. If they no longer suit you, cancel the trip and book again.' : left > 0 ? 'You can change the day and the time until a driver accepts.' : 'You can still cancel and book again.'}</p>
+      {!accepted && left > 0 && !ask && <ActionButton look="line" onClick={() => { setMsg(''); setOpen(true); }} phase={busy ? 'busy' : 'idle'} className="mt-3 w-full">Change the day or the time</ActionButton>}
+      {ask && (
+        <div className="mt-3 rounded-xl border border-[#C9A227] bg-white p-3.5">
+          <p className="text-[13px] text-[#475569]"><b translate="no" className="block text-sm text-[#0F172A]">{showTripTime(ask.at)}</b><span>{`At this time the price is ${formatXaf(ask.fare)} instead of ${formatXaf(ask.was)}.`}</span></p>
+          <div className="mt-3 grid grid-cols-2 gap-2"><button onClick={() => setAsk(null)} className="mbx-line min-h-[48px] rounded-2xl text-[13px] font-semibold text-[#0F172A]">Keep the time</button><ActionButton onClick={() => void save(ask.at, ask.fare)} phase={busy ? 'busy' : 'idle'} className="!px-2">Accept</ActionButton></div>
         </div>
       )}
       {msg && <p role="alert" className="mt-2 text-xs font-semibold text-[#B91C1C]">{msg}</p>}
+      {open && <WhenSheet value={toTripInput(new Date(time))} later only abroad={isAbroad()} onClose={() => setOpen(false)} onDone={(at) => void choose(at)} />}
     </div>
   );
 }

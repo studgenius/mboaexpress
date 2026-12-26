@@ -48,7 +48,7 @@ export function Choice({ icon, label, sub, on, onPick, own = false }: { icon: Re
 }
 
 /** When: value is "" for now, or a clock time in Cameroon ("2026-12-27T08:15"). */
-export function WhenSheet({ value, later, abroad, onClose, onDone }: { value: string; later?: boolean; abroad: boolean; onClose: () => void; onDone: (at: string) => void }) {
+export function WhenSheet({ value, later, only = false, abroad, onClose, onDone }: { value: string; later?: boolean; /** Another day or time, never "now". */ only?: boolean; abroad: boolean; onClose: () => void; onDone: (at: string) => void }) {
   const soon = toTripInput(new Date(Math.ceil((Date.now() + 30 * 60_000) / 900_000) * 900_000));
   const today = toTripInput(new Date()).slice(0, 10);
   const [ahead, setAhead] = useState(Boolean(value) || Boolean(later));
@@ -61,10 +61,10 @@ export function WhenSheet({ value, later, abroad, onClose, onDone }: { value: st
   const locale = language() === 'fr' ? 'fr-FR' : 'en-GB';
   return (
     <Sheet title="When do you want to leave?" onClose={onClose} action="Done" ready={!ahead || Boolean(at)} onAction={() => onDone(at)}>
-      <div role="radiogroup" aria-label="When do you want to leave?">
+      {!only && <div role="radiogroup" aria-label="When do you want to leave?">
         <Choice icon={<Clock size={20} />} label="Now" sub="A driver comes to you straight away" on={!ahead} onPick={() => setAhead(false)} />
         <Choice icon={<CalendarDays size={20} />} label="Later" sub="Choose the day and the time" on={ahead} onPick={() => setAhead(true)} />
-      </div>
+      </div>}
       {ahead && (
         <div className="pb-1 pt-1">
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">

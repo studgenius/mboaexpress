@@ -28,7 +28,7 @@ export function PlannedTrips({ list, onOpen, title = 'Coming up' }: { list: Plan
                   : p.driver ? <><DriverFace driverId={p.driver.id} name={p.driver.name} size={38} />
                     <span className="min-w-0 flex-1 text-[13px]"><span className="block font-semibold text-[#0F172A]"><span translate="no">{p.driver.name}</span>{p.driver.rating != null && <span translate="no" className="ml-1.5 inline-flex items-center gap-0.5 text-xs font-medium text-[#5B6B82]"><Star size={11} className="fill-[#C9A227] text-[#C9A227]" /> {p.driver.rating.toFixed(1)}</span>}</span><span className="block text-xs text-[#5B6B82]"><span>{p.driver.vehicle ?? p.vehicle}</span>{p.driver.plate && <> · <b translate="no" className="text-[#0F172A]">{p.driver.plate}</b></>}</span></span>
                     <span className="shrink-0 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-semibold text-[#047857]">Confirmed</span></>
-                  : <span className="text-[13px] text-[#475569]">Drivers have been told. You get a message as soon as one accepts.</span>}
+                  : <><span className="min-w-0 flex-1 text-[13px] text-[#475569]">Confirmed as soon as a driver accepts. Until then you can change the day and the time.</span><span className="shrink-0 rounded-full border border-[#C9A227] px-2.5 py-1 text-[11px] font-semibold text-[#7A5F0B]">Waiting</span></>}
               </span>
             </button>
           </Card>

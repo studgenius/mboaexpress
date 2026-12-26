@@ -2,12 +2,15 @@
 // ride to the station or home on arrival. The ticket is bought from the company.
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, BusFront, CarFront, ChevronDown, Globe2, Home, Info, MapPin, Phone, WifiOff } from 'lucide-react';
-import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
+import { Card, EmptyState, PageHeader, Price, Spinner } from '@/components/ui';
 import { setBookIntent, setRouteIntent } from '@/components/ServicePicker';
 import { useCoaches, type CoachCompany, type CoachService, type CoachStation } from '@/lib/coaches';
 import { addDays, addMinutes, dayTrips, pickupFor } from '@/lib/coach-times';
 import { rememberCoordinates } from '@/lib/geo';
 import { toTripInput } from '@/lib/abroad';
+import { COMPANY_COLORS, companyColors, initials } from '@/lib/company-colors';
+import { language } from '@/i18n';
+import { DayStrip } from '@/components/DayStrip';
 import { currencyOf, formatMoney } from '@/lib/money';
 
 interface Row extends CoachService { company: CoachCompany; a: CoachStation; b: CoachStation }
@@ -27,6 +30,7 @@ export function CoachesPage({ onNavigate }: { onNavigate: (v: string) => void })
     const a = company.stations.find((x) => x.id === s.from), b = company.stations.find((x) => x.id === s.to);
     return a && b ? [{ ...s, company, a, b }] : [];
   })), [companies]);
+  const colors = useMemo(() => companyColors((companies ?? []).map((c) => c.name)), [companies]);
   if (!companies) return <Spinner />;
 
   const starts = [...new Set(rows.map((r) => r.a.city))].sort();
@@ -59,32 +63,33 @@ export function CoachesPage({ onNavigate }: { onNavigate: (v: string) => void })
                 <button onClick={() => { setFrom(end); setTo(start); setOpen(null); }} aria-label="Swap the two cities" className="flex h-12 w-11 items-center justify-center rounded-xl text-[#047857] hover:bg-[#ECFDF5]"><ArrowLeftRight size={18} /></button>
                 <label className="min-w-0"><span className="mb-1 block text-[12px] text-[#5B6B82]">To</span><select translate="no" className={field} value={end} onChange={(e) => setTo(e.target.value)}>{ends.map((c) => <option key={c}>{c}</option>)}</select></label>
               </div>
-              <div className="mt-3 flex gap-2">
-                {([[today, 'Today'], [addDays(today, 1), 'Tomorrow']] as const).map(([d, label]) => <button key={d} onClick={() => { setDay(d); setOpen(null); }} aria-pressed={day === d} className={`min-h-[44px] flex-1 rounded-xl text-sm font-semibold ${day === d ? 'bg-[#0F172A] text-white' : 'border border-[#E2E8F0] text-[#475569]'}`}>{label}</button>)}
-                <input type="date" aria-label="Another day" value={day} min={today} max={addDays(today, 60)} onChange={(e) => { if (e.target.value >= today) { setDay(e.target.value); setOpen(null); } }} className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-white px-2 text-sm" />
-              </div>
+              <div className="mt-4"><DayStrip value={day} today={today} onChange={(d) => { setDay(d); setOpen(null); setAll(false); }} /></div>
             </Card>
 
             {trips.length === 0 && <Card className="mb-4"><EmptyState icon={<BusFront size={22} />} title="No more departures today" subtitle="Choose tomorrow to see the first buses." /></Card>}
+            {trips.length > 0 && <h2 translate="no" className="mb-2.5 px-1 text-sm font-semibold text-[#0F172A] first-letter:uppercase">{new Date(`${day}T12:00:00Z`).toLocaleDateString(language() === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}</h2>}
             <ul className="space-y-2.5">
               {shown.map(({ service: r, time }) => {
                 const id = `${r.company.id}-${r.from}-${r.class}-${time ?? ''}`, on = open === id, cur = currencyOf(r.company.currency);
                 const arrival = time && r.duration_min ? addMinutes(time, r.duration_min) : null;
+                const tint = colors.get(r.company.name) ?? COMPANY_COLORS[0];
                 const leave = time ? pickupFor(time, now) : null;
                 return (
                   <li key={id}>
-                    <Card className={on ? 'ring-2 ring-[#047857]' : ''}>
-                      <button onClick={() => setOpen(on ? null : id)} aria-expanded={on} className="flex w-full items-center gap-3.5 p-4 text-left">
-                        <span className="w-16 shrink-0">{time ? <b translate="no" className="block font-display text-xl text-[#0F172A]">{time.slice(11)}</b> : <span className="block text-xs font-semibold leading-tight text-[#5B6B82]">Ask the time</span>}</span>
+                    <Card className="relative overflow-hidden" style={{ borderColor: on ? tint.deep : tint.line, backgroundImage: `linear-gradient(90deg, ${tint.pale}, #fff 62%)` }}>
+                      <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: tint.deep }} />
+                      <button onClick={() => setOpen(on ? null : id)} aria-expanded={on} className="flex w-full items-center gap-2.5 p-4 pl-5 pr-3 text-left">
+                        <span className="w-[60px] shrink-0">{time ? <b translate="no" className="block font-display text-xl text-[#0F172A]">{time.slice(11)}</b> : <span className="block text-xs font-semibold leading-tight text-[#5B6B82]">Ask the time</span>}</span>
+                        <span aria-hidden translate="no" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white" style={{ background: tint.deep }}>{initials(r.company.name)}</span>
                         <span className="min-w-0 flex-1">
-                          <span translate="no" className="block text-sm font-semibold text-[#0F172A]">{r.company.name}</span>
+                          <span translate="no" className="block text-sm font-semibold" style={{ color: tint.deep }}>{r.company.name}</span>
                           <span className="block text-xs text-[#5B6B82]"><span translate="no">{r.class} · {r.a.name}</span></span>
                         </span>
-                        <span className="shrink-0 text-right text-sm font-bold text-[#0F172A]">{r.price ? <span translate="no">{formatMoney(r.price, cur)}</span> : <span className="text-xs font-semibold text-[#5B6B82]">Ask the price</span>}</span>
+                        <span className="shrink-0 text-right text-sm font-bold text-[#0F172A]">{r.price ? <Price text={formatMoney(r.price, cur)} className="text-sm" /> : <span className="text-xs font-semibold text-[#5B6B82]">Ask the price</span>}</span>
                         <ChevronDown size={18} className={`shrink-0 text-[#5B6B82] transition ${on ? 'rotate-180' : ''}`} />
                       </button>
                       {on && (
-                        <div className="border-t border-[#F1F5F9] p-4">
+                        <div className="border-t border-[#F1EEE5] bg-white p-4 pl-5">
                           <ol className="space-y-3 text-sm">
                             {([[r.a, time], [r.b, arrival]] as const).map(([s, t], i) => (
                               <li key={s.id} className="flex items-start gap-2.5">

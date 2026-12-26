@@ -23,8 +23,8 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
   );
 }
 
-export function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-[#ECE8DD] bg-white shadow-[0_4px_18px_rgba(15,23,42,0.04)] ${className}`}>{children}</div>;
+export function Card({ children, className = '', style }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
+  return <div style={style} className={`rounded-2xl border border-[#ECE8DD] bg-white shadow-[0_4px_18px_rgba(15,23,42,0.04)] ${className}`}>{children}</div>;
 }
 
 /** An amount: the figure first, the currency small beside it. */

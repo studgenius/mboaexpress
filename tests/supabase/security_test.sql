@@ -3972,9 +3972,9 @@ DO $$ BEGIN
 END $$;
 SELECT t_as('b9000001-0000-0000-0000-000000000001');
 DO $$ DECLARE i text := 'b9650000-0000-0000-0000-000000000001'; BEGIN
-  BEGIN PERFORM move_ride_time(i::uuid, now() + interval '9 hours'); PERFORM t_fail('moved too far'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TIME_NOT%' THEN RAISE; END IF; END;
-  PERFORM move_ride_time(i::uuid, now() + interval '5 hours'); PERFORM move_ride_time(i::uuid, now() + interval '90 minutes');
-  BEGIN PERFORM move_ride_time(i::uuid, now() + interval '2 hours'); PERFORM t_fail('moved three times'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOVED%' THEN RAISE; END IF; END;
+  -- Accepted: only a cancellation is left.
+  BEGIN PERFORM change_trip_time(i::uuid, now() + interval '9 hours'); PERFORM t_fail('changed after the driver accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'ACCEPTED%' THEN RAISE; END IF; END;
+  BEGIN PERFORM move_ride_time(i::uuid, now() + interval '5 hours'); PERFORM t_fail('changed by the old way'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'ACCEPTED%' THEN RAISE; END IF; END;
   IF (ride_plan(i::uuid) ->> 'moves_left')::int <> 0 THEN PERFORM t_fail('moves left'); END IF;
 END $$;
 RESET ROLE; SELECT t_as('');
@@ -5243,6 +5243,30 @@ BEGIN
   PERFORM t_as(u::text); j := place_question('rue joffre', 'CM'); IF (j ->> 'ask')::boolean OR jsonb_array_length(j -> 'places') <> 1 THEN PERFORM t_fail('kept answer'); END IF;
   PERFORM t_as(''); UPDATE place_askers SET n = 150 WHERE user_id = u; PERFORM t_as(u::text); IF (place_question('rue pau', 'CM') ->> 'ask')::boolean THEN PERFORM t_fail('no daily limit'); END IF;
   PERFORM t_as(''); IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'place_answers' AND column_name LIKE '%user%') OR has_table_privilege('authenticated', 'place_answers', 'SELECT') OR has_function_privilege('authenticated', 'public.keep_places(text,text,jsonb)', 'EXECUTE') OR has_function_privilege('anon', 'public.place_question(text,text)', 'EXECUTE') THEN PERFORM t_fail('open to all'); END IF;
+END $$;
+
+\echo '94. A trip booked ahead: a request until a driver accepts; the day, the time and the price that goes with them change before that only'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; x uuid; y uuid; j jsonb; day timestamptz := date_trunc('day', now() AT TIME ZONE 'Africa/Douala') AT TIME ZONE 'Africa/Douala' + interval '3 days'; i int; f int; cap fare_caps.id%TYPE;
+BEGIN
+  PERFORM t_as(''); INSERT INTO fare_caps (country_code, services, max_fare_day, max_fare_night, valid_from, authority, reference, max_increase_pct, decided_on) VALUES ('CM', '{standard}', 3000, 3500, current_date - 1, 'T', 'T94', 0, current_date - 1) RETURNING id INTO cap; INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type, vehicle_type, payment_method, payment_status, pickup_lat, pickup_lng, destination_lat, destination_lng, scheduled_time, passenger_count) VALUES (u, 'A', 'B', 3000, 'searching', 'standard', 'Car', 'Cash', 'pay_on_arrival', 4.0511, 9.7043, 4.1400, 9.7900, day + interval '12 hours', 1) RETURNING id INTO x;
+  INSERT INTO ride_plans (ride_id, first_time, announced_at) VALUES (x, day, now()) ON CONFLICT (ride_id) DO UPDATE SET announced_at = now();
+  PERFORM t_as(o::text); BEGIN PERFORM trip_time_price(x, day); PERFORM t_fail('a stranger asks the price'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM change_trip_time(x, day + interval '14 hours'); PERFORM t_fail('a stranger changes the time'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(u::text); PERFORM change_trip_time(x, day + interval '2 days 14 hours');
+  IF (SELECT scheduled_time FROM ride_requests WHERE id = x) <> day + interval '2 days 14 hours' OR (SELECT announced_at FROM ride_plans WHERE ride_id = x) IS NOT NULL THEN PERFORM t_fail('another day'); END IF;
+  BEGIN PERFORM change_trip_time(x, now() - interval '1 hour'); PERFORM t_fail('in the past'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TIME_NOT%' THEN RAISE; END IF; END;
+  -- At night the ceiling is higher: the new price is shown and accepted, or nothing changes.
+  j := trip_time_price(x, day + interval '23 hours'); f := (j ->> 'fare')::int; IF f <> 3500 OR NOT (j ->> 'can')::boolean THEN PERFORM t_fail('night price: ' || j::text); END IF;
+  BEGIN PERFORM change_trip_time(x, day + interval '23 hours'); PERFORM t_fail('price not accepted'); EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'PRICE_CHANGED' THEN RAISE; END IF; END;
+  PERFORM change_trip_time(x, day + interval '23 hours', f); IF (SELECT fare FROM ride_requests WHERE id = x) <> f THEN PERFORM t_fail('night fare'); END IF;
+  PERFORM change_trip_time(x, day + interval '12 hours', 3000); IF (SELECT fare FROM ride_requests WHERE id = x) <> 3000 THEN PERFORM t_fail('back to the day fare'); END IF;
+  -- Already paid: another price means cancel and book again.
+  PERFORM t_as(''); UPDATE ride_requests SET payment_method = 'MboaExpress Wallet' WHERE id = x;
+  PERFORM t_as(u::text); BEGIN PERFORM change_trip_time(x, day + interval '23 hours', f); PERFORM t_fail('paid trip at another price'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'PRICE_PAID%' THEN RAISE; END IF; END;
+  FOR i IN 1 .. 2 LOOP PERFORM change_trip_time(x, day + interval '12 hours' + i * interval '15 minutes'); END LOOP;
+  BEGIN PERFORM change_trip_time(x, day + interval '15 hours'); PERFORM t_fail('changed for ever'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOVED%' THEN RAISE; END IF; END;
+  PERFORM t_as(''); UPDATE ride_requests SET status = 'cancelled' WHERE id = x; DELETE FROM fare_caps WHERE id = cap;
+  IF has_function_privilege('authenticated', 'public.price_at(ride_requests,timestamptz)', 'EXECUTE') OR has_function_privilege('anon', 'public.change_trip_time(uuid,timestamptz,int)', 'EXECUTE') THEN PERFORM t_fail('open to all'); END IF;
 END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

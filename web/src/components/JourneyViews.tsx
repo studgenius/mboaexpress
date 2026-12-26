@@ -294,7 +294,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const plannedAt = ride.scheduled_time && ['searching', 'accepted'].includes(ride.status) && new Date(ride.scheduled_time).getTime() > Date.now() - 10 * 60_000 ? ride.scheduled_time : null;
   const early = Boolean(plannedAt) && phase === 'searching' && new Date(plannedAt!).getTime() - Date.now() > 90 * 60_000;
   const booked = phase === 'accepted' && isAhead(ride.scheduled_time);
-  const driverName = ride.driver_name ?? (unpaid || early ? 'Your driver comes next' : 'Finding driver...');
+  const driverName = ride.driver_name ?? (unpaid || early ? 'No driver yet' : 'Finding driver...');
   const driverInitial = ride.driver_name?.charAt(0).toUpperCase() ?? '?';
   const driverAssigned = Boolean(ride.driver_id) && ride.status !== 'searching';
   const pickupPoint = ride.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null;
@@ -360,8 +360,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             )}
           </div>
           <div className="p-5">
-            {plannedAt && !unpaid && <RideTime rideId={ride.id} time={plannedAt} onMoved={async () => { const { data } = await supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle(); if (data) setRide(data as RideRequest); }} />}
-            {early && !unpaid ? <p role="status" className="text-sm text-[#475569]">Your trip is booked. Drivers have been told, and are asked again 90 minutes before. We tell you as soon as one accepts.</p> : noDriver ? (
+            {plannedAt && !unpaid && <RideTime rideId={ride.id} time={plannedAt} accepted={phase === 'accepted'} onMoved={async () => { const { data } = await supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle(); if (data) setRide(data as RideRequest); }} />}
+            {early && !unpaid ? <p role="status" className="text-sm text-[#475569]">Drivers have been told, and are asked again 90 minutes before. We tell you as soon as one accepts: your trip is then confirmed.</p> : noDriver ? (
               <div className="flex items-start gap-3 rounded-xl border border-[#f0d8a8] bg-[#FFFBEB] p-3.5" role="status" aria-live="polite">
                 <LogoMark size={28} mode="loop" title="" />
                 <div>
