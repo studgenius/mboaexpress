@@ -34,7 +34,7 @@ export function StatusSwitch({ on: saved, labels, hints, onFlip, dark = false, w
           <span role={error ? 'alert' : undefined} className={`block text-[12px] leading-tight ${error ? (dark ? 'text-[#FCA5A5]' : 'text-[#DC2626]') : dark ? 'text-[#CBD5E1]' : 'text-[#5B6B82]'}`}>{error ? 'No connection, try again' : on ? hints.on : hints.off}</span>
         </span>
       </span>
-      <span className={`relative h-8 w-14 shrink-0 rounded-full transition-colors duration-300 ${on ? 'bg-[#047857]' : dark ? 'bg-white/20' : 'bg-[#E2E8F0]'}`} aria-hidden="true">
+      <span className={`relative h-8 w-14 shrink-0 rounded-full transition-colors duration-300 ${on ? (dark ? 'bg-[#34D399]' : 'bg-[#047857]') : dark ? 'bg-white/20' : 'bg-[#E2E8F0]'}`} aria-hidden="true">
         <span className={`absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow-md transition-transform duration-300 ${on ? 'translate-x-6' : ''} ${wanted !== null ? 'animate-pulse' : ''}`} />
       </span>
     </button>

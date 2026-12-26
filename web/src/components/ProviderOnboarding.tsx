@@ -1,6 +1,6 @@
 import { currentPlace, helpNumber } from '@/lib/place';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Banknote, Bike, Briefcase, Building2, CarFront, Check, CheckCircle2, ChevronRight, Download, FileCheck2, IdCard, LockKeyhole, MapPin, MessageSquareWarning, Package, Phone, Plane, Plus, Route, Shield, ShieldAlert, ShieldCheck, Siren, Upload, Users, X } from 'lucide-react';
+import { AlertTriangle, Banknote, Bike, Briefcase, CarFront, Check, CheckCircle2, ChevronRight, Download, FileCheck2, IdCard, LockKeyhole, MapPin, MessageSquareWarning, Package, Phone, Plane, Route, Shield, ShieldAlert, ShieldCheck, Siren, Upload, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { language } from '@/i18n';
 import { useAuth } from '@/lib/auth';

@@ -4804,4 +4804,20 @@ DO $$ DECLARE a uuid := 'b9820001-0000-0000-0000-000000000001'; car int; air int
   IF has_function_privilege('authenticated', 'public.airport_supplement()', 'EXECUTE') THEN PERFORM t_fail('supplement open'); END IF;
 END $$;
 
+\echo '83. A car by the hour: our price, whatever the phone sends; the cab costs less than the private car'
+DO $$ DECLARE a uuid := 'b9830001-0000-0000-0000-000000000001'; r ride_requests; cab int; car int; BEGIN
+  INSERT INTO auth.users (id, email) VALUES (a, 'hour.a@test.cm') ON CONFLICT DO NOTHING;
+  INSERT INTO profiles (id, full_name, role, country_code) VALUES (a, 'Hour A', 'customer', 'CM') ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role, country_code = 'CM';
+  SELECT hourly_rate_taxi, hourly_rate_car INTO cab, car FROM countries WHERE code = 'CM';
+  IF cab IS NULL OR cab <= 0 OR cab >= car THEN PERFORM t_fail('cab ' || coalesce(cab, 0) || ', car ' || car); END IF;
+  PERFORM t_as(a::text); SET LOCAL ROLE authenticated;
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, payment_method, fare, status, user_id, service_type, booking_mode, requested_hours, approved_hours, hourly_rate)
+    VALUES ('Akwa, Douala', 'Driver at your disposal', 'Car', 'Cash', 1, 'searching', a, 'standard', 'hourly', 2, 2, 1) RETURNING * INTO r;
+  IF r.fare <> round(cab * 2 * 0.95) OR r.hourly_rate <> cab THEN RAISE EXCEPTION 'FAIL: cab 2 h: % at %', r.fare, r.hourly_rate; END IF;
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, payment_method, fare, status, user_id, service_type, booking_mode, requested_hours, approved_hours, hourly_rate)
+    VALUES ('Akwa, Douala', 'Driver at your disposal', 'Car', 'Cash', 1, 'searching', a, 'private_driver_city', 'hourly', 0, 0, 1) RETURNING * INTO r;
+  IF r.fare < car OR r.approved_hours < 1 THEN RAISE EXCEPTION 'FAIL: less than an hour: % for % h', r.fare, r.approved_hours; END IF;
+  RESET ROLE; PERFORM t_as('');
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

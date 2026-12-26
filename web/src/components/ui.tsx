@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import { LogoMark } from '@/components/Logo';
-import { ArrowUpRight, ArrowDownRight, Minus, Plus } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 
 
 /** The title already shown in the bar at the top of the phone screen. */
@@ -24,12 +24,22 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 }
 
 export function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-[#E2E8F0] bg-white ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl border border-[#ECE8DD] bg-white shadow-[0_4px_18px_rgba(15,23,42,0.04)] ${className}`}>{children}</div>;
+}
+
+/** An amount: the figure first, the currency small beside it. */
+export function Price({ text, light = false, className = '' }: { text: string; light?: boolean; className?: string }) {
+  const m = /^([+\u2212-]?[\d\s.,\u00a0\u202f]*\d)\s*(\D+)$/.exec(text);
+  return (
+    <span translate="no" className={`inline-block whitespace-nowrap font-bold leading-tight tabular-nums ${light ? '' : 'text-[13px] text-[#0F172A]'} ${className}`}>
+      {m ? <>{m[1]}<span className={`ml-1 text-[11px] font-medium ${light ? 'opacity-85' : 'text-[#5B6B82]'}`}>{m[2].trim()}</span></> : text}
+    </span>
+  );
 }
 
 export function SectionHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
   return (
-    <div className="mbx-section-header flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F5F9] px-5 py-4 sm:px-6">
+    <div className="mbx-section-header flex flex-wrap items-center justify-between gap-3 border-b border-[#F1EEE5] px-5 py-4 sm:px-6">
       <div className="min-w-[160px] flex-1">
         <h3 className="font-display text-base font-semibold">{title}</h3>
         {subtitle && <p className="mt-0.5 text-xs text-[#5B6B82]">{subtitle}</p>}
@@ -42,7 +52,7 @@ export function SectionHeader({ title, subtitle, action }: { title: string; subt
 export function EmptyState({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-      <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F8FAFC] text-[#5B6B82]">{icon}</div>
+      <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] text-[#A8861B] shadow-[0_0_0_1px_#ECE8DD]">{icon}</div>
       <p className="text-sm font-semibold text-[#334155]">{title}</p>
       <p className="mt-1 text-xs text-[#5B6B82]">{subtitle}</p>
     </div>
@@ -105,12 +115,12 @@ export function NumberStepper({ label, value, min, max, onChange, step = 1, icon
 
 // A key figure: soft tinted icon, label, big value and a short note.
 const STAT_TONES = {
-  emerald: { icon: 'bg-[#ECFDF5] text-[#047857] ring-[#D1FAE5]', glow: 'from-[#D1FAE5]', value: 'text-[#065F46]', bar: 'bg-[#10B981]' },
-  amber: { icon: 'bg-[#FFFBEB] text-[#B45309] ring-[#FDE68A]', glow: 'from-[#FEF3C7]', value: 'text-[#0F172A]', bar: 'bg-[#F59E0B]' },
-  sky: { icon: 'bg-[#F1F5F9] text-[#0F172A] ring-[#E2E8F0]', glow: 'from-[#F1F5F9]', value: 'text-[#0F172A]', bar: 'bg-[#0F172A]' },
-  violet: { icon: 'bg-[#ECFDF5] text-[#047857] ring-[#D1FAE5]', glow: 'from-[#ECFDF5]', value: 'text-[#0F172A]', bar: 'bg-[#047857]' },
-  rose: { icon: 'bg-[#FFF1F2] text-[#BE123C] ring-[#FFE4E6]', glow: 'from-[#FFE4E6]', value: 'text-[#0F172A]', bar: 'bg-[#F43F5E]' },
-  slate: { icon: 'bg-[#F8FAFC] text-[#334155] ring-[#E2E8F0]', glow: 'from-[#F1F5F9]', value: 'text-[#0F172A]', bar: 'bg-[#64748B]' },
+  emerald: { icon: 'text-[#047857]', value: 'text-[#065F46]', bar: 'bg-[#10B981]' },
+  amber: { icon: 'text-[#A8861B]', value: 'text-[#0F172A]', bar: 'bg-[#F59E0B]' },
+  sky: { icon: 'text-[#A8861B]', value: 'text-[#0F172A]', bar: 'bg-[#0F172A]' },
+  violet: { icon: 'text-[#047857]', value: 'text-[#0F172A]', bar: 'bg-[#047857]' },
+  rose: { icon: 'text-[#BE123C]', value: 'text-[#0F172A]', bar: 'bg-[#F43F5E]' },
+  slate: { icon: 'text-[#334155]', value: 'text-[#0F172A]', bar: 'bg-[#64748B]' },
 } as const;
 export type StatTone = keyof typeof STAT_TONES;
 
@@ -121,13 +131,12 @@ export function StatCard({ label, value, sub, icon, tone = 'slate', progress, tr
 }) {
   const t = STAT_TONES[tone];
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-[#E8EDF3] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_rgba(15,23,42,0.18)] sm:p-5">
-      <div className={`pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-gradient-to-br ${t.glow} to-transparent opacity-70 transition group-hover:scale-110`} aria-hidden="true" />
+    <div className="relative overflow-hidden rounded-2xl border border-[#ECE8DD] bg-white p-4 shadow-[0_4px_18px_rgba(15,23,42,0.04)] sm:p-5">
       <div className="relative flex items-start justify-between gap-3">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#5B6B82]">{label}</p>
-        {icon && <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${t.icon}`}>{icon}</span>}
+        <p className="text-[12px] font-semibold text-[#5B6B82]">{label}</p>
+        {icon && <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] shadow-[0_0_0_1px_#ECE8DD] ${t.icon}`}>{icon}</span>}
       </div>
-      <p className={`relative mt-1 font-display text-[21px] font-bold leading-tight sm:text-[26px] tracking-tight ${t.value}`}>{value}</p>
+      <p className={`relative mt-1 font-display text-lg font-bold leading-tight sm:text-xl tracking-tight ${t.value}`}>{typeof value === 'string' && /\d.*(FCFA|XAF)$/.test(value) ? <Price text={value} light className="!text-inherit" /> : value}</p>
       {progress != null && <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-[#F1F5F9]"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} /></div>}
       {(sub || trend) && (
         <p className="relative mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-[#5B6B82]">

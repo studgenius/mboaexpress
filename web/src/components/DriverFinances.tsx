@@ -8,7 +8,7 @@ import { BadgeCheck, Calculator, Copy, Download, FileSpreadsheet, FileText, Land
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatXaf } from '@/lib/utils';
-import { PageHeader, Card, EmptyState, Spinner, StatCard } from '@/components/ui';
+import { PageHeader, Card, EmptyState, Spinner, StatCard, Price } from '@/components/ui';
 import { BarChart } from '@/components/Charts';
 import { Drawer } from '@/components/Drawer';
 import { breakdownLines, printStatement, printTripReceipt, receiptsCsv, taxPercent, totalIncome, untaxedIncome, type Finances, type TripReceipt } from '@/lib/finance';
@@ -120,7 +120,7 @@ export function DriverFinances() {
                   <div className="mt-3"><BarChart data={f.monthly.map((m) => ({ label: new Date(`${m.month}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'short' }), hint: `${new Date(`${m.month}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })} · ${m.trips} trips${m.errands ? `, ${m.errands} errands` : ''}`, value: m.net + (m.errand_net ?? 0) }))} label="Net earnings by month" height={150} highlightMax /></div>
                   <div className="-mx-5 overflow-x-auto px-5"><table className="mt-3 w-full min-w-[560px] whitespace-nowrap text-xs">
                     <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[#5B6B82]"><th className="py-1.5">Month</th><th className="text-right">Trips</th><th className="text-right">Fares</th><th className="text-right">Commission</th><th className="text-right">Tax</th><th className="text-right">Net (trips + errands)</th></tr></thead>
-                    <tbody className="divide-y divide-[#F1F5F9]">{f.monthly.map((m) => <tr key={m.month}><td className="py-2 font-semibold">{new Date(`${m.month}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</td><td className="text-right">{m.trips}</td><td className="text-right">{formatXaf(m.gross)}</td><td className="text-right text-[#B91C1C]">−{formatXaf(m.commission)}</td><td className="text-right text-[#B91C1C]">−{formatXaf(m.tax ?? 0)}</td><td className="text-right font-semibold text-[#047857]">{formatXaf(m.net + (m.errand_net ?? 0))}{m.errands ? <span className="block text-[11px] font-normal text-[#5B6B82]">incl. {m.errands} errand{m.errands > 1 ? 's' : ''}</span> : null}</td></tr>)}</tbody>
+                    <tbody className="divide-y divide-[#F1EEE5]">{f.monthly.map((m) => <tr key={m.month}><td className="py-2 font-semibold">{new Date(`${m.month}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</td><td className="text-right">{m.trips}</td><td className="text-right">{formatXaf(m.gross)}</td><td className="text-right text-[#B91C1C]">−{formatXaf(m.commission)}</td><td className="text-right text-[#B91C1C]">−{formatXaf(m.tax ?? 0)}</td><td className="text-right font-semibold text-[#047857]">{formatXaf(m.net + (m.errand_net ?? 0))}{m.errands ? <span className="block text-[11px] font-normal text-[#5B6B82]">incl. {m.errands} errand{m.errands > 1 ? 's' : ''}</span> : null}</td></tr>)}</tbody>
                   </table></div>
                 </>
               )}
@@ -165,9 +165,9 @@ export function DriverFinances() {
           </div>
 
           <Card className="p-0">
-            <div className="flex items-center justify-between border-b border-[#F1F5F9] px-5 py-3"><p className="text-sm font-semibold">Receipts <span className="font-normal text-[#5B6B82]">({rows.length})</span></p><p className="flex items-center gap-1 text-[12px] text-[#5B6B82]"><ShieldCheck size={12} /> One numbered receipt per completed trip</p></div>
+            <div className="flex items-center justify-between border-b border-[#F1EEE5] px-5 py-3"><p className="text-sm font-semibold">Receipts <span className="font-normal text-[#5B6B82]">({rows.length})</span></p><p className="flex items-center gap-1 text-[12px] text-[#5B6B82]"><ShieldCheck size={12} /> One numbered receipt per completed trip</p></div>
             {rows.length === 0 ? <div className="p-6"><EmptyState icon={<Receipt size={22} />} title="No receipts in this period" subtitle="A receipt is created automatically when a trip is completed." /></div> : (
-              <ul className="max-h-[480px] divide-y divide-[#F1F5F9] overflow-y-auto">
+              <ul className="max-h-[480px] divide-y divide-[#F1EEE5] overflow-y-auto">
                 {rows.map((r) => (
                   <li key={r.ride_id}><button onClick={() => setOpen(r)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-[#F8FAFC]">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#334155]"><Receipt size={16} /></span>
@@ -241,27 +241,27 @@ function TaxCard({ f }: { f: Finances }) {
   const line = (label: React.ReactNode, value: string, strong = false) => <div className={`flex items-baseline justify-between gap-4 py-2.5 text-sm ${strong ? 'font-semibold' : 'text-[#475569]'}`}><span>{label}</span><span className="shrink-0 tabular-nums text-[#0F172A]">{value}</span></div>;
   return (
     <Card className="overflow-hidden">
-      <div className="flex items-start gap-3 border-b border-[#F1F5F9] p-5">
+      <div className="flex items-start gap-3 border-b border-[#F1EEE5] p-5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#0F172A]"><Landmark size={19} /></span>
         <div className="min-w-0 flex-1"><p className="font-semibold">Driver tax on your rides</p>
           <p className="mt-0.5 text-xs text-[#5B6B82]">{t.enabled ? `The law taxes ${t.base}% of each fare at ${t.rate}%${t.cac ? `, plus ${t.cac}% for the council` : ''}: ${taxPercent(t)}% of the fare. We keep it from your earnings and pay it to the tax office.` : 'No tax is kept from your earnings at the moment.'}</p></div>
-        <div className="shrink-0 text-right"><p className="font-display text-xl font-bold tabular-nums">{formatXaf(f.tax_withheld)}</p><p className="text-[12px] text-[#5B6B82]">Tax withheld</p></div>
+        <div className="shrink-0 text-right"><p className="font-display text-xl font-bold tabular-nums"><Price text={formatXaf(f.tax_withheld)} light /></p><p className="text-[12px] text-[#5B6B82]">Tax withheld</p></div>
       </div>
       <div className="grid gap-x-8 px-5 py-3 md:grid-cols-2">
-        <div className="divide-y divide-[#F1F5F9]">
+        <div className="divide-y divide-[#F1EEE5]">
           {line('Fares subject to the tax', formatXaf(fares))}
           {line(<>Taxable part <span className="text-[#5B6B82]">{`(${t.base}%)`}</span></>, formatXaf(Math.round((fares * t.base) / 100)))}
           {line(<>Tax <span className="text-[#5B6B82]">{`(${t.rate}%${t.cac ? ` + ${t.cac}%` : ''})`}</span></>, formatXaf(f.tax_withheld), true)}
           {Math.round((fares * taxPercent(t)) / 100) !== f.tax_withheld && fares > 0 && <p className="py-2.5 text-xs text-[#5B6B82]">Rounded to the franc on each ride.</p>}
           <p className="py-2.5 text-xs text-[#5B6B82]">For these rides the tax is final. <span translate="no">{t.law}</span></p>
         </div>
-        <div className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9] md:border-t-0">
+        <div className="divide-y divide-[#F1EEE5] border-t border-[#F1EEE5] md:border-t-0">
           {line('Income without tax withheld', formatXaf(untaxedIncome(f)), true)}
           <p className="py-2.5 text-xs text-[#5B6B82]">Errands, parcels, tips and rides made before the tax was withheld. You declare this income yourself: ask the tax office how.</p>
         </div>
       </div>
       {(f.tax_months ?? []).length > 0 && (
-        <ul className="divide-y divide-[#F1F5F9] border-t border-[#F1F5F9]">{f.tax_months!.map((m) => (
+        <ul className="divide-y divide-[#F1EEE5] border-t border-[#F1EEE5]">{f.tax_months!.map((m) => (
           <li key={m.month} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
             <span className="min-w-0"><span className="block font-semibold first-letter:uppercase" translate="no">{monthName(m.month)}</span>
               <span className="block text-xs text-[#5B6B82]">{m.paid_on ? <><span>Paid to the tax office on</span> <span translate="no">{new Date(m.paid_on).toLocaleDateString('fr-FR')} · {m.reference}</span></> : <span>{`Paid to the tax office by the ${t.pay_day ?? 15}th of the next month`}</span>}</span>
@@ -282,7 +282,7 @@ export function StatementVerify({ token }: { token: string }) {
   if (r === undefined) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="animate-spin text-[#5B6B82]" /></div>;
   if (r === null) return <div className="flex min-h-screen items-center justify-center p-6 text-center"><div><p className="font-display text-xl font-semibold">Statement not found</p><p className="mt-1 text-sm text-[#5B6B82]">Check the code or link.</p></div></div>;
   const f = r.figures;
-  const kv = (k: string, v: string, strong = false) => <div className={`flex justify-between gap-4 border-b border-[#F1F5F9] py-2 text-sm ${strong ? 'font-bold' : ''}`}><span className="text-[#5B6B82]">{k}</span><span className="text-right">{v}</span></div>;
+  const kv = (k: string, v: string, strong = false) => <div className={`flex justify-between gap-4 border-b border-[#F1EEE5] py-2 text-sm ${strong ? 'font-bold' : ''}`}><span className="text-[#5B6B82]">{k}</span><span className="text-right">{v}</span></div>;
   return (
     <div className="min-h-screen bg-[#F8FAFC] px-4 py-8">
       <div className="mx-auto max-w-xl rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#E2E8F0] sm:p-8">

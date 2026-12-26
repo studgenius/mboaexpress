@@ -2,7 +2,7 @@
 // when the team set one, a guaranteed minimum per hour. The team opens slots.
 import { formatAmount } from '@/lib/money';
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, CheckCircle2, Clock, MapPin, Plus, ShieldCheck, Users, X } from 'lucide-react';
+import { CalendarClock, MapPin, Plus, ShieldCheck, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { OnlineSwitch } from '@/components/OnlineSwitch';
 import { useAuth } from '@/lib/auth';

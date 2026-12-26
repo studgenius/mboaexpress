@@ -6,7 +6,8 @@ import { ArrowDownLeft, ArrowUpRight, Banknote, CheckCircle2, Clock, Coins, Load
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatXaf, formatRelative } from '@/lib/utils';
-import { PageHeader, Card, EmptyState, Spinner, StatCard } from '@/components/ui';
+import { PageHeader, Card, EmptyState, Spinner, StatCard, Price } from '@/components/ui';
+import { Hero } from '@/components/Hero';
 import { BarChart, RankBars } from '@/components/Charts';
 import { Drawer } from '@/components/Drawer';
 import { CashDues } from '@/components/CashDues';
@@ -54,27 +55,25 @@ export function DriverWallet() {
   return (
     <>
       <PageHeader title="Wallet" subtitle="Digital fares and wallet tips land here after each trip. Cash stays with you, and our share of it is taken from this wallet. Withdraw to mobile money any time." />
-      <CashDues onPaid={load} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           {/* Balance hero */}
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#0F172A] p-6 text-white shadow-[0_20px_50px_-20px_rgba(4,120,87,0.6)]">
-            <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10" />
-            <div className="pointer-events-none absolute -bottom-20 right-20 h-48 w-48 rounded-full bg-[#FACC15]/15" />
+          <Hero className="p-5 sm:p-6">
             <div className="relative flex items-start justify-between">
               <div>
-                <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.15em] text-[#D1FAE5]"><Wallet size={14} /> Driver wallet</p>
-                <p className="mt-3 font-display text-4xl font-bold tracking-tight">{formatXaf(s.balance)}</p>
+                <p className="flex items-center gap-2 text-[13px] font-semibold text-[#D1FAE5]"><Wallet size={14} /> Driver wallet</p>
+                <p className="mt-2 font-display"><Price text={formatXaf(s.balance)} light className="text-[28px]" /></p>
                 <p className="mt-1 text-xs text-[#D1FAE5]">Available to withdraw{s.pending_payout ? ` · ${formatXaf(s.pending_payout)} on its way` : ''}</p>
               </div>
               <span className="rounded-full bg-white/15 px-3 py-1 text-[12px] font-semibold">{profile?.full_name?.split(' ')[0]}</span>
             </div>
-            <div className="relative mt-6 flex flex-wrap gap-2">
-              <button onClick={() => setWithdraw(true)} disabled={Boolean(open) || (s.withdrawable ?? s.balance) < 1000} className="flex items-center gap-2 rounded-xl bg-[#FACC15] px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#EAB308] disabled:opacity-50"><Send size={15} /> Withdraw to mobile money</button>
+            <div className="relative mt-4 flex flex-wrap gap-2">
+              <button onClick={() => setWithdraw(true)} disabled={Boolean(open) || (s.withdrawable ?? s.balance) < 1000} className="flex min-h-[46px] items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-[#065F46] transition hover:bg-[#FDFBF4] disabled:opacity-50"><Send size={15} /> Withdraw to mobile money</button>
               {(s.withdrawable ?? s.balance) < s.balance && <span className="w-full text-xs text-[#D1FAE5]">{`You can withdraw ${formatXaf(s.withdrawable ?? 0)}. Gifts and top-ups are used in the app only.`}</span>}
               {(s.withdrawable ?? s.balance) < 1000 && !open && <span className="self-center text-[12px] text-[#D1FAE5]">Minimum withdrawal 1 000 FCFA</span>}
             </div>
-          </div>
+          </Hero>
+          <CashDues onPaid={load} />
 
           <div className="grid grid-cols-2 gap-3">
             <StatCard label="Digital fares, 30 days" tone="emerald" icon={<Smartphone size={17} />} value={formatXaf(s.digital_30)} sub="credited to your wallet, after commission" />
@@ -95,7 +94,7 @@ export function DriverWallet() {
               <p className="text-sm font-semibold">Payouts</p>
               <ul className="mt-3 space-y-2">
                 {s.payouts.slice(0, 5).map((p) => (
-                  <li key={p.id} className="flex items-center gap-3 rounded-2xl bg-[#F8FAFC] p-3">
+                  <li key={p.id} className="flex items-center gap-3 rounded-2xl bg-[#FDFBF4] p-3">
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold ${OP[p.operator].cls}`}>{p.operator === 'mtn' ? 'MTN' : 'OM'}</span>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold">{formatXaf(p.amount)}</p>
@@ -120,19 +119,19 @@ export function DriverWallet() {
           )}
 
           <Card className="p-0">
-            <p className="border-b border-[#F1F5F9] px-5 py-3 text-sm font-semibold">Wallet movements</p>
+            <p className="border-b border-[#F1EEE5] px-5 py-3 text-sm font-semibold">Wallet movements</p>
             {tx.length === 0 ? <div className="p-6"><EmptyState icon={<Wallet size={22} />} title="No movements yet" subtitle="Digital fares, tips and payouts appear here." /></div> : (
-              <ul className="max-h-[420px] divide-y divide-[#F1F5F9] overflow-y-auto">
+              <ul className="max-h-[420px] divide-y divide-[#F1EEE5] overflow-y-auto">
                 {tx.map((t) => {
                   const credit = t.direction === 'credit';
                   return (
                     <li key={t.id} className="flex items-center gap-3 px-5 py-3">
-                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${credit ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#FEF2F2] text-[#DC2626]'}`}>{credit ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span>
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] shadow-[0_0_0_1px_#ECE8DD] ${credit ? 'text-[#047857]' : 'text-[#5B6B82]'}`}>{credit ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{t.description ?? t.method}</p>
                         <p className="text-[12px] text-[#5B6B82]">{formatRelative(t.created_at)}{t.status !== 'completed' ? ` · ${t.status === 'pending' ? 'processing' : t.status}` : ''}</p>
                       </div>
-                      <span className={`shrink-0 text-sm font-semibold ${t.status === 'failed' ? 'text-[#5B6B82] line-through' : credit ? 'text-[#15803D]' : 'text-[#DC2626]'}`}>{credit ? '+' : '−'}{formatXaf(t.amount)}</span>
+                      <span className={`shrink-0 text-sm font-semibold ${t.status === 'failed' ? 'text-[#5B6B82] line-through' : credit ? 'text-[#047857]' : 'text-[#0F172A]'}`}><Price text={`${credit ? '+' : '−'}${formatXaf(t.amount)}`} light className="text-[13px]" /></span>
                     </li>
                   );
                 })}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Bike, CarFront, ShieldCheck, Loader2, Smartphone, Banknote, Wallet, Star, X, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, MapPin, CreditCard } from 'lucide-react';
+import { Bike, CarFront, ShieldCheck, Banknote, Wallet, Star, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, CreditCard } from 'lucide-react';
 import { PushSwitch } from '@/components/CourierAlerts';
 import { SendToRider } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';

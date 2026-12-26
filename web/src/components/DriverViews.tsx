@@ -3,8 +3,10 @@ import { CashDues } from '@/components/CashDues';
 import { BookingProof } from '@/components/BookingProof';
 import { MoneyInput } from '@/components/MoneyInput';
 import { StartReminder } from '@/components/StartGuide';
+import { ServiceArt } from '@/components/ServiceArt';
+import { Hero } from '@/components/Hero';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Smartphone, ArrowDownRight, ArrowUpRight, Clock, Tag, CheckCircle2, AlertCircle, X, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles, Receipt } from 'lucide-react';
+import { Bike, CarFront, Navigation, TrendingUp, Wallet, Star, Power, Clock, CheckCircle2, AlertCircle, X, ShieldCheck, MapPin, ChevronRight, Download, Route, XCircle, Sparkles, Receipt } from 'lucide-react';
 import { OnlineSwitch } from '@/components/OnlineSwitch';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
@@ -12,7 +14,7 @@ import { AfterTrip, useTripPassenger } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatXaf, formatRelative, rideTypeLabel, tripValue } from '@/lib/utils';
-import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner } from '@/components/ui';
+import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner, Price } from '@/components/ui';
 import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { LiveMap } from '@/components/LiveMap';
@@ -124,9 +126,20 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
 
   return (
     <>
-      <PageHeader title={`Hello, ${profile?.full_name?.split(' ')[0] ?? 'Driver'}`} subtitle={profile?.vehicle_type ? `${profile.vehicle_type}${profile.vehicle_plate ? ` · ${profile.vehicle_plate}` : ''}` : 'Ready to drive?'} action={
-        <OnlineSwitch onBlocked={() => onNavigate('start')} />
-      } />
+      <Hero className="mb-4">
+        <div className="p-4 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0"><h1 className="font-display text-lg font-semibold sm:text-2xl"><span>Hello</span> <span translate="no">{profile?.full_name?.split(' ')[0] ?? ''}</span></h1>
+              <p className="text-[13px] text-[#D1FAE5]"><span>{profile?.vehicle_type ?? ''}</span>{profile?.vehicle_plate && <span translate="no"> · {profile.vehicle_plate}</span>}</p></div>
+            <OnlineSwitch onBlocked={() => onNavigate('start')} dark />
+          </div>
+          <div className="mt-4 grid grid-cols-3 divide-x divide-white/15 rounded-2xl bg-white/[0.08] py-3 text-center ring-1 ring-white/10">
+            <button onClick={() => onNavigate('earnings')} className="px-2"><Price text={formatXaf(todayEarnings)} light className="text-base" /><span className="block text-xs text-[#D1FAE5]">Earned today</span></button>
+            <div className="px-2"><span translate="no" className="text-base font-bold">{tripsToday}</span><span className="block text-xs text-[#D1FAE5]">Jobs today</span></div>
+            <button onClick={() => onNavigate('ratings')} className="px-2"><span translate="no" className="inline-flex items-center gap-1 text-base font-bold">{profile?.rating ? profile.rating.toFixed(1) : '—'} <Star size={13} className="fill-[#E9D48A] text-[#E9D48A]" /></span><span className="block text-xs text-[#D1FAE5]">Rating</span></button>
+          </div>
+        </div>
+      </Hero>
       {current && <CurrentJobCard j={current} onOpen={() => onNavigate(jobPage(current))} />}
       <CashDues compact onNavigate={onNavigate} />
       <MotoZoneNotice />
@@ -150,14 +163,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
         </div>
       )}
       {profile?.provider_status && ['active', 'approved'].includes(profile.provider_status) && <PushSwitch why="Hear about rides near you even when your phone is locked or the app is closed." />}
-      <div className="flex flex-col">
-      <div className="order-2 mt-5 grid sm:order-1 sm:mb-6 sm:mt-0 grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Earnings today" tone="emerald" value={formatXaf(todayEarnings)} sub="after commission" icon={<TrendingUp size={17} />} />
-        <StatCard label="Jobs today" tone="sky" value={tripsToday} sub="trips and errands completed" icon={<Navigation size={17} />} />
-        <StatCard label="Rating" tone="amber" value={profile?.rating ? profile.rating.toFixed(1) : '—'} sub={`${profile?.total_trips ?? 0} trips in total`} icon={<Star size={17} />} />
-        <StatCard label="Status" tone={online ? 'emerald' : 'slate'} value={online ? 'Online' : 'Offline'} sub={online ? 'Receiving requests' : 'Go online to receive requests'} icon={<Power size={17} />} />
-      </div>
-      <div className="order-1 grid gap-5 sm:order-2 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <SectionHeader title="Incoming requests" subtitle={online ? `${profile?.vehicle_type ? `${profile.vehicle_type} requests near you` : 'Requests'} · updates live` : 'Go online to receive requests'} action={pending.length > 0 ? <span className="rounded-full bg-[#FFFBEB] px-2 py-1 text-[11px] font-bold text-[#B45309]">{pending.length}</span> : undefined} />
           {!online ? (
@@ -165,7 +171,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
           ) : pending.length === 0 ? (
             <EmptyState icon={<Navigation size={24} />} title="No requests right now" subtitle="New requests will appear here." />
           ) : (
-            <div className="divide-y divide-[#F1F5F9]">
+            <div className="divide-y divide-[#F1EEE5]">
               {pending.map((req) => <RequestRow key={req.id} req={req} busyWith={current} onBusy={loadCurrent} onOpenJob={() => onNavigate(current ? jobPage(current) : 'navigation')} onAccept={() => onNavigate('navigation')} />)}
             </div>
           )}
@@ -186,7 +192,6 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
           <button onClick={() => onNavigate('earnings')} className="mt-5 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">View full earnings →</button>
         </Card>
       </div>
-      </div>
     </>
   );
 }
@@ -194,14 +199,14 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
 /** What the driver has to finish or give back before the next request. */
 function CurrentJobCard({ j, onOpen }: { j: CurrentJob; onOpen: () => void }) {
   return (
-    <button onClick={onOpen} className="mb-5 flex w-full items-center gap-3 rounded-2xl bg-[#0F172A] p-4 text-left text-white shadow-lg">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FACC15] text-[#0F172A]">{j.job === 'ride' ? <Navigation size={20} /> : <Route size={20} />}</span>
+    <button onClick={onOpen} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-[#C9A227] bg-[#FDFBF4] p-4 text-left shadow-[0_4px_14px_rgba(201,162,39,0.14)]">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#A8861B] shadow-[0_0_0_1px_#E9DDB4]">{j.job === 'ride' ? <Navigation size={20} /> : <Route size={20} />}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">{j.job === 'ride' ? 'You have a trip under way' : 'You have a delivery under way'}</span>
-        <span translate="no" className="block truncate text-xs text-[#CBD5E1]">{[j.from, j.to].filter(Boolean).join(' → ')}</span>
-        <span className="mt-0.5 block text-xs text-[#CBD5E1]">Finish it or give it back to accept a new request.</span>
+        <span className="block text-sm font-semibold text-[#0F172A]">{j.job === 'ride' ? 'You have a trip under way' : 'You have a delivery under way'}</span>
+        <span translate="no" className="block truncate text-xs text-[#475569]">{[j.from, j.to].filter(Boolean).join(' → ')}</span>
+        <span className="mt-0.5 block text-xs text-[#475569]">Finish it or give it back to accept a new request.</span>
       </span>
-      <span className="shrink-0 rounded-xl bg-white px-3 py-2.5 text-xs font-bold text-[#0F172A]">Open</span>
+      <span className="shrink-0 rounded-xl bg-[#047857] px-3 py-2.5 text-xs font-bold text-white">Open</span>
     </button>
   );
 }
@@ -247,14 +252,15 @@ function RequestRow({ req, busyWith, onBusy, onOpenJob, onAccept }: { req: RideR
     <div className="px-5 py-4 sm:px-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">
-            {req.vehicle_type === 'Moto' ? <Bike size={18} /> : <CarFront size={18} />}
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] shadow-[0_0_0_1px_#ECE8DD]">
+            <ServiceArt name={req.vehicle_type === 'Moto' ? 'moto' : (req.service_type ?? '').startsWith('deluxe') || (req.service_type ?? '').startsWith('private') ? 'private' : req.service_type === 'delivery' ? 'parcel' : 'taxi'} width={req.vehicle_type === 'Moto' ? 20 : 27} />
           </div>
           <div>
             <RouteLine pickup={req.pickup} destination={req.destination} />
             <p className="mt-0.5 text-[12px] text-[#5B6B82]">{req.payment_method} · {formatRelative(req.created_at)} · {rideTypeLabel(req.vehicle_type, req.service_type)}</p>
-            {(req.flight_number || req.luggage_count || req.scheduled_time || (req.passenger_count ?? 1) > 1) && (
+            {(req.booking_mode === 'hourly' || req.flight_number || req.luggage_count || req.scheduled_time || (req.passenger_count ?? 1) > 1) && (
               <p className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                {req.booking_mode === 'hourly' && <span className="rounded-full border border-[#C9A227] px-2 py-0.5 text-[#7A5F0B]">{`Hired for ${req.approved_hours ?? req.requested_hours ?? 1} h`}</span>}
                 {req.flight_number && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#0F172A]">✈ {req.flight_number}</span>}
                 {(req.passenger_count ?? 1) > 1 && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.passenger_count} passengers</span>}
                 {req.luggage_count ? <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.luggage_count} bag{req.luggage_count > 1 ? 's' : ''}</span> : null}
@@ -266,7 +272,7 @@ function RequestRow({ req, busyWith, onBusy, onOpenJob, onAccept }: { req: RideR
           </div>
         </div>
         <div className="flex shrink-0 items-center justify-between gap-3">
-          <span className="text-right"><span className="block font-display text-lg font-bold">{formatXaf(tripValue(req))}</span>{(req.promo_amount ?? 0) > 0 && <span className="block text-[11px] text-[#5B6B82]">{`Passenger ${formatXaf(req.fare)} + MboaExpress ${formatXaf(req.promo_amount ?? 0)}`}</span>}</span>
+          <span className="text-right"><Price text={formatXaf(tripValue(req))} className="!text-[15px]" />{(req.promo_amount ?? 0) > 0 && <span className="block text-[11px] text-[#5B6B82]">{`Passenger ${formatXaf(req.fare)} + MboaExpress ${formatXaf(req.promo_amount ?? 0)}`}</span>}</span>
           {busyWith && !(req.scheduled_time && new Date(req.scheduled_time).getTime() > Date.now() + 3600_000) ? <button onClick={onOpenJob} className="min-h-[46px] min-w-[120px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#0F172A]">{busyWith.job === 'ride' ? 'Finish my trip first' : 'Finish my delivery first'}</button> :
           <button onClick={accept} disabled={busy || outcome !== null} className="min-w-[120px] rounded-xl bg-[#047857] px-5 py-3 text-sm font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60">{busy ? '...' : outcome === 'accepted' ? 'Accepted ✓' : outcome === 'taken' ? 'Taken' : 'Accept'}</button>}
         </div>
@@ -353,10 +359,10 @@ export function DriverEarnings() {
         <div className="flex rounded-xl border border-[#E2E8F0] bg-white p-1">{([['week', '7 days'], ['month', '30 days'], ['all', 'All']] as const).map(([k, t]) => <button key={k} onClick={() => setRange(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${range === k ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{t}</button>)}</div>
       } />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">You earned</p><p className="mt-1 font-display text-xl font-bold text-[#047857]">{formatXaf(earned)}</p></Card>
-        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">Tips</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(tipSum)}</p></Card>
+        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">You earned</p><p className="mt-1 font-display text-xl font-bold text-[#047857]"><Price text={formatXaf(earned)} light /></p></Card>
+        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">Tips</p><p className="mt-1 font-display text-xl font-bold"><Price text={formatXaf(tipSum)} light /></p></Card>
         <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">Trips & errands</p><p className="mt-1 font-display text-xl font-bold">{shown.length}</p><p className="text-[11px] text-[#5B6B82]">{shown.length ? `${formatXaf(Math.round(earned / shown.length))} per trip` : ''}</p></Card>
-        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">Commission paid</p><p className="mt-1 font-display text-xl font-bold">{formatXaf(Math.max(0, fares - earned))}</p><p className="text-[11px] text-[#5B6B82]">{fares ? `${Math.round(((fares - earned) / fares) * 100)}% of fares` : ''}</p></Card>
+        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">Commission paid</p><p className="mt-1 font-display text-xl font-bold"><Price text={formatXaf(Math.max(0, fares - earned))} light /></p><p className="text-[11px] text-[#5B6B82]">{fares ? `${Math.round(((fares - earned) / fares) * 100)}% of fares` : ''}</p></Card>
       </div>
       {shown.length === 0 ? (
         <Card><EmptyState icon={<TrendingUp size={24} />} title="No earnings in this period" subtitle="Completed trips and delivered errands appear here with their full detail." /></Card>
@@ -364,8 +370,8 @@ export function DriverEarnings() {
         <div className="space-y-4">
           {Object.entries(byDay).map(([day, list]) => (
             <Card key={day} className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-[#F1F5F9] bg-[#F8FAFC] px-5 py-2.5 text-xs"><span className="font-semibold text-[#334155]">{new Date(day).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span><span className="font-semibold text-[#047857]">{formatXaf(list.reduce((s, e) => s + e.amount, 0))}</span></div>
-              <div className="divide-y divide-[#F1F5F9]">
+              <div className="flex items-center justify-between border-b border-[#F1EEE5] bg-[#F8FAFC] px-5 py-2.5 text-xs"><span className="font-semibold text-[#334155]">{new Date(day).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span><span className="font-semibold text-[#047857]">{formatXaf(list.reduce((s, e) => s + e.amount, 0))}</span></div>
+              <div className="divide-y divide-[#F1EEE5]">
                 {list.map((e) => {
                   const d = detail(e);
                   return (
@@ -399,15 +405,15 @@ export function DriverEarnings() {
               earning: open.amount, tip: d.tip, paymentMethod: open.payment_method, paymentStatus: r?.payment_status === 'paid' ? 'Paid' : r?.payment_status ?? '—',
             })} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC]"><Download size={16} /> Download statement (PDF)</button>}>
             <div className="space-y-5">
-              <div className="rounded-2xl bg-gradient-to-br from-[#047857] to-[#065F46] p-5 text-white">
+              <div className="rounded-2xl bg-gradient-to-br from-[#065F46] to-[#053B2E] p-5 text-white">
                 <p className="text-xs text-[#D1FAE5]">Total for you</p>
-                <p className="font-display text-3xl font-bold">{formatXaf(open.amount + d.tip)}</p>
+                <p className="font-display text-3xl font-bold"><Price text={formatXaf(open.amount + d.tip)} light /></p>
                 <p className="mt-1 text-[12px] text-[#D1FAE5]">Earning {formatXaf(open.amount)}{d.tip ? ` + tip ${formatXaf(d.tip)}` : ''}</p>
               </div>
               {r && <RouteStops pickup={r.pickup} destination={r.destination} />}
               <div>
                 <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Amounts</p>
-                <div className="divide-y divide-[#F1F5F9]">
+                <div className="divide-y divide-[#F1EEE5]">
                   <DetailRow label={open.errand ? 'Delivery fee paid' : 'Fare paid'} value={formatXaf(d.fare)} />
                   <DetailRow label={`Commission (${d.pct}%)`} value={`− ${formatXaf(d.commission)}`} />
                   <DetailRow label="Your earning" value={formatXaf(open.amount)} />
@@ -417,7 +423,7 @@ export function DriverEarnings() {
               </div>
               <div>
                 <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Trip</p>
-                <div className="divide-y divide-[#F1F5F9]">
+                <div className="divide-y divide-[#F1EEE5]">
                   <DetailRow label="Service" value={rideTypeLabel(r?.vehicle_type, r?.service_type)} />
                   <DetailRow label="Passenger" value={passenger} />
                   <DetailRow label="Distance (est.)" value={d.km ? `${d.km.toFixed(1)} km` : '—'} />
@@ -602,7 +608,7 @@ export function DriverExtensions() {
         {loading ? <Spinner /> : extensions.length === 0 ? (
           <EmptyState icon={<Clock size={24} />} title="No extension requests" subtitle="Customers can request extra hours from the active ride screen." />
         ) : (
-          <div className="divide-y divide-[#F1F5F9]">
+          <div className="divide-y divide-[#F1EEE5]">
             {extensions.map((ext) => {
               const ride = rides[ext.ride_id];
               return (
@@ -690,8 +696,8 @@ export function DriverTripHistory({ onNavigate }: { onNavigate?: (view: string) 
         <div className="space-y-4">
           {Object.entries(byMonth).map(([month, list]) => (
             <Card key={month} className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-[#F1F5F9] bg-[#F8FAFC] px-5 py-2.5 text-xs"><span className="font-semibold text-[#334155]">{month}</span><span className="text-[#5B6B82]">{list.filter((t) => t.status === 'completed').length} completed · <span className="font-semibold text-[#047857]">{formatXaf(list.reduce((s, t) => s + (earn[t.id] ?? 0), 0))}</span></span></div>
-              <div className="divide-y divide-[#F1F5F9]">
+              <div className="flex items-center justify-between border-b border-[#F1EEE5] bg-[#F8FAFC] px-5 py-2.5 text-xs"><span className="font-semibold text-[#334155]">{month}</span><span className="text-[#5B6B82]">{list.filter((t) => t.status === 'completed').length} completed · <span className="font-semibold text-[#047857]">{formatXaf(list.reduce((s, t) => s + (earn[t.id] ?? 0), 0))}</span></span></div>
+              <div className="divide-y divide-[#F1EEE5]">
                 {list.map((trip) => {
                   const st = tripStatus(trip.status);
                   return (
@@ -823,7 +829,7 @@ export function DriverRatings() {
         {reviews.length === 0 ? (
           <EmptyState icon={<Star size={24} />} title="No reviews yet" subtitle="Passenger reviews will appear here after completed trips." />
         ) : (
-          <div className="divide-y divide-[#F1F5F9]">
+          <div className="divide-y divide-[#F1EEE5]">
             {listed.length === 0 && <p className="px-6 py-5 text-xs text-[#5B6B82]">No review matches this filter.</p>}
             {listed.slice(0, 40).map((r) => (
               <div key={r.id} className="px-5 py-4 sm:px-6">
@@ -1005,7 +1011,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
       {!activeRide && finished ? (
         <div className="mx-auto max-w-lg">
           <Card className="overflow-hidden">
-            <div className="bg-gradient-to-br from-[#047857] to-[#065F46] p-6 text-white">
+            <div className="bg-gradient-to-br from-[#065F46] to-[#053B2E] p-6 text-white">
               <CheckCircle2 size={28} className="text-[#FACC15]" />
               <h2 className="mt-2 font-display text-2xl font-semibold">Trip completed</h2>
               <p className="mt-0.5 text-sm text-[#D1FAE5]">{finished.completed_by === 'auto' ? 'Completed automatically at the drop-off' : 'Completed by you'} · {finished.destination.split(',')[0]}</p>

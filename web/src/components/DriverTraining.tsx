@@ -128,7 +128,7 @@ function ModuleDrawer({ module: m, name, onClose, onPassed }: { module: Module; 
           <p className="text-sm text-[#475569]">{mod.summary}</p>
           <ol className="space-y-2">
             {mod.lesson.map((point, i) => (
-              <li key={i} className="flex gap-3 rounded-xl border border-[#F1F5F9] p-3 text-sm text-[#0F172A]"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ECFDF5] text-[12px] font-bold text-[#047857]">{i + 1}</span>{point}</li>
+              <li key={i} className="flex gap-3 rounded-xl border border-[#F1EEE5] p-3 text-sm text-[#0F172A]"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ECFDF5] text-[12px] font-bold text-[#047857]">{i + 1}</span>{point}</li>
             ))}
           </ol>
         </div>

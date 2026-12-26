@@ -1,6 +1,6 @@
 import { ComplaintChat } from '@/components/ComplaintChat';
 import { useState, useEffect } from 'react';
-import { Map, Users, CarFront, TrendingUp, DollarSign, Star, ShieldCheck, AlertTriangle, CheckCircle2, X, BarChart3, Tag, Navigation, Bike, Plane, Route, Package, Briefcase, Clock, Crown } from 'lucide-react';
+import { Users, CarFront, TrendingUp, AlertTriangle, Navigation, Bike, Package, Briefcase } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatXaf, formatRelative, rideTypeLabel, statusLabel } from '@/lib/utils';

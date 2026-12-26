@@ -1,7 +1,7 @@
-// The passenger's home page: one question first ("Where to?"), then the services
-// in two places: getting around, and ordering or sending. An airport, another city, a
-// private driver or a Deluxe car are not buttons here: the booking page recognises the
-// first two from the address, and shows the others beside the prices.
+// The passenger's home page: one question first ("Where to?"), then what the app does
+// besides rides: market, shops, parcels, buses, a car by the hour. Taxi, moto, private
+// driver, airport and other cities are not here: they appear with their price once the
+// two addresses are known. Options open in a sheet.
 import { useState } from 'react';
 import { CalendarClock, ChevronRight, Clock, Home, Briefcase, MapPin, MessageCircle, Search } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -14,29 +14,24 @@ import { useRecentRoutes } from '@/lib/recent-routes';
 import { ForYou, viewOpen } from '@/components/ForYou';
 import { UnpaidTrip } from '@/components/UnpaidTrip';
 import { MyRideRequests } from '@/components/FamilyRide';
+import { Cloth } from '@/components/Hero';
 import { Sheet } from '@/components/BookingSheets';
 import { ServiceArt, type ArtName } from '@/components/ServiceArt';
 import { setBookIntent, setRouteIntent, type ServiceKey } from '@/components/ServicePicker';
 
 interface Offer { key: string; label: string; sub: string; go: () => void; tag?: string }
-interface Tab { key: string; art: ArtName; width: number; label: string; /** Shown when the place has room. */ note?: string; offers: Offer[] }
+interface Tab { key: string; art: ArtName; width: number; label: string; /** Sold by the hour: a small clock on the drawing. */ clock?: boolean; offers: Offer[] }
 
-/** One place on the page for each group of services. An icon opens its options in a sheet. */
+/** The services, one icon each. An icon opens its options in a sheet. */
 function ServiceGroup({ title, tabs, openKey, onOpen }: { title: string; tabs: Tab[]; openKey?: string; onOpen: (t: Tab) => void }) {
   if (tabs.length === 0) return null;
-  const wide = tabs.length <= 2 && tabs.every((t) => t.note);
   return (
     <section aria-label={title} className="mb-3.5 rounded-3xl border border-[#ECE8DD] bg-white px-2 pb-4 pt-3.5 shadow-[0_6px_24px_rgba(15,23,42,0.05)] lg:pb-6 lg:pt-5">
       <h2 className="mb-3 flex items-center gap-3 px-2.5 font-display text-[15px] font-semibold text-[#0F172A]"><span>{title}</span><span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-[#E9DDB4] to-transparent" /></h2>
-      <div className={wide ? 'grid grid-cols-2 divide-x divide-[#F1EEE5]' : 'flex justify-around'}>
-        {tabs.map((t) => wide ? (
-          <button key={t.key} onClick={() => onOpen(t)} className="group flex min-h-[56px] items-center gap-3 px-3 text-left outline-none">
-            <span className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] shadow-[0_0_0_1px_#ECE8DD] transition duration-200 group-hover:shadow-[0_0_0_1.5px_#C9A227] group-focus-visible:shadow-[0_0_0_2px_#047857] group-active:scale-95 lg:h-14 lg:w-14"><ServiceArt name={t.art} width={t.width} /></span>
-            <span className="min-w-0"><span className="block text-[15px] font-semibold leading-tight text-[#0F172A]">{t.label}</span><span className="block text-xs text-[#5B6B82]">{t.note}</span></span>
-          </button>
-        ) : (
+      <div className="flex justify-around">
+        {tabs.map((t) => (
           <button key={t.key} aria-haspopup={t.offers.length > 1 ? 'dialog' : undefined} onClick={() => onOpen(t)} className="group flex min-w-0 flex-1 flex-col items-center gap-1.5 px-0.5 text-center outline-none">
-            <span className={`flex h-[50px] w-[50px] items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] transition duration-200 group-hover:shadow-[0_0_0_1.5px_#C9A227] group-focus-visible:shadow-[0_0_0_2px_#047857] group-active:scale-95 group-active:shadow-[0_0_0_1.5px_#C9A227] lg:h-14 lg:w-14 ${openKey === t.key ? 'shadow-[0_0_0_1.5px_#C9A227,0_0_0_4px_#fff,0_0_0_4.75px_#E9DDB4]' : 'shadow-[0_0_0_1px_#ECE8DD]'}`}><ServiceArt name={t.art} width={t.width} /></span>
+            <span className={`relative flex h-[50px] w-[50px] items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] transition duration-200 group-hover:shadow-[0_0_0_1.5px_#C9A227] group-focus-visible:shadow-[0_0_0_2px_#047857] group-active:scale-95 group-active:shadow-[0_0_0_1.5px_#C9A227] lg:h-14 lg:w-14 ${openKey === t.key ? 'shadow-[0_0_0_1.5px_#C9A227,0_0_0_4px_#fff,0_0_0_4.75px_#E9DDB4]' : 'shadow-[0_0_0_1px_#ECE8DD]'}`}><ServiceArt name={t.art} width={t.width} />{t.clock && <span className="absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full bg-white text-[#A8861B] shadow-[0_0_0_1px_#E9DDB4]"><Clock size={12} strokeWidth={2.2} /></span>}</span>
             <span className="text-[11.5px] font-medium leading-tight text-[#334155]">{t.label}</span>
           </button>
         ))}
@@ -60,16 +55,6 @@ function OfferSheet({ tab, onClose }: { tab: Tab; onClose: () => void }) {
   );
 }
 
-/** Diamonds and steps, after the woven and dyed cloths of the Grassfields. Ours, drawn here. */
-const Cloth = () => (
-  <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full text-[#E9D48A] opacity-[0.10]">
-    <defs><pattern id="mbx-cloth" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M22 3 L41 22 L22 41 L3 22 Z M22 13 L31 22 L22 31 L13 22 Z" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M0 0 h5 v5 h-5 Z M39 0 h5 v5 h-5 Z M0 39 h5 v5 h-5 Z M39 39 h5 v5 h-5 Z M20 20 h4 v4 h-4 Z" fill="currentColor" /></pattern></defs>
-    <rect width="100%" height="100%" fill="url(#mbx-cloth)" />
-  </svg>
-);
-
-const TRAVEL = ['taxi', 'moto', 'bus'];
-
 export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
   const { places } = useSavedPlaces();
@@ -89,13 +74,6 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
 
   const only = (list: (Offer | false)[]) => list.filter((o): o is Offer => Boolean(o));
   const all: Tab[] = [
-    { key: 'taxi', art: 'taxi', width: 38, label: 'Taxi', note: 'Fixed price', offers: only([
-      open('ride') && { key: 'now', label: 'Taxi', sub: 'A car comes to you, the price is shown first', go: () => book('ride') }]) },
-    { key: 'moto', art: 'moto', width: 29, label: 'Moto', note: 'The fastest', offers: only([
-      open('moto') && { key: 'now', label: 'Moto', sub: 'The fastest, for one person', go: () => book('moto') }]) },
-    { key: 'bus', art: 'bus', width: 34, label: 'Bus', offers: only([
-      coaches && open('coaches') && { key: 'coaches', label: 'Intercity buses', sub: 'Departures, prices, and a ride to the station', go: () => onNavigate('coaches') },
-      lines && open('buses') && { key: 'lines', label: 'Bus lines', sub: 'Lines, fares and buses on the road now', go: () => onNavigate('buses') }]) },
     { key: 'market', art: 'market', width: 27, label: 'Market', offers: only([
       open('errands') && { key: 'market', label: 'Market basket', sub: 'A shopper buys your list and brings it', go: () => errand('market') },
       open('errands') && { key: 'essentials', label: 'Gas and water', sub: 'Gas refills and drinking water at your door', go: () => errand('essentials') },
@@ -105,6 +83,11 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
     { key: 'parcels', art: 'parcel', width: 23, label: 'Parcels', offers: only([
       open('delivery') && { key: 'send', label: 'Send in the city', sub: 'By moto or car, delivered with a code', go: () => book('delivery') },
       open('parcels') && { key: 'abroad', label: 'Parcels from abroad', sub: 'Send home, or follow what family sent you', go: () => onNavigate('parcels') }]) },
+    { key: 'bus', art: 'bus', width: 34, label: 'Bus', offers: only([
+      coaches && open('coaches') && { key: 'coaches', label: 'Intercity buses', sub: 'Departures, prices, and a ride to the station', go: () => onNavigate('coaches') },
+      lines && open('buses') && { key: 'lines', label: 'Bus lines', sub: 'Lines, fares and buses on the road now', go: () => onNavigate('buses') }]) },
+    { key: 'hour', art: 'taxi', width: 34, label: 'By the hour', clock: true, offers: only([
+      open('ride') && { key: 'hour', label: 'By the hour', sub: 'A taxi or a private car, one hour at least', go: () => book('hourly') }]) },
   ];
   const tabs = all.filter((t) => t.offers.length > 0);
   // One option only: no question, straight there.
@@ -141,8 +124,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
         </section>
       )}
 
-      <ServiceGroup title="Get around" tabs={tabs.filter((t) => TRAVEL.includes(t.key))} openKey={shown?.key} onOpen={pick} />
-      <ServiceGroup title="Order and send" tabs={tabs.filter((t) => !TRAVEL.includes(t.key))} openKey={shown?.key} onOpen={pick} />
+      <ServiceGroup title="Our services" tabs={tabs} openKey={shown?.key} onOpen={pick} />
       {shown && <OfferSheet tab={shown} onClose={() => setShown(null)} />}
 
       <ForYou onNavigate={onNavigate} />

@@ -1,5 +1,5 @@
 // What the home page hands to the booking page: the service chosen, and the route.
-export type ServiceKey = 'ride' | 'moto' | 'moto_later' | 'private' | 'schedule' | 'coride' | 'airport' | 'intercity' | 'delivery';
+export type ServiceKey = 'ride' | 'moto' | 'moto_later' | 'private' | 'schedule' | 'coride' | 'airport' | 'intercity' | 'hourly' | 'delivery';
 
 // The home screen hands the chosen service to the booking page.
 const INTENT_KEY = 'mboa.bookIntent';

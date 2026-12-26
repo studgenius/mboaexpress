@@ -3,6 +3,7 @@
 // trip from the addresses and owns the state; this component only draws it.
 import { useState } from 'react';
 import { CalendarClock, ChevronDown, ChevronRight, Clock, Plane, Route, Sparkles, UserRound } from 'lucide-react';
+import { Price } from '@/components/ui';
 import { ServiceArt, type ArtName } from '@/components/ServiceArt';
 import { isAbroad, showTripTime, toTripInput, tripTime } from '@/lib/abroad';
 
@@ -125,7 +126,7 @@ export function SpecialTripPanel(p: Props) {
           <span className="block text-sm font-semibold leading-tight text-[#0F172A]">{name}</span>
           <span className="block text-xs text-[#5B6B82]">{why ? why : <><UserRound size={12} className="-mt-0.5 inline text-[#0F172A]" /><b translate="no" className="font-semibold text-[#0F172A]">{seats}</b> · <span>{note}</span></>}</span>
         </span>
-        <span className="shrink-0 text-right">{quote && !why ? <><strong translate="no" className="block text-sm font-bold leading-tight text-[#0F172A]">{p.formatCurrency(quote.total)}</strong>{p.euros && <small translate="no" className="text-[11px] text-[#5B6B82]">{p.euros(quote.total)}</small>}</> : p.loading ? <span className="text-[12px] text-[#5B6B82]">Getting fare...</span> : null}</span>
+        <span className="shrink-0 text-right">{quote && !why ? <><Price text={p.formatCurrency(quote.total)} />{p.euros && <small translate="no" className="text-[11px] text-[#5B6B82]">{p.euros(quote.total)}</small>}</> : p.loading ? <span className="text-[12px] text-[#5B6B82]">Getting fare...</span> : null}</span>
       </button>
     );
   };

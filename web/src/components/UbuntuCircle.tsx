@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Users, UserPlus, Star, Trash2, Phone, ShieldCheck, Heart, X, Loader2, CheckCircle2, AlertCircle, Share2 } from 'lucide-react';
+import { Users, UserPlus, Star, Trash2, Phone, ShieldCheck, Heart, Loader2, CheckCircle2, AlertCircle, Share2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country-config';

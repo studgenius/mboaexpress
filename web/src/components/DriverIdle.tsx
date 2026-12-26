@@ -1,3 +1,4 @@
+import { Cloth } from '@/components/Hero';
 // "Current trip" for a driver when no trip is in progress: what is waiting,
 // how today is going, money to confirm, and whether the account is ready.
 import { useCallback, useEffect, useState } from 'react';
@@ -64,11 +65,11 @@ export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void })
       <PageHeader title="Current trip" subtitle="No trip in progress. Here is what is waiting and how your day is going." />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-5">
-          <section className={`relative overflow-hidden rounded-3xl p-6 text-white shadow-card sm:p-7 ${!active ? 'bg-gradient-to-br from-[#7F1D1D] to-[#0F172A]' : online ? 'bg-gradient-to-br from-[#0F172A] via-[#123326] to-[#047857]' : 'bg-gradient-to-br from-[#0F172A] to-[#334155]'}`}>
-            <div className="pointer-events-none absolute -right-16 -top-20 h-60 w-60 rounded-full bg-[#FACC15]/15 blur-3xl" aria-hidden="true" />
-            <p className="relative text-xs font-semibold uppercase tracking-[0.16em] text-[#A7F3D0]">{active ? (online ? 'You are online' : 'You are offline') : 'Account on hold'}</p>
-            <h2 className="relative mt-1 font-display text-2xl font-bold sm:text-3xl">{!active ? 'You cannot take trips right now' : waiting > 0 ? `${waiting} request${waiting > 1 ? 's' : ''} waiting` : online ? 'Waiting for the next request' : 'Go online to receive requests'}</h2>
-            <p className="relative mt-1 text-sm text-[#CBD5E1]">{!active ? 'See Verification for the reason, or contact support from Help & support.' : waiting > 0 ? 'Open Requests to accept one. Requests match your vehicle and service.' : 'New requests appear on the Requests page and here.'}</p>
+          <section className={`relative overflow-hidden rounded-3xl p-6 text-white shadow-card sm:p-7 ${!active ? 'bg-gradient-to-br from-[#7F1D1D] to-[#0F172A]' : 'bg-gradient-to-br from-[#065F46] to-[#053B2E]'}`}>
+            {active && <Cloth />}
+            <p className="relative text-[13px] font-semibold text-[#D1FAE5]">{active ? (online ? 'You are online' : 'You are offline') : 'Account on hold'}</p>
+            <h2 className="relative mt-1 font-display text-xl font-semibold sm:text-2xl">{!active ? 'You cannot take trips right now' : waiting > 0 ? `${waiting} request${waiting > 1 ? 's' : ''} waiting` : online ? 'Waiting for the next request' : 'Go online to receive requests'}</h2>
+            <p className="relative mt-1 text-sm text-[#D1FAE5]">{!active ? 'See Verification for the reason, or contact support from Help & support.' : waiting > 0 ? 'Open Requests to accept one. Requests match your vehicle and service.' : 'New requests appear on the Requests page and here.'}</p>
             <div className="relative mt-5 flex flex-wrap gap-2">
               {active && <OnlineSwitch dark onBlocked={() => onNavigate?.('start')} />}
               <button onClick={() => go(active ? 'home' : 'onboarding')} className="flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#0F172A]">{active ? <><Navigation size={16} /> Open requests</> : <><FileCheck2 size={16} /> Verification</>}</button>
@@ -77,7 +78,7 @@ export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void })
 
           <div className="grid grid-cols-3 gap-3">
             {[{ label: 'Trips today', value: String(today.trips), icon: <Route size={16} /> }, { label: 'Earned today', value: formatXaf(today.earned), icon: <TrendingUp size={16} /> }, { label: 'Tips today', value: formatXaf(today.tips), icon: <Coins size={16} /> }].map((t) => (
-              <Card key={t.label} className="p-4"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ECFDF5] text-[#047857]">{t.icon}</span><p className="mt-2 text-[12px] text-[#5B6B82]">{t.label}</p><p className="truncate font-display text-lg font-bold">{t.value}</p></Card>
+              <Card key={t.label} className="p-4"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] text-[#A8861B] shadow-[0_0_0_1px_#ECE8DD]">{t.icon}</span><p className="mt-2 text-[12px] text-[#5B6B82]">{t.label}</p><p className="truncate font-display text-base font-bold">{t.value}</p></Card>
             ))}
           </div>
 
@@ -85,7 +86,7 @@ export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void })
             <Card className="p-5">
               <p className="flex items-center gap-2 text-sm font-semibold"><Banknote size={16} className="text-[#B45309]" /> Cash to confirm</p>
               <p className="mt-0.5 text-[12px] text-[#5B6B82]">Confirm only what you received. Unconfirmed cash appears on the security watch after 24 hours.</p>
-              <div className="mt-3 divide-y divide-[#F1F5F9]">
+              <div className="mt-3 divide-y divide-[#F1EEE5]">
                 {cash.map((r) => (
                   <div key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
                     <span className="min-w-0 truncate">{r.pickup.split(',')[0]} → {r.destination.split(',')[0]} · {formatRelative(r.completed_at ?? r.created_at)}</span>

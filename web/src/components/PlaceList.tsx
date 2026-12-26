@@ -1,7 +1,7 @@
 // Under the route box: home and work, the last trips, then the well-known places of the
 // city, with the distance from the pickup. A star keeps a place.
 import { useEffect, useState } from 'react';
-import { Briefcase, Building2, Clock, Home, MapPin, Plane, Star } from 'lucide-react';
+import { Briefcase, Building2, Clock, Hourglass, Home, MapPin, Plane, Star } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { haversineKm, type LatLng } from '@/lib/geo';
 import type { RecentRoute } from '@/lib/recent-routes';
@@ -10,11 +10,11 @@ import type { SavedPlace } from '@/lib/types';
 interface Known { name: string; city: string; latitude: number | null; longitude: number | null }
 const main = (a: string) => a.split(',')[0], rest = (a: string) => a.split(',').slice(1).join(',').trim();
 
-export function PlaceList({ places, recent, from, hide, onPick, onAdd, onStar, onAirport, onCity }: {
+export function PlaceList({ places, recent, from, hide, onPick, onAdd, onStar, onAirport, onCity, onHour }: {
   places: SavedPlace[]; recent: RecentRoute[]; from: LatLng | null; hide: string[];
   onPick: (p: { address: string; landmark?: string | null; note?: string | null }) => void; onAdd: (t: 'home' | 'work') => void; onStar: (label: string, address: string) => void;
   /** Shortcuts, where these trips are open. */
-  onAirport?: () => void; onCity?: () => void;
+  onAirport?: () => void; onCity?: () => void; onHour?: () => void;
 }) {
   const [known, setKnown] = useState<Known[]>([]);
   useEffect(() => { let live = true; supabase.from('cameroonian_locations').select('name, city, latitude, longitude').eq('is_popular', true).order('city').then(({ data }) => { if (live) setKnown((data as Known[]) ?? []); }); return () => { live = false; }; }, []);
@@ -44,6 +44,7 @@ export function PlaceList({ places, recent, from, hide, onPick, onAdd, onStar, o
         {(['home', 'work'] as const).filter(saved).map(spot)}
         {onAirport && <button onClick={onAirport} className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#F6F3EA] px-3.5 text-sm font-semibold text-[#0F172A]"><Plane size={17} strokeWidth={1.8} className="text-[#A8861B]" /> Airport</button>}
         {onCity && <button onClick={onCity} className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#F6F3EA] px-3.5 text-sm font-semibold text-[#0F172A]"><Building2 size={17} strokeWidth={1.8} className="text-[#A8861B]" /> Another city</button>}
+        {onHour && <button onClick={onHour} className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#F6F3EA] px-3.5 text-sm font-semibold text-[#0F172A]"><Hourglass size={17} strokeWidth={1.8} className="text-[#A8861B]" /> By the hour</button>}
         {(['home', 'work'] as const).filter((t) => !saved(t)).map(spot)}
       </div>
       <ul className="divide-y divide-[#F1F5F9]">

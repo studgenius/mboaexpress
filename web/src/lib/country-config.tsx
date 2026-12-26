@@ -25,6 +25,8 @@ export interface CountryConfig {
   per_km_airport: number;
   hourly_rate_moto: number;
   hourly_rate_car: number;
+  /** Yellow cab by the hour; 0 = the price of the private car. */
+  hourly_rate_taxi?: number;
   daily_rate: number;
   commission_rate: number;
   is_active: boolean;
@@ -59,6 +61,7 @@ const DEFAULT_CONFIG: CountryConfig = {
   per_km_airport: 400,
   hourly_rate_moto: 2500,
   hourly_rate_car: 7000,
+  hourly_rate_taxi: 3500,
   daily_rate: 50000,
   commission_rate: 10,
   is_active: true,
