@@ -9,7 +9,7 @@ interface Item { id: string; kind: 'card' | 'faq'; countries: string[]; city: st
 interface Country { code: string; name: string; flag: string | null }
 const field = 'mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]';
 const lab = 'text-[12px] font-semibold text-[#475569]';
-const ACTIONS: [string, string][] = [['book', 'Book a ride'], ['coaches', 'Intercity buses'], ['buses', 'Buses'], ['coride', 'Find a co-ride'], ['errands', 'Errands'], ['shops', 'Shops'], ['parcels', 'Parcels from abroad'], ['wallet', 'Wallet'], ['channels', 'WhatsApp / SMS'], ['borders', 'Neighbouring countries'], ['safety', 'Safety'], ['support', 'Help & support']];
+const ACTIONS: [string, string][] = [['book', 'Book a ride'], ['coaches', 'Intercity buses'], ['buses', 'Buses'], ['coride', 'Carpool'], ['services', 'Services'], ['market', 'Market basket'], ['essentials', 'Gas and water'], ['moving', 'Moving'], ['meals', 'Meals'], ['send', 'Parcel in the city'], ['errands', 'My orders'], ['shops', 'Shops'], ['parcels', 'Parcels from abroad'], ['wallet', 'Wallet'], ['channels', 'WhatsApp / SMS'], ['borders', 'Neighbouring countries'], ['safety', 'Safety'], ['support', 'Help & support']];
 const AUDIENCE = { all: 'Everyone', new: 'New accounts (14 days)', local: 'People in the country', abroad: 'Family abroad' } as const;
 
 export function AdminContent() {

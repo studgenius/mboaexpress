@@ -123,7 +123,6 @@ const Promotions = page(files.SharedViews, 'Promotions');
 const ComplaintsView = page(files.SharedViews, 'ComplaintsView');
 const AiComplaintRouter = page(files.SharedViews, 'AiComplaintRouter');
 const ActiveJourney = page(files.JourneyViews, 'ActiveJourney');
-const TopDrivers = page(files.JourneyViews, 'TopDrivers');
 const AdminHome = page(files.AdminViews, 'AdminHome');
 const AdminDrivers = page(files.AdminViews, 'AdminDrivers');
 const AdminPassengers = page(files.AdminViews, 'AdminPassengers');
@@ -279,7 +278,6 @@ function Dashboard() {
       case 'mybus': return <DriverBus />;
       case 'abuses': return <AdminBuses />;
       case 'borders': return <BordersPage onNavigate={setActiveView} />;
-      case 'topdrivers': return <TopDrivers />;
       case 'coride': return <FindCoRides onNavigate={setActiveView} />;
       case 'send': return <SendInCity onNavigate={setActiveView} />;
       case 'deluxe': return <DeluxePage onNavigate={setActiveView} />;

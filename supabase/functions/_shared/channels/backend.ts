@@ -47,7 +47,7 @@ export function channelData(env: Env, channel: Channel, phone: string, doFetch: 
       p_destination: to.name, p_dest_lat: to.lat, p_dest_lng: to.lng, p_note: null,
     })) as { fare: number; pin: string | null },
     status: async () => (await rpc('channel_ride_status', { p_phone: phone })) as Status | null,
-    cancel: async () => (await rpc('channel_cancel', { p_phone: phone })) as { cancelled: boolean },
+    cancel: async () => (await rpc('channel_cancel', { p_phone: phone })) as { cancelled: boolean; fee?: number },
     rebook: async () => (await rpc('channel_rebook', { p_phone: phone, p_channel: channel })) as { fare: number; pin: string | null; pickup: string; destination: string } | null,
     register: async (name, lang) => { await registerUser(env, phone, name, doFetch); await rpc('channel_set_language', { p_phone: phone, p_lang: lang }).catch(() => null); },
     callBack: async () => (await rpc('channel_call_back', { p_channel: channel, p_phone: phone })) === true,

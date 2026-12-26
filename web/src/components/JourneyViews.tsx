@@ -20,7 +20,7 @@ import { CancelAsk, cancelCall, mustAsk, type CancelCall } from '@/components/Ca
 import { formatXaf, formatRelative, rideTypeLabel, tripValue } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner, NumberStepper } from '@/components/ui';
 import { DriverFace } from '@/components/DriverFace';
-import type { RideRequest, RideReview, AiDriverRanking, Profile } from '@/lib/types';
+import type { RideRequest, RideReview, Profile } from '@/lib/types';
 import { LiveMap } from '@/components/LiveMap';
 import { LogoMark } from '@/components/Logo';
 import { LiveLine, type Live } from '@/components/LiveLine';
@@ -521,103 +521,3 @@ function MissedRideFee({ rideId }: { rideId: string }) {
   useEffect(() => { void supabase.from('no_shows').select('fee, waived_at').eq('ride_id', rideId).maybeSingle().then(({ data }) => { const x = data as { fee: number; waived_at: string | null } | null; setFee(x && !x.waived_at ? x.fee : 0); }); }, [rideId]);
   return fee > 0 ? <p className="mt-3 rounded-xl bg-[#FFFBEB] px-4 py-3 text-xs text-[#854D0E]">{`Then ${formatXaf(fee)} of it went to your driver. Not right? Send a complaint.`}</p> : null;
 }
-
-export function TopDrivers() {
-  const [rankings, setRankings] = useState<AiDriverRanking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'all' | 'Moto' | 'Taxi' | 'Car' | 'coride'>('all');
-
-  useEffect(() => {
-    Promise.all([
-      supabase.from('ride_reviews').select('*'),
-      // Public view: name, rating, trips and vehicle only (no phone numbers).
-      supabase.from('public_driver_profiles').select('*'),
-    ]).then(([reviewRes, driverRes]) => {
-      const reviews = (reviewRes.data as RideReview[]) ?? [];
-      const drivers = ((driverRes as { data: { id: string; full_name: string; total_trips: number; rating: number; vehicle_type?: string }[] })?.data) ?? [];
-      const driverMap = new globalThis.Map(drivers.map((d) => [d.full_name, d]));
-
-      const byDriver = new globalThis.Map<string, RideReview[]>();
-      for (const r of reviews) {
-        const arr = byDriver.get(r.driver_name) ?? [];
-        arr.push(r);
-        byDriver.set(r.driver_name, arr);
-      }
-
-      const ranked: AiDriverRanking[] = [];
-      for (const [name, revs] of byDriver) {
-        const avgRating = revs.reduce((s, r) => s + r.rating, 0) / revs.length;
-        const profile = driverMap.get(name);
-        const totalTrips = profile?.total_trips ?? revs.length;
-        const positiveRevs = revs.filter((r) => r.rating >= 4).length;
-        const sentimentRatio = positiveRevs / revs.length;
-        const aiScore = Math.round((avgRating * 20 + totalTrips * 0.5 + sentimentRatio * 15) * 10) / 10;
-        const tier = aiScore >= 95 ? 'Outstanding' : aiScore >= 85 ? 'Excellent' : aiScore >= 70 ? 'Very good' : 'Good';
-        const sentiment = sentimentRatio >= 0.8 ? 'Excellent' : sentimentRatio >= 0.6 ? 'Good' : 'Average';
-        const bestComment = revs.filter((r) => r.rating === 5).sort((a, b) => b.rating - a.rating)[0]?.comment ?? revs[0]?.comment ?? null;
-        const vehicleType = profile?.vehicle_type ?? 'Moto';
-        ranked.push({ driver_name: name, driver_id: profile?.id ?? null, avg_rating: Math.round(avgRating * 10) / 10, review_count: revs.length, total_trips: totalTrips, ai_score: aiScore, tier, sentiment, best_comment: bestComment, vehicle_type: vehicleType });
-      }
-      ranked.sort((a, b) => b.ai_score - a.ai_score);
-      setRankings(ranked);
-      setLoading(false);
-    });
-  }, []);
-
-  if (loading) return <Spinner />;
-
-  const tierColors: Record<string, string> = {
-    Outstanding: 'bg-gradient-to-r from-[#E2E8F0] to-[#CBD5E1] text-[#555]',
-    Excellent: 'bg-gradient-to-r from-[#f4d03f] to-[#e8b823] text-[#6b5300]',
-    'Very good': 'bg-gradient-to-r from-[#CBD5E1] to-[#CBD5E1] text-[#334155]',
-    Good: 'bg-gradient-to-r from-[#e8a87c] to-[#d4936a] text-[#6b3a1a]',
-  };
-
-  return (
-    <>
-      <PageHeader title="Top drivers" subtitle="AI-ranked drivers based on ratings, trips, and review sentiment." />
-      <div className="mb-5 flex items-center gap-3 rounded-xl border border-[#ECFDF5] bg-[#ECFDF5] p-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#047857] text-white text-sm font-bold">AI</div>
-        <p className="text-xs text-[#334155]">Our AI analyzes <strong>rating averages</strong>, <strong>trip volume</strong>, and <strong>review sentiment</strong> to classify drivers into tiers. Book with confidence.</p>
-      </div>
-      <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
-        {([['all', 'All', <Star key="a" size={15} />], ['Moto', 'Bikes', <Bike key="b" size={15} />], ['Taxi', 'Taxis', <CarFront key="c" size={15} />], ['Car', 'Cars', <CarFront key="d" size={15} />], ['coride', 'Co-rides', <Users key="e" size={15} />]] as const).map(([id, label, icon]) => (
-          <button key={id} onClick={() => setFilter(id as typeof filter)} className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition ${filter === id ? 'border-[#047857] bg-[#047857] text-white' : 'border-[#E2E8F0] text-[#5B6B82] hover:border-[#CBD5E1]'}`}>
-            {icon} {label}
-          </button>
-        ))}
-      </div>
-      {rankings.length === 0 ? (
-        <Card><EmptyState icon={<Star size={24} />} title="No driver rankings yet" subtitle="Reviews will power the AI classification." /></Card>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {rankings.filter((d) => filter === 'all' || filter === 'coride' || d.vehicle_type === filter).map((d) => (
-            <Card key={d.driver_name} className="p-5">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FACC15] text-lg font-bold text-[#0F172A]">{d.driver_name.charAt(0)}</div>
-                  <div>
-                    <p className="text-sm font-semibold">{d.driver_name}</p>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[#5B6B82]"><Star size={12} className="text-[#F59E0B]" fill="currentColor" /> {d.avg_rating} · {d.total_trips} trips · <span className="flex items-center gap-0.5">{d.vehicle_type === 'Moto' ? <Bike size={11} /> : <CarFront size={11} />}{d.vehicle_type}</span></div>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className={`inline-block rounded-full px-2.5 py-1 text-[11px] font-bold ${tierColors[d.tier] ?? 'bg-[#F1F5F9] text-[#5B6B82]'}`}>{d.tier}</span>
-                  <p className="mt-1.5 font-display text-lg font-semibold text-[#047857]">{d.ai_score}</p>
-                </div>
-              </div>
-              {d.best_comment && (
-                <div className="mt-3 rounded-xl bg-[#F8FAFC] p-3 text-xs italic text-[#475569]">"{d.best_comment}"</div>
-              )}
-              <div className="mt-3 flex items-center justify-between border-t border-[#F1F5F9] pt-3">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#5B6B82]">AI sentiment: <span className="text-[#047857]">{d.sentiment}</span></span>
-                <span className="text-[11px] text-[#5B6B82]">{d.review_count} reviews</span>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
-

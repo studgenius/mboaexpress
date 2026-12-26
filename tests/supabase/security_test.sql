@@ -3717,6 +3717,7 @@ INSERT INTO ride_requests (id, user_id, driver_id, pickup, destination, vehicle_
   ('b7e00002-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'b7000001-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Moto', 'Cash', 1000, 'arrived', 'moto', 'pay_on_arrival', now() - interval '6 minutes'),
   ('b7e00003-0000-0000-0000-000000000001', 'b7000002-0000-0000-0000-000000000001', 'b7000001-0000-0000-0000-000000000001', 'Akwa', 'Deido', 'Car', 'Cash', 2500, 'arrived', 'standard', 'pay_on_arrival', now() - interval '2 minutes');
 SELECT wallet_charge_ride('b7000002-0000-0000-0000-000000000001', 'b7e00001-0000-0000-0000-000000000001', 4000, 'Ride');
+INSERT INTO ride_near (ride_id) VALUES ('b7e00001-0000-0000-0000-000000000001'), ('b7e00002-0000-0000-0000-000000000001');
 SELECT t_as('b7000001-0000-0000-0000-000000000001'); SET ROLE authenticated;
 DO $$ DECLARE w jsonb := trip_wait('b7e00001-0000-0000-0000-000000000001'); BEGIN
   IF (w ->> 'fee')::int <> 1000 OR (w ->> 'minutes')::int <> 10 OR (w ->> 'contacted')::boolean THEN PERFORM t_fail('countdown: ' || w::text); END IF;
@@ -4660,7 +4661,7 @@ DO $$ DECLARE f text; BEGIN
   PERFORM count(*) FROM public_driver_profiles;
   FOREACH f IN ARRAY ARRAY['DELETE FROM public_driver_profiles', 'UPDATE public_driver_profiles SET full_name = ''x''', 'INSERT INTO public_driver_profiles (id) VALUES (gen_random_uuid())',
     'SELECT security_posture()', 'SELECT siem_threshold(''rides_10min'', 1)', 'SELECT is_isolated(auth.uid())', 'SELECT is_premium(auth.uid())', 'SELECT credit_closed_region()', 'SELECT admin_code_required()', 'SELECT admin_credit_regions()'] LOOP
-    BEGIN EXECUTE f; PERFORM t_fail('allowed: ' || f); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN EXECUTE f; PERFORM t_fail('allowed: ' || f); EXCEPTION WHEN insufficient_privilege OR feature_not_supported THEN NULL; END;
   END LOOP;
 END $$;
 RESET ROLE;
@@ -5359,6 +5360,53 @@ BEGIN
   PERFORM t_as(''); UPDATE ride_requests SET status = 'cancelled' WHERE id = x; DELETE FROM user_locations WHERE user_id = d; DELETE FROM no_shows WHERE user_id = u; UPDATE app_settings SET value = was WHERE key = 'no_show';
   -- Switched off, nobody pays.
   IF NOT coalesce((was ->> 'enabled')::boolean, false) AND (SELECT cancel_call(r, 'driver', 'x') ->> 'why' FROM ride_requests r WHERE id = x) <> 'off' THEN PERFORM t_fail('fees while off'); END IF;
+END $$;
+
+\echo '98. Full scan: no fee without a proof, no way round by WhatsApp, honest carpool offers, reviews without names, data kept as announced'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; was jsonb; st text; x uuid; y uuid; n int; r record;
+BEGIN
+  PERFORM t_as(''); SELECT value INTO was FROM app_settings WHERE key = 'no_show'; UPDATE app_settings SET value = value || '{"enabled": true}' WHERE key = 'no_show';
+  DELETE FROM user_locations WHERE user_id = d; UPDATE profiles SET phone = '+237699123987', wallet_balance = 5000 WHERE id = u; UPDATE profiles SET vehicle_plate = 'LT 777 ZZ' WHERE id = d;
+  UPDATE ride_requests SET status = 'cancelled' WHERE user_id = u AND status IN ('searching', 'accepted', 'arrived');
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, vehicle_type, payment_method, payment_status, pickup_lat, pickup_lng, accepted_at, arrived_at)
+  VALUES (u, d, 'Akwa', 'Bali', 2000, 'arrived', 'standard', 'Car', 'MboaExpress Wallet', 'paid', 4.05, 9.70, now() - interval '20 minutes', now() - interval '15 minutes') RETURNING id INTO x;
+  SET LOCAL session_replication_role = origin;
+  -- "Arrived" with the position switched off: nothing to pay.
+  PERFORM t_as(u::text); IF cancel_preview(x) ->> 'why' <> 'no_proof' THEN PERFORM t_fail('waiting fee without a position: ' || cancel_preview(x)::text); END IF;
+  PERFORM t_as(''); INSERT INTO ride_near (ride_id) VALUES (x); PERFORM t_as(u::text); IF cancel_preview(x) ->> 'why' <> 'waiting' THEN PERFORM t_fail('driver really there'); END IF;
+  -- The same trip cancelled by WhatsApp: the fee is not avoided, nor taken by surprise.
+  PERFORM t_as(''); IF channel_user('+237699123987') = u AND ((channel_cancel('+237699123987') ->> 'fee')::int IS DISTINCT FROM 500 OR (SELECT status FROM ride_requests WHERE id = x) <> 'arrived') THEN PERFORM t_fail('fee avoided by WhatsApp'); END IF;
+  -- A position that jumps 20 km in a minute proves nothing.
+  UPDATE ride_requests SET status = 'cancelled' WHERE id = x; DELETE FROM no_shows WHERE ride_id = x; SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, vehicle_type, payment_method, payment_status, pickup_lat, pickup_lng, accepted_at)
+  VALUES (u, d, 'Akwa', 'Bali', 2000, 'accepted', 'standard', 'Car', 'MboaExpress Wallet', 'paid', 4.05, 9.70, now() - interval '5 minutes') RETURNING id INTO x;
+  INSERT INTO ride_approach (ride_id, driver_id, start_m, at) VALUES (x, d, 20000, now() - interval '5 minutes'); INSERT INTO user_locations (user_id, latitude, longitude) VALUES (d, 4.051, 9.70);
+  SET LOCAL session_replication_role = origin;
+  PERFORM t_as(u::text); IF cancel_preview(x) ->> 'why' <> 'no_proof' THEN PERFORM t_fail('invented position: ' || cancel_preview(x)::text); END IF;
+  PERFORM t_as(''); UPDATE ride_requests SET status = 'cancelled' WHERE id = x; DELETE FROM user_locations WHERE user_id = d; UPDATE app_settings SET value = was WHERE key = 'no_show';
+  -- Carpool.
+  SELECT status INTO st FROM country_services WHERE country_code = 'CM' AND service = 'coride'; UPDATE country_services SET status = 'on' WHERE country_code = 'CM' AND service = 'coride';
+  UPDATE profiles SET role = 'driver', provider_status = 'active', full_name = 'Paul Essomba' WHERE id = d; DELETE FROM corides WHERE owner_id = d;
+  PERFORM t_as(d::text); INSERT INTO corides (owner_id, owner_name, pickup, destination, departure_time, total_seats, available_seats, price_per_seat) VALUES (d, 'Ministre', 'Akwa, Douala', 'Kribi', now() + interval '1 day', 3, 9, 3000) RETURNING id INTO y;
+  IF (SELECT owner_name || available_seats FROM corides WHERE id = y) <> 'Paul E.3' THEN PERFORM t_fail('offer lies: ' || (SELECT owner_name || available_seats FROM corides WHERE id = y)); END IF;
+  BEGIN INSERT INTO corides (owner_id, pickup, destination, departure_time, total_seats, price_per_seat) VALUES (d, 'Akwa', 'Kribi', now() + interval '1 day', 3, -5); PERFORM t_fail('negative price'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'PRICE%' THEN RAISE; END IF; END;
+  DELETE FROM coride_bookings WHERE passenger_id = u;
+  PERFORM t_as(u::text); INSERT INTO coride_bookings (coride_id, passenger_id, seats_booked) VALUES (y, u, 1);
+  IF coride_people() ->> 0 NOT LIKE '%LT 777 ZZ%' THEN PERFORM t_fail('passenger without the plate'); END IF;
+  FOR n IN 1 .. 5 LOOP PERFORM cancel_coride_seat(id) FROM coride_bookings WHERE coride_id = y AND passenger_id = u AND status = 'confirmed'; INSERT INTO coride_bookings (coride_id, passenger_id, seats_booked) VALUES (y, u, 1); END LOOP;
+  PERFORM cancel_coride_seat(id) FROM coride_bookings WHERE coride_id = y AND passenger_id = u AND status = 'confirmed';
+  BEGIN INSERT INTO coride_bookings (coride_id, passenger_id, seats_booked) VALUES (y, u, 1); PERFORM t_fail('numbers collected'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_MANY_BOOKINGS%' THEN RAISE; END IF; END;
+  PERFORM t_as(''); UPDATE corides SET departure_time = now() - interval '1 day' WHERE id = y; PERFORM set_config('t.y', y::text, true);
+  UPDATE country_services SET status = st WHERE country_code = 'CM' AND service = 'coride';
+  -- Addresses of a trip booked long ahead are still there the day it takes place.
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type, vehicle_type, payment_status, pickup_lat, pickup_lng, created_at, scheduled_time) VALUES (u, 'A', 'B', 900, 'searching', 'standard', 'Car', 'pay_on_arrival', 4.05, 9.7, now() - interval '100 days', now() + interval '1 day') RETURNING id INTO x;
+  SET LOCAL session_replication_role = origin; PERFORM purge_expired_personal_data(); IF (SELECT pickup_lat FROM ride_requests WHERE id = x) IS NULL THEN PERFORM t_fail('addresses erased before the trip'); END IF; UPDATE ride_requests SET status = 'cancelled' WHERE id = x;
+  SET LOCAL ROLE authenticated; PERFORM t_as(o::text);
+  IF EXISTS (SELECT 1 FROM corides WHERE id = current_setting('t.y')::uuid) THEN PERFORM t_fail('past departure public'); END IF;
+  IF EXISTS (SELECT 1 FROM ride_reviews WHERE reviewer_id IS DISTINCT FROM auth.uid() AND driver_id IS DISTINCT FROM auth.uid()) THEN PERFORM t_fail('reviews of others with their ids'); END IF;
+  IF EXISTS (SELECT 1 FROM public_driver_profiles WHERE full_name ~ ' .*[^.]$') THEN PERFORM t_fail('full names of drivers public'); END IF;
 END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

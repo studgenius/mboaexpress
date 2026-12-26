@@ -109,7 +109,7 @@ export function NoCurrentRide({ planned, onOpen, onNavigate }: { planned: Planne
                 <span>{circle ? `Ubuntu Circle: ${circle} trusted contact${circle > 1 ? 's' : ''} will get your SOS.` : 'Add trusted contacts so an SOS reaches them by text.'}{' '}
                   <button onClick={() => onNavigate('circle')} className="font-semibold text-[#047857] underline">{circle ? 'Manage' : 'Set up'}</button></span>
               </li>
-              <li className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#10B981]" /><span>Check the plate, then give your 4-digit trip PIN. Never share it by message.</span></li>
+              <li className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#10B981]" /><span>Check the plate, then say your 4-digit PIN to the driver, face to face. Never write it to a driver.</span></li>
               <li className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#10B981]" /><span>Share your trip live with family from the trip page.</span></li>
             </ul>
             <button onClick={() => onNavigate('safety')} className="mt-4 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">Safety center</button>

@@ -39,7 +39,7 @@ export interface Backend {
   quote(from: Place, to: Place): Promise<{ distance_km: number; prices: Record<string, number>; busy_pct?: number }>;
   book(service: 'moto' | 'standard', from: Place, to: Place): Promise<{ fare: number; pin: string | null }>;
   status(): Promise<Status | null>;
-  cancel(): Promise<{ cancelled: boolean }>;
+  cancel(): Promise<{ cancelled: boolean; fee?: number }>;
   register(name: string, lang: Lang): Promise<void>;
   /** Asks the team to call this person; missing in tests and previews. */
   callBack?(): Promise<boolean>;
@@ -84,6 +84,7 @@ const T = {
       ? `${s.pickup.split(',')[0]} → ${s.destination.split(',')[0]}: ${STATUS_EN[s.status] ?? s.status}.${s.driver ? ` Driver ${s.driver}${s.vehicle ? `, ${s.vehicle}` : ''}.` : ''}${s.pin ? ` PIN ${s.pin}.` : ''}`
       : `Your last trip (${s.pickup.split(',')[0]} → ${s.destination.split(',')[0]}) is ${STATUS_EN[s.status] ?? s.status}. Reply 1 to book again.`,
     cancelled: 'Your trip is cancelled.',
+    cancelFee: (f: number) => `Your driver is already on the way: cancelling now costs ${f} FCFA, paid to the driver. Open the app to confirm, or call your driver.`,
     nothingToCancel: 'There is no trip to cancel.',
     help: (cities: string, sos: string) => `MboaExpress books moto and car rides${cities ? ` in ${cities}` : ''}.${sos ? `\nEmergency: ${sos}.` : ''}\nHelp: reply "agent" to have our team call you back.`,
     agent: 'Our team has your request and will contact you on this number. Reply MENU to go back.',
@@ -128,6 +129,7 @@ const T = {
       ? `${s.pickup.split(',')[0]} → ${s.destination.split(',')[0]} : ${STATUS_FR[s.status] ?? s.status}.${s.driver ? ` Chauffeur ${s.driver}${s.vehicle ? `, ${s.vehicle}` : ''}.` : ''}${s.pin ? ` Code ${s.pin}.` : ''}`
       : `Votre dernière course (${s.pickup.split(',')[0]} → ${s.destination.split(',')[0]}) est ${STATUS_FR[s.status] ?? s.status}. Répondez 1 pour réserver.`,
     cancelled: 'Votre course est annulée.',
+    cancelFee: (f: number) => `Votre chauffeur est déjà en route : annuler maintenant coûte ${f} FCFA, versés au chauffeur. Ouvrez l’application pour confirmer, ou appelez votre chauffeur.`,
     nothingToCancel: "Il n'y a pas de course à annuler.",
     help: (cities: string, sos: string) => `MboaExpress réserve des motos et voitures${cities ? ` : ${cities}` : ''}.${sos ? `\nUrgence : ${sos}.` : ''}\nAide : répondez « agent » pour être rappelé par notre équipe.`,
     agent: 'Notre équipe a reçu votre demande et vous contactera sur ce numéro. Répondez MENU pour revenir.',
@@ -228,7 +230,7 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
     }
     if ((!state.step && n === '3') || /^(cancel|annuler)$/.test(n)) {
       const r = await backend.cancel();
-      return reply(r.cancelled ? L.cancelled : L.nothingToCancel, { lang: state.lang }, isUssd);
+      return reply(r.cancelled ? L.cancelled : r.fee ? L.cancelFee(r.fee) : L.nothingToCancel, { lang: state.lang }, isUssd);
     }
 
     // --- Errands (WhatsApp / SMS) -------------------------------------------------
@@ -410,7 +412,7 @@ export async function converse(opts: { channel: Channel; registered: boolean; na
 }
 
 // --- Phone calls (keypad only) ------------------------------------------------
-export interface VoiceBackend { callBack?(): Promise<boolean>; status(): Promise<Status | null>; cancel(): Promise<{ cancelled: boolean }>; rebook(): Promise<{ fare: number; pin: string | null; pickup: string; destination: string } | null> }
+export interface VoiceBackend { callBack?(): Promise<boolean>; status(): Promise<Status | null>; cancel(): Promise<{ cancelled: boolean; fee?: number }>; rebook(): Promise<{ fare: number; pin: string | null; pickup: string; destination: string } | null> }
 export type VoiceAction = { say: string; getDigits?: boolean; dial?: string; hangup?: boolean };
 
 const digitsSpaced = (s: string) => s.split('').join(' ');
@@ -432,7 +434,7 @@ export async function voiceMenu(digits: string | undefined, registered: boolean,
       }
       case '3': {
         const r = await b.cancel();
-        return { say: r.cancelled ? 'Your trip is cancelled.' : 'There is no trip to cancel.', hangup: true };
+        return { say: r.cancelled ? 'Your trip is cancelled.' : r.fee ? `Your driver is on the way. Cancelling now costs ${r.fee} francs. Please open the app to confirm.` : 'There is no trip to cancel.', hangup: true };
       }
       case '0':
         if (agentNumber) return { say: 'Connecting you to our team.', dial: agentNumber };

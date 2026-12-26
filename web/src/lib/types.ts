@@ -3,19 +3,7 @@ export type VehicleType = 'Moto' | 'Taxi' | 'Car';
 export type ServiceType = 'standard' | 'coride' | 'moto' | 'moto_pro' | 'private_driver_city' | 'private_driver_intercity' | 'own_car' | 'airport' | 'intercity' | 'intercity_shared' | 'delivery' | 'deluxe_sedan' | 'deluxe_suv' | 'deluxe_van';
 export type TripType = 'one_way' | 'round_trip' | 'hourly' | 'full_day' | 'return_later' | 'multi_day';
 
-export interface JourneyAssessment {
-  isIntercity: boolean;
-  confidence: number;
-  estimatedDistanceKm: number;
-  estimatedDurationMin: number;
-  recommendedTripType: TripType;
-  recommendedVehicle: VehicleType;
-  recommendedScope: 'city' | 'intercity';
-  fareRange: { min: number; max: number };
-  coRideEligible: boolean;
-  safetyNotes: string[];
-  aiReasoning: string[];
-}
+export interface JourneyAssessment { isIntercity: boolean; estimatedDistanceKm: number; estimatedDurationMin: number }
 
 export interface Profile {
   id: string;
@@ -205,19 +193,6 @@ export interface RideReview {
   rating: number;
   comment: string | null;
   created_at: string;
-}
-
-export interface AiDriverRanking {
-  driver_name: string;
-  driver_id: string | null;
-  avg_rating: number;
-  review_count: number;
-  total_trips: number;
-  ai_score: number;
-  tier: string;
-  sentiment: string;
-  best_comment: string | null;
-  vehicle_type: string;
 }
 
 export interface DriverHourlyRate {

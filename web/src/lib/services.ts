@@ -32,21 +32,6 @@ export function getService(id: ServiceType): ServiceMeta {
   return SERVICES.find((s) => s.id === id) ?? SERVICES[0];
 }
 
-export function calculateFare(service: ServiceType, options: { hours?: number; vehicleType?: string }): number {
-  const svc = getService(service);
-  if ((service === 'private_driver_city' || service === 'private_driver_intercity') && options.hours) {
-    const hourlyRate = options.vehicleType === 'Moto' ? 2500 : options.vehicleType === 'Taxi' ? 5000 : 7000;
-    const discount = options.hours >= 8 ? 15 : options.hours >= 4 ? 10 : options.hours >= 2 ? 5 : 0;
-    return Math.round(hourlyRate * options.hours * (1 - discount / 100));
-  }
-  if (service === 'private_driver_intercity' && options.hours && options.hours >= 24) {
-    const dailyRate = 50000;
-    const days = Math.ceil(options.hours / 24);
-    return dailyRate * days;
-  }
-  return svc.baseFare;
-}
-
 export function calculateCommission(fare: number, serviceType: ServiceType): { commission: number; payout: number; rate: number } {
   const svc = getService(serviceType);
   const commission = Math.round(fare * (svc.commissionRate / 100));

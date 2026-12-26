@@ -123,8 +123,8 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
   return {
     primary: [
       { id: 'home', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'corides', label: 'My co-rides', icon: CarFront },
-      { id: 'create', label: 'Create co-ride', icon: Plus },
+      { id: 'corides', label: 'My carpools', icon: CarFront },
+      { id: 'create', label: 'Create carpool', icon: Plus },
       { id: 'bookings', label: 'Bookings', icon: Users },
     ],
     secondary: [
@@ -137,13 +137,13 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
 // Pages a role may open: its menu, the account menu, and pages linked from
 // inside its own screens. Anything else falls back to the home page.
 const LINKED_PAGES: Record<UserRole, string[]> = {
-  customer: ['circle', 'topdrivers', 'application', 'buses', 'send', 'market', 'essentials', 'moving', 'meals', 'bakery', 'groceries', 'pharmacy', 'drinks'],
+  customer: ['circle', 'application', 'buses', 'send', 'market', 'essentials', 'moving', 'meals', 'bakery', 'groceries', 'pharmacy', 'drinks'],
   driver: ['circle', 'mybus'],
   owner: ['circle'],
   admin: [],
   partner: [],
 };
-const ACCOUNT_PAGES: Record<string, string> = { send: 'Parcel in the city', market: 'Market basket', essentials: 'Gas and water', moving: 'Moving', meals: 'Meals', bakery: 'Bakery', groceries: 'Groceries', pharmacy: 'Pharmacy', drinks: 'Drinks', buses: 'Buses', mybus: 'My bus line', profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', start: 'My file', topdrivers: 'Top drivers' };
+const ACCOUNT_PAGES: Record<string, string> = { send: 'Parcel in the city', market: 'Market basket', essentials: 'Gas and water', moving: 'Moving', meals: 'Meals', bakery: 'Bakery', groceries: 'Groceries', pharmacy: 'Pharmacy', drinks: 'Drinks', buses: 'Buses', mybus: 'My bus line', profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', start: 'My file' };
 
 export function canOpen(role: UserRole, view: string): boolean {
   const { primary, secondary } = getNavItems(role);
@@ -256,8 +256,4 @@ function NavButton({ item, active, onClick }: { item: NavItem; active: boolean; 
       {item.badge && <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${active ? 'bg-[#0F172A] text-white' : item.id === 'messages' ? 'bg-[#B91C1C] text-white' : 'bg-white/10 text-[#E2E8F0]'}`}>{item.badge}</span>}
     </button>
   );
-}
-
-export function getRoleIcon(role: UserRole) {
-  return role === 'driver' ? SteeringWheel : role === 'owner' ? CarFront : role === 'admin' ? ShieldCheck : role === 'partner' ? Store : Users;
 }

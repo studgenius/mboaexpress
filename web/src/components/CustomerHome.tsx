@@ -123,7 +123,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
           <ChevronRight size={18} className="shrink-0 text-[#5B6B82]" />
         </button>
       )}
-      {isAbroad() && canBook && <p className="mt-3 text-xs text-[#5B6B82]">Booking for family? Choose “For someone else” on the booking page: they get the driver and the PIN by SMS.</p>}
+      {isAbroad() && canBook && <p className="mt-3 text-xs text-[#5B6B82]">Booking for family? On the booking page tap “For me”, then “Someone else”: they get the driver and the PIN by SMS.</p>}
     </>
   );
 }

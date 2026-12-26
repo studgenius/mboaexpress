@@ -5,7 +5,7 @@ import { useAuth } from '@/lib/auth';
 import { Phone } from 'lucide-react';
 import { showTripTime } from '@/lib/abroad';
 import { useCountry } from '@/lib/country-config';
-import { useCoRidePhones } from '@/components/Carpool';
+import { useCoRidePeople } from '@/components/Carpool';
 import { plainError } from '@/lib/jobs';
 import { Card } from '@/components/ui';
 import { RouteLine } from '@/components/RouteStops';
@@ -17,7 +17,7 @@ export function CoRideSeats({ refresh, onChange }: { refresh: number; onChange: 
   const { user } = useAuth();
   const [seats, setSeats] = useState<Seat[]>([]);
   const { formatCurrency } = useCountry();
-  const phones = useCoRidePhones(seats.map((x) => x.id).join());
+  const people = useCoRidePeople(seats.map((x) => x.id).join());
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const load = useCallback(async () => {
@@ -48,9 +48,10 @@ export function CoRideSeats({ refresh, onChange }: { refresh: number; onChange: 
             <div className="min-w-0 flex-1 basis-48">
               <RouteLine pickup={b.corides!.pickup} destination={b.corides!.destination} />
               <p className="mt-1 text-xs text-[#5B6B82]"><b translate="no" className="text-[#0F172A]">{showTripTime(b.corides!.departure_time)}</b> · <span translate="no">{b.corides!.owner_name}{b.corides!.vehicle_info ? `, ${b.corides!.vehicle_info}` : ''}</span> · <span>{b.seats_booked === 1 ? '1 seat' : `${b.seats_booked} seats`}</span></p>
+              {people[b.id]?.plate && <p className="mt-0.5 text-xs text-[#475569]"><span>Plate to check:</span> <b translate="no" className="text-[#0F172A]">{people[b.id].plate}</b></p>}
               <p className="mt-0.5 text-xs text-[#475569]"><span>To pay the driver:</span> <b translate="no">{formatCurrency(b.corides!.price_per_seat * b.seats_booked)}</b> (<span>{b.payment_method}</span>)</p>
             </div>
-            {phones[b.id] && <a href={`tel:${phones[b.id].replace(/[^\d+]/g, '')}`} className="mbx-line flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-[#047857]"><Phone size={14} /> <span>Call the driver</span></a>}
+            {people[b.id]?.phone && <a href={`tel:${people[b.id].phone!.replace(/[^\d+]/g, '')}`} className="mbx-line flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-[#047857]"><Phone size={14} /> <span>Call the driver</span></a>}
             <button onClick={() => cancel(b.id)} disabled={busy === b.id} className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 text-xs font-semibold text-[#B91C1C] disabled:opacity-50">Give back</button>
           </div>
         ))}

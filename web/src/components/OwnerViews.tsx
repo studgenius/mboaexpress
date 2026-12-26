@@ -1,3 +1,4 @@
+import { plainError } from '@/lib/jobs';
 import { MoneyInput } from '@/components/MoneyInput';
 import { useState, useEffect } from 'react';
 import { CarFront, Plus, Users, Clock3, CheckCircle2, X, TrendingUp, Star } from 'lucide-react';
@@ -11,7 +12,7 @@ import { StartReminder } from '@/components/StartGuide';
 import { tripIso } from '@/lib/abroad';
 import { translate } from '@/i18n';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
-import { useCoRidePhones } from '@/components/Carpool';
+import { useCoRidePeople } from '@/components/Carpool';
 
 export function OwnerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
@@ -38,21 +39,21 @@ export function OwnerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
 
   return (
     <>
-      <PageHeader title={`Hello, ${profile?.full_name?.split(' ')[0] ?? 'Owner'}`} subtitle="Manage your co-riding services." action={
-        <button onClick={() => onNavigate('create')} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(13,47,53,0.14)] transition hover:-translate-y-0.5 hover:bg-[#1E293B]"><Plus size={17} /> Create co-ride</button>
+      <PageHeader title={`Hello, ${profile?.full_name?.split(' ')[0] ?? 'Owner'}`} subtitle="Manage your carpool services." action={
+        <button onClick={() => onNavigate('create')} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(13,47,53,0.14)] transition hover:-translate-y-0.5 hover:bg-[#1E293B]"><Plus size={17} /> Create carpool</button>
       } />
       <StartReminder onNavigate={onNavigate} />
       <div className="mb-7 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Active co-rides" tone="emerald" value={corides.filter((c) => c.status === 'open').length} sub="open for booking" icon={<CarFront size={17} />} />
-        <StatCard label="Seats booked" tone="sky" value={totalSeats} sub="across your co-rides" icon={<Users size={17} />} />
+        <StatCard label="Active carpools" tone="emerald" value={corides.filter((c) => c.status === 'open').length} sub="open for booking" icon={<CarFront size={17} />} />
+        <StatCard label="Seats booked" tone="sky" value={totalSeats} sub="across your carpools" icon={<Users size={17} />} />
         <StatCard label="Revenue" tone="amber" value={formatXaf(revenue)} sub="from booked seats" icon={<TrendingUp size={17} />} />
         <StatCard label="Rating" tone="violet" value={profile?.rating ? profile.rating.toFixed(1) : '—'} sub="from passengers" icon={<Star size={17} />} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <SectionHeader title="Your active co-rides" subtitle="Open offers" action={<button onClick={() => onNavigate('corides')} className="text-xs font-semibold text-[#047857]">View all →</button>} />
+          <SectionHeader title="Your active carpools" subtitle="Open offers" action={<button onClick={() => onNavigate('corides')} className="text-xs font-semibold text-[#047857]">View all →</button>} />
           {loading ? <Spinner /> : corides.filter((c) => c.status === 'open').length === 0 ? (
-            <EmptyState icon={<CarFront size={24} />} title="No active co-rides" subtitle="Create one to start offering seats." />
+            <EmptyState icon={<CarFront size={24} />} title="No active carpools" subtitle="Create one to start offering seats." />
           ) : (
             <div className="divide-y divide-[#F1F5F9]">
               {corides.filter((c) => c.status === 'open').slice(0, 4).map((cr) => (
@@ -63,7 +64,7 @@ export function OwnerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
                       <p className="mt-0.5 text-[12px] text-[#5B6B82]"><Clock3 size={11} className="mr-1 inline" />{timeUntil(cr.departure_time)}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs font-semibold">{formatXaf(cr.price_per_seat)}/seat</p>
+                      <p className="text-xs font-semibold"><span translate="no">{formatXaf(cr.price_per_seat)}</span> <span className="font-normal text-[#5B6B82]">per seat</span></p>
                       <p className="mt-0.5 text-[11px] text-[#5B6B82]">{cr.available_seats}/{cr.total_seats} available</p>
                     </div>
                   </div>
@@ -120,10 +121,10 @@ export function MyCoRides() {
 
   return (
     <>
-      <PageHeader title="My co-rides" subtitle="All your co-riding offers." />
+      <PageHeader title="My carpools" subtitle="All your carpool offers." />
       <Card>
         {loading ? <Spinner /> : corides.length === 0 ? (
-          <EmptyState icon={<CarFront size={24} />} title="No co-rides yet" subtitle="Create your first co-ride to offer seats." />
+          <EmptyState icon={<CarFront size={24} />} title="No carpools yet" subtitle="Create your first carpool to offer seats." />
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
             {corides.map((cr) => (
@@ -137,7 +138,7 @@ export function MyCoRides() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-semibold">{formatXaf(cr.price_per_seat)}<span className="text-[12px] font-normal text-[#5B6B82]"> /seat</span></p>
+                    <p className="text-sm font-semibold">{formatXaf(cr.price_per_seat)}<span className="text-[12px] font-normal text-[#5B6B82]"> per seat</span></p>
                     <p className="mt-0.5 text-[12px] text-[#5B6B82]">{cr.available_seats}/{cr.total_seats} available</p>
                   </div>
                 </div>
@@ -161,7 +162,7 @@ export function CreateCoRide() {
   const [departure, setDeparture] = useState('');
   const [seats, setSeats] = useState(4);
   const [price, setPrice] = useState(2000);
-  const [vehicleInfo, setVehicleInfo] = useState(profile?.vehicle_type ? `${profile.vehicle_type}${profile.vehicle_plate ? `, ${profile.vehicle_plate}` : ''}` : '');
+  const [vehicleInfo, setVehicleInfo] = useState(profile?.vehicle_type ?? '');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -175,14 +176,14 @@ export function CreateCoRide() {
       total_seats: seats, available_seats: seats, price_per_seat: price, vehicle_info: vehicleInfo, status: 'open',
     });
     setBusy(false);
-    if (error) { setMsg(error.message.includes('OWNER_NOT_APPROVED') ? 'Could not publish: your file must be approved first. Send your photo and papers from the home page.' : 'Could not create co-ride'); return; }
-    setMsg('Co-ride published! Passengers can now book.');
+    if (error) { setMsg(error.message.includes('OWNER_NOT_APPROVED') ? 'Could not publish: your file must be approved first. Send your photo and papers from the home page.' : plainError(error.message, 'Could not create carpool')); return; }
+    setMsg('Carpool published! Passengers can now book.');
     setPickup(''); setDestination(''); setDeparture('');
   };
 
   return (
     <>
-      <PageHeader title="Create a co-ride" subtitle="Offer seats in your private vehicle." />
+      <PageHeader title="Create a carpool" subtitle="Offer seats in your private vehicle." />
       <div className="mx-auto max-w-lg">
         <Card className="p-6">
           <div className="space-y-3">
@@ -210,10 +211,11 @@ export function CreateCoRide() {
             <div>
               <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">VEHICLE INFO</span>
               <input value={vehicleInfo} onChange={(e) => setVehicleInfo(e.target.value)} placeholder="e.g. Toyota Corolla, grey" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
+              <p className="mt-1.5 text-xs text-[#5B6B82]">Do not write the plate: only passengers with a seat receive it.</p>
             </div>
           </div>
           <button onClick={submit} disabled={busy || !pickup || !destination || !departure} className="mt-5 w-full rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-60">
-            {busy ? 'Publishing...' : 'Publish co-ride'}
+            {busy ? 'Publishing...' : 'Publish carpool'}
           </button>
           {msg && <p className={`mt-3 flex items-center gap-2 text-sm font-semibold ${msg.includes('Could not') ? 'text-red-600' : 'text-[#047857]'}`}>{msg.includes('Could not') ? <X size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
         </Card>
@@ -242,15 +244,15 @@ export function OwnerBookings() {
     });
   }, [profile]);
 
-  const phones = useCoRidePhones(bookings.filter((b) => b.status === 'confirmed').map((b) => b.id).join());
+  const people = useCoRidePeople(bookings.filter((b) => b.status === 'confirmed').map((b) => b.id).join());
   const corideMap = new Map(corides.map((c) => [c.id, c]));
 
   return (
     <>
-      <PageHeader title="Bookings" subtitle="Passengers who reserved seats on your co-rides." />
+      <PageHeader title="Bookings" subtitle="Passengers who reserved seats on your carpools." />
       <Card>
         {loading ? <Spinner /> : bookings.length === 0 ? (
-          <EmptyState icon={<Users size={24} />} title="No bookings yet" subtitle="When passengers book your co-rides, they'll appear here." />
+          <EmptyState icon={<Users size={24} />} title="No bookings yet" subtitle="When passengers book your carpools, they'll appear here." />
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
             {bookings.map((b) => {
@@ -261,8 +263,8 @@ export function OwnerBookings() {
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FEF9C3] text-[#854D0E]"><Users size={18} /></div>
                     <div>
                       <p className="text-sm font-semibold">{b.passenger_name}</p>
-                      {phones[b.id] && <a href={`tel:${phones[b.id].replace(/[^\d+]/g, '')}`} className="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-[#047857] underline">Call the passenger</a>}
-                      <p className="mt-0.5 text-[12px] text-[#5B6B82]">{cr ? shortRoute(cr.pickup, cr.destination) : 'Co-ride'} · {b.seats_booked} seat(s) · {b.payment_method} · {formatRelative(b.created_at)}</p>
+                      {people[b.id]?.phone && <a href={`tel:${people[b.id].phone!.replace(/[^\d+]/g, '')}`} className="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-[#047857] underline">Call the passenger</a>}
+                      <p className="mt-0.5 text-[12px] text-[#5B6B82]">{cr ? shortRoute(cr.pickup, cr.destination) : 'Carpool'} · {b.seats_booked} seat(s) · {b.payment_method} · {formatRelative(b.created_at)}</p>
                     </div>
                   </div>
                   <div className="text-right">

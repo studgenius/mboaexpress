@@ -2,7 +2,7 @@
 // in order, each paper sent from here. Stops and resumes at any time.
 import { useCreditClosed } from '@/lib/europe';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Camera, Check, ChevronRight, Clock, FileText, Gift, IdCard, Loader2, Map as MapIcon, ShieldCheck, Upload, Wallet } from 'lucide-react';
+import { ArrowRight, Camera, Check, ChevronRight, Clock, FileText, Gift, IdCard, Loader2, Map as MapIcon, ShieldCheck, Upload, Wallet, LayoutGrid } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { sendPaper, sendPortrait } from '@/lib/photo';
@@ -196,8 +196,9 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
       <PageHeader title={`Welcome, ${first}`} subtitle="Your account is ready. No papers are needed to travel." />
       <div className="mx-auto max-w-2xl space-y-3">
         {([
-          ['book', MapIcon, 'Book a ride', 'For you, or for someone else: tap “For someone else” and give their name and phone.'],
+          ['book', MapIcon, 'Book a ride', 'For you, or for someone else: on the booking page tap “For me”, then choose who travels.'],
           ['wallet', Wallet, 'Add money to your wallet', 'By mobile money or bank card, from any country. You can also pay in cash.'],
+          ['services', LayoutGrid, 'See all the services', 'Market, gas, meals, parcels, moving, another city.'],
           ['wallet', Gift, 'Send credit to a loved one', 'They use it for rides, errands and shops.'],
           ['safety', ShieldCheck, 'Choose your trusted contacts', 'They can follow your trips and are told if you press SOS.'],
         ] as const).filter(([view]) => view !== 'wallet' || !europe).map(([view, Icon, title, sub]) => (

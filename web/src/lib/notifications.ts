@@ -52,7 +52,7 @@ async function itemsFor(profile: Profile): Promise<BellItem[]> {
     case 'owner': {
       const recent = await count(supabase.from('coride_bookings').select('id, corides!inner(owner_id)', { count: 'exact', head: true }).eq('corides.owner_id', profile.id).eq('status', 'confirmed').gte('created_at', since(24)));
       if (recent) out.push({ id: 'bookings', title: `${recent} new booking${recent > 1 ? 's' : ''} today`, desc: 'See who is riding with you.', view: 'bookings', urgent: true });
-      if (newAccount) out.push({ id: 'welcome', title: 'Welcome to MboaExpress', desc: 'Create a co-ride to share your seats and costs.', view: 'create' });
+      if (newAccount) out.push({ id: 'welcome', title: 'Welcome to MboaExpress', desc: 'Create a carpool to share your seats and costs.', view: 'create' });
       break;
     }
     case 'partner': {

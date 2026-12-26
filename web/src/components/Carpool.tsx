@@ -1,5 +1,5 @@
 // Seats in cars that already go to the other city: how many, from which price, and when.
-// The booking itself stays on the co-ride page, opened on the departure chosen here.
+// The booking itself stays on the carpool page, opened on the departure chosen here.
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -58,13 +58,13 @@ export function PoolList({ pool, people, formatCurrency, onOpen }: { pool: Retur
   );
 }
 
-/** The number of the driver (for a passenger) or of the passenger (for the driver), by booking. */
-export function useCoRidePhones(key: string): Record<string, string> {
-  const [list, setList] = useState<Record<string, string>>({});
+/** The number and plate of the driver (for a passenger) or of the passenger (for the driver), by booking. */
+export function useCoRidePeople(key: string): Record<string, { phone: string | null; plate: string | null }> {
+  const [list, setList] = useState<Record<string, { phone: string | null; plate: string | null }>>({});
   useEffect(() => {
     if (!key) return;
     let live = true;
-    void supabase.rpc('coride_people').then(({ data }) => { if (live) setList(Object.fromEntries(((data ?? []) as { booking: string; phone: string | null }[]).filter((x) => x.phone).map((x) => [x.booking, x.phone as string]))); });
+    void supabase.rpc('coride_people').then(({ data }) => { if (live) setList(Object.fromEntries(((data ?? []) as { booking: string; phone: string | null; plate: string | null }[]).map((x) => [x.booking, { phone: x.phone, plate: x.plate }]))); });
     return () => { live = false; };
   }, [key]);
   return list;

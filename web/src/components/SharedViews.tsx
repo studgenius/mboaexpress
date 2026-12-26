@@ -1,15 +1,17 @@
+import { fold } from '@/lib/trip-shape';
+import { translate } from '@/i18n';
 import { currency, formatMoney, isCfa } from '@/lib/money';
 import { SurveyCard } from '@/components/Feedback';
 import { Awa } from '@/components/Awa';
 import { GuideChoice } from '@/components/GuideChoice';
 import { useGuide } from '@/lib/guide';
-import { PARCEL_FAQS, faqsFor } from '@/lib/faqs';
+import { PARCEL_FAQS, TOPICS, faqsFor } from '@/lib/faqs';
 import { openAsk } from '@/lib/ask';
 import { isTourRole, openTour } from '@/lib/tour';
 import { currentPlace, say, fillAnswer, helpNumber, useContent } from '@/lib/place';
 import { CountryAnswers, CountryChoice } from '@/components/ForYou';
 import { CountryRules, Withdrawal } from '@/components/CountryRules';
-import { MessageCircle, Play } from 'lucide-react';
+import { MessageCircle, Play, Search } from 'lucide-react';
 import { MfaSettings } from '@/components/Mfa';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { legalFor } from '@/lib/legal-countries';
@@ -364,6 +366,24 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
   );
 }
 
+/** Thirty questions are too many for one list: a topic opens its own, a word finds any of them. */
+function FaqTopics({ list }: { list: { q: string; a: string }[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const words = fold(q).split(/\s+/).filter((w) => w.length > 1);
+  const found = words.length ? list.filter((f) => words.every((w) => fold(`${translate(f.q)} ${translate(f.a)}`).includes(w))) : [];
+  return (
+    <div>
+      <label className="mbx-line mx-5 mb-4 flex min-h-[48px] items-center gap-3 rounded-2xl px-4 focus-within:!shadow-[inset_0_0_0_1.5px_#047857] sm:mx-6"><Search size={18} className="shrink-0 text-[#047857]" /><input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} aria-label="Find an answer" placeholder="PIN, gas, cancel, parcel…" className="mbx-bare min-h-[46px] min-w-0 flex-1 bg-transparent text-base outline-none" /></label>
+      {words.length > 0 ? (found.length ? <FaqList key={q} list={found} firstOpen={found.length === 1} /> : <p className="px-5 pb-5 text-sm text-[#5B6B82] sm:px-6">No answer with this word. Ask Awa, just below.</p>) : (
+        <div className="divide-y divide-[#F1EEE5] border-t border-[#F1EEE5]">{TOPICS.map(([title, qs]) => { const mine = qs.map((x) => list.find((f) => f.q === x)).filter((f): f is { q: string; a: string } => Boolean(f)); if (!mine.length) return null; const on = open === title; return (
+          <section key={title}><button onClick={() => setOpen(on ? null : title)} aria-expanded={on} className={`flex min-h-[54px] w-full items-center justify-between gap-3 px-5 text-left sm:px-6 ${on ? 'bg-[#FDFBF4]' : ''}`}><span className="font-display text-[15px] font-semibold text-[#0F172A]">{title}</span><span className="flex items-center gap-2 text-xs text-[#5B6B82]"><span translate="no">{mine.length}</span><ChevronRight size={16} className={`text-[#A8861B] transition-transform ${on ? 'rotate-90' : ''}`} /></span></button>
+            {on && <FaqList list={mine} />}</section>); })}</div>
+      )}
+    </div>
+  );
+}
+
 function FaqList({ list, firstOpen = false }: { list: { q: string; a: string }[]; firstOpen?: boolean }) {
   const [open, setOpen] = useState<number | null>(firstOpen ? 0 : null);
   const place = useContent()?.country;
@@ -419,8 +439,8 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
           </button>
         )}
         <Card>
-          <SectionHeader title={isDriver ? 'Driver questions' : isBusiness ? 'Partner questions' : 'Safety on public transport'} subtitle={isDriver ? 'Verification, earnings, trips, ratings and safety' : isBusiness ? 'Orders, payouts, products and rules' : 'Rides, moto-taxis and co-rides'} />
-          <FaqList list={faqs} firstOpen={!toParcels} />
+          <SectionHeader title={isDriver ? 'Driver questions' : isBusiness ? 'Partner questions' : 'Your questions'} subtitle={isDriver ? 'Verification, earnings, trips, ratings and safety' : isBusiness ? 'Orders, payouts, products and rules' : 'Choose a topic, or type a word'} />
+          {isDriver || isBusiness || profile?.role === 'admin' ? <FaqList list={faqs} firstOpen={!toParcels} /> : <FaqTopics list={faqs} />}
         </Card>
         {!isDriver && !isBusiness && parcels && (
           <div ref={parcelRef} className="scroll-mt-24">

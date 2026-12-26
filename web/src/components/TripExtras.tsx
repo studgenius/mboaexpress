@@ -14,27 +14,6 @@ export const riderOk = (r: Rider) => (r.care !== 'teen' || (r.on && Boolean(r.gu
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-sm outline-none focus:border-[#047857] focus:ring-4 focus:ring-[#047857]/10';
 
-/** Booking page: who is travelling? */
-export function RiderFields({ rider, onChange, known = [] }: { rider: Rider; onChange: (r: Rider) => void; known?: { name: string; phone: string }[] }) {
-  return (
-    <div className="rounded-xl border border-[#E2E8F0] p-3.5">
-      <div className="flex gap-1 rounded-xl bg-[#F1F5F9] p-1" role="radiogroup" aria-label="Who is travelling?">
-        {([[false, 'For me'], [true, 'For someone else']] as const).map(([on, text]) => (
-          <button key={text} type="button" role="radio" aria-checked={rider.on === on} onClick={() => onChange({ ...rider, on })} className={`min-h-[40px] flex-1 rounded-lg text-xs font-semibold ${rider.on === on ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82]'}`}>{text}</button>
-        ))}
-      </div>
-      {rider.on && (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {known.length > 0 && <div className="flex flex-wrap gap-2 sm:col-span-2">{known.map((k) => <button key={k.phone} type="button" translate="no" onClick={() => onChange({ on: true, name: k.name, phone: k.phone })} className={`min-h-[36px] rounded-full px-3 text-xs font-semibold ${rider.phone === k.phone ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#334155]'}`}>{k.name}</button>)}</div>}
-          <label><span className="mb-1 block text-xs font-semibold text-[#475569]">Their name</span><input value={rider.name} onChange={(e) => onChange({ ...rider, name: e.target.value.slice(0, 60) })} placeholder="Mama Rose" autoComplete="off" className={field} /></label>
-          <label><span className="mb-1 block text-xs font-semibold text-[#475569]">Their phone</span><input value={rider.phone} onChange={(e) => onChange({ ...rider, phone: e.target.value.slice(0, 20) })} placeholder="6XX XX XX XX" inputMode="tel" autoComplete="off" className={field} /></label>
-          <p className="text-xs text-[#5B6B82] sm:col-span-2">Tell them you are sharing their number. They receive the driver, the plate and the PIN by SMS. You follow the trip here, wherever you are.</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** The one who booked sends the details to the traveller on WhatsApp. */
 export function SendToRider({ name, phone, pin, driver, plate, pickup }: { name: string; phone: string; pin: string | null; driver: string | null; plate: string | null; pickup: string }) {
   const text = `MboaExpress : ${driver?.split(' ')[0] ?? 'un chauffeur'} vient vous chercher (${pickup.split(',')[0]}).${plate ? ` Plaque ${plate}.` : ''}${pin ? ` Code PIN à lui donner après avoir vérifié la plaque : ${pin}.` : ''}`;

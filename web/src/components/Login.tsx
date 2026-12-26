@@ -114,7 +114,7 @@ export default function Login() {
             <span className="block">All your trips.</span><span className="block text-[#FACC15]">One app.</span>
           </h1>
           <p className="mt-5 max-w-md text-base leading-relaxed text-[#CBD5E1]">
-            Rides, airport trips, co-rides and deliveries in one app, paid the way you already pay.
+            Rides, airport trips, carpools and deliveries in one app, paid the way you already pay.
           </p>
 
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
