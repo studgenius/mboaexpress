@@ -71,6 +71,21 @@ export function translate(text: string): string {
   return out;
 }
 
+let french: { dict: Map<string, string>; patterns: typeof patterns } | null = null;
+/** A way to say the app's own texts in French or English, whatever the language of the screen. */
+export async function speaker(lang: Lang): Promise<(text: string) => string> {
+  if (lang === 'en') return (t) => localiseMoney(t);
+  if (dict) return translate;
+  if (!french) {
+    try { useDictionary((await import('./fr')).default); french = { dict: dict!, patterns }; } catch { return translate; } finally { dict = null; patterns = []; cache.clear(); }
+  }
+  const f = french;
+  return (t) => {
+    dict = f.dict; patterns = f.patterns;
+    try { return localiseMoney(lookup(clean(t)) ?? t); } finally { dict = null; patterns = []; }
+  };
+}
+
 /** Texts directly under an element or a fragment. */
 export function translateChildren(kids: unknown): unknown {
   if (!dict && isCfa()) return kids;

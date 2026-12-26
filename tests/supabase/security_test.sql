@@ -5031,4 +5031,48 @@ BEGIN
   IF has_table_privilege('authenticated', 'ride_owner_cars', 'SELECT') OR has_table_privilege('authenticated', 'own_car_drivers', 'SELECT') OR has_function_privilege('authenticated', 'public.own_car_driver_ok(uuid)', 'EXECUTE') THEN PERFORM t_fail('open to read'); END IF;
 END $$;
 
+\echo '87. Discounts by themselves: who gets them, one at a time, paid by MboaExpress, inside the budget; the weather is written by the server only'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9870000-0000-0000-0000-00000000000d'; adm uuid := '00000000-0000-0000-0000-00000000000a'; q record; x uuid; n int; j jsonb;
+  noon timestamptz := (date_trunc('week', now() AT TIME ZONE 'Africa/Douala') + interval '7 days 12 hours') AT TIME ZONE 'Africa/Douala';
+BEGIN
+  INSERT INTO auth.users (id, email) SELECT i, i || '@t.cm' FROM unnest(ARRAY[u, d]) i ON CONFLICT DO NOTHING;
+  INSERT INTO profiles (id, full_name, role, country_code) VALUES (u, 'Disc U', 'customer', 'CM') ON CONFLICT (id) DO UPDATE SET role = 'customer';
+  INSERT INTO profiles (id, full_name, role, country_code) VALUES (d, 'Disc D', 'driver', 'CM') ON CONFLICT (id) DO UPDATE SET role = 'driver';
+  PERFORM t_as(u::text);
+  BEGIN PERFORM admin_set_discounts(true, 1000000, '{}'); PERFORM t_fail('a passenger sets the discounts'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(adm::text); PERFORM admin_set_discounts(false, 100000, '{}');
+  PERFORM t_as(u::text); SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1) z WHERE z.service_type = 'standard'; IF q.discount <> 0 THEN PERFORM t_fail('given while off'); END IF;
+  PERFORM t_as(adm::text);
+  BEGIN PERFORM admin_set_discounts(true, 100000, '{"first": {"on": true, "pct": 90, "max": 500}}'); PERFORM t_fail('90 percent'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM admin_set_discounts(true, 100000, '{"first": {"on": true, "pct": 20, "max": 500}, "quiet": {"on": false, "pct": 5, "max": 300}}');
+  -- A first trip: 20 percent on the price shown, the driver keeps the full price.
+  PERFORM t_as(u::text); SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1) z WHERE z.service_type = 'standard';
+  IF q.discount_rule <> 'first' OR q.discount <> least(500, round(q.total * 0.2 / 50) * 50) THEN PERFORM t_fail('first trip: ' || q::text); END IF;
+  IF EXISTS (SELECT 1 FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1) z WHERE z.discount > 0 AND z.service_type NOT IN ('moto', 'standard')) THEN PERFORM t_fail('on another service'); END IF;
+  BEGIN PERFORM apply_promo(q.quote_id, 'AUTO-FIRST'); PERFORM t_fail('typed as a code'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  x := book_ride_from_quote(q.quote_id, 'Akwa', 'Bonamoussadi', 'Cash');
+  IF NOT EXISTS (SELECT 1 FROM ride_requests r WHERE r.id = x AND r.fare = q.total - q.discount AND r.promo_amount = q.discount) THEN PERFORM t_fail('booked price'); END IF;
+  -- Not twice at the same time; back after a cancellation.
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1) z WHERE z.service_type = 'standard'; IF q.discount <> 0 THEN PERFORM t_fail('first trip twice'); END IF;
+  UPDATE ride_requests SET status = 'cancelled' WHERE id = x;
+  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1) z WHERE z.service_type = 'standard'; IF q.discount = 0 THEN PERFORM t_fail('lost by a cancellation'); END IF;
+  -- The budget stops it, also between the price and the booking.
+  PERFORM t_as(adm::text); PERFORM admin_set_discounts(true, 0, '{}'); PERFORM t_as(u::text);
+  BEGIN PERFORM book_ride_from_quote(q.quote_id, 'Akwa', 'Bonamoussadi', 'Cash'); PERFORM t_fail('over the budget'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'QUOTE_EXPIRED%' THEN RAISE; END IF; END;
+  PERFORM t_as(adm::text); PERFORM admin_set_discounts(true, 100000, '{"quiet": {"on": true, "pct": 5, "max": 300}}');
+  -- The tenth trip, a month away, a quiet hour on a Monday at noon.
+  PERFORM t_as(''); INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, payment_method, completed_at) SELECT u, d, 'A', 'B', 1000, 'completed', 'standard', 'Cash', now() FROM generate_series(1, 9);
+  SELECT rule INTO j FROM (SELECT to_jsonb(a.rule) AS rule FROM auto_discount(u, 'standard', 2000) a) z; IF j IS DISTINCT FROM '"regular"' THEN PERFORM t_fail('tenth trip: ' || coalesce(j::text, '-')); END IF;
+  UPDATE ride_requests SET completed_at = now() - interval '40 days' WHERE user_id = u AND status = 'completed'; DELETE FROM ride_requests WHERE id IN (SELECT id FROM ride_requests WHERE user_id = u AND status = 'completed' LIMIT 1);
+  IF (SELECT a.rule FROM auto_discount(u, 'standard', 2000) a) IS DISTINCT FROM 'back' THEN PERFORM t_fail('back after a month'); END IF;
+  UPDATE ride_requests SET completed_at = now() WHERE user_id = u AND status = 'completed';
+  IF (SELECT a.amount FROM auto_discount(u, 'standard', 2000, noon) a) IS DISTINCT FROM 100 OR EXISTS (SELECT 1 FROM auto_discount(u, 'standard', 2000, noon + interval '6 hours')) THEN PERFORM t_fail('quiet hours'); END IF;
+  IF EXISTS (SELECT 1 FROM auto_discount(d, 'standard', 2000, noon)) THEN PERFORM t_fail('a driver gets one'); END IF;
+  IF has_function_privilege('authenticated', 'public.auto_discount(uuid,text,integer,timestamptz,text,text)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.keep_weather(uuid,jsonb,timestamptz)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.weather_turn(text,text)', 'EXECUTE') OR has_table_privilege('authenticated', 'city_weather', 'SELECT') THEN PERFORM t_fail('open to all'); END IF;
+  -- One call at a time asks the weather service, then the answer is kept three hours.
+  IF NOT (weather_turn('CM', 'Douala') ->> 'ask')::boolean OR (weather_turn('CM', 'Douala') ->> 'ask')::boolean THEN PERFORM t_fail('weather turns'); END IF;
+  PERFORM keep_weather((weather_turn('CM', 'Douala') ->> 'id')::uuid, '[{"t": "x"}]', now()); IF (SELECT expires_at FROM city_weather LIMIT 1) < now() + interval '2 hours 59 minutes' THEN PERFORM t_fail('kept too short'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

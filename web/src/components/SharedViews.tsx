@@ -1,6 +1,8 @@
 import { currency, formatMoney, isCfa } from '@/lib/money';
 import { SurveyCard } from '@/components/Feedback';
 import { Awa } from '@/components/Awa';
+import { GuideChoice } from '@/components/GuideChoice';
+import { useGuide } from '@/lib/guide';
 import { PARCEL_FAQS, faqsFor } from '@/lib/faqs';
 import { openAsk } from '@/lib/ask';
 import { isTourRole, openTour } from '@/lib/tour';
@@ -399,6 +401,7 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
     supabase.from('vendor_members').select('vendors(category)').eq('user_id', profile.id).limit(1)
       .then(({ data }) => setCategory(((data as unknown as { vendors: { category: string } | null }[]) ?? [])[0]?.vendors?.category ?? null));
   }, [isBusiness, profile?.id]);
+  const guide = useGuide();
   return (
     <>
       <PageHeader title="Help & support" subtitle={isDriver ? 'Answers for drivers: verification, earnings, trips and safety, plus emergency numbers and our team.' : isBusiness ? 'Answers for partner businesses: orders, payouts, products and rules, plus a chat with our team.' : 'Answers about safety and parcels, emergency numbers, and a chat with our team.'} />
@@ -411,7 +414,7 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
         {isTourRole(profile?.role) && (
           <button onClick={openTour} className="flex w-full items-center gap-3.5 rounded-2xl border border-[#A7F3D0] bg-[#F0FDF9] p-4 text-left">
             <Awa size={56} />
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">Quick tour of the app</span><span className="block text-xs text-[#475569]">Awa shows you the main functions in less than a minute.</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">Quick tour of the app</span><span className="block text-xs text-[#475569]">{guide === 'bato' ? 'Bato shows you the main functions in less than a minute.' : 'Awa shows you the main functions in less than a minute.'}</span></span>
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><Play size={17} /></span>
           </button>
         )}
@@ -458,9 +461,10 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
           )}
           <button onClick={() => openAsk()} className="flex w-full items-center gap-3.5 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm">
             <Awa size={56} still />
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">Ask Awa a question</span><span className="block text-xs text-[#475569]">She answers at once, and our team is one tap away.</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">{guide === 'bato' ? 'Ask Bato a question' : 'Ask Awa a question'}</span><span className="block text-xs text-[#475569]">{guide === 'bato' ? 'He answers at once, and our team is one tap away.' : 'She answers at once, and our team is one tap away.'}</span></span>
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><MessageCircle size={17} /></span>
           </button>
+          <Card className="p-4"><p className="mb-2.5 text-sm font-semibold text-[#0F172A]">Who guides you?</p><GuideChoice /></Card>
           {!isBusiness && <SurveyCard compact />}
         </div>
       </div>

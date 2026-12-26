@@ -1,4 +1,4 @@
-// POST /functions/v1/support-assistant  { question, history, faqs }   (a signed-in user's JWT)
+// POST /functions/v1/support-assistant  { question, history, faqs, guide }   (a signed-in user's JWT)
 // The "Chat with us" robot: answers from the help articles (Claude or rules)
 // and says when a person should take over.
 
@@ -28,7 +28,7 @@ Deno.serve(async (request: Request) => {
   try {
     const allowance = await database(env).rpcAsUser('support_assist_allowance', {}, userJwt) as { role: string; allowed: boolean };
     if (!allowance.allowed) return json(rulesSupport(question, faqs, emergency));
-    return json(await supportAnswer(env, { question, history, role: allowance.role, faqs, emergency }));
+    return json(await supportAnswer(env, { question, history, role: allowance.role, faqs, emergency, guide: body.guide === 'bato' ? 'bato' : 'awa' }));
   } catch (error) {
     if (error instanceof DbError && error.message.includes('NOT_ALLOWED')) return json({ error: 'Sign in first.' }, 401);
     console.error('support-assistant failed', error);

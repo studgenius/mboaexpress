@@ -1,5 +1,5 @@
-// Awa, the app guide: greets once, offers a tour of less than a minute, and can be
-// called again from Help & support. She wears what our couriers and drivers wear.
+// Awa or Bato, the app guide: greets once, offers a tour of less than a minute, and can be
+// called again from Help & support. They wear what our couriers and drivers wear.
 // The tour shows only what is open in the country. It is drawn here instead of being a video file:
 // no download, both languages, and it works on a slow connection.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -11,6 +11,8 @@ import type { Place } from '@/lib/place';
 import { isAbroad } from '@/lib/abroad';
 import { clip, keepVoice, openPlayer, player, RECORDED, spoken, voiceOn } from '@/lib/awa-voice';
 import { Awa } from '@/components/Awa';
+import { GuideChoice } from '@/components/GuideChoice';
+import { useGuide } from '@/lib/guide';
 
 const pop = (i: number) => ({ animationDelay: `${0.25 + i * 0.7}s` });
 const IN = 'opacity-0 animate-[tourin_.45s_ease-out_forwards] motion-reduce:animate-none motion-reduce:opacity-100';
@@ -54,6 +56,7 @@ const SECONDS = 7;
 export function Tour({ role, cfa, place, onClose, onHelp }: { role: TourRole; cfa: boolean; place?: Place; onClose: () => void; onHelp: () => void }) {
   const [steps] = useState(() => tourFor(role, place, isAbroad()));
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const who = useGuide();
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(!calm);
   const [sound, setSound] = useState(voiceOn);
@@ -86,14 +89,14 @@ export function Tour({ role, cfa, place, onClose, onHelp }: { role: TourRole; cf
     const end = () => { if (alive) { said.current = i; setTalking(false); } };
     const lost = () => { if (alive) setTalking(false); };
     // Written words stay on the screen: without a recording or a network, the tour goes on in silence.
-    void clip(words(i), language()).then((url) => {
+    void clip(words(i), language(), who).then((url) => {
       if (!alive || !url) return;
       el.onended = end; el.onerror = lost; el.src = url; setTalking(true);
       el.play().catch(lost);
     });
-    if (i < steps.length) void clip(words(i + 1), language());
+    if (i < steps.length) void clip(words(i + 1), language(), who);
     return () => { alive = false; el.pause(); setTalking(false); };
-  }, [i, sound, playing, over]);
+  }, [i, sound, playing, over, who]);
   const toggleSound = () => {
     const on = !sound;
     if (on) openPlayer();
@@ -146,6 +149,7 @@ export function Tour({ role, cfa, place, onClose, onHelp }: { role: TourRole; cf
 
 /** Greets on the home page, once, when nothing else is going on. */
 export function Guide({ userId, role, name, cfa, place, quiet, onHelp }: { userId: string; role: TourRole; name: string; cfa: boolean; place?: Place; quiet: boolean; onHelp: () => void }) {
+  const who = useGuide();
   const [hello, setHello] = useState(false);
   const [tour, setTour] = useState(false);
   useEffect(() => {
@@ -164,10 +168,11 @@ export function Guide({ userId, role, name, cfa, place, quiet, onHelp }: { userI
       <div className="flex items-start gap-3 pr-7">
         <span className="shrink-0"><Awa size={68} /></span>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[#0F172A]"><span>Hello</span> <span translate="no">{name}</span><span>, I am Awa, your app guide.</span></p>
+          <p className="text-sm font-semibold text-[#0F172A]"><span>Hello</span> <span translate="no">{name}</span><span>{who === 'bato' ? ', I am Bato, your app guide.' : ', I am Awa, your app guide.'}</span></p>
           <p className="mt-1 text-sm text-[#475569]">Shall I show you how it works? It takes less than a minute.</p>
         </div>
       </div>
+      <GuideChoice className="mt-3" />
       <button onClick={() => { if (voiceOn()) openPlayer(); setHello(false); setTour(true); }} className="mt-3 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-sm font-semibold text-white"><Play size={16} /> Yes, show me</button>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button onClick={() => { answer(false); onHelp(); }} className="min-h-[44px] rounded-xl border border-[#E2E8F0] text-xs font-semibold text-[#334155]">Ask a question</button>

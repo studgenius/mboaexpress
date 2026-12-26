@@ -69,16 +69,16 @@ export const say = (t: { en: string; fr: string }) => t[language()];
 // ---- Details of the country inside the general answers -------------------------
 const FR_IN: Record<string, string> = { CM: 'au Cameroun', GA: 'au Gabon', CG: 'au Congo', CI: 'en Côte d’Ivoire', SN: 'au Sénégal', GD: 'à la Grenade', BB: 'à la Barbade', BF: 'au Burkina Faso', FR: 'en France' };
 const NOT_MOBILE = /^(cash|esp|bank|card)/i;
-export function fillAnswer(text: string, p: Place | undefined): string {
-  const out = translate(text);
+export function fillAnswer(text: string, p: Place | undefined, say: (t: string) => string = translate, lang: string = language()): string {
+  const out = say(text);
   if (!/\[\w+\]/.test(out)) return out;
-  const fr = language() === 'fr', name = p?.name ?? '';
+  const fr = lang === 'fr', name = p?.name ?? '';
   const police = p?.emergency.find((e) => /police/i.test(e.label))?.number;
   const mobile = (p?.payments ?? []).filter((x) => !NOT_MOBILE.test(x));
   const values: Record<string, string> = {
     in: p ? (fr ? FR_IN[p.code] ?? `(${name})` : `in ${name}`) : fr ? 'dans votre pays' : 'in your country',
     to: p ? (fr ? FR_IN[p.code] ?? `(${name})` : `to ${name}`) : fr ? 'dans votre pays' : 'to your country',
-    emergency: p?.emergency.length ? p.emergency.map((e) => `${translate(e.label)} ${e.number}`).join(', ') : fr ? 'les secours de votre pays' : 'the emergency services of your country',
+    emergency: p?.emergency.length ? p.emergency.map((e) => `${say(e.label)} ${e.number}`).join(', ') : fr ? 'les secours de votre pays' : 'the emergency services of your country',
     police: police ? `${fr ? 'la police' : 'the police'} (${police})` : fr ? 'la police' : 'the police',
     mobile: mobile.length ? mobile.join(fr ? ' ou ' : ' or ') : fr ? 'le service de paiement proposé dans votre pays' : 'the payment service offered in your country',
     law: p?.law ? (fr ? `La loi sur les données personnelles (${p.law.replace(/^Law /, '').replace(/ on personal data.*$/, '')})` : p.law) : fr ? 'La loi sur les données personnelles' : 'The personal data law',
@@ -86,7 +86,7 @@ export function fillAnswer(text: string, p: Place | undefined): string {
   return out.replace(/\[(\w+)\]/g, (all, k: string) => values[k] ?? all);
 }
 /** For texts shown when something goes wrong, without waiting for anything. */
-export const emergencyLine = (): string => fillAnswer('[emergency]', content?.country);
+export const emergencyLine = (say?: (t: string) => string, lang?: string): string => fillAnswer('[emergency]', content?.country, say, lang);
 /** The number for one kind of help where the person is; "" when not known. */
 export function helpNumber(kind: 'police' | 'medical'): string {
   const list = content?.country.emergency ?? [];

@@ -15,6 +15,8 @@ import { ForYou, viewOpen } from '@/components/ForYou';
 import { UnpaidTrip } from '@/components/UnpaidTrip';
 import { MyRideRequests } from '@/components/FamilyRide';
 import { Cloth } from '@/components/Hero';
+import { ForecastStrip } from '@/components/ForecastStrip';
+import { discountText, useMyDiscount } from '@/lib/discount';
 import { Sheet } from '@/components/BookingSheets';
 import { ServiceArt, type ArtName } from '@/components/ServiceArt';
 import { setBookIntent, setRouteIntent, type ServiceKey } from '@/components/ServicePicker';
@@ -62,6 +64,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const content = useContent(profile?.id);
   const lines = useBusAccess('customer', profile?.id);
   const coaches = (useCoaches().companies ?? []).length > 0;
+  const gift = useMyDiscount(content?.country.code, profile?.id);
   const [shown, setShown] = useState<Tab | null>(null);
   const first = profile?.full_name?.split(' ')[0] ?? '';
   const open = (s: Parameters<typeof serviceOpen>[1]) => serviceOpen(content, s);
@@ -114,6 +117,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
             </button>
             <button onClick={() => book('schedule')} className="my-1.5 flex shrink-0 items-center gap-1.5 border-l border-[#ECE8DD] px-3.5 text-[13px] font-semibold text-[#065F46]"><CalendarClock size={16} strokeWidth={1.8} className="text-[#A8861B]" /> Later</button>
           </div>
+          {gift && <p className="relative mt-2.5 px-1 text-[13px] text-[#E9D48A]"><b translate="no" className="mr-1.5 font-semibold">−{gift.pct} %</b><span>{discountText(gift.rule)}</span></p>}
           {quick.length > 0 && (
             <div className="no-scrollbar relative -mx-3.5 mt-2.5 flex gap-2 overflow-x-auto px-3.5 sm:mx-0 sm:px-0">
               {quick.map(({ key, label, address, Icon }) => (
@@ -124,6 +128,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
         </section>
       )}
 
+      {canBook && <ForecastStrip userId={profile?.id} onLater={() => book('schedule')} />}
       <ServiceGroup title="Our services" tabs={tabs} openKey={shown?.key} onOpen={pick} />
       {shown && <OfferSheet tab={shown} onClose={() => setShown(null)} />}
 

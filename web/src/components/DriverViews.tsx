@@ -17,6 +17,7 @@ import { AfterTrip, useTripPassenger } from '@/components/TripExtras';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { formatXaf, formatRelative, rideTypeLabel, tripValue } from '@/lib/utils';
+import { ForecastStrip } from '@/components/ForecastStrip';
 import { ActionButton } from '@/components/ActionButton';
 import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner, Price } from '@/components/ui';
 import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
@@ -146,6 +147,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
           </div>
         </div>
       </Hero>
+      <ForecastStrip userId={profile?.id} driver />
       {current && !current.shared && <CurrentJobCard j={current} onOpen={() => onNavigate(jobPage(current))} />}
       {shared.run && (!current || current.shared) && <SharedRunCard run={shared.run} reload={shared.load} onStop={(ride) => { try { sessionStorage.setItem('mbx:stop', ride); } catch { /* storage unavailable */ } onNavigate('navigation'); }} />}
       <CashDues compact onNavigate={onNavigate} />

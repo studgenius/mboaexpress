@@ -1,5 +1,6 @@
-// Awa's recorded voice: one short sound file per scene and language, made once
+// The recorded voices of Awa and Bato: one short sound file per scene and language, made once
 // (see voice/README.md) and downloaded only when the voice is on.
+import { guideName, type GuideName } from './guide';
 /** False would hide the voice button of the tour. */
 export const RECORDED: boolean = true;
 /** The name of a recording comes from its words: changed words never play an old recording. */
@@ -12,8 +13,8 @@ export const spoken = (title: string, text: string) => `${title.replace(/[.!?\s]
 
 const kept = new Map<string, Promise<string | null>>();
 /** The recording as a local address, or null when there is none (or no network). */
-export function clip(words: string, lang: string): Promise<string | null> {
-  const url = `/voice/${lang}/${clipId(words)}.mp3`;
+export function clip(words: string, lang: string, who: GuideName = guideName()): Promise<string | null> {
+  const url = `/voice/${who === 'bato' ? 'bato/' : ''}${lang}/${clipId(words)}.mp3`;
   let p = kept.get(url);
   if (!p) {
     p = fetch(url).then(async (r) => (r.ok && /audio/.test(r.headers.get('content-type') ?? '') ? URL.createObjectURL(await r.blob()) : null)).catch(() => null);
