@@ -1,0 +1,29 @@
+[
+ {
+  "id": "95eaab52",
+  "lang": "en",
+  "text": "See the price first. Say where you go and see the price before you book.",
+  "score": 1.0,
+  "heard": "See the price first. Say where you go and see the price before you book.",
+  "seconds": 5.3,
+  "seed": 11
+ },
+ {
+  "id": "d49c06ba",
+  "lang": "en",
+  "text": "A parcel from abroad. Family abroad sends it with a partner forwarder. Follow it here, see what is due, and receive it at your door with your 4-digit code.",
+  "score": 1.0,
+  "heard": "A parcel from abroad. Family abroad sends it with a partner forwarder. Follow it here, see what is due, and receive it at your door with your four digit code.",
+  "seconds": 10.4,
+  "seed": 11
+ },
+ {
+  "id": "717e9441",
+  "lang": "en",
+  "text": "Send your papers. Your photo, your licence and the papers of the vehicle. Our team checks them.",
+  "score": 0.94,
+  "heard": "Send your papers, your photo, your license and the papers of the vehicle. Our team checks them.",
+  "seconds": 7.0,
+  "seed": 11
+ }
+]
