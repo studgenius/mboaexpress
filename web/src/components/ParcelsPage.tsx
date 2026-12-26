@@ -33,7 +33,7 @@ export function ParcelsPage({ onNavigate }: { onNavigate: (v: string) => void })
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Questions about parcels</span><span className="block text-xs text-[#5B6B82]">Prices, customs, forbidden goods, delays</span></span>
           <ChevronRight size={18} className="text-[#5B6B82]" />
         </button>
-        <p className="text-center text-xs text-[#5B6B82]">To send a package inside Cameroon, use Delivery on the home page.</p>
+        <button onClick={() => onNavigate('send')} className="mx-auto block min-h-[44px] px-3 text-[13px] font-semibold text-[#047857] underline">Send a parcel in the city instead</button>
       </div>
     </>
   );

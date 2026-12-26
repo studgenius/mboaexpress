@@ -137,3 +137,11 @@ button[aria-busy=true]:disabled, button[data-done]:disabled { opacity: 1; cursor
 
 /* A contract printed alone, without the menu and the buttons */
 @media print { body:has(.mbx-print) * { visibility: hidden; } .mbx-print, .mbx-print * { visibility: visible !important; } .mbx-print { position: absolute; left: 0; top: 0; width: 100%; padding: 0 6mm; } }
+
+/* Cards that turn over (FlipCard). */
+.mbx-flip { perspective: 900px; }
+.mbx-flip-in { display: grid; height: 100%; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: transform .65s cubic-bezier(.35, .1, .2, 1); }
+.mbx-face { position: relative; grid-area: 1 / 1; min-width: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.mbx-face[inert] { pointer-events: none; }
+.mbx-back { transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) { .mbx-flip-in { transition: none; } }

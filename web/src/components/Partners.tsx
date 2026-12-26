@@ -14,7 +14,10 @@ import { supabase } from '@/lib/supabase';
 import { StatusSwitch } from '@/components/OnlineSwitch';
 import { useAuth } from '@/lib/auth';
 import { geocodeAddress } from '@/lib/geo';
-import { Card, EmptyState, PageHeader, SectionHeader, StatCard } from '@/components/ui';
+import { Card, EmptyState, PageHeader, Price, SectionHeader, StatCard } from '@/components/ui';
+import { ServiceTop } from '@/components/ServiceTop';
+import { ServiceArt, type ArtName } from '@/components/ServiceArt';
+import { fold } from '@/lib/trip-shape';
 import { DetailRow } from '@/components/Drawer';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { ErrandDetail } from '@/components/Errands';
@@ -689,72 +692,88 @@ function VendorMoney({ vendor, onChange }: { vendor: Vendor; onChange: () => voi
 // ---------------------------------------------------------------------------
 // Shops (customers)
 // ---------------------------------------------------------------------------
-export function Shops() {
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [cat, setCat] = useState<VendorCategory | 'all'>(() => { try { const v = sessionStorage.getItem('mbx:shop'); sessionStorage.removeItem('mbx:shop'); return v && v in CATEGORY_LABEL ? v as VendorCategory : 'all'; } catch { return 'all'; } });
+type ShopPage = 'shops' | 'meals' | 'bakery' | 'groceries' | 'pharmacy' | 'drinks';
+interface PageWords { cats: VendorCategory[] | null; art: ArtName; width: number; title: string; text: string; steps: [string, string, string]; search: string; list: string; shops: string; none: string }
+const PAGES: Record<ShopPage, PageWords> = {
+  meals: { cats: ['restaurant'], art: 'plate', width: 58, title: 'Meals', text: 'Dishes of the restaurants near you, cooked when you order.', steps: ['Choose your dishes', 'The restaurant cooks', 'Receive them with a code'], search: 'A dish or a restaurant', list: 'Dishes', shops: 'Restaurants', none: 'No restaurant yet near you' },
+  bakery: { cats: ['bakery'], art: 'bread', width: 52, title: 'Bakery', text: 'Bread, pastries and cakes from the bakeries near you.', steps: ['Choose your bread or cake', 'The bakery prepares it', 'Receive it with a code'], search: 'Bread, cake, croissant…', list: 'Bread and cakes', shops: 'Bakeries', none: 'No bakery yet near you' },
+  groceries: { cats: ['supermarket', 'grocery'], art: 'basket', width: 48, title: 'Groceries', text: 'Products with a marked price, from supermarkets and local shops.', steps: ['Fill your basket', 'The shop packs it', 'Receive it with a code'], search: 'Rice, oil, soap…', list: 'Products', shops: 'Shops and supermarkets', none: 'No grocery shop yet near you' },
+  pharmacy: { cats: ['pharmacy'], art: 'pharma', width: 42, title: 'Pharmacy', text: 'Care, hygiene and baby products. For a prescription, go to the pharmacy.', steps: ['Choose your products', 'The pharmacy prepares them', 'Receive it with a code'], search: 'Soap, nappies, dressing…', list: 'Products', shops: 'Pharmacies', none: 'No pharmacy yet near you' },
+  drinks: { cats: ['bar'], art: 'drinks', width: 40, title: 'Drinks', text: 'Cold drinks and juices. Alcohol is for adults only, checked at the door.', steps: ['Choose your drinks', 'The shop prepares them', 'Show an ID for alcohol'], search: 'Juice, water, beer…', list: 'Drinks', shops: 'Bars and drinks shops', none: 'No drinks shop yet near you' },
+  shops: { cats: null, art: 'shops', width: 56, title: 'All shops', text: 'All our partner shops, with those that are open now.', steps: ['Choose a shop', 'Fill your basket', 'Receive it with a code'], search: 'A shop or a product', list: 'Today’s specials', shops: 'Shops near you', none: 'No shops yet' },
+};
+type Found = VendorProduct & { vendors: { name: string; category: VendorCategory; is_open: boolean; status: string } };
+
+export function Shops({ page = 'shops', onNavigate }: { page?: ShopPage; onNavigate?: (v: string) => void }) {
+  const w = PAGES[page];
+  const [vendors, setVendors] = useState<Vendor[] | null>(null);
+  const [products, setProducts] = useState<Found[]>([]);
+  const [cat, setCat] = useState<VendorCategory | 'all'>('all');
   const [q, setQ] = useState('');
-  const [open, setOpen] = useState<Vendor | null>(null);
+  const [open, setOpen] = useState<{ vendor: Vendor; add?: string } | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
-  const [specials, setSpecials] = useState<(VendorProduct & { vendor: string })[]>([]);
   useEffect(() => {
-    supabase.from('vendors').select('*').eq('status', 'active').neq('category', 'forwarder').order('featured', { ascending: false }).order('name').then(({ data }) => setVendors((data as Vendor[]) ?? []));
-    supabase.from('vendor_products').select('*, vendors!inner(name, status, is_open)').eq('is_daily_special', true).eq('is_available', true).eq('vendors.status', 'active').limit(12)
-      .then(({ data }) => setSpecials(((data as (VendorProduct & { vendors: { name: string } })[]) ?? []).map((p) => ({ ...p, vendor: p.vendors.name }))));
-  }, []);
-  const shown = vendors.filter((v) => (cat === 'all' || v.category === cat) && (!q || `${v.name} ${v.description ?? ''}`.toLowerCase().includes(q.toLowerCase())));
-  const cats = (Object.keys(CATEGORY_LABEL) as VendorCategory[]).filter((c) => vendors.some((v) => v.category === c));
-  if (open) return <VendorStore vendor={open} onBack={() => setOpen(null)} onOrdered={(id) => { setOpen(null); setOrderId(id); }} />;
+    let shops = supabase.from('vendors').select('*').eq('status', 'active').neq('category', 'forwarder');
+    if (w.cats) shops = shops.in('category', w.cats);
+    void shops.order('featured', { ascending: false }).order('name').then(({ data }) => setVendors((data as Vendor[]) ?? []));
+    void supabase.from('vendor_products').select('*, vendors!inner(name, status, is_open, category)').eq('is_available', true).eq('vendors.status', 'active').order('is_daily_special', { ascending: false }).order('sort').limit(200)
+      .then(({ data }) => setProducts(((data as Found[]) ?? []).filter((p) => !p.prescription && p.vendors.category !== 'forwarder' && (!w.cats || w.cats.includes(p.vendors.category)))));
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  const words = fold(q).split(/\s+/).filter(Boolean), hit = (...t: (string | null | undefined)[]) => words.every((x) => fold(t.filter(Boolean).join(' ')).includes(x));
+  const all = vendors ?? [];
+  const cats = (Object.keys(CATEGORY_LABEL) as VendorCategory[]).filter((c) => all.some((v) => v.category === c));
+  // A shop is found by its name, and by what it sells.
+  const shown = all.filter((v) => (cat === 'all' || v.category === cat) && (hit(v.name, v.description) || (words.length > 0 && products.some((p) => p.vendor_id === v.id && hit(p.name, p.section))))).sort((a, b) => Number(b.is_open) - Number(a.is_open));
+  // On the page of all shops: the specials of the day; a search shows everything that matches.
+  const goods = products.filter((p) => (cat === 'all' || p.vendors.category === cat) && (w.cats || words.length > 0 || p.is_daily_special) && hit(p.name, p.section, p.vendors.name)).sort((a, b) => Number(b.vendors.is_open) - Number(a.vendors.is_open)).slice(0, 12);
+  if (open) return <VendorStore vendor={open.vendor} add={open.add} onBack={() => setOpen(null)} onOrdered={(id) => { setOpen(null); setOrderId(id); }} />;
   return (
-    <>
-      <PageHeader title="Shops" subtitle="Supermarkets, bakeries, restaurants and bars near you, delivered by MboaExpress drivers." />
-      {specials.length > 0 && (
-        <Card className="mb-5 p-4">
-          <SectionHeader title="Today's specials" />
-          <div className="flex gap-3 overflow-x-auto pb-1">
-            {specials.map((p) => (
-              <button key={p.id} onClick={() => setOpen(vendors.find((v) => v.id === p.vendor_id) ?? null)} className="w-40 shrink-0 rounded-xl border border-[#F1F5F9] p-2 text-left hover:bg-[#F8FAFC]">
-                {p.photo_path ? <img src={mediaUrl(p.photo_path) ?? ''} alt="" className="mb-2 h-24 w-full rounded-lg object-cover" /> : <div className="mb-2 flex h-24 items-center justify-center rounded-lg bg-[#FFFBEB] text-[#B45309]"><Star size={20} /></div>}
-                <p className="truncate text-sm font-semibold">{p.name}</p><p className="truncate text-xs text-[#5B6B82]">{p.vendor} · {xaf(p.price)}</p>
-              </button>
-            ))}
-          </div>
-        </Card>
+    <div className="mx-auto max-w-4xl">
+      <ServiceTop art={w.art} width={w.width} title={w.title} text={w.text} steps={w.steps} />
+      <label className="mbx-line mb-4 flex min-h-[48px] items-center gap-3 rounded-2xl px-4 focus-within:!shadow-[inset_0_0_0_1.5px_#047857]"><Search size={18} className="shrink-0 text-[#047857]" /><input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} aria-label={w.search} placeholder={w.search} className="mbx-bare min-h-[46px] min-w-0 flex-1 bg-transparent text-base outline-none" /></label>
+      {!w.cats && cats.length > 1 && <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">{(['all', ...cats] as const).map((c) => <button key={c} aria-pressed={cat === c} data-set={cat === c} onClick={() => setCat(c)} className="mbx-choice min-h-[44px] shrink-0 rounded-full px-4 text-[13px] font-semibold">{c === 'all' ? 'All' : CATEGORY_LABEL[c]}</button>)}</div>}
+      {goods.length > 0 && (
+        <section className="mb-5">
+          <h2 className="mb-2 px-1 font-display text-[16px] font-semibold text-[#0F172A]">{words.length > 0 && !w.cats ? 'Products' : w.list}</h2>
+          <Card className="divide-y divide-[#F1EEE5]">{goods.map((p) => (
+            <button key={p.id} onClick={() => { const vendor = all.find((v) => v.id === p.vendor_id); if (vendor) setOpen({ vendor, add: p.id }); }} className="flex min-h-[64px] w-full items-center gap-3 px-3.5 py-2.5 text-left">
+              {p.photo_path ? <img src={mediaUrl(p.photo_path) ?? ''} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F6F3EA]"><ServiceArt name={ART_OF[p.vendors.category]} width={30} /></span>}
+              <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-1.5"><span className="text-sm font-semibold text-[#0F172A]">{p.name}</span>{p.is_daily_special && <span className="rounded-full border border-[#C9A227] px-1.5 text-[11px] font-semibold text-[#7A5F0B]">Today</span>}{p.age_restricted && <span translate="no" className="rounded-full bg-[#FEE2E2] px-1.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</span>
+                <span className="block truncate text-xs text-[#5B6B82]"><span translate="no">{p.vendors.name}</span>{!p.vendors.is_open && <> · <span className="text-[#B45309]">Closed</span></>}</span></span>
+              <Price text={xaf(p.price)} />{p.vendors.is_open && <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><Plus size={15} /></span>}
+            </button>))}</Card>
+        </section>
       )}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="relative"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6B82]" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a shop" className="rounded-xl border border-[#E2E8F0] bg-white py-2 pl-8 pr-3 text-sm" /></span>
-        {(['all', ...cats] as const).map((c) => (
-          <button key={c} onClick={() => setCat(c)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${cat === c ? 'bg-[#0F172A] text-white' : 'bg-white text-[#475569] ring-1 ring-[#E2E8F0]'}`}>{c === 'all' ? 'All' : CATEGORY_LABEL[c]}</button>
-        ))}
-      </div>
-      {shown.length === 0 ? <Card className="p-8"><EmptyState icon={<Store size={22} />} title="No shops yet" subtitle="Partner shops appear here as soon as they join." /></Card> : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map((v) => {
-            const Icon = CATEGORY_ICON[v.category];
-            return (
-              <button key={v.id} onClick={() => setOpen(v)} className={`flex items-center gap-3 rounded-2xl border bg-white p-4 text-left transition hover:border-[#CBD5E1] ${v.featured ? 'border-[#FDE68A]' : 'border-[#E2E8F0]'}`}>
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#ECFDF5] text-[#047857]">{v.logo_path ? <img src={mediaUrl(v.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Icon size={22} />}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{v.name}{v.featured && <Star size={12} className="ml-1 inline text-[#F59E0B]" />}</span>
-                  <span className="block truncate text-xs text-[#5B6B82]">{CATEGORY_LABEL[v.category]} · {v.address.split(',')[0]}</span>
-                  <span className="mt-1 flex flex-wrap gap-1">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${v.is_open ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}>{v.is_open ? `Open · ~${v.prep_minutes} min` : 'Closed'}</span>
-                    {profileBadges(v.category, v.profile as BusinessProfile).slice(0, 2).map((b) => <span key={b} className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">{b}</span>)}
-                  </span>
+      {shown.length > 0 && <h2 className="mb-2 px-1 font-display text-[16px] font-semibold text-[#0F172A]">{w.shops}</h2>}
+      {vendors === null ? <Loader2 className="mx-auto my-8 animate-spin text-[#5B6B82]" /> : shown.length === 0 && goods.length === 0 ? <Card className="p-6 text-center"><p className="text-[15px] font-semibold text-[#0F172A]">{words.length ? 'Nothing with this word' : w.none}</p>
+        {onNavigate && page !== 'drinks' && page !== 'pharmacy' && <><p className="mt-1 text-[13px] text-[#5B6B82]">A shopper can look for it in town and buy it for you.</p><button onClick={() => onNavigate('market')} className="mbx-line mt-3 min-h-[46px] rounded-2xl px-5 text-[13px] font-semibold text-[#047857]">Ask a shopper</button></>}</Card> : (
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {shown.map((v) => (
+            <button key={v.id} onClick={() => setOpen({ vendor: v })} className={`flex items-center gap-3 rounded-2xl border bg-white p-3.5 text-left ${v.featured ? 'border-[#E9DDB4]' : 'border-[#ECE8DD]'}`}>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#F6F3EA]">{v.logo_path ? <img src={mediaUrl(v.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <ServiceArt name={ART_OF[v.category]} width={36} />}</span>
+              <span className="min-w-0 flex-1">
+                <span translate="no" className="block truncate text-sm font-semibold">{v.name}</span>
+                <span className="block truncate text-xs text-[#5B6B82]">{!w.cats && <><span>{CATEGORY_LABEL[v.category]}</span> · </>}<span translate="no">{v.address.split(',')[0]}</span></span>
+                <span className="mt-1 flex flex-wrap gap-1">
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${v.is_open ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}>{v.is_open ? `Open · ~${v.prep_minutes} min` : 'Closed'}</span>
+                  {profileBadges(v.category, v.profile as BusinessProfile).slice(0, 2).map((b) => <span key={b} className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">{b}</span>)}
                 </span>
-              </button>
-            );
-          })}
+              </span>
+            </button>
+          ))}
         </div>
       )}
       {orderId && <ErrandDetail id={orderId} onClose={() => setOrderId(null)} />}
-    </>
+    </div>
   );
 }
+const ART_OF: Record<VendorCategory, ArtName> = { restaurant: 'plate', bakery: 'bread', supermarket: 'basket', grocery: 'basket', pharmacy: 'pharma', bar: 'drinks', forwarder: 'parcel', other: 'shops' };
+const NOTE_FOR: Partial<Record<VendorCategory, string>> = { restaurant: 'Note for the kitchen (no onions, little chilli…)', bakery: 'Note for the bakery (name on the cake, well baked…)', pharmacy: 'Note for the pharmacist' };
 
-function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: () => void; onOrdered: (id: string) => void }) {
+function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Vendor; /** Tapped on the list: already in the basket. */ add?: string; onBack: () => void; onOrdered: (id: string) => void }) {
   const { profile, refreshProfile } = useAuth();
   const [products, setProducts] = useState<VendorProduct[]>([]);
-  const [cart, setCart] = useState<Record<string, number>>({});
+  const [cart, setCart] = useState<Record<string, number>>(first && vendor.is_open ? { [first]: 1 } : {});
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
   const [quote, setQuote] = useState<{ estimate: number; delivery_fee: number; total_estimate: number; hold: number; distance_km: number; wallet_balance: number; age_restricted?: boolean; payload: Record<string, unknown> } | null>(null);
@@ -788,7 +807,7 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
   const low = Boolean(quote && quote.wallet_balance < quote.hold);
   return (
     <>
-      <button onClick={onBack} className={`${ghost} mb-4`}><ChevronLeft size={14} /> All shops</button>
+      <button onClick={onBack} className={`${ghost} mb-4`}><ChevronLeft size={14} /> Back to the list</button>
       <Card className="mb-5 flex items-center gap-4 p-5">
         <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#ECFDF5] text-[#047857]">{vendor.logo_path ? <img src={mediaUrl(vendor.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Icon size={26} />}</span>
         <div className="min-w-0">
@@ -811,8 +830,8 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
                     <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.name}{p.is_daily_special && <span className="ml-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-bold text-[#92400E]">TODAY</span>}{p.age_restricted && <span className="ml-1 rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</p><p className="text-xs text-[#5B6B82]">{xaf(p.price)}{p.unit ? ` / ${p.unit}` : ''}{p.is_available ? '' : ' · unavailable'}{p.prescription ? ' · with a prescription, at the pharmacy only' : ''}</p></div>
                     {p.is_available && vendor.is_open && !p.prescription && (
                       <span className="flex items-center gap-1.5">
-                        {(cart[p.id] ?? 0) > 0 && <><button onClick={() => add(p.id, -1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0]" aria-label={`Less ${p.name}`}><Minus size={13} /></button><span className="w-5 text-center text-sm font-semibold">{cart[p.id]}</span></>}
-                        <button onClick={() => add(p.id, 1)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#047857] text-white" aria-label={`Add ${p.name}`}><Plus size={13} /></button>
+                        {(cart[p.id] ?? 0) > 0 && <><button onClick={() => add(p.id, -1)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0]" aria-label={`Less ${p.name}`}><Minus size={13} /></button><span className="w-5 text-center text-sm font-semibold">{cart[p.id]}</span></>}
+                        <button onClick={() => add(p.id, 1)} className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#047857] text-white" aria-label={`Add ${p.name}`}><Plus size={13} /></button>
                       </span>
                     )}
                   </div>
@@ -828,7 +847,7 @@ function VendorStore({ vendor, onBack, onOrdered }: { vendor: Vendor; onBack: ()
             <>
               <div className="mb-3 space-y-1 text-sm">{lines.map((p) => <div key={p.id} className="flex justify-between"><span>{cart[p.id]} × {p.name}</span><span>{xaf(p.price * cart[p.id])}</span></div>)}</div>
               <LocationAutocomplete label="Deliver to" value={address} onChange={setAddress} placeholder="Neighbourhood or landmark" />
-              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note for the shop (no onions…)" className={`${field} mt-2`} />
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={NOTE_FOR[vendor.category] ?? 'Note for the shop'} className={`${field} mt-2`} />
               {!quote ? <button onClick={getQuote} disabled={busy} className={`${primary} mt-3 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : null} See the total ({xaf(subtotal)} + delivery)</button> : (
                 <>
                   <div className="mt-3"><DetailRow label="Products" value={xaf(quote.estimate)} /><DetailRow label={`Delivery (${quote.distance_km} km)`} value={xaf(quote.delivery_fee)} /><DetailRow label="Total" value={xaf(quote.total_estimate)} strong /></div>

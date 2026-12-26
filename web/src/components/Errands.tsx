@@ -24,6 +24,8 @@ import {
   type CatalogItem, type DraftItem, type Errand, type ErrandItem, type ErrandKind, type ErrandStatus, type HouseholdCycle, type MovingEstimate, type Quote,
 } from '@/lib/errands';
 import { shareOrCopy } from '@/lib/clipboard';
+import { ServiceTop } from '@/components/ServiceTop';
+import { ServiceArt, type ArtName } from '@/components/ServiceArt';
 import { OrderTracker, RateCourier } from '@/components/OrderTracker';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none transition focus:border-[#047857] focus:bg-white';
@@ -32,23 +34,59 @@ const primary = 'flex items-center justify-center gap-2 rounded-xl bg-[#047857] 
 const ghost = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] transition hover:bg-[#F8FAFC] disabled:opacity-50';
 
 const KIND_ICON: Record<ErrandKind, typeof ShoppingBasket> = { market: ShoppingBasket, essentials: Flame, moving: Truck, vendor: Store };
-const KIND_HELP: Record<Exclude<ErrandKind, 'vendor'>, string> = {
-  market: 'Type, photograph or say your list. A shopper sends photos and prices for your OK before buying.',
-  essentials: 'Gas refills and drinking water at a fixed price, with a reminder before you run out.',
-  moving: 'Film each room for a few seconds: we estimate the volume, truck and helpers for a fixed price.',
+type NewKind = Exclude<ErrandKind, 'vendor'>;
+const TOP: Record<NewKind, { art: ArtName; width: number; text: string; steps: [string, string, string] }> = {
+  market: { art: 'market', width: 58, text: 'A verified shopper goes to the market for you, with your list.', steps: ['Give your list', 'Approve photos and prices', 'Receive it with a code'] },
+  essentials: { art: 'gas', width: 48, text: 'Gas bottles and drinking water, at a fixed price, up to your door.', steps: ['Choose your bottles', 'Keep the empty one ready', 'Receive it with a code'] },
+  moving: { art: 'truck', width: 62, text: 'A truck and helpers, for one piece of furniture or a whole home.', steps: ['Give the two addresses', 'Film or count the rooms', 'Get a fixed price'] },
 };
 
-export function CustomerErrands() {
+/** One page for each need: its own words, its own fields, and the order under way. */
+export function ErrandPage({ kind, onNavigate }: { kind: NewKind; onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
-  const [tab, setTab] = useState<'new' | 'mine'>('new');
-  const [errands, setErrands] = useState<Errand[]>([]);
+  const [mine, setMine] = useState<Errand[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [cycles, setCycles] = useState<HouseholdCycle[]>([]);
-  const [preset, setPreset] = useState<{ kind: ErrandKind; catalogId?: string } | null>(() => {
-    // Chosen on the home page: market, gas and water, or moving.
-    try { const k = sessionStorage.getItem('mbx:errand'); sessionStorage.removeItem('mbx:errand'); return k === 'market' || k === 'essentials' || k === 'moving' ? { kind: k } : null; } catch { return null; }
-  });
+  const [again, setAgain] = useState<string | undefined>(() => { try { const v = sessionStorage.getItem('mbx:again'); sessionStorage.removeItem('mbx:again'); return v ?? undefined; } catch { return undefined; } });
+  const [round, setRound] = useState(0);
+  const load = async () => {
+    if (!profile) return;
+    const { data } = await supabase.from('errands').select('*').eq('customer_id', profile.id).eq('kind', kind).in('status', ACTIVE).order('created_at', { ascending: false }).limit(5);
+    setMine((data as Errand[]) ?? []);
+    if (kind === 'essentials') { const { data: c } = await supabase.from('household_cycles').select('*').eq('user_id', profile.id); setCycles((c as HouseholdCycle[]) ?? []); }
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, [profile?.id, kind]);
+  const top = TOP[kind];
+  return (
+    <div className="mx-auto max-w-5xl">
+      <ServiceTop art={top.art} width={top.width} title={KIND_LABEL[kind]} text={top.text} steps={top.steps} />
+      {mine.length > 0 && <Card className="mb-4 divide-y divide-[#F1EEE5] border-[#E9DDB4]">{mine.map((e) => <ErrandRow key={e.id} e={e} onOpen={setOpen} />)}</Card>}
+      <DueSoon cycles={cycles} onAgain={(c) => { setAgain(c.catalog_id ?? undefined); setRound((n) => n + 1); }} />
+      <NewErrand key={round} kind={kind} catalogId={again} onNavigate={onNavigate} onPlaced={(id) => { setRound((n) => n + 1); setAgain(undefined); void load(); setOpen(id); window.scrollTo({ top: 0 }); }} />
+      {kind === 'moving' && <button onClick={() => onNavigate('send')} className="mt-4 flex min-h-[52px] w-full items-center gap-3 rounded-2xl border border-[#ECE8DD] bg-white px-4 text-left text-[13px] text-[#475569]"><Package size={18} className="shrink-0 text-[#A8861B]" /><span className="min-w-0 flex-1"><b className="text-[#0F172A]">Only a box or two?</b> <span>A parcel in the city costs less.</span></span><ChevronRight size={16} className="shrink-0 text-[#A8861B]" /></button>}
+      {open && <ErrandDetail id={open} onClose={() => { setOpen(null); void load(); }} />}
+    </div>
+  );
+}
 
+function DueSoon({ cycles, onAgain }: { cycles: HouseholdCycle[]; onAgain: (c: HouseholdCycle) => void }) {
+  const due = cycles.filter((c) => c.remind && c.next_due && new Date(c.next_due).getTime() - Date.now() < 3 * 86400_000);
+  return <>{due.map((c) => (
+    <Card key={c.kind} className="mb-4 flex flex-wrap items-center gap-3 border-[#FDE68A] bg-[#FFFBEB] p-4">
+      <Bell size={18} className="text-[#B45309]" />
+      <p className="flex-1 text-sm text-[#78350F]"><span className="font-semibold">{c.kind === 'gas' ? 'Your gas' : 'Your drinking water'} usually runs out around {new Date(c.next_due!).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.</span> Order now and it comes to {c.address?.split(',')[0] ?? 'you'}.</p>
+      <button onClick={() => onAgain(c)} className={primary}>Order again</button>
+    </Card>
+  ))}</>;
+}
+
+/** Everything ordered: baskets, gas, moves and shops, the ones under way first. */
+export function CustomerErrands({ onNavigate }: { onNavigate: (v: string) => void }) {
+  const { profile } = useAuth();
+  const [errands, setErrands] = useState<Errand[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [cycles, setCycles] = useState<HouseholdCycle[]>([]);
   const load = async () => {
     if (!profile) return;
     const [{ data: e }, { data: c }] = await Promise.all([
@@ -58,45 +96,38 @@ export function CustomerErrands() {
     setErrands((e as Errand[]) ?? []);
     setCycles((c as HouseholdCycle[]) ?? []);
   };
-  useEffect(() => { load(); }, [profile?.id]);
-
-  const active = errands.filter((e) => ACTIVE.includes(e.status));
-  const due = cycles.filter((c) => c.remind && c.next_due && new Date(c.next_due).getTime() - Date.now() < 3 * 86400_000);
-
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, [profile?.id]);
+  const now = (errands ?? []).filter((e) => ACTIVE.includes(e.status)), past = (errands ?? []).filter((e) => !ACTIVE.includes(e.status));
+  const starts: [string, ArtName, number, string][] = [['market', 'market', 36, 'Market basket'], ['essentials', 'gas', 28, 'Gas and water'], ['shops', 'shops', 34, 'Shops']];
   return (
-    <>
-      <PageHeader title="Errands" subtitle="Market shopping, gas and water, gifts for family, and moving: handled by verified drivers, paid from your wallet." />
-      {due.map((c) => (
-        <Card key={c.kind} className="mb-4 flex flex-wrap items-center gap-3 border-[#FDE68A] bg-[#FFFBEB] p-4">
-          <Bell size={18} className="text-[#B45309]" />
-          <p className="flex-1 text-sm text-[#78350F]"><span className="font-semibold">{c.kind === 'gas' ? 'Your gas' : 'Your drinking water'} usually runs out around {new Date(c.next_due!).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.</span> Order now and it comes to {c.address?.split(',')[0] ?? 'you'}.</p>
-          <button onClick={() => { setPreset({ kind: 'essentials', catalogId: c.catalog_id ?? undefined }); setTab('new'); }} className={primary}>Order again</button>
-        </Card>
-      ))}
-      <div role="tablist" className="mb-5 inline-grid grid-cols-2 rounded-2xl bg-[#E2E8F0]/70 p-1">
-        {(['new', 'mine'] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-xl px-5 py-2 text-sm font-semibold transition ${tab === t ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82]'}`}>
-            {t === 'new' ? 'New errand' : `My errands${active.length ? ` (${active.length})` : ''}`}
-          </button>
-        ))}
-      </div>
-      {tab === 'new'
-        ? <NewErrand key={JSON.stringify(preset)} preset={preset} onPlaced={(id) => { load(); setTab('mine'); setOpen(id); }} />
-        : <ErrandList errands={errands} onOpen={setOpen} />}
-      {cycles.length > 0 && tab === 'mine' && <Reminders cycles={cycles} onChange={load} />}
-      {open && <ErrandDetail id={open} onClose={() => { setOpen(null); load(); }} />}
-    </>
+    <div className="mx-auto max-w-3xl">
+      <PageHeader title="My orders" subtitle="Market, gas, shops and moves: follow what is under way, find what you ordered." />
+      <DueSoon cycles={cycles} onAgain={(c) => { try { if (c.catalog_id) sessionStorage.setItem('mbx:again', c.catalog_id); } catch { /* storage unavailable */ } onNavigate('essentials'); }} />
+      <div className="mb-5 grid grid-cols-3 gap-2.5">{starts.map(([v, art, w, name]) => <button key={v} onClick={() => onNavigate(v)} className="flex min-h-[84px] flex-col items-center justify-end gap-1.5 rounded-2xl border border-[#ECE8DD] bg-white px-1.5 pb-2.5 pt-3 text-center text-[12.5px] font-semibold leading-tight text-[#0F172A]"><ServiceArt name={art} width={w} /><span>{name}</span></button>)}</div>
+      {errands === null ? <Loader2 className="mx-auto my-8 animate-spin text-[#5B6B82]" /> : errands.length === 0 ? <ErrandList errands={[]} onOpen={setOpen} /> : <>
+        {now.length > 0 && <><h2 className="mb-2 px-1 font-display text-[15px] font-semibold text-[#0F172A]">Under way</h2><div className="mb-5"><ErrandList errands={now} onOpen={setOpen} /></div></>}
+        {past.length > 0 && <><h2 className="mb-2 px-1 font-display text-[15px] font-semibold text-[#0F172A]">Past orders</h2><ErrandList errands={past} onOpen={setOpen} /></>}
+      </>}
+      {cycles.length > 0 && <Reminders cycles={cycles} onChange={load} />}
+      {open && <ErrandDetail id={open} onClose={() => { setOpen(null); void load(); }} />}
+    </div>
   );
 }
 
 function ErrandList({ errands, onOpen }: { errands: Errand[]; onOpen: (id: string) => void }) {
-  if (!errands.length) return <Card className="p-8"><EmptyState icon={<ShoppingBasket size={22} />} title="No errands yet" subtitle="Your market baskets, gas, water and moves will appear here." /></Card>;
+  if (!errands.length) return <Card className="p-8"><EmptyState icon={<ShoppingBasket size={22} />} title="No orders yet" subtitle="Your baskets, gas, shop orders and moves will appear here." /></Card>;
   return (
     <Card className="divide-y divide-[#F1F5F9]">
-      {errands.map((e) => {
+      {errands.map((e) => <ErrandRow key={e.id} e={e} onOpen={onOpen} />)}
+    </Card>
+  );
+}
+
+function ErrandRow({ e, onOpen }: { e: Errand; onOpen: (id: string) => void }) {
         const Icon = KIND_ICON[e.kind];
         return (
-          <button key={e.id} onClick={() => onOpen(e.id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-[#F8FAFC]">
+          <button onClick={() => onOpen(e.id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-[#F8FAFC]">
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${ACTIVE.includes(e.status) ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}><Icon size={18} /></span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">{KIND_LABEL[e.kind]} · {e.code}{e.for_someone_else && <Gift size={13} className="text-[#B45309]" />}</span>
@@ -106,9 +137,6 @@ function ErrandList({ errands, onOpen }: { errands: Errand[]; onOpen: (id: strin
             <ChevronRight size={16} className="text-[#CBD5E1]" />
           </button>
         );
-      })}
-    </Card>
-  );
 }
 
 function Reminders({ cycles, onChange }: { cycles: HouseholdCycle[]; onChange: () => void }) {
@@ -134,25 +162,32 @@ function Reminders({ cycles, onChange }: { cycles: HouseholdCycle[]; onChange: (
 // ---------------------------------------------------------------------------
 interface Market { id: string; name: string; city: string; latitude: number | null; longitude: number | null }
 
-function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId?: string } | null; onPlaced: (id: string) => void }) {
+/** A numbered part of the form. */
+function Step({ n, title, text }: { n: number; title: string; text?: string }) {
+  return <div className="mb-3 flex items-start gap-2.5"><span aria-hidden translate="no" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#047857] text-[13px] font-semibold text-white">{n}</span><div className="min-w-0 pt-0.5"><h2 className="font-display text-[16px] font-semibold leading-tight text-[#0F172A]">{title}</h2>{text && <p className="mt-0.5 text-xs text-[#5B6B82]">{text}</p>}</div></div>;
+}
+
+function NewErrand({ kind, catalogId, onNavigate, onPlaced }: { kind: NewKind; catalogId?: string; onNavigate: (v: string) => void; onPlaced: (id: string) => void }) {
   const { profile, refreshProfile } = useAuth();
-  const [kind, setKind] = useState<ErrandKind>(preset?.kind ?? 'market');
+  // Too big for a parcel: the two addresses are already typed.
+  const [route] = useState<{ from?: string; to?: string }>(() => { if (kind !== 'moving') return {}; try { const v = sessionStorage.getItem('mbx:moving'); sessionStorage.removeItem('mbx:moving'); return v ? JSON.parse(v) as { from?: string; to?: string } : {}; } catch { return {}; } });
   const [forOther, setForOther] = useState(false);
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState(route.to ?? '');
   const [addressNote, setAddressNote] = useState('');
   const [note, setNote] = useState('');
   const [when, setWhen] = useState('');
   const [items, setItems] = useState<DraftItem[]>([]);
   const [listText, setListText] = useState('');
   const [markets, setMarkets] = useState<Market[]>([]);
+  const [usual, setUsual] = useState<{ name: string; unit: string }[]>([]);
   const [marketId, setMarketId] = useState('');
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
-  const [qty, setQty] = useState<Record<string, number>>(preset?.catalogId ? { [preset.catalogId]: 1 } : {});
+  const [qty, setQty] = useState<Record<string, number>>(catalogId ? { [catalogId]: 1 } : {});
   const [pay, setPay] = useState<'wallet' | 'cash'>('wallet');
   // moving
-  const [fromAddress, setFromAddress] = useState('');
+  const [fromAddress, setFromAddress] = useState(route.from ?? '');
   const [bedrooms, setBedrooms] = useState(1);
   const [floorsFrom, setFloorsFrom] = useState(0);
   const [floorsTo, setFloorsTo] = useState(0);
@@ -168,8 +203,9 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
   const videoRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    supabase.from('cameroonian_locations').select('id, name, city, latitude, longitude').eq('category', 'market').order('name').then(({ data }) => setMarkets((data as Market[]) ?? []));
-    supabase.from('errand_catalog').select('*').eq('is_active', true).order('sort').then(({ data }) => setCatalog((data as CatalogItem[]) ?? []));
+    if (kind === 'market') supabase.from('market_prices').select('name, unit').order('name').limit(24).then(({ data }) => setUsual((data as { name: string; unit: string }[]) ?? []));
+    if (kind === 'market') supabase.from('cameroonian_locations').select('id, name, city, latitude, longitude').eq('category', 'market').order('name').then(({ data }) => setMarkets((data as Market[]) ?? []));
+    if (kind === 'essentials') supabase.from('errand_catalog').select('*').eq('is_active', true).order('sort').then(({ data }) => setCatalog((data as CatalogItem[]) ?? []));
   }, []);
   useEffect(() => { setQuote(null); }, [kind, forOther, recipientName, recipientPhone, address, items, marketId, qty, pay, fromAddress, volume, helpers, floorsFrom, floorsTo, when]);
 
@@ -178,7 +214,7 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
     try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
   };
   const addParsed = (parsed: { items: DraftItem[]; hint: string }) => {
-    if (parsed.hint !== 'market' && parsed.items.length <= 2) { setKind('essentials'); return; }
+    if (parsed.hint !== 'market' && parsed.items.length <= 2) { onNavigate('essentials'); return; }
     if (!parsed.items.length) throw new Error('No item recognised. Write one item per line, e.g. "2 kg riz".');
     setItems((cur) => [...cur, ...parsed.items].slice(0, 40));
     setListText('');
@@ -238,23 +274,10 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.35fr_1fr]">
       <div className="space-y-5">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {(['market', 'essentials', 'moving'] as const).map((k) => {
-            const Icon = KIND_ICON[k];
-            const on = kind === k;
-            return (
-              <button key={k} onClick={() => setKind(k)} aria-pressed={on} className={`rounded-2xl border p-4 lg:px-3 xl:px-4 text-left transition ${on ? 'border-[#0F172A] bg-[#0F172A] text-white' : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'}`}>
-                <Icon size={20} className={on ? 'text-[#FACC15]' : 'text-[#047857]'} />
-                <span className="mt-2 block text-sm font-semibold">{KIND_LABEL[k]}</span>
-                <span className={`mt-0.5 block text-[12px] leading-snug ${on ? 'text-white/70' : 'text-[#5B6B82]'}`}>{KIND_HELP[k]}</span>
-              </button>
-            );
-          })}
-        </div>
-
         {kind === 'market' && (
           <Card className="p-5">
-            <SectionHeader title="Your list" subtitle="Type it, take a photo of a handwritten list, or record a voice note: the assistant turns it into items you can edit." />
+            <Step n={1} title="Your list" text="Tap the usual items, write, photograph or say your list. You can correct it." />
+            {usual.length > 0 && <div className="no-scrollbar -mx-5 mb-3 flex gap-2 overflow-x-auto px-5">{usual.map((u) => { const n = items.find((x) => x.name === u.name)?.qty ?? 0; return <button key={u.name} data-set={n > 0} aria-pressed={n > 0} onClick={() => setItems(n ? items.map((x) => (x.name === u.name ? { ...x, qty: x.qty + 1 } : x)) : [...items, { name: u.name, qty: 1, unit: u.unit }].slice(0, 40))} className="mbx-choice flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold"><Plus size={13} /> <span>{u.name}</span>{n > 0 && <b translate="no" className="text-[#047857]">{n}</b>}</button>; })}</div>}
             <textarea value={listText} onChange={(e) => setListText(e.target.value)} rows={3} placeholder={'2 kg de riz\n1 L huile\n3 tas de tomates, pain'} className={field} />
             <div className="mt-2 flex flex-wrap gap-2">
               <button disabled={!listText.trim() || Boolean(busy)} onClick={() => run('parse', async () => addParsed(await parseListText(listText)))} className={ghost}>{busy === 'parse' ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />} Read my list</button>
@@ -288,20 +311,20 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
 
         {kind === 'essentials' && (
           <Card className="p-5">
-            <SectionHeader title="Gas and water" subtitle="Fixed prices. The driver collects the refill and brings it to your door." />
+            <Step n={1} title="Your bottles" text="Gas is a refill: give the empty bottle of the same size to the driver." />
             {catalog.length === 0 && <p className="text-sm text-[#5B6B82]">No products yet. MboaExpress adds them in the admin console.</p>}
-            <div className="grid gap-2 sm:grid-cols-2">
-              {catalog.map((c) => (
+            {([['gas', 'Gas'], ['water', 'Drinking water'], ['other', 'Other']] as const).map(([group, name]) => { const list = catalog.filter((c) => c.kind === group); return list.length > 0 && <section key={group} className="mt-3 first-of-type:mt-0"><h3 className="mb-2 text-[13px] font-semibold text-[#475569]">{name}</h3><div className="grid gap-2 sm:grid-cols-2">
+              {list.map((c) => (
                 <div key={c.id} className={`flex items-center justify-between rounded-xl border p-3 ${(qty[c.id] ?? 0) > 0 ? 'border-[#047857] bg-[#ECFDF5]' : 'border-[#E2E8F0]'}`}>
                   <span><span className="block text-sm font-semibold">{c.name}</span><span className="text-xs text-[#5B6B82]">{xaf(c.price)} / {c.unit}</span></span>
                   <span className="flex items-center gap-1.5">
-                    <button onClick={() => setQty({ ...qty, [c.id]: Math.max(0, (qty[c.id] ?? 0) - 1) })} className="h-8 w-8 rounded-lg border border-[#E2E8F0] bg-white font-bold" aria-label={`Less ${c.name}`}>−</button>
+                    <button onClick={() => setQty({ ...qty, [c.id]: Math.max(0, (qty[c.id] ?? 0) - 1) })} className="h-11 w-11 rounded-xl border border-[#E2E8F0] bg-white text-lg font-semibold" aria-label={`Less ${c.name}`}>−</button>
                     <span className="w-5 text-center text-sm font-semibold">{qty[c.id] ?? 0}</span>
-                    <button onClick={() => setQty({ ...qty, [c.id]: Math.min(10, (qty[c.id] ?? 0) + 1) })} className="h-8 w-8 rounded-lg border border-[#E2E8F0] bg-white font-bold" aria-label={`More ${c.name}`}>+</button>
+                    <button onClick={() => setQty({ ...qty, [c.id]: Math.min(10, (qty[c.id] ?? 0) + 1) })} className="h-11 w-11 rounded-xl border border-[#E2E8F0] bg-white text-lg font-semibold" aria-label={`More ${c.name}`}>+</button>
                   </span>
                 </div>
               ))}
-            </div>
+            </div></section>; })}
             {!forOther && (
               <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
                 {(['wallet', 'cash'] as const).map((p) => <button key={p} onClick={() => setPay(p)} className={`rounded-lg py-2 ${pay === p ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{p === 'wallet' ? 'Pay from wallet' : 'Cash at delivery'}</button>)}
@@ -312,8 +335,10 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
 
         {kind === 'moving' && (
           <Card className="p-5">
-            <SectionHeader title="Your move" subtitle="Film each room slowly for a few seconds. The assistant counts the furniture and estimates the volume; you can adjust it." />
-            <LocationAutocomplete label="Current address" value={fromAddress} onChange={setFromAddress} icon="pickup" placeholder="Where we collect" />
+            <Step n={1} title="From where to where" />
+            <div className="space-y-3"><LocationAutocomplete label="Current address" value={fromAddress} onChange={setFromAddress} icon="pickup" placeholder="Where we collect" />
+            <LocationAutocomplete label="New address" value={address} onChange={setAddress} icon="destination" placeholder="Neighbourhood or landmark" /></div>
+            <div className="mt-5"><Step n={2} title="What there is to move" text="Film each room for a few seconds, or count the rooms: we work out the truck and the helpers. You can correct." /></div>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <label><span className={label}>Bedrooms</span><input type="number" min={0} max={8} value={bedrooms} onChange={(e) => setBedrooms(Number(e.target.value))} className={field} /></label>
               <label><span className={label}>Floor (from)</span><input type="number" min={0} max={20} value={floorsFrom} onChange={(e) => setFloorsFrom(Number(e.target.value))} className={field} /></label>
@@ -341,7 +366,7 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
 
       <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
         <Card className="p-5">
-          <SectionHeader title={kind === 'moving' ? 'New address' : 'Delivery'} />
+          <Step n={kind === 'moving' ? 3 : 2} title={kind === 'moving' ? 'When, and for whom' : 'Where and when'} />
           <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
             <button onClick={() => setForOther(false)} className={`rounded-lg py-2 ${!forOther ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>For me</button>
             <button onClick={() => { setForOther(true); setPay('wallet'); }} className={`flex items-center justify-center gap-1.5 rounded-lg py-2 ${forOther ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}><Gift size={13} /> For someone else</button>
@@ -355,15 +380,15 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
               </div>
             </div>
           )}
-          <LocationAutocomplete label={kind === 'moving' ? 'Moving to' : 'Deliver to'} value={address} onChange={setAddress} placeholder="Neighbourhood or landmark" />
+          {kind !== 'moving' && <LocationAutocomplete label="Deliver to" value={address} onChange={setAddress} placeholder="Neighbourhood or landmark" />}
           <input value={addressNote} onChange={(e) => setAddressNote(e.target.value)} placeholder="Directions (gate colour, floor, next to…)" className={`${field} mt-2`} />
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label><span className={label}>When (optional)</span><input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={field} /></label>
-            <label><span className={label}>Note for the driver</span><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. ripe plantains" className={field} /></label>
+            <label><span className={label}>Note for the driver</span><input value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === 'market' ? 'e.g. ripe plantains' : kind === 'moving' ? 'e.g. narrow stairs, piano' : 'e.g. call at the gate'} className={field} /></label>
           </div>
         </Card>
         <Card className="p-5">
-          <SectionHeader title="Summary" subtitle={kind === 'market' ? `We hold the estimate + ${quote?.margin_pct ?? 15}% and charge only what the shopper really pays, after your OK.` : 'Fixed price, charged at delivery.'} />
+          <Step n={kind === 'moving' ? 4 : 3} title="The price" text={kind === 'market' ? `We hold the estimate + ${quote?.margin_pct ?? 15}% and charge only what the shopper really pays, after your OK.` : 'Fixed price, charged at delivery.'} />
           {!quote ? (
             <button onClick={getQuote} disabled={Boolean(busy)} className={`${primary} w-full`}>{busy === 'quote' ? <Loader2 size={16} className="animate-spin" /> : null} See the price</button>
           ) : (
@@ -382,7 +407,7 @@ function NewErrand({ preset, onPlaced }: { preset: { kind: ErrandKind; catalogId
               {pay === 'wallet' && <DetailRow label={kind === 'market' ? 'Held now from your wallet' : 'Held now'} value={xaf(quote.hold)} />}
               {quote.items.some((i) => i.source === 'default') && <p className="mt-1 text-[12px] text-[#5B6B82]">* No usual price known: rough estimate. The shopper shows you the real price before buying.</p>}
               {low && <p className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">Your wallet has {xaf(quote.wallet_balance)}. Top up {xaf(need - quote.wallet_balance)} in Wallet first.</p>}
-              <button onClick={place} disabled={Boolean(busy) || low} className={`${primary} mt-4 w-full`}>{busy === 'place' ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} {forOther ? `Send to ${recipientName.split(' ')[0] || 'them'}` : 'Place the errand'}</button>
+              <button onClick={place} disabled={Boolean(busy) || low} className={`${primary} mt-4 w-full`}>{busy === 'place' ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} {forOther ? `Send to ${recipientName.split(' ')[0] || 'them'}` : 'Confirm the order'}</button>
             </>
           )}
           {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">{error}</p>}

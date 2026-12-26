@@ -1,3 +1,5 @@
+import { CancelAsk, cancelCall, mustAsk, type CancelCall } from '@/components/CancelFee';
+import { CareCard } from '@/components/Care';
 import { HandOver, ParcelCard, RequestParcel, useParcel } from '@/components/ParcelForm';
 import { PlannedTrips } from '@/components/PlannedTrips';
 import { isAhead, usePlannedTrips, whenText } from '@/lib/planned';
@@ -903,6 +905,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
   const passenger = useTripPassenger(activeRide?.id);
   const [telling, setTelling] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [askFee, setAskFee] = useState<{ reason: string; call: CancelCall } | null>(null);
   const lastRideId = useRef<string | null>(null);
   // Shared taxi: the stop being served; the first of the list unless another was tapped.
   const [stop, setStop] = useState<string | null>(() => { try { const v = sessionStorage.getItem('mbx:stop'); sessionStorage.removeItem('mbx:stop'); return v; } catch { return null; } });
@@ -1019,9 +1022,14 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
     load();
   };
 
-  const giveBack = async (reason: string) => {
+  const giveBack = async (reason: string, agreed = false) => {
     if (!activeRide) return;
     setBusy(true); setPinMsg(null);
+    if (!agreed) {
+      const call = await cancelCall(activeRide.id, reason);
+      if (call && mustAsk(call)) { setAskFee({ reason, call }); setBusy(false); return; }
+    }
+    setAskFee(null);
     try { await job('release_ride', { p_ride: activeRide.id, p_reason: reason }); lastRideId.current = null; setLeaving(false); load(); }
     catch (e) { setPinMsg({ tone: 'error', text: e instanceof Error ? e.message : String(e) }); }
     finally { setBusy(false); }
@@ -1115,6 +1123,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                   <span>✈ Flight {activeRide.flight_number} · status and when to be there</span><span>Open</span>
                 </button>
               )}
+              <div className="mt-3 empty:hidden"><CareCard rideId={activeRide.id} status={activeRide.status} driver /></div>
               {parcel && <div className="mt-3"><ParcelCard rideId={activeRide.id} status={activeRide.status} /></div>}
               {activeRide.service_type === 'own_car' && !started && <OwnerCarCheck rideId={activeRide.id} status={activeRide.status} />}
               {activeRide.long_trip && <div className="mt-3"><StayCard rideId={activeRide.id} role="driver" status={activeRide.status} onChanged={load} /></div>}
@@ -1175,9 +1184,10 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                   <p className="text-sm font-semibold">Why can't you do this trip?</p>
                   <p className="mt-0.5 text-xs text-[#5B6B82]">We ask another driver at once and tell the passenger.</p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    {['Breakdown', 'Too far or traffic', 'Luggage does not fit', ...(activeRide.service_type === 'own_car' ? ['Insurance or car not in order'] : []), 'Another reason'].map((r) => <button key={r} disabled={busy} onClick={() => giveBack(r)} className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-xs font-semibold text-[#334155] disabled:opacity-50">{r}</button>)}
+                    {['Breakdown', 'Accident', 'Too far or traffic', 'Luggage does not fit', 'I do not feel safe', 'The passenger asked me to cancel', ...(activeRide.service_type === 'own_car' ? ['Insurance or car not in order'] : []), 'Another reason'].map((r) => <button key={r} disabled={busy} onClick={() => giveBack(r)} className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-xs font-semibold text-[#334155] disabled:opacity-50">{r}</button>)}
                   </div>
-                  <button onClick={() => setLeaving(false)} className="mt-2 w-full py-2 text-xs font-semibold text-[#047857]">Keep the trip</button>
+                  {askFee && <CancelAsk driver call={askFee.call} busy={busy} onKeep={() => { setAskFee(null); setLeaving(false); }} onGo={() => void giveBack(askFee.reason, true)} />}
+                  <button onClick={() => { setAskFee(null); setLeaving(false); }} className="mt-2 w-full py-2 text-xs font-semibold text-[#047857]">Keep the trip</button>
                 </div>
               ) : (
                 <div className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-1">

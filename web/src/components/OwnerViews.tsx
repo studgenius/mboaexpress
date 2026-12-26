@@ -9,6 +9,9 @@ import type { CoRide, CoRideBooking } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { StartReminder } from '@/components/StartGuide';
 import { tripIso } from '@/lib/abroad';
+import { translate } from '@/i18n';
+import { LocationAutocomplete } from '@/components/LocationAutocomplete';
+import { useCoRidePhones } from '@/components/Carpool';
 
 export function OwnerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
@@ -110,6 +113,7 @@ export function MyCoRides() {
   useEffect(load, [profile]);
 
   const cancel = async (id: string) => {
+    if (!window.confirm(translate('Cancel this trip? The passengers who booked are told at once.'))) return;
     await supabase.from('corides').update({ status: 'cancelled' }).eq('id', id);
     load();
   };
@@ -162,10 +166,12 @@ export function CreateCoRide() {
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    const at = tripIso(departure);
+    if (!at || new Date(at).getTime() < Date.now() + 30 * 60_000) { setMsg('Could not publish: choose a departure at least 30 minutes from now.'); return; }
     setBusy(true); setMsg('');
     const { error } = await supabase.from('corides').insert({
       owner_id: profile?.id, owner_name: profile?.full_name ?? 'Owner',
-      pickup, destination, departure_time: tripIso(departure),
+      pickup, destination, departure_time: at,
       total_seats: seats, available_seats: seats, price_per_seat: price, vehicle_info: vehicleInfo, status: 'open',
     });
     setBusy(false);
@@ -181,12 +187,11 @@ export function CreateCoRide() {
         <Card className="p-6">
           <div className="space-y-3">
             <div>
-              <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">PICKUP LOCATION</span>
-              <input value={pickup} onChange={(e) => setPickup(e.target.value)} placeholder="e.g. Bastos" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
+              <LocationAutocomplete label="Meeting point" value={pickup} onChange={setPickup} icon="pickup" placeholder="e.g. Bastos, Yaoundé" />
             </div>
             <div>
-              <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">DESTINATION</span>
-              <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="e.g. Douala (Akwa)" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none transition focus:border-[#047857]" />
+              <LocationAutocomplete label="Arrival" value={destination} onChange={setDestination} icon="destination" placeholder="e.g. Akwa, Douala" />
+              <p className="mt-1.5 text-xs text-[#5B6B82]">Write the city too: passengers search by city.</p>
             </div>
             <div>
               <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">DEPARTURE TIME</span>
@@ -237,6 +242,7 @@ export function OwnerBookings() {
     });
   }, [profile]);
 
+  const phones = useCoRidePhones(bookings.filter((b) => b.status === 'confirmed').map((b) => b.id).join());
   const corideMap = new Map(corides.map((c) => [c.id, c]));
 
   return (
@@ -255,6 +261,7 @@ export function OwnerBookings() {
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FEF9C3] text-[#854D0E]"><Users size={18} /></div>
                     <div>
                       <p className="text-sm font-semibold">{b.passenger_name}</p>
+                      {phones[b.id] && <a href={`tel:${phones[b.id].replace(/[^\d+]/g, '')}`} className="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-[#047857] underline">Call the passenger</a>}
                       <p className="mt-0.5 text-[12px] text-[#5B6B82]">{cr ? shortRoute(cr.pickup, cr.destination) : 'Co-ride'} · {b.seats_booked} seat(s) · {b.payment_method} · {formatRelative(b.created_at)}</p>
                     </div>
                   </div>

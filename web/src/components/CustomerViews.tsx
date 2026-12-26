@@ -17,8 +17,7 @@ import { currency, toMajor } from '@/lib/money';
 import { useCountry } from '@/lib/country-config';
 import { formatXaf } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner, NumberStepper, Price } from '@/components/ui';
-import { assessJourney, matchCoRides } from '@/lib/journey-ai';
-import type { CoRideMatch } from '@/lib/journey-ai';
+import { assessJourney } from '@/lib/journey-ai';
 import type { RideRequest, CoRide, VehicleType, ServiceType, Airport } from '@/lib/types';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { FlightCard, SpecialTripPanel, cleanFlightNumber, type SpecialMode, type IntercityKind, type SpecialQuote, type SpecialInfo } from '@/components/SpecialTripPanel';
@@ -39,7 +38,7 @@ import type { LongPlan } from '@/components/LongTrip';
 import { SharedSeatNote } from '@/components/SharedTaxi';
 import { NO_PARCEL, ParcelForm, parcelReady, type ParcelDraft } from '@/components/ParcelForm';
 import { parcelOk, whyNot } from '@/lib/parcel-fit';
-import { PoolList, setPoolIntent, takePoolIntent, usePool } from '@/components/Carpool';
+import { PoolList, setPoolIntent, usePool } from '@/components/Carpool';
 import { hereLabel, useKnownPlaces } from '@/lib/places-search';
 import { cameBack } from '@/lib/history';
 import { PlaceList } from '@/components/PlaceList';
@@ -48,7 +47,7 @@ import { useRecentRoutes } from '@/lib/recent-routes';
 import { getEligibleRides, type EligibleRide } from '@/lib/services';
 import { estimateTrip, geocodeAddress, googleGeocodingEnabled, haversineKm, type LatLng } from '@/lib/geo';
 import { connectedMethods, operatorFor, startMobilePayment, type MobileOperator } from '@/lib/payments';
-import { setRouteIntent, takeBookIntent, takeRouteIntent, type ServiceKey } from '@/components/ServicePicker';
+import { setBookIntent, setRouteIntent, takeBookIntent, takeRouteIntent, type ServiceKey } from '@/components/ServicePicker';
 import { DOUALA_CENTER, fitting, minutesAway, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
 import { RouteLine } from '@/components/RouteStops';
 import { BorderCard, borderPlan, type BorderPlan } from '@/components/Borders';
@@ -310,9 +309,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           passengers, motoPeople,
           isIntercity: routeInfo?.isIntercity ?? false,
           fares: { baseMoto: country.base_fare_moto, perKmMoto: country.per_km_moto, baseCar: country.base_fare_car, perKmCar: country.per_km_car, basePrivate: country.base_fare_private_driver, perKmPrivate: country.per_km_private_driver },
-        }).filter((r) => serviceOpen(content, r.id === 'moto' ? 'moto' : r.id === 'coride' ? 'coride' : 'ride') && !(r.id === 'coride' && scheduledTime)).sort((a, b) => Number(b.id === wanted) - Number(a.id === wanted) || Number(b.id === 'standard') - Number(a.id === 'standard'))
+        }).filter((r) => serviceOpen(content, r.id === 'moto' ? 'moto' : r.id === 'coride' ? 'coride' : 'ride') && !(r.id === 'coride' && scheduledTime) && !(rider.care && (r.id === 'moto' || r.id === 'coride'))).sort((a, b) => Number(b.id === wanted) - Number(a.id === wanted) || Number(b.id === 'standard') - Number(a.id === 'standard'))
       : []),
-    [isDaily, pickup, destination, routeInfo, passengers, motoPeople, country, content, wanted, scheduledTime],
+    [isDaily, pickup, destination, routeInfo, passengers, motoPeople, country, content, wanted, scheduledTime, rider.care],
   );
   const selectedEligible = eligibleRides.find((r) => r.id === selectedRideId) ?? null;
 
@@ -551,6 +550,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     else if (intent === 'private') { selectCategory('daily'); setWanted('private_driver'); }
     else if (intent === 'shared') { selectCategory('daily'); setWanted('coride'); }
     else if (intent === 'family') { selectCategory('daily'); setSheet('rider'); }
+    else if (intent === 'senior' || intent === 'teen') { selectCategory('daily'); setRider({ ...NO_RIDER, care: intent }); setSheet('rider'); }
     else if (intent === 'airport') setToAirport(true);
     else if (intent === 'hourly') selectCategory('hourly');
     else if (intent === 'intercity') setSheet('city');
@@ -594,6 +594,11 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       const { error: e } = await declareCar(ownerCar);
       if (e) { setStatus(plainError(e.message)); submittingRef.current = false; return; }
     }
+    // The rules of the trip go first: no driver sees the request without them.
+    if (rider.care && !isDelivery) {
+      const { error: e } = await supabase.rpc('prepare_ride_care', { p_kind: rider.care, p_needs: rider.needs ?? [], p_guardian: Boolean(rider.guardian) });
+      if (e) { setStatus(plainError(e.message, 'Could not send request')); submittingRef.current = false; return; }
+    }
     const finalVehicle = isMoto ? 'Moto' : isDelivery ? (deliveryVehicle === 'moto' ? 'Moto' : 'Car') : vehicle;
     const finalDestination = destinationDisabled ? 'Driver at your disposal' : isAirport && airportDirection === 'pickup' && selectedAirport ? selectedAirport.name : destination;
     const finalPickup = isAirport && airportDirection === 'dropoff' && selectedAirport ? selectedAirport.name : pickup;
@@ -629,7 +634,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         else if (m.includes('ACCOUNT_RESTRICTED')) setStatus('Your account is under a security review. Please contact support.');
         else if (m.includes('INVALID_FLIGHT_NUMBER')) setStatus('Check the flight number (e.g. AF946).');
         else if (m.includes('TIME_REQUIRED') || m.includes('INVALID_TIME')) setStatus('Choose a valid date and time.');
-        else if (/INSURANCE|DECLARATION/.test(m)) setStatus(plainError(m));
+        else if (/INSURANCE|DECLARATION|CARE_/.test(m)) setStatus(plainError(m));
         else if (m.includes('MOTO_NOT_ALLOWED')) setStatus('Choose a car for trips with luggage or passengers.');
         else setStatus('Could not send request');
         submittingRef.current = false;
@@ -665,6 +670,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         else if (m.includes('PREPAY_ONLY')) { setStatus('Cash is not possible after several missed rides. Pay with your wallet or a card.'); }
         else if (m.includes('ACCOUNT_RESTRICTED')) { setStatus('Your account is under a security review. Please contact support.'); }
         else if (m.includes('PROMO_')) { setPromo(null); setPromoError(plainError(m)); setStatus(''); }
+        else if (m.includes('CARE_')) { setStatus(plainError(m)); }
         else { setStatus(m.includes('QUOTE_ALREADY_USED') ? 'This ride was already booked' : m.includes('TOO_MANY_PASSENGERS') ? 'Too many passengers for this ride' : 'Could not send request'); }
         submittingRef.current = false;
         return;
@@ -698,7 +704,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       luggage_count: isHourly ? luggage : 0,
       cash_change_for: isCash && cashChangeFor ? parseInt(cashChangeFor, 10) : null,
     }).select('id').maybeSingle();
-    if (error || !inserted) { setStatus(error?.message?.includes('UNPAID_RIDE') ? 'Pay for your last trip first: see the top of this page.' : error?.message?.includes('ACCOUNT_RESTRICTED') ? 'Your account is under a security review. Please contact support.' : 'Could not send request'); submittingRef.current = false; return; }
+    if (error || !inserted) { setStatus(error?.message?.includes('CARE_') ? plainError(error.message) : error?.message?.includes('UNPAID_RIDE') ? 'Pay for your last trip first: see the top of this page.' : error?.message?.includes('ACCOUNT_RESTRICTED') ? 'Your account is under a security review. Please contact support.' : 'Could not send request'); submittingRef.current = false; return; }
     if (isDelivery) {
       const { error: e } = await supabase.rpc('set_parcel_details', { p_ride: inserted.id, p: { ...parcel, item: translate(parcel.item) } });
       if (e) { await supabase.rpc('cancel_ride', { p_ride_id: inserted.id, p_reason: 'customer_cancelled' }); setStatus(plainError(e.message)); submittingRef.current = false; return; }
@@ -807,7 +813,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const pills = (
     <div className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 sm:-mx-6 sm:px-6">
       {!isDelivery && <button onClick={() => setSheet(special === 'intercity' ? 'later' : 'when')} data-set={Boolean(scheduledTime)} className={pill}><Clock size={16} /> {scheduledTime ? <span translate="no">{showTripTime(tripTime(scheduledTime) ?? new Date())}</span> : <span>{special === 'intercity' ? 'Choose a time' : 'Leave now'}</span>} <ChevronDown size={15} /></button>}
-      {!isDelivery && <button onClick={() => setSheet('rider')} data-set={rider.on} className={pill}><UserRound size={16} /> {rider.on ? <span translate="no" className="max-w-[110px] truncate">{rider.name.trim().split(' ')[0]}</span> : <span>For me</span>} <ChevronDown size={15} /></button>}
+      {!isDelivery && <button onClick={() => setSheet('rider')} data-set={rider.on || Boolean(rider.care)} className={pill}><UserRound size={16} /> {rider.on ? <span translate="no" className="max-w-[110px] truncate">{rider.name.trim().split(' ')[0]}</span> : rider.care === 'senior' ? <span>Older person</span> : <span>For me</span>} <ChevronDown size={15} /></button>}
       <button onClick={() => setSheet('purpose')} data-set={purpose.business} className={pill}>{purpose.business ? <Briefcase size={16} /> : null}{purpose.business ? 'For work' : 'Personal'} <ChevronDown size={15} /></button>
     </div>
   );
@@ -1003,7 +1009,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 )}
               </div>
             )}
-            {isDelivery && <div className="mt-3"><ParcelForm parcel={parcel} onChange={setParcel} vehicle={deliveryVehicle} onVehicle={setDeliveryVehicle} prices={deliveryPrices} routeReady={Boolean(tripCoords)} formatCurrency={formatCurrency} onMoving={() => { try { sessionStorage.setItem('mbx:errand', 'moving'); } catch { /* storage unavailable */ } onNavigate('errands'); }} /></div>}
+            {isDelivery && <div className="mt-3"><ParcelForm parcel={parcel} onChange={setParcel} vehicle={deliveryVehicle} onVehicle={setDeliveryVehicle} prices={deliveryPrices} routeReady={Boolean(tripCoords)} formatCurrency={formatCurrency} onMoving={() => { try { sessionStorage.setItem('mbx:moving', JSON.stringify({ from: pickup, to: destination })); } catch { /* storage unavailable */ } onNavigate('moving'); }} /></div>}
             </div>
             )}
             {!isAirport && pickup.trim() && (
@@ -1024,7 +1030,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             {waitRules && !isDelivery && (() => {
               const min = isAirport && specialMode === 'airport' && airportDirection === 'pickup' ? waitRules.airport_min : isAirport && specialMode === 'intercity' || isHourly || selectedRideId === 'private_driver' ? waitRules.long_min : isMoto || vehicle === 'Moto' ? waitRules.moto_min : waitRules.city_min;
               const fee = feeFor(waitRules, fare);
-              return <p className="mt-3 flex items-start gap-2 text-xs text-[#5B6B82]"><Clock size={14} className="mt-px shrink-0 text-[#047857]" /><span><span>{`Your driver waits ${min} minutes for free at the pickup.`}</span>{fee > 0 && <> <span>{`If you do not come and the ride is paid, ${formatXaf(fee)} is kept for the driver.`}</span></>}</span></p>;
+              return <p className="mt-3 flex items-start gap-2 text-xs text-[#5B6B82]"><Clock size={14} className="mt-px shrink-0 text-[#047857]" /><span><span>{`Your driver waits ${min} minutes for free at the pickup.`}</span>{fee > 0 && <> <span>{`If you do not come and the ride is paid, ${formatXaf(fee)} is kept for the driver.`}</span></>}{waitRules.enabled && <> <span>{`You can cancel for free for ${waitRules.way_free_min ?? 3} minutes after a driver accepts, and whenever the driver is late. After that a fee goes to the driver, shown before you confirm.`}</span></>}</span></p>;
             })()}
               {isDaily && journeyInsights && <details className="mt-3 border-t border-[#F1F5F9] pt-1"><summary className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[13px] font-semibold text-[#0F172A]"><Map size={15} className="text-[#047857]" /> <span translate="no">~{routeInfo?.estimatedDistanceKm} km · {routeInfo?.estimatedDurationMin} min</span><span className="ml-auto text-[#047857] underline underline-offset-2">Trip details</span></summary><JourneyInsightsPanel insights={journeyInsights} audience="customer" /></details>}
             </div>}
@@ -1243,147 +1249,10 @@ function SummaryRow({ label, value, valueClass = '' }: { label: string; value: s
   );
 }
 
-export function FindCoRides() {
-  const { user } = useAuth();
-  const { country, formatCurrency } = useCountry();
-  const [allCorides, setAllCorides] = useState<CoRide[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [bookingId, setBookingId] = useState<string | null>(null);
-  const [seats, setSeats] = useState(1);
-  const [payment, setPayment] = useState('MTN MoMo');
-  const [msg, setMsg] = useState('');
-  const [pickup, setPickup] = useState('');
-  const [destination, setDestination] = useState('');
-  const [searched, setSearched] = useState(false);
-  useEffect(() => { const x = takePoolIntent(); if (!x) return; setPickup(x.pickup); setDestination(x.destination); setSearched(true); if (x.id) setBookingId(x.id); setSeats(Math.max(1, x.seats ?? 1)); }, []);
-  const [seatsKey, setSeatsKey] = useState(0);
-  const [listKey, setListKey] = useState(0);
-
-  useEffect(() => {
-    supabase.from('corides').select('*').eq('status', 'open').gt('departure_time', new Date().toISOString()).order('departure_time').limit(300).then(({ data }) => {
-      setAllCorides((data as CoRide[]) ?? []);
-      setLoading(false);
-    });
-  }, [listKey]);
-
-  const matches: CoRideMatch[] = useMemo(() => {
-    if (!searched) return [];
-    return matchCoRides(pickup, destination, allCorides);
-  }, [searched, pickup, destination, allCorides]);
-
-  const handleSearch = () => {
-    if (!pickup.trim() && !destination.trim()) return;
-    setSearched(true);
-  };
-
-  const resetSearch = () => {
-    setSearched(false);
-    setPickup('');
-    setDestination('');
-  };
-
-  const book = async (coride: CoRide) => {
-    setMsg('');
-    const { error } = await supabase.from('coride_bookings').insert({
-      coride_id: coride.id, passenger_id: user?.id, seats_booked: seats, payment_method: payment, status: 'confirmed',
-    });
-    if (error) { setMsg(/SEATS|CORIDE_CLOSED/.test(error.message) ? 'These seats were just taken. Choose another co-ride.' : plainError(error.message, 'Booking failed')); return; }
-    // The database takes the seats off the offer.
-    setMsg('Seat reserved!'); setSeatsKey((k) => k + 1);
-    setBookingId(null);
-    setAllCorides((prev) => prev.map((c) => c.id === coride.id ? { ...c, available_seats: Math.max(0, c.available_seats - seats) } : c).filter((c) => c.available_seats > 0 && c.status === 'open'));
-  };
-
-  if (loading) return <Spinner />;
-  return (
-    <>
-      <PageHeader title="Find a co-ride" subtitle="Enter your route — we look for private cars going your way." />
-      <CoRideSeats refresh={seatsKey} onChange={() => setListKey((k) => k + 1)} />
-      <Card className="mb-5 p-5">
-        <div className="space-y-3">
-          <LocationAutocomplete
-            label="YOUR PICKUP"
-            value={pickup}
-            onChange={(v) => { setPickup(v); setSearched(false); }}
-            icon="pickup"
-            placeholder="e.g. Bastos, Yaoundé"
-          />
-          <LocationAutocomplete
-            label="YOUR DESTINATION"
-            value={destination}
-            onChange={(v) => { setDestination(v); setSearched(false); }}
-            icon="destination"
-            placeholder="e.g. Akwa, Douala"
-          />
-          <div className="flex gap-2">
-            <button onClick={handleSearch} disabled={!pickup.trim() && !destination.trim()} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B] disabled:opacity-60">
-              <Search size={16} /> Find matching co-rides
-            </button>
-            {searched && (
-              <button onClick={resetSearch} className="rounded-xl border border-[#E2E8F0] px-4 py-3 text-sm font-semibold text-[#5B6B82] transition hover:bg-[#F8FAFC]">Reset</button>
-            )}
-          </div>
-        </div>
-      </Card>
-
-      {!searched ? (
-        <Card>
-          <EmptyState icon={<Search size={24} />} title="Enter your route to find co-rides" subtitle="AI will match you with private vehicles traveling along your route." />
-        </Card>
-      ) : matches.length === 0 ? (
-        <Card>
-          <EmptyState icon={<Users size={24} />} title="No matching co-rides found" subtitle="No private vehicles match your route right now. Try broadening your search or check back later." />
-        </Card>
-      ) : (
-        <>
-          <div className="mb-4 flex items-center gap-2 rounded-xl bg-[#ECFDF5] px-4 py-3 text-xs font-semibold text-[#047857]">
-            <Sparkles size={15} />
-            {matches.length === 1 ? '1 car on this road' : `${matches.length} cars on this road`}
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {matches.map((match) => {
-              const cr = match.coride;
-              return (
-                <Card key={cr.id} className="p-5">
-                  <div className="mb-2 flex items-start justify-between">
-                    <div>
-                      <RouteLine pickup={cr.pickup} destination={cr.destination} />
-                      <p className="mt-1 text-xs text-[#5B6B82]"><span translate="no">{cr.owner_name} · {cr.vehicle_info}</span></p>
-                    </div>
-                    <span className="rounded-lg bg-[#ECFDF5] px-2 py-1 text-[11px] font-semibold text-[#047857]">{cr.available_seats === 1 ? '1 seat left' : `${cr.available_seats} seats left`}</span>
-                  </div>
-                  <div className="flex items-center gap-4 text-xs text-[#5B6B82]">
-                    <span className="flex items-center gap-1"><Clock3 size={13} /> <span translate="no">{showTripTime(cr.departure_time)}</span></span>
-                  </div>
-                  <div className="mt-4 flex items-center justify-between border-t border-[#F1F5F9] pt-4">
-                    <span className="font-display text-lg font-semibold">{formatCurrency(cr.price_per_seat)}<span className="ml-1 text-[12px] font-normal text-[#5B6B82]">per seat</span></span>
-                    {bookingId !== cr.id && (
-                      <button onClick={() => { setBookingId(cr.id); setSeats(1); setMsg(''); }} className="rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white">Book seat</button>
-                    )}
-                  </div>
-                  {bookingId === cr.id && (
-                    <div className="mt-3 space-y-3 rounded-2xl bg-[#F8FAFC] p-3">
-                      <NumberStepper compact inline label="Seats" icon={<Users size={16} />} value={seats} min={1} max={Math.max(1, cr.available_seats)} onChange={setSeats} />
-                      <label className="flex items-center justify-between gap-3 text-sm font-semibold text-[#334155]">Payment
-                        <select value={payment} onChange={(e) => setPayment(e.target.value)} className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm outline-none focus:border-[#047857]">
-                          {country.payment_methods.map((m) => <option key={m}>{m}</option>)}
-                        </select>
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => setBookingId(null)} className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-sm font-semibold text-[#475569]">Cancel</button>
-                        <button onClick={() => book(cr)} className="flex-1 rounded-xl bg-[#047857] py-2.5 text-sm font-semibold text-white hover:bg-[#065F46]">Book {seats} seat{seats > 1 ? 's' : ''} · {formatCurrency(cr.price_per_seat * seats)}</button>
-                      </div>
-                    </div>
-                  )}
-                </Card>
-              );
-            })}
-          </div>
-        </>
-      )}
-      {msg && <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-[#047857]"><CheckCircle2 size={16} /> {msg}</p>}
-    </>
-  );
+/** A parcel in the city: the same booking page, opened on the parcel. */
+export function SendInCity({ onNavigate }: { onNavigate: (v: string) => void }) {
+  useState(() => { setBookIntent('delivery'); return true; });
+  return <BookRide onNavigate={onNavigate} />;
 }
 
 export function TripHistory({ onNavigate }: { onNavigate?: (view: string) => void }) {

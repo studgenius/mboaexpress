@@ -1,5 +1,6 @@
 // Team: the chat of the trip a complaint is about. Only while the complaint is
 // open, and every opening is written in the security log.
+import { DriverCancels } from '@/components/CancelFee';
 import { useEffect, useState } from 'react';
 import { Loader2, MessageSquare, Phone, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -8,7 +9,7 @@ import { formatXaf } from '@/lib/utils';
 import { isOurs, plain } from '@/lib/messages';
 
 interface Chat { messages: { id: string; from: 'customer' | 'driver'; automatic: boolean; body: string; at: string }[]; calls: { from: 'customer' | 'driver'; at: string }[]; arrived_at: string | null; status: string }
-interface NoShowRow { kind: 'no_show' | 'late_cancel'; prepaid: boolean; fee: number; waited_min: number; waived_at: string | null }
+interface NoShowRow { kind: 'no_show' | 'late_cancel' | 'on_the_way'; prepaid: boolean; fee: number; waited_min: number; waived_at: string | null }
 const at = (d: string) => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function ComplaintChat({ complaintId, rideId }: { complaintId: string; rideId: string }) {
@@ -23,9 +24,10 @@ export function ComplaintChat({ complaintId, rideId }: { complaintId: string; ri
   const lines = chat ? [...chat.messages.map((m) => ({ ...m, call: false })), ...chat.calls.map((c, i) => ({ id: `c${i}`, from: c.from, at: c.at, body: '', automatic: false, call: true }))].sort((a, b) => a.at.localeCompare(b.at)) : [];
   return (
     <div className="mt-3 space-y-2">
+      <DriverCancels rideId={rideId} />
       {miss && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#854D0E]">
-          <span><span className="font-semibold">{miss.kind === 'no_show' ? 'Passenger did not come' : 'Cancelled after the free time'}</span> · <span>{`driver waited ${miss.waited_min} min`}</span> · <span>{miss.fee > 0 ? `fee ${formatXaf(miss.fee)}` : 'no fee'}</span></span>
+          <span><span className="font-semibold">{miss.kind === 'no_show' ? 'Passenger did not come' : miss.kind === 'on_the_way' ? 'Cancelled while the driver was coming' : 'Cancelled after the free time'}</span> · <span>{`driver waited ${miss.waited_min} min`}</span> · <span>{miss.fee > 0 ? `fee ${formatXaf(miss.fee)}` : 'no fee'}</span></span>
           {miss.waived_at ? <span className="font-semibold text-[#047857]">Cancelled by the team</span> : <button disabled={busy} onClick={() => { const note = window.prompt('Why cancel this missed ride? The passenger gets the fee back; the driver keeps it.'); if (note) void run(async () => { await job('admin_waive_no_show', { p_ride: rideId, p_note: note }); loadMiss(); }); }} className="min-h-[36px] rounded-lg border border-[#FDE68A] bg-white px-3 font-semibold">Cancel and refund</button>}
         </div>
       )}

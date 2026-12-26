@@ -5269,4 +5269,96 @@ BEGIN
   IF has_function_privilege('authenticated', 'public.price_at(ride_requests,timestamptz)', 'EXECUTE') OR has_function_privilege('anon', 'public.change_trip_time(uuid,timestamptz,int)', 'EXECUTE') THEN PERFORM t_fail('open to all'); END IF;
 END $$;
 
+\echo '95. Carpool: alerts, one booking each, phone numbers only between people who travel together'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; w uuid := 'b9720004-0000-0000-0000-000000000001'; was text; x uuid; b uuid; n int;
+BEGIN
+  PERFORM t_as(''); SELECT status INTO was FROM country_services WHERE country_code = 'CM' AND service = 'coride'; UPDATE country_services SET status = 'on' WHERE country_code = 'CM' AND service = 'coride';
+  IF city_of('Akwa, Douala') <> 'douala' OR city_of('Yaounde (Mvan)') <> 'yaounde' OR city_of('Nkongsamba') <> 'nkongsamba' THEN PERFORM t_fail('city_of'); END IF;
+  PERFORM t_as(u::text); PERFORM coride_alert('Douala', 'Kribi', 2); PERFORM coride_alert('Douala', 'Kribi', 2);
+  IF (SELECT count(*) FROM coride_alerts WHERE user_id = u) <> 1 THEN PERFORM t_fail('alert twice'); END IF;
+  BEGIN FOR n IN 1 .. 6 LOOP PERFORM coride_alert('Douala', 'Ville ' || n); END LOOP; PERFORM t_fail('alerts without end'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_MANY%' THEN RAISE; END IF; END;
+  PERFORM t_as(''); INSERT INTO corides (owner_id, pickup, destination, departure_time, total_seats, available_seats, price_per_seat) VALUES (w, 'Akwa, Douala', 'Kribi', now() + interval '50 minutes', 3, 3, 3000) RETURNING id INTO x;
+  PERFORM t_as(u::text); INSERT INTO coride_bookings (coride_id, passenger_id, seats_booked) VALUES (x, u, 1) RETURNING id INTO b;
+  BEGIN INSERT INTO coride_bookings (coride_id, passenger_id, seats_booked) VALUES (x, u, 1); PERFORM t_fail('two bookings in one car'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'ALREADY%' THEN RAISE; END IF; END;
+  IF NOT coride_people() @> jsonb_build_array(jsonb_build_object('booking', b)) THEN PERFORM t_fail('passenger without the number'); END IF;
+  PERFORM t_as(o::text); IF coride_people() @> jsonb_build_array(jsonb_build_object('booking', b)) THEN PERFORM t_fail('a stranger gets the numbers'); END IF;
+  PERFORM t_as(''); IF coride_sweep() <> 2 OR coride_sweep() <> 0 THEN PERFORM t_fail('reminder'); END IF;
+  UPDATE corides SET departure_time = now() - interval '7 hours' WHERE id = x; PERFORM t_as(u::text); IF coride_people() @> jsonb_build_array(jsonb_build_object('booking', b)) THEN PERFORM t_fail('numbers kept after the trip'); END IF;
+  PERFORM t_as(''); PERFORM coride_sweep(); IF (SELECT status FROM corides WHERE id = x) <> 'departed' THEN PERFORM t_fail('still open after departure'); END IF;
+  DELETE FROM corides WHERE id = x; DELETE FROM coride_alerts; UPDATE country_services SET status = was WHERE country_code = 'CM' AND service = 'coride';
+END $$;
+SET ROLE authenticated; SELECT t_as('b9860000-0000-0000-0000-000000000002');
+DO $$ BEGIN BEGIN INSERT INTO coride_alerts (user_id, from_city, to_city) VALUES (auth.uid(), 'a1', 'b1'); PERFORM t_fail('alert written directly'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM count(*) FROM ride_care; PERFORM t_fail('care read directly'); EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$;
+RESET ROLE;
+
+\echo '96. Older people and teenagers: car only, hours, agreement of a parent, experienced driver, nothing told before acceptance'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; x uuid; y uuid; day timestamptz := date_trunc('day', now() AT TIME ZONE 'Africa/Douala') AT TIME ZONE 'Africa/Douala' + interval '4 days'; demo jsonb;
+BEGIN
+  PERFORM t_as(u::text);
+  BEGIN PERFORM prepare_ride_care('teen'); PERFORM t_fail('teenager without a parent'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'GUARDIAN%' THEN RAISE; END IF; END;
+  PERFORM prepare_ride_care('teen', '{door}', true); PERFORM t_as('');
+  BEGIN INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type, vehicle_type, payment_status, scheduled_time) VALUES (u, 'A', 'B', 900, 'searching', 'moto', 'Moto', 'pay_on_arrival', day + interval '12 hours'); PERFORM t_fail('teenager on a moto'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CARE_CAR%' THEN RAISE; END IF; END;
+  BEGIN INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type, vehicle_type, payment_status, scheduled_time) VALUES (u, 'A', 'B', 900, 'searching', 'standard', 'Car', 'pay_on_arrival', day + interval '22 hours'); PERFORM t_fail('teenager at night'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CARE_HOURS%' THEN RAISE; END IF; END;
+  INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type, vehicle_type, payment_status, scheduled_time) VALUES (u, 'A', 'B', 900, 'searching', 'standard', 'Car', 'pay_on_arrival', day + interval '12 hours') RETURNING id INTO x;
+  IF EXISTS (SELECT 1 FROM care_next WHERE user_id = u) OR (SELECT needs FROM ride_care WHERE ride_id = x) <> '{}' THEN PERFORM t_fail('care not taken'); END IF;
+  BEGIN UPDATE ride_requests SET scheduled_time = day + interval '23 hours' WHERE id = x; PERFORM t_fail('moved to the night'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CARE_HOURS%' THEN RAISE; END IF; END;
+  -- The next booking is an ordinary one.
+  INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type, vehicle_type, payment_status) VALUES (o, 'A', 'B', 900, 'searching', 'standard', 'Car', 'pay_on_arrival') RETURNING id INTO y;
+  IF EXISTS (SELECT 1 FROM ride_care WHERE ride_id = y) THEN PERFORM t_fail('care on another trip'); END IF;
+  SELECT value INTO demo FROM app_settings WHERE key = 'demo_wallet_topups'; UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
+  UPDATE profiles SET rating = 4.9, total_trips = 2 WHERE id = d; IF care_driver_ok(x, d) OR NOT care_driver_ok(y, d) THEN PERFORM t_fail('new driver with a teenager'); END IF;
+  UPDATE profiles SET total_trips = 80 WHERE id = d; IF NOT care_driver_ok(x, d) THEN PERFORM t_fail('experienced driver refused'); END IF;
+  UPDATE profiles SET rating = 4.1 WHERE id = d; BEGIN UPDATE ride_requests SET driver_id = d WHERE id = x; PERFORM t_fail('badly rated driver with a teenager'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_SUITABLE%' THEN RAISE; END IF; END;
+  IF demo IS NOT NULL THEN UPDATE app_settings SET value = demo WHERE key = 'demo_wallet_topups'; END IF;
+  PERFORM t_as(d::text); IF ride_care_of(x) IS NOT NULL THEN PERFORM t_fail('told before acceptance'); END IF;
+  PERFORM t_as(u::text); IF ride_care_of(x) ->> 'kind' <> 'teen' THEN PERFORM t_fail('the parent sees it'); END IF;
+  PERFORM t_as(''); UPDATE ride_requests SET status = 'cancelled' WHERE id IN (x, y); PERFORM care_forget(); IF EXISTS (SELECT 1 FROM ride_care WHERE ride_id = x) THEN PERFORM t_fail('care kept'); END IF;
+END $$;
+
+\echo '97. Cancelled on the way: decided on facts, shown before, paid to the other side, nothing kept by us'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; was jsonb; x uuid; c jsonb; bu int; bd int; k int;
+BEGIN
+  PERFORM t_as(''); SELECT value INTO was FROM app_settings WHERE key = 'no_show'; UPDATE app_settings SET value = value || '{"enabled": true}' WHERE key = 'no_show';
+  DELETE FROM no_shows WHERE user_id = u; DELETE FROM driver_cancels WHERE driver_id = d; DELETE FROM user_locations WHERE user_id = d;
+  UPDATE profiles SET wallet_balance = 5000 WHERE id IN (u, d); UPDATE ride_requests SET status = 'cancelled' WHERE (user_id = u OR driver_id = d) AND status IN ('searching', 'accepted', 'arrived');
+  UPDATE profiles SET wallet_balance = 5000 WHERE id IN (u, d);
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, vehicle_type, payment_method, payment_status, pickup_lat, pickup_lng, destination_lat, destination_lng, accepted_at)
+  VALUES (u, d, 'Akwa, Douala', 'Bali', 2000, 'accepted', 'standard', 'Car', 'MboaExpress Wallet', 'paid', 4.0500, 9.7000, 4.0300, 9.6900, now() - interval '6 minutes') RETURNING id INTO x;
+  INSERT INTO ride_approach (ride_id, driver_id, start_m, at) VALUES (x, d, 3000, now() - interval '6 minutes');
+  SET LOCAL session_replication_role = origin;
+  INSERT INTO wallet_transactions (user_id, direction, method, amount, status, reference, description, ride_id) VALUES (u, 'debit', 'Wallet', 2000, 'completed', 'T97-1', 'Ride', x);
+  -- No position of the driver: free.
+  PERFORM t_as(u::text); IF cancel_preview(x) ->> 'why' <> 'no_proof' THEN PERFORM t_fail('no position: ' || cancel_preview(x)::text); END IF;
+  PERFORM t_as(''); INSERT INTO user_locations (user_id, latitude, longitude) VALUES (d, 4.0770, 9.7000);
+  PERFORM t_as(u::text); IF cancel_preview(x) ->> 'why' <> 'driver_not_moving' THEN PERFORM t_fail('driver who stays: ' || cancel_preview(x)::text); END IF;
+  PERFORM t_as(''); UPDATE user_locations SET latitude = 4.0590, updated_at = now() WHERE user_id = d;
+  PERFORM t_as(u::text); c := cancel_preview(x); IF c ->> 'why' <> 'on_the_way' OR (c ->> 'fee')::int NOT BETWEEN 200 AND 500 THEN PERFORM t_fail('on the way: ' || c::text); END IF;
+  IF cancel_preview(x, 'driver_asked') ->> 'why' <> 'driver_asked' THEN PERFORM t_fail('the driver asked'); END IF;
+  PERFORM t_as(''); UPDATE ride_approach SET at = now() - interval '50 minutes' WHERE ride_id = x; PERFORM t_as(u::text); IF cancel_preview(x) ->> 'why' <> 'driver_late' THEN PERFORM t_fail('late driver: ' || cancel_preview(x)::text); END IF;
+  PERFORM t_as(''); UPDATE ride_approach SET at = now() - interval '6 minutes' WHERE ride_id = x;
+  PERFORM t_as(o::text); BEGIN PERFORM cancel_preview(x); PERFORM t_fail('a stranger asks'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- The driver: a reason believed twice, then a fee; and the passenger gets it.
+  PERFORM t_as(d::text); IF cancel_preview(x, 'Breakdown') ->> 'why' <> 'excused' OR (cancel_preview(x, 'Too far or traffic') ->> 'fee')::int <> 400 THEN PERFORM t_fail('driver preview: ' || cancel_preview(x, 'Too far or traffic')::text); END IF;
+  -- The passenger cancels: the driver gets exactly what is kept.
+  PERFORM t_as(u::text); PERFORM cancel_ride(x, 'customer_cancelled');
+  SELECT wallet_balance INTO bu FROM profiles WHERE id = u; SELECT wallet_balance INTO bd FROM profiles WHERE id = d;
+  IF (SELECT kind || fee FROM no_shows WHERE ride_id = x) IS DISTINCT FROM 'on_the_way' || (c ->> 'fee') OR bd <> 5000 + (c ->> 'fee')::int THEN PERFORM t_fail('fee of the passenger: ' || coalesce((SELECT kind || fee FROM no_shows WHERE ride_id = x), '-') || ' driver ' || bd); END IF;
+  -- The driver gives a trip back.
+  PERFORM t_as(''); UPDATE profiles SET wallet_balance = 5000 WHERE id IN (u, d); SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, vehicle_type, payment_method, payment_status, pickup_lat, pickup_lng, destination_lat, destination_lng, accepted_at)
+  VALUES (u, d, 'Akwa, Douala', 'Bali', 2000, 'accepted', 'standard', 'Car', 'Cash', 'pay_on_arrival', 4.0500, 9.7000, 4.0300, 9.6900, now() - interval '6 minutes') RETURNING id INTO x;
+  SET LOCAL session_replication_role = origin;
+  -- In cash nothing is taken from the passenger, and the page says that it counts.
+  PERFORM t_as(''); INSERT INTO ride_approach (ride_id, driver_id, start_m, at) VALUES (x, d, 3000, now() - interval '6 minutes'); UPDATE user_locations SET updated_at = now() WHERE user_id = d;
+  PERFORM t_as(u::text); c := cancel_preview(x); IF (c ->> 'fee')::int <> 0 OR NOT (c ->> 'counts')::boolean THEN PERFORM t_fail('cash: ' || c::text); END IF;
+  PERFORM t_as(d::text); PERFORM release_ride(x, 'Too far or traffic');
+  IF (SELECT wallet_balance FROM profiles WHERE id = d) <> 4600 OR (SELECT wallet_balance FROM profiles WHERE id = u) <> 5400 THEN PERFORM t_fail('fee of the driver'); END IF;
+  PERFORM t_as(u::text); BEGIN PERFORM admin_waive_driver_cancel((SELECT id FROM driver_cancels LIMIT 1), 'test'); PERFORM t_fail('waived by anyone'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(''); UPDATE ride_requests SET status = 'cancelled' WHERE id = x; DELETE FROM user_locations WHERE user_id = d; DELETE FROM no_shows WHERE user_id = u; UPDATE app_settings SET value = was WHERE key = 'no_show';
+  -- Switched off, nobody pays.
+  IF NOT coalesce((was ->> 'enabled')::boolean, false) AND (SELECT cancel_call(r, 'driver', 'x') ->> 'why' FROM ride_requests r WHERE id = x) <> 'off' THEN PERFORM t_fail('fees while off'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

@@ -1,4 +1,5 @@
 import { ParcelCard } from '@/components/ParcelForm';
+import { CareCard } from '@/components/Care';
 import { DealPrice } from '@/components/Deal';
 import { StayCard } from '@/components/LongTrip';
 import { SharedRideCard } from '@/components/SharedTaxi';
@@ -14,7 +15,8 @@ import { connectedMethods, operatorFor, startMobilePayment, waitForPayment } fro
 import { CallButton, ShareTripButton } from '@/components/TripActions';
 import { pollMs } from '@/lib/connectivity';
 import { MessageModal } from '@/components/MessageThread';
-import { WaitClock, loadWait } from '@/components/WaitClock';
+import { WaitClock } from '@/components/WaitClock';
+import { CancelAsk, cancelCall, mustAsk, type CancelCall } from '@/components/CancelFee';
 import { formatXaf, formatRelative, rideTypeLabel, tripValue } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner, NumberStepper } from '@/components/ui';
 import { DriverFace } from '@/components/DriverFace';
@@ -234,13 +236,16 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   }, [phase, ride?.id, keepLookingKey]);
 
   const [askWhy, setAskWhy] = useState(false);
-  const cancelRide = async (reason: string) => {
+  const [askFee, setAskFee] = useState<{ reason: string; call: CancelCall } | null>(null);
+  // The fee is read before it is agreed to, never discovered afterwards.
+  const cancelRide = async (reason: string, agreed = false) => {
     if (!ride) return;
-    if (ride.status === 'arrived') {
-      const w = await loadWait(ride.id);
-      if (w && w.fee > 0 && Date.now() > new Date(w.cancel_free_until).getTime() && !window.confirm(`Your driver has been waiting. Cancelling now costs ${formatXaf(w.fee)}. Cancel anyway?`)) return;
-    }
     setCancelBusy(true); setCancelError('');
+    if (!agreed && ride.driver_id) {
+      const call = await cancelCall(ride.id, reason);
+      if (call && mustAsk(call)) { setAskFee({ reason, call }); setCancelBusy(false); return; }
+    }
+    setAskFee(null);
     const { error } = await supabase.rpc('cancel_ride', { p_ride_id: ride.id, p_reason: reason });
     setCancelBusy(false);
     if (error) { setCancelError('Could not cancel your ride. Please try again.'); return; }
@@ -393,7 +398,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 {noDriver && (
                   <button onClick={() => setKeepLookingKey((k) => k + 1)} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC]"><RefreshCw size={14} /> Keep looking</button>
                 )}
-                <button onClick={() => (phase === 'searching' ? void cancelRide(noDriver ? 'no_driver_found' : 'customer_cancelled') : setAskWhy(!askWhy))} disabled={cancelBusy} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] py-2.5 text-xs font-semibold text-[#DC2626] transition hover:bg-[#FEF2F2] disabled:opacity-60"><Ban size={14} /> {cancelBusy ? 'Cancelling…' : 'Cancel ride'}</button>
+                <button onClick={() => (phase === 'searching' ? void cancelRide(noDriver ? 'no_driver_found' : 'customer_cancelled') : (setAskFee(null), setAskWhy(!askWhy)))} disabled={cancelBusy} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] py-2.5 text-xs font-semibold text-[#DC2626] transition hover:bg-[#FEF2F2] disabled:opacity-60"><Ban size={14} /> {cancelBusy ? 'Cancelling…' : 'Cancel ride'}</button>
               </div>
             )}
             {askWhy && (phase === 'accepted' || phase === 'arriving') && (
@@ -407,11 +412,13 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 <p className="mt-2 text-xs text-[#5B6B82]">The driver never sees your answer. A trip outside the app has no PIN, no SOS and no receipt.</p>
               </div>
             )}
+            {askFee && <CancelAsk call={askFee.call} busy={cancelBusy} onKeep={() => setAskFee(null)} onGo={() => void cancelRide(askFee.reason, true)} />}
             {cancelError && <p className="mt-2 text-xs text-[#DC2626]">{cancelError}</p>}
           </div>
         </Card>
 
         <div className="space-y-4">
+          <CareCard rideId={ride.id} status={ride.status} />
           {ride.service_type === 'delivery' && phase !== 'completed' && <ParcelCard rideId={ride.id} status={ride.status} sender />}
           {ride.rider_name && ride.rider_phone && ride.status !== 'in_progress' && <SendToRider name={ride.rider_name} phone={ride.rider_phone} pin={tripPin} driver={ride.driver_name ?? null} plate={driverProfile?.vehicle_plate ?? null} pickup={ride.pickup} />}
           {pinNeeded && tripPin && (
@@ -512,7 +519,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
 function MissedRideFee({ rideId }: { rideId: string }) {
   const [fee, setFee] = useState(0);
   useEffect(() => { void supabase.from('no_shows').select('fee, waived_at').eq('ride_id', rideId).maybeSingle().then(({ data }) => { const x = data as { fee: number; waived_at: string | null } | null; setFee(x && !x.waived_at ? x.fee : 0); }); }, [rideId]);
-  return fee > 0 ? <p className="mt-3 rounded-xl bg-[#FFFBEB] px-4 py-3 text-xs text-[#854D0E]">{`Then ${formatXaf(fee)} of it went to the driver for the wait. Not right? Send a complaint.`}</p> : null;
+  return fee > 0 ? <p className="mt-3 rounded-xl bg-[#FFFBEB] px-4 py-3 text-xs text-[#854D0E]">{`Then ${formatXaf(fee)} of it went to your driver. Not right? Send a complaint.`}</p> : null;
 }
 
 export function TopDrivers() {

@@ -34,7 +34,7 @@ export function usePool(pickup: string, destination: string, people: number, on:
 
 export function PoolList({ pool, people, formatCurrency, onOpen }: { pool: ReturnType<typeof usePool>; people: number; formatCurrency: (n: number) => string; onOpen: (x: PoolIntent) => void }) {
   if (pool.loading) return null;
-  const go = (r?: CoRide) => onOpen({ pickup: r?.pickup ?? pool.from, destination: r?.destination ?? pool.to, id: r?.id, seats: people });
+  const go = (r?: CoRide) => onOpen({ pickup: pool.from, destination: pool.to, id: r?.id, seats: people });
   if (pool.rides.length === 0) return (
     <div className="rounded-xl border border-[#ECE8DD] bg-[#FDFBF4] p-3.5 text-[13px] text-[#475569]">
       <p className="font-semibold text-[#0F172A]">No car offers seats on this road yet</p>
@@ -56,4 +56,23 @@ export function PoolList({ pool, people, formatCurrency, onOpen }: { pool: Retur
       {pool.rides.length > 4 && <button onClick={() => go()} className="min-h-[44px] w-full border-t border-[#F1EEE5] text-[13px] font-semibold text-[#047857]">See all departures</button>}
     </div>
   );
+}
+
+/** The number of the driver (for a passenger) or of the passenger (for the driver), by booking. */
+export function useCoRidePhones(key: string): Record<string, string> {
+  const [list, setList] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void supabase.rpc('coride_people').then(({ data }) => { if (live) setList(Object.fromEntries(((data ?? []) as { booking: string; phone: string | null }[]).filter((x) => x.phone).map((x) => [x.booking, x.phone as string]))); });
+    return () => { live = false; };
+  }, [key]);
+  return list;
+}
+
+/** Cars going from one city to another. '' = any city, any day. In the order they leave. */
+export function findPool(list: CoRide[], q: { from: string; to: string; day: string; seats: number }, places: { name: string; city: string }[], dayOf: (iso: string) => string): CoRide[] {
+  return list.filter((r) => r.status === 'open' && r.available_seats >= q.seats
+    && (!q.from || fold(cityOf(r.pickup, places)) === fold(q.from)) && (!q.to || fold(cityOf(r.destination, places)) === fold(q.to))
+    && (!q.day || dayOf(r.departure_time) === q.day)).sort((a, b) => a.departure_time.localeCompare(b.departure_time));
 }

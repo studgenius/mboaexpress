@@ -2,7 +2,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { formatTime } from '@/lib/utils';
+import { Phone } from 'lucide-react';
+import { showTripTime } from '@/lib/abroad';
+import { useCountry } from '@/lib/country-config';
+import { useCoRidePhones } from '@/components/Carpool';
 import { plainError } from '@/lib/jobs';
 import { Card } from '@/components/ui';
 import { RouteLine } from '@/components/RouteStops';
@@ -13,6 +16,8 @@ type Seat = CoRideBooking & { corides: CoRide | null };
 export function CoRideSeats({ refresh, onChange }: { refresh: number; onChange: () => void }) {
   const { user } = useAuth();
   const [seats, setSeats] = useState<Seat[]>([]);
+  const { formatCurrency } = useCountry();
+  const phones = useCoRidePhones(seats.map((x) => x.id).join());
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const load = useCallback(async () => {
@@ -36,18 +41,21 @@ export function CoRideSeats({ refresh, onChange }: { refresh: number; onChange: 
   if (!seats.length) return null;
   return (
     <Card className="mb-5 p-5">
-      <p className="text-xs font-bold uppercase tracking-wider text-[#5B6B82]">Your seats</p>
+      <h2 className="font-display text-[15px] font-semibold text-[#0F172A]">Your seats</h2>
       <div className="mt-2 divide-y divide-[#F1F5F9]">
         {seats.map((b) => (
           <div key={b.id} className="flex flex-wrap items-center gap-3 py-3">
             <div className="min-w-0 flex-1 basis-48">
               <RouteLine pickup={b.corides!.pickup} destination={b.corides!.destination} />
-              <p className="mt-1 text-xs text-[#5B6B82]">{formatTime(b.corides!.departure_time)} · {b.corides!.owner_name} · {`${b.seats_booked} seat${b.seats_booked > 1 ? 's' : ''}`}</p>
+              <p className="mt-1 text-xs text-[#5B6B82]"><b translate="no" className="text-[#0F172A]">{showTripTime(b.corides!.departure_time)}</b> · <span translate="no">{b.corides!.owner_name}{b.corides!.vehicle_info ? `, ${b.corides!.vehicle_info}` : ''}</span> · <span>{b.seats_booked === 1 ? '1 seat' : `${b.seats_booked} seats`}</span></p>
+              <p className="mt-0.5 text-xs text-[#475569]"><span>To pay the driver:</span> <b translate="no">{formatCurrency(b.corides!.price_per_seat * b.seats_booked)}</b> (<span>{b.payment_method}</span>)</p>
             </div>
+            {phones[b.id] && <a href={`tel:${phones[b.id].replace(/[^\d+]/g, '')}`} className="mbx-line flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-[#047857]"><Phone size={14} /> <span>Call the driver</span></a>}
             <button onClick={() => cancel(b.id)} disabled={busy === b.id} className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 text-xs font-semibold text-[#B91C1C] disabled:opacity-50">Give back</button>
           </div>
         ))}
       </div>
+      <p className="mt-1 text-xs text-[#5B6B82]">Your driver sees your first name and your number until the end of the trip.</p>
       {error && <p role="alert" className="mt-2 text-xs font-semibold text-[#B91C1C]">{error}</p>}
     </Card>
   );

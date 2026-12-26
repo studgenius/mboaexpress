@@ -17,11 +17,10 @@ import { MyRideRequests } from '@/components/FamilyRide';
 import { Cloth } from '@/components/Hero';
 import { ForecastStrip } from '@/components/ForecastStrip';
 import { discountText, useMyDiscount } from '@/lib/discount';
-import { Sheet } from '@/components/BookingSheets';
+import { OfferSheet, type Offer } from '@/components/OfferSheet';
 import { ServiceArt, type ArtName } from '@/components/ServiceArt';
 import { setBookIntent, setRouteIntent, type ServiceKey } from '@/components/ServicePicker';
 
-interface Offer { key: string; label: string; sub: string; go: () => void; tag?: string }
 interface Tab { key: string; art: ArtName; width: number; label: string; /** Sold by the hour: a small clock on the drawing. */ clock?: boolean; offers: Offer[] }
 
 /** The services, one icon each. An icon opens its options in a sheet. */
@@ -42,21 +41,6 @@ function ServiceGroup({ title, tabs, openKey, onOpen, onAll }: { title: string; 
   );
 }
 
-function OfferSheet({ tab, onClose }: { tab: Tab; onClose: () => void }) {
-  return (
-    <Sheet title={tab.label} onClose={onClose}>
-      <div className="divide-y divide-[#F1EEE5]">
-        {tab.offers.map((o) => (
-          <button key={o.key} onClick={o.go} className="flex min-h-[60px] w-full items-center gap-3.5 py-2 text-left">
-            <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className="text-[15px] font-semibold text-[#0F172A]">{o.label}</span>{o.tag && <span translate="no" className="rounded-full border border-[#C9A227] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#7A5F0B]">{o.tag}</span>}</span><span className="block text-[13px] text-[#5B6B82]">{o.sub}</span></span>
-            <ChevronRight size={18} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
-          </button>
-        ))}
-      </div>
-    </Sheet>
-  );
-}
-
 export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
   const { places } = useSavedPlaces();
@@ -73,18 +57,16 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const book = (key: ServiceKey) => { setBookIntent(key); onNavigate('book'); };
   const goTo = (destination: string) => { setRouteIntent({ destination }); onNavigate('book'); };
 
-  const errand = (kind: string) => { try { sessionStorage.setItem('mbx:errand', kind); } catch { /* storage unavailable */ } onNavigate('errands'); };
-
   const only = (list: (Offer | false)[]) => list.filter((o): o is Offer => Boolean(o));
   const all: Tab[] = [
     { key: 'market', art: 'market', width: 27, label: 'Market', offers: only([
-      open('errands') && { key: 'market', label: 'Market basket', sub: 'A shopper buys your list and brings it', go: () => errand('market') },
-      open('errands') && { key: 'essentials', label: 'Gas and water', sub: 'Gas refills and drinking water at your door', go: () => errand('essentials') },
-      open('errands') && { key: 'moving', label: 'Moving', sub: 'Truck and helpers at a fixed price', go: () => errand('moving') }]) },
+      open('errands') && { key: 'market', label: 'Market basket', sub: 'A shopper buys your list and brings it', go: () => onNavigate('market') },
+      open('errands') && { key: 'essentials', label: 'Gas and water', sub: 'Gas refills and drinking water at your door', go: () => onNavigate('essentials') }]) },
     { key: 'shops', art: 'shops', width: 27, label: 'Shops', offers: only([
       open('shops') && { key: 'shops', label: 'Order from a shop', sub: 'Bakeries, restaurants, supermarkets near you', go: () => onNavigate('shops') }]) },
-    { key: 'parcels', art: 'parcel', width: 23, label: 'Parcels', offers: only([
-      open('delivery') && { key: 'send', label: 'Send in the city', sub: 'By moto or car, delivered with a code', go: () => book('delivery') },
+    { key: 'parcels', art: 'parcel', width: 23, label: 'Send', offers: only([
+      open('delivery') && { key: 'send', label: 'Send in the city', sub: 'By moto or car, delivered with a code', go: () => onNavigate('send') },
+      open('errands') && { key: 'moving', label: 'Moving', sub: 'Truck and helpers at a fixed price', go: () => onNavigate('moving') },
       open('parcels') && { key: 'abroad', label: 'Parcels from abroad', sub: 'Send home, or follow what family sent you', go: () => onNavigate('parcels') }]) },
     { key: 'bus', art: 'bus', width: 34, label: 'Bus', offers: only([
       coaches && open('coaches') && { key: 'coaches', label: 'Intercity buses', sub: 'Departures, prices, and a ride to the station', go: () => onNavigate('coaches') },

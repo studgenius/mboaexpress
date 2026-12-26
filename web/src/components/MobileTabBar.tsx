@@ -33,7 +33,7 @@ const TABS: Partial<Record<UserRole, Tab[]>> = {
 };
 
 /** Views that have their own bottom action bar on phones. */
-export const VIEWS_WITH_OWN_BAR = ['book'];
+export const VIEWS_WITH_OWN_BAR = ['book', 'send'];
 
 export function MobileTabBar({ unread = 0, role, view, onNavigate, onMore }: { unread?: number; role: UserRole; view: string; onNavigate: (id: string) => void; onMore: () => void }) {
   const c = useContent();

@@ -7,10 +7,10 @@ import { supabase } from '@/lib/supabase';
 import { job } from '@/lib/jobs';
 import { formatXaf } from '@/lib/utils';
 
-export interface Rider { on: boolean; name: string; phone: string }
+export interface Rider { on: boolean; name: string; phone: string; /** An older person or a teenager: the server keeps the rules of the trip. */ care?: 'senior' | 'teen'; needs?: string[]; guardian?: boolean }
 export const NO_RIDER: Rider = { on: false, name: '', phone: '' };
 /** Ready to book: nobody else, or a name and a plausible number. */
-export const riderOk = (r: Rider) => !r.on || (r.name.trim().length >= 2 && /^\+?\d{8,15}$/.test(r.phone.replace(/[\s.-]/g, '')));
+export const riderOk = (r: Rider) => (r.care !== 'teen' || (r.on && Boolean(r.guardian))) && (!r.on || (r.name.trim().length >= 2 && /^\+?\d{8,15}$/.test(r.phone.replace(/[\s.-]/g, ''))));
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-sm outline-none focus:border-[#047857] focus:ring-4 focus:ring-[#047857]/10';
 

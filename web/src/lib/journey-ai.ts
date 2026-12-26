@@ -1,4 +1,4 @@
-import type { JourneyAssessment, TripType, VehicleType, CoRide } from '@/lib/types';
+import type { JourneyAssessment, TripType, VehicleType } from '@/lib/types';
 
 const INTERCITY_KEYWORDS = [
   'yaoundé', 'douala', 'bafoussam', 'bamenda', 'garoua', 'maroua', 'buea', 'limbe',
@@ -101,73 +101,4 @@ export function assessJourney(pickup: string, destination: string, passengers: n
     safetyNotes,
     aiReasoning,
   };
-}
-
-export interface CoRideMatch {
-  coride: CoRide;
-  score: number;
-  reason: string;
-}
-
-export function matchCoRides(pickup: string, destination: string, corides: CoRide[]): CoRideMatch[] {
-  if (!pickup.trim() && !destination.trim()) return [];
-
-  const p = pickup.toLowerCase().trim();
-  const d = destination.toLowerCase().trim();
-
-  const pTokens = p.split(/\s+/).filter((t) => t.length > 2);
-  const dTokens = d.split(/\s+/).filter((t) => t.length > 2);
-
-  const allKeywords = [...INTERCITY_KEYWORDS, ...CITY_PREFIXES];
-
-  const results: CoRideMatch[] = [];
-
-  for (const cr of corides) {
-    if (cr.status !== 'open' || cr.available_seats <= 0) continue;
-
-    const cp = cr.pickup.toLowerCase().trim();
-    const cd = cr.destination.toLowerCase().trim();
-
-    let score = 0;
-    const reasons: string[] = [];
-
-    const pickupExact = p && (cp === p || cp.includes(p) || p.includes(cp));
-    const destExact = d && (cd === d || cd.includes(d) || d.includes(cd));
-
-    if (pickupExact) { score += 50; reasons.push('pickup match'); }
-    if (destExact) { score += 50; reasons.push('destination match'); }
-
-    if (!pickupExact && pTokens.length > 0) {
-      const overlap = pTokens.filter((t) => cp.includes(t)).length;
-      if (overlap > 0) { score += 15 * overlap; reasons.push(`${overlap} pickup keyword(s)`); }
-    }
-
-    if (!destExact && dTokens.length > 0) {
-      const overlap = dTokens.filter((t) => cd.includes(t)).length;
-      if (overlap > 0) { score += 15 * overlap; reasons.push(`${overlap} destination keyword(s)`); }
-    }
-
-    const pCity = allKeywords.find((kw) => p.includes(kw));
-    const dCity = allKeywords.find((kw) => d.includes(kw));
-    const cpCity = allKeywords.find((kw) => cp.includes(kw));
-    const cdCity = allKeywords.find((kw) => cd.includes(kw));
-
-    if (pCity && cpCity && pCity === cpCity) { score += 20; reasons.push('same pickup city'); }
-    if (dCity && cdCity && dCity === cdCity) { score += 20; reasons.push('same destination city'); }
-
-    if (pCity && cdCity && pCity === cdCity && !dCity) {
-      score += 10;
-      reasons.push('your pickup is near co-ride destination');
-    }
-    if (dCity && cpCity && dCity === cpCity && !pCity) {
-      score += 10;
-      reasons.push('your destination is near co-ride pickup');
-    }
-
-    if (score > 0) {
-      results.push({ coride: cr, score, reason: reasons.join(', ') });
-    }
-  }
-
-  return results.sort((a, b) => b.score - a.score);
 }
