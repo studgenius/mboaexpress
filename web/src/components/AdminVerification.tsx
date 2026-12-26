@@ -6,6 +6,7 @@ import { Sentences } from '@/components/Sentences';
 import { language } from '@/i18n';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { VerificationTracker, overallLabel } from '@/components/VerificationTracker';
+import { AdminOwnCarDrivers } from '@/components/OwnCar';
 import { AdminPeopleFiles, PersonPapers } from '@/components/AdminPeopleFiles';
 import { PHOTO_LABELS, STEP_LABELS, printDossier, type VerificationCase, type VerificationStep } from '@/lib/verification';
 
@@ -58,6 +59,7 @@ export function AdminVerification() {
     <>
       <PageHeader title="Driver verification" subtitle="AI check, compliance review, dossier to the transport authority, and its decision." />
       <AdminPeopleFiles />
+      <AdminOwnCarDrivers />
       {loadError && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{loadError}</p>}
       <div className="mb-5 flex flex-wrap gap-2">
         {([['action', 'Needs action'], ['progress', 'In progress'], ['approved', 'Approved'], ['closed', 'Changes / rejected']] as const).map(([f, label]) => (

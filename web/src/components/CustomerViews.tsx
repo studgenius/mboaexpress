@@ -32,6 +32,7 @@ import { useCoaches } from '@/lib/coaches';
 import { CitySheet, PlaceSheet, PurposeSheet, RiderSheet, WhenSheet, type Purpose } from '@/components/BookingSheets';
 import { DeluxeJoinSheet } from '@/components/DeluxeJoin';
 import { useMembership } from '@/lib/premium';
+import { NO_CAR, OwnerCarForm, declareCar, ownerCarOk } from '@/components/OwnCar';
 import type { LongPlan } from '@/components/LongTrip';
 import { SharedSeatNote } from '@/components/SharedTaxi';
 import { PlaceList } from '@/components/PlaceList';
@@ -133,6 +134,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const [flightInternational, setFlightInternational] = useState(true);
   const [intercityKind, setIntercityKind] = useState<IntercityKind>('intercity');
   // Another city: one way, back the same day, or the driver stays there.
+  const [ownerCar, setOwnerCar] = useState(NO_CAR);
   const [plan, setPlan] = useState<LongPlan>({ back: 'one_way', nights: 1, lodged: false });
   const [scheduledTime, setScheduledTime] = useState('');
   const [packageDesc, setPackageDesc] = useState('');
@@ -547,6 +549,10 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     if (submittingRef.current || !canSubmit) return;
     submittingRef.current = true;
     setStatus('Sending request...');
+    if (drivesMine) {
+      const { error: e } = await declareCar(ownerCar);
+      if (e) { setStatus(plainError(e.message)); submittingRef.current = false; return; }
+    }
     const finalVehicle = isMoto ? 'Moto' : isDelivery ? (deliveryVehicle === 'moto' ? 'Moto' : 'Car') : vehicle;
     const finalDestination = destinationDisabled ? 'Driver at your disposal' : isAirport && airportDirection === 'pickup' && selectedAirport ? selectedAirport.name : destination;
     const finalPickup = isAirport && airportDirection === 'dropoff' && selectedAirport ? selectedAirport.name : pickup;
@@ -582,6 +588,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         else if (m.includes('ACCOUNT_RESTRICTED')) setStatus('Your account is under a security review. Please contact support.');
         else if (m.includes('INVALID_FLIGHT_NUMBER')) setStatus('Check the flight number (e.g. AF946).');
         else if (m.includes('TIME_REQUIRED') || m.includes('INVALID_TIME')) setStatus('Choose a valid date and time.');
+        else if (/INSURANCE|DECLARATION/.test(m)) setStatus(plainError(m));
         else if (m.includes('MOTO_NOT_ALLOWED')) setStatus('Choose a car for trips with luggage or passengers.');
         else setStatus('Could not send request');
         submittingRef.current = false;
@@ -718,7 +725,10 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
 
   const revealRide = isDaily || isAirport || isHourly ? routeReady : true;
   const revealPayment = stage === 'payment' || stage === 'ready';
-  const canSubmit = stage === 'ready' && (!isDaily || (Boolean(selectedQuote) && !quotesExpired)) && specialReady && riderOk(rider);
+  // A driver for my car: the plate and the insurance are declared for this trip.
+  const drivesMine = (isHourly && hired === 'own') || (special === 'intercity' && intercityKind === 'own_car');
+  const carOk = !drivesMine || ownerCarOk(ownerCar);
+  const canSubmit = stage === 'ready' && (!isDaily || (Boolean(selectedQuote) && !quotesExpired)) && specialReady && riderOk(rider) && carOk;
   const canOpenPayment = routeReady && rideStepDone && riderOk(rider);
 
   const pickService = (key: ServiceKey) => {
@@ -735,6 +745,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     : stage === 'route' ? (pickup.trim() && destination.trim() && geoFailed ? 'We could not find one of these places. Try a landmark or a district.' : isHourly ? 'Say where the driver meets you' : 'Enter your pickup and destination to continue')
     : stage === 'ride' ? ((isDaily && quotesLoading) || (isDelivery && !deliveryPrice) ? 'Getting live fares...' : isMotoPro && !helmetConfirmed ? 'Confirm the helmet requirement to continue' : isAirport ? (!specialCoords && geoFailed ? 'We could not find one of these places. Try a landmark or a district.' : specialError ? specialError : specialLoading || !specialCoords ? 'Getting a fixed price…' : flightClean === '' ? 'Check the flight number' : specialMode === 'intercity' && !scheduledTime ? 'Choose when you want to leave' : 'Complete the trip details to continue') : 'Choose your ride to continue')
     : stage === 'payment' ? (walletShort ? 'Top up your wallet or pick another payment method' : 'Choose how you want to pay')
+    : !carOk ? 'Fill in your car and confirm its insurance'
     : !riderOk(rider) ? 'Add the name and the phone of the person travelling'
     : '';
 
@@ -909,6 +920,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                     </button>
                   ))}
                 </div>
+                {drivesMine && <OwnerCarForm car={ownerCar} onChange={setOwnerCar} />}
                 <p className="text-xs text-[#5B6B82]">As many stops as you like in the same city. If you need more time, ask in the app: it is paid at the same price per hour.</p>
               </div>
             )}
@@ -926,6 +938,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   info={specialInfo} quotes={specialQuotes} loading={specialLoading || !specialCoords} error={!specialCoords && geoFailed ? 'We could not find one of these places. Try a landmark or a district.' : specialError}
                   formatCurrency={formatCurrency} euros={abroad ? euros : null}
                 />
+                {special === 'intercity' && drivesMine && <OwnerCarForm car={ownerCar} onChange={setOwnerCar} />}
                 {deluxeRow}
                 {special === 'intercity' && (hasBuses || serviceOpen(content, 'coride')) && (
                   <p className="flex min-h-[44px] flex-wrap items-center gap-x-4 px-1 text-[13px] text-[#475569]"><span>Spend less:</span>

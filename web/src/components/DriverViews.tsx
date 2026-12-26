@@ -4,6 +4,7 @@ import { BookingProof } from '@/components/BookingProof';
 import { MoneyInput } from '@/components/MoneyInput';
 import { StartReminder } from '@/components/StartGuide';
 import { ServiceArt } from '@/components/ServiceArt';
+import { OwnCarRequest, OwnerCarCheck } from '@/components/OwnCar';
 import { LongTripTags, StayCard } from '@/components/LongTrip';
 import { SharedRunCard, useSharedRun } from '@/components/SharedTaxi';
 import { Hero } from '@/components/Hero';
@@ -197,6 +198,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
           <button onClick={() => onNavigate('earnings')} className="mt-5 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#047857] hover:bg-[#F8FAFC]">View full earnings →</button>
         </Card>
       </div>
+      <OwnCarRequest />
     </>
   );
 }
@@ -1076,6 +1078,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                   <span>✈ Flight {activeRide.flight_number} · status and when to be there</span><span>Open</span>
                 </button>
               )}
+              {activeRide.service_type === 'own_car' && !started && <OwnerCarCheck rideId={activeRide.id} status={activeRide.status} />}
               {activeRide.long_trip && <div className="mt-3"><StayCard rideId={activeRide.id} role="driver" status={activeRide.status} onChanged={load} /></div>}
               {activeRide.deluxe_details && <div className="mt-3"><DeluxeDetails details={activeRide.deluxe_details} /></div>}
               {showFlight && activeRide.flight_number && <FlightPopup rideId={activeRide.id} flightNumber={activeRide.flight_number} onClose={() => setShowFlight(false)} />}
@@ -1138,7 +1141,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                   <p className="text-sm font-semibold">Why can't you do this trip?</p>
                   <p className="mt-0.5 text-xs text-[#5B6B82]">We ask another driver at once and tell the passenger.</p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    {['Breakdown', 'Too far or traffic', 'Luggage does not fit', 'Another reason'].map((r) => <button key={r} disabled={busy} onClick={() => giveBack(r)} className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-xs font-semibold text-[#334155] disabled:opacity-50">{r}</button>)}
+                    {['Breakdown', 'Too far or traffic', 'Luggage does not fit', ...(activeRide.service_type === 'own_car' ? ['Insurance or car not in order'] : []), 'Another reason'].map((r) => <button key={r} disabled={busy} onClick={() => giveBack(r)} className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-xs font-semibold text-[#334155] disabled:opacity-50">{r}</button>)}
                   </div>
                   <button onClick={() => setLeaving(false)} className="mt-2 w-full py-2 text-xs font-semibold text-[#047857]">Keep the trip</button>
                 </div>

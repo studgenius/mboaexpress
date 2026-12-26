@@ -4920,7 +4920,9 @@ BEGIN
   INSERT INTO profiles (id, full_name, role, country_code, wallet_balance) VALUES (u, 'Trip U', 'customer', 'CM', 200000), (o, 'Trip O', 'customer', 'CM', 0) ON CONFLICT (id) DO UPDATE SET role = 'customer', wallet_balance = EXCLUDED.wallet_balance;
   UPDATE profiles SET wallet_balance = 200000 WHERE id = u;
   INSERT INTO profiles (id, full_name, role, country_code, vehicle_type, vehicle_plate, provider_status, is_online) VALUES (d, 'Driver L', 'driver', 'CM', 'Car', 'LT 850 LG', 'active', true) ON CONFLICT (id) DO UPDATE SET role = 'driver', vehicle_type = 'Car', provider_status = 'active', is_online = true;
+  INSERT INTO own_car_drivers (user_id, licence_since, status) VALUES (d, '2015-01-01', 'verified') ON CONFLICT DO NOTHING;
   PERFORM t_as(u::text);
+  PERFORM declare_my_car('LT 123 AB', 'Activa', current_date + 200, 'The car is mine and its insurance covers another driver than me.', true);
   -- Douala - Kribi.
   SELECT total INTO one FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 2) WHERE service_type = 'intercity';
   SELECT total INTO same FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 2, 'same_day') WHERE service_type = 'intercity';
@@ -4984,5 +4986,49 @@ DO $$ DECLARE x uuid; BEGIN
   IF (SELECT long_trip FROM ride_requests WHERE id = x) IS NOT NULL THEN RAISE EXCEPTION 'FAIL: nights written by the phone'; END IF;
   IF (SELECT fare FROM ride_requests WHERE id = x) <> 2000 THEN RAISE EXCEPTION 'FAIL: a driver by the hour: %', (SELECT fare FROM ride_requests WHERE id = x); END IF;
 END $$; RESET ROLE; SELECT t_as('');
+
+\echo '86. My car, your driver: three years of licence checked by the team, insurance declared by the owner and seen by the driver'
+DO $$ DECLARE d uuid := 'b9860000-0000-0000-0000-00000000000d'; u uuid := 'b9860000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; adm uuid := '00000000-0000-0000-0000-00000000000a';
+  q record; x uuid; r jsonb; pin text; say text := 'The car is mine and its insurance covers another driver than me.';
+BEGIN
+  INSERT INTO auth.users (id, email) SELECT i, i || '@t.cm' FROM unnest(ARRAY[d, u, o]) i ON CONFLICT DO NOTHING;
+  INSERT INTO profiles (id, full_name, role, country_code) VALUES (u, 'Own U', 'customer', 'CM'), (o, 'Own O', 'customer', 'CM') ON CONFLICT (id) DO UPDATE SET role = 'customer';
+  INSERT INTO profiles (id, full_name, role, country_code, vehicle_type, vehicle_plate, provider_status, is_online) VALUES (d, 'Driver O', 'driver', 'CM', 'Car', 'LT 860 OC', 'active', true) ON CONFLICT (id) DO UPDATE SET role = 'driver', vehicle_type = 'Car', provider_status = 'active';
+  -- The owner: no trip without a declaration, nor with an insurance that ends on the way.
+  PERFORM t_as(u::text);
+  SELECT * INTO q FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 2, 'stay', 3) WHERE service_type = 'own_car';
+  BEGIN PERFORM book_long_trip(q.quote_id, 'Akwa', 'Kribi', 4.0511, 9.7043, 2.9406, 9.9102, 'Cash', 2, now() + interval '30 minutes'); PERFORM t_fail('booked without a declaration'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'DECLARATION%' THEN RAISE; END IF; END;
+  BEGIN PERFORM declare_my_car('LT 1 A', 'Activa', current_date + 1, say, false); PERFORM t_fail('declared without agreeing'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM declare_my_car('LT 1 A', 'Activa', current_date - 1, say, true); PERFORM t_fail('insurance over'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM declare_my_car('lt 777  zz', 'Activa', current_date + 1, say, true);
+  BEGIN PERFORM book_long_trip(q.quote_id, 'Akwa', 'Kribi', 4.0511, 9.7043, 2.9406, 9.9102, 'Cash', 2, now() + interval '30 minutes'); PERFORM t_fail('insurance ends during the trip'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INSURANCE%' THEN RAISE; END IF; END;
+  PERFORM declare_my_car('lt 777  zz', 'Activa', current_date + 4, say, true);
+  x := book_long_trip(q.quote_id, 'Akwa', 'Kribi', 4.0511, 9.7043, 2.9406, 9.9102, 'Cash', 2, now() + interval '30 minutes');
+  IF owner_car(x) ->> 'plate' <> 'LT 777 ZZ' THEN PERFORM t_fail('plate: ' || (owner_car(x))::text); END IF;
+  -- The driver: too recent, then waiting, then a file without a licence, then accepted.
+  PERFORM t_as(d::text);
+  BEGIN PERFORM own_car_apply((current_date - interval '2 years')::date); PERFORM t_fail('two years are enough'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TOO_RECENT%' THEN RAISE; END IF; END;
+  PERFORM own_car_apply((current_date - interval '5 years')::date);
+  BEGIN PERFORM accept_ride(x); PERFORM t_fail('accepted before the check'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_SUITABLE%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_check_own_car_driver(d, true); PERFORM t_fail('checked himself'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(adm::text);
+  BEGIN PERFORM admin_check_own_car_driver(d, true); PERFORM t_fail('no licence in the file'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'LICENCE_MISSING%' THEN RAISE; END IF; END;
+  INSERT INTO provider_documents (provider_id, document_type, document_file_path, verification_status) VALUES (d, 'driving_licence', d || '/papers/l.jpg', 'verified');
+  IF jsonb_array_length(admin_own_car_drivers()) < 1 THEN PERFORM t_fail('nobody to check'); END IF;
+  PERFORM admin_check_own_car_driver(d, true);
+  PERFORM t_as(d::text); PERFORM accept_ride(x);
+  -- The PIN does not start the trip until the driver has seen the papers.
+  PERFORM t_as(''); SELECT p.pin INTO pin FROM ride_pins p WHERE p.ride_id = x;
+  PERFORM t_as(d::text); UPDATE ride_requests SET status = 'arrived' WHERE id = x;
+  r := start_trip_with_pin(x, pin); IF r ->> 'reason' IS DISTINCT FROM 'CAR_CHECK' THEN PERFORM t_fail('started without looking: ' || r::text); END IF;
+  PERFORM t_as(o::text); IF owner_car(x) IS NOT NULL THEN PERFORM t_fail('a stranger reads the plate'); END IF;
+  BEGIN PERFORM confirm_owner_car(x); PERFORM t_fail('a stranger confirms'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(u::text); BEGIN PERFORM confirm_owner_car(x); PERFORM t_fail('the owner confirms for the driver'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM ask_stay(x, 5); PERFORM t_fail('nights after the insurance'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INSURANCE%' THEN RAISE; END IF; END;
+  PERFORM t_as(d::text); PERFORM confirm_owner_car(x); IF NOT (start_trip_with_pin(x, pin) ->> 'ok')::boolean THEN PERFORM t_fail('PIN after the check'); END IF;
+  PERFORM t_as(u::text); IF jsonb_array_length(export_my_data() -> 'my_cars_by_trip') <> 1 THEN PERFORM t_fail('not in the export'); END IF;
+  PERFORM t_as(''); UPDATE ride_requests SET status = 'completed' WHERE id = x;
+  IF has_table_privilege('authenticated', 'ride_owner_cars', 'SELECT') OR has_table_privilege('authenticated', 'own_car_drivers', 'SELECT') OR has_function_privilege('authenticated', 'public.own_car_driver_ok(uuid)', 'EXECUTE') THEN PERFORM t_fail('open to read'); END IF;
+END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

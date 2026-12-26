@@ -791,6 +791,11 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
   day, or nights there (14 at most): `long_trip_price()` is the only formula, used by `quote_long_trip`, `book_long_trip` and
   `ask_stay`/`answer_stay` (a night more during the trip: the driver decides, the wallet is charged when he accepts).
   `ride_requests.long_trip` is written by the server only; such a trip does not end by itself on arrival.
+- **Checks for `own_car`** (`20270127090000_own_car_checks.sql`, `OwnCar.tsx`). Driver: `own_car_drivers`, licence held for
+  `app_settings.long_trips.licence_years` (3), date compared by the team with the licence; `driver_takes()` hides the requests until
+  then. Owner: `declare_my_car()` just before each booking (plate, insurer, end date, sentence kept word for word), required by the
+  trigger `guard_owner_car` and copied to `ride_owner_cars`. Pickup: `confirm_owner_car()` by the driver, or `start_trip_with_pin`
+  answers `CAR_CHECK`. More nights cannot go past the insurance. The sentence should be read by a lawyer or an insurer.
 - **Prices by market** (`trip_prices`, Countries > Prices). Same services everywhere, own prices: estimates (Cameroon x cost of living
   x exchange rate, our own guess) until confirmed; ride, shared taxi and long trips cannot open on an estimate.
   `country_database_setup` applies them to a new country database.
