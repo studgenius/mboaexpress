@@ -482,7 +482,7 @@ const fr: Record<string, string> = {
   "I've checked, the PIN is given": "J'ai vérifié, le code est donné",
   "Your trip PIN": "Votre code PIN",
   "Give it to the driver only after checking the plate.": "Donnez-le au chauffeur seulement après avoir vérifié la plaque.",
-  "The trip cannot start without it. Never send it by message or to anyone else.": "La course ne peut pas commencer sans lui. Ne l'envoyez jamais par message ni à personne d'autre.",
+  "The trip cannot start without it. Only the person travelling says it to the driver, face to face.": "La course ne peut pas commencer sans lui. Seule la personne qui voyage le dit au chauffeur, en face.",
   "Contact unlocked once a driver accepts": "Contact visible dès qu'un chauffeur accepte",
   "Plate": "Plaque",
   "Booked": "Réservée",

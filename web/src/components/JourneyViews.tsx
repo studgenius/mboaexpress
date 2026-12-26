@@ -435,7 +435,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                   <span key={i} className="flex h-14 flex-1 items-center justify-center rounded-xl bg-white/10 font-display text-3xl font-bold text-[#FACC15] ring-1 ring-white/15">{d}</span>
                 ))}
               </div>
-              <p className="mt-3 text-[12px] text-[#94A3B8]">The trip cannot start without it. Never send it by message or to anyone else.</p>
+              <p className="mt-3 text-[12px] text-[#94A3B8]">The trip cannot start without it. Only the person travelling says it to the driver, face to face.</p>
             </div>
           )}
           {ride.long_trip && driverAssigned && phase !== 'completed' && <StayCard rideId={ride.id} role="passenger" status={ride.status} />}
