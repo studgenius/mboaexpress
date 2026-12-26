@@ -1,5 +1,5 @@
-// The passenger's home page: one question first ("Where to?"), then one tab per
-// family of services, so that the whole offer fits on one phone screen.
+// The passenger's home page: one question first ("Where to?"), then the services
+// in two places: getting around, and ordering or sending. Options open in a sheet.
 import { useState } from 'react';
 import { CalendarClock, ChevronRight, Clock, Home, Briefcase, MapPin, MessageCircle, Search } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -12,40 +12,43 @@ import { useRecentRoutes } from '@/lib/recent-routes';
 import { ForYou, viewOpen } from '@/components/ForYou';
 import { UnpaidTrip } from '@/components/UnpaidTrip';
 import { MyRideRequests } from '@/components/FamilyRide';
+import { Sheet } from '@/components/BookingSheets';
 import { ServiceArt, type ArtName } from '@/components/ServiceArt';
 import { setBookIntent, setRouteIntent, type ServiceKey } from '@/components/ServicePicker';
 
 interface Offer { key: string; label: string; sub: string; go: () => void; tag?: string }
 interface Tab { key: string; art: ArtName; width: number; label: string; offers: Offer[] }
 
-/** One tab per family of services, with the icons of our videos; the tab chosen shows what it offers. */
-function ServiceTabs({ tabs }: { tabs: Tab[] }) {
-  const [chosen, setChosen] = useState(() => { try { return sessionStorage.getItem('mbx:home-tab') ?? ''; } catch { return ''; } });
+/** One place on the page for each group of services. An icon opens its options in a sheet. */
+function ServiceGroup({ title, tabs, openKey, onOpen }: { title: string; tabs: Tab[]; openKey?: string; onOpen: (t: Tab) => void }) {
   if (tabs.length === 0) return null;
-  const tab = tabs.find((t) => t.key === chosen) ?? tabs[0];
-  const pick = (k: string) => { setChosen(k); try { sessionStorage.setItem('mbx:home-tab', k); } catch { /* storage unavailable */ } };
   return (
-    <section aria-label="Services" className="mb-4 overflow-hidden rounded-3xl border border-[#ECE8DD] bg-white shadow-[0_6px_24px_rgba(15,23,42,0.05)]">
-      <div role="tablist" aria-label="Services" className="grid grid-cols-4 gap-y-3 px-2 pb-3.5 pt-4 lg:flex lg:justify-around lg:pb-5 lg:pt-6">
-        {tabs.map((t) => {
-          const on = t.key === tab.key;
-          return (
-            <button key={t.key} role="tab" id={`tab-${t.key}`} aria-selected={on} aria-controls="services-panel" onClick={() => pick(t.key)} className="group flex flex-col items-center gap-1.5 px-0.5 text-center outline-none">
-              <span className={`flex h-[46px] w-[46px] items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] transition duration-200 group-focus-visible:ring-2 group-focus-visible:ring-[#047857] group-active:scale-95 lg:h-14 lg:w-14 ${on ? 'shadow-[0_0_0_1.5px_#C9A227,0_0_0_4px_#fff,0_0_0_4.75px_#E9DDB4,0_6px_14px_rgba(201,162,39,0.22)]' : 'shadow-[0_0_0_1px_#ECE8DD]'}`}><ServiceArt name={t.art} width={t.width} /></span>
-              <span className={`text-[11.5px] leading-tight ${on ? 'font-semibold text-[#0F172A]' : 'font-medium text-[#475569]'}`}>{t.label}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div role="tabpanel" id="services-panel" aria-labelledby={`tab-${tab.key}`} key={tab.key} className="mx-4 divide-y divide-[#F1EEE5] border-t border-[#E9DDB4] animate-[tourin_.22s_ease-out] motion-reduce:animate-none lg:mx-6">
-        {tab.offers.map((o) => (
-          <button key={o.key} onClick={o.go} className="flex min-h-[52px] w-full items-center gap-3 py-1.5 text-left">
-            <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className="text-sm font-semibold text-[#0F172A]">{o.label}</span>{o.tag && <span translate="no" className="rounded-full border border-[#C9A227] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#7A5F0B]">{o.tag}</span>}</span><span className="block text-xs text-[#5B6B82]">{o.sub}</span></span>
-            <ChevronRight size={17} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
+    <section aria-label={title} className="mb-3.5 rounded-3xl border border-[#ECE8DD] bg-white px-2 pb-4 pt-3.5 shadow-[0_6px_24px_rgba(15,23,42,0.05)] lg:pb-6 lg:pt-5">
+      <h2 className="mb-3 flex items-center gap-3 px-2.5 font-display text-[15px] font-semibold text-[#0F172A]"><span>{title}</span><span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-[#E9DDB4] to-transparent" /></h2>
+      <div className="flex justify-around">
+        {tabs.map((t) => (
+          <button key={t.key} aria-haspopup={t.offers.length > 1 ? 'dialog' : undefined} onClick={() => onOpen(t)} className="group flex min-w-0 flex-1 flex-col items-center gap-1.5 px-0.5 text-center outline-none">
+            <span className={`flex h-[50px] w-[50px] items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] transition duration-200 group-hover:shadow-[0_0_0_1.5px_#C9A227] group-focus-visible:shadow-[0_0_0_2px_#047857] group-active:scale-95 group-active:shadow-[0_0_0_1.5px_#C9A227] lg:h-14 lg:w-14 ${openKey === t.key ? 'shadow-[0_0_0_1.5px_#C9A227,0_0_0_4px_#fff,0_0_0_4.75px_#E9DDB4]' : 'shadow-[0_0_0_1px_#ECE8DD]'}`}><ServiceArt name={t.art} width={t.width} /></span>
+            <span className="text-[11.5px] font-medium leading-tight text-[#334155]">{t.label}</span>
           </button>
         ))}
       </div>
     </section>
+  );
+}
+
+function OfferSheet({ tab, onClose }: { tab: Tab; onClose: () => void }) {
+  return (
+    <Sheet title={tab.label} onClose={onClose}>
+      <div className="divide-y divide-[#F1EEE5]">
+        {tab.offers.map((o) => (
+          <button key={o.key} onClick={o.go} className="flex min-h-[60px] w-full items-center gap-3.5 py-2 text-left">
+            <span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className="text-[15px] font-semibold text-[#0F172A]">{o.label}</span>{o.tag && <span translate="no" className="rounded-full border border-[#C9A227] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#7A5F0B]">{o.tag}</span>}</span><span className="block text-[13px] text-[#5B6B82]">{o.sub}</span></span>
+            <ChevronRight size={18} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
+          </button>
+        ))}
+      </div>
+    </Sheet>
   );
 }
 
@@ -57,6 +60,8 @@ const Cloth = () => (
   </svg>
 );
 
+const TRAVEL = ['taxi', 'moto', 'private', 'trips', 'bus'];
+
 export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
   const { places } = useSavedPlaces();
@@ -64,6 +69,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const content = useContent(profile?.id);
   const lines = useBusAccess('customer', profile?.id);
   const coaches = (useCoaches().companies ?? []).length > 0;
+  const [shown, setShown] = useState<Tab | null>(null);
   const first = profile?.full_name?.split(' ')[0] ?? '';
   const open = (s: Parameters<typeof serviceOpen>[1]) => serviceOpen(content, s);
   const canBook = viewOpen(content, 'book');
@@ -102,6 +108,8 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
       open('parcels') && { key: 'abroad', label: 'Parcels from abroad', sub: 'Send home, or follow what family sent you', go: () => onNavigate('parcels') }]) },
   ];
   const tabs = all.filter((t) => t.offers.length > 0);
+  // One option only: no question, straight there.
+  const pick = (t: Tab) => { if (t.offers.length === 1) t.offers[0].go(); else setShown(t); };
   const known = new Set(places.map((p) => p.address));
   const quick = [
     ...places.slice(0, 3).map((p) => ({ key: p.id, label: p.label, address: p.address, Icon: p.type === 'home' ? Home : p.type === 'work' ? Briefcase : MapPin })),
@@ -134,7 +142,9 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
         </section>
       )}
 
-      <ServiceTabs tabs={tabs} />
+      <ServiceGroup title="Get around" tabs={tabs.filter((t) => TRAVEL.includes(t.key))} openKey={shown?.key} onOpen={pick} />
+      <ServiceGroup title="Order and send" tabs={tabs.filter((t) => !TRAVEL.includes(t.key))} openKey={shown?.key} onOpen={pick} />
+      {shown && <OfferSheet tab={shown} onClose={() => setShown(null)} />}
 
       <ForYou onNavigate={onNavigate} />
 

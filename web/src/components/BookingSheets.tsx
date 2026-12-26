@@ -7,7 +7,7 @@ import { showTripTime, toTripInput, tripTime } from '@/lib/abroad';
 import { riderOk, type Rider } from '@/components/TripExtras';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 
-export function Sheet({ title, onClose, action, onAction, ready = true, children }: { title: string; onClose: () => void; action: string; onAction: () => void; ready?: boolean; children: ReactNode }) {
+export function Sheet({ title, onClose, action, onAction, ready = true, children }: { title: string; onClose: () => void; action?: string; onAction?: () => void; ready?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.focus({ preventScroll: true });
@@ -25,9 +25,9 @@ export function Sheet({ title, onClose, action, onAction, ready = true, children
           <button onClick={onClose} aria-label="Close" className="absolute right-2 top-2.5 flex h-11 w-11 items-center justify-center rounded-full text-[#475569]"><X size={20} /></button>
         </div>
         <div className="overflow-y-auto px-5 py-2">{children}</div>
-        <div className="px-5 pt-3" style={{ paddingBottom: 'calc(1.1rem + env(safe-area-inset-bottom))' }}>
-          <button onClick={onAction} disabled={!ready} className="min-h-[54px] w-full rounded-xl bg-[#047857] text-base font-bold text-white disabled:bg-[#E2E8F0] disabled:text-[#5B6B82]">{action}</button>
-        </div>
+        {action ? <div className="px-5 pt-3" style={{ paddingBottom: 'calc(1.1rem + env(safe-area-inset-bottom))' }}>
+            <button onClick={onAction} disabled={!ready} className="min-h-[54px] w-full rounded-xl bg-[#047857] text-base font-bold text-white disabled:bg-[#E2E8F0] disabled:text-[#5B6B82]">{action}</button>
+          </div> : <div style={{ height: 'calc(0.9rem + env(safe-area-inset-bottom))' }} />}
       </div>
     </div>
   );
