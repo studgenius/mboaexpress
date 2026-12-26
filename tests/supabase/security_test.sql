@@ -5075,4 +5075,15 @@ BEGIN
   PERFORM keep_weather((weather_turn('CM', 'Douala') ->> 'id')::uuid, '[{"t": "x"}]', now()); IF (SELECT expires_at FROM city_weather LIMIT 1) < now() + interval '2 hours 59 minutes' THEN PERFORM t_fail('kept too short'); END IF;
 END $$;
 
+\echo '88. The radar: only the passenger sees how his own search goes'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; x uuid; j jsonb;
+BEGIN
+  PERFORM t_as(''); INSERT INTO ride_requests (user_id, pickup, destination, fare, status, service_type, payment_method, pickup_lat, pickup_lng) VALUES (u, 'A', 'B', 1000, 'searching', 'standard', 'Cash', 4.05, 9.7) RETURNING id INTO x;
+  PERFORM t_as(u::text); j := ride_search(x); IF (j ->> 'km')::numeric NOT IN (3, 6, 15) THEN PERFORM t_fail('radius: ' || coalesce(j::text, '-')); END IF;
+  PERFORM t_as(o::text); IF ride_search(x) IS NOT NULL THEN PERFORM t_fail('a stranger follows the search'); END IF;
+  PERFORM t_as(''); UPDATE ride_requests SET status = 'cancelled' WHERE id = x;
+  PERFORM t_as(u::text); IF ride_search(x) IS NOT NULL THEN PERFORM t_fail('after the end'); END IF;
+  IF has_function_privilege('anon', 'public.ride_search(uuid)', 'EXECUTE') THEN PERFORM t_fail('open to visitors'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

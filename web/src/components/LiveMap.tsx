@@ -5,6 +5,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { LatLng } from '@/lib/geo';
 import { DOUALA_CENTER, type MapVehicle } from '@/lib/live-map';
+import { radarHtml, radarSize, vehicleHtml } from '@/lib/map-art';
 
 // Map images. CARTO's modern "Voyager" style needs a free key
 // (https://carto.com/basemaps/apikey/) in VITE_CARTO_KEY; without one the
@@ -20,42 +21,8 @@ const TILES = CUSTOM_TILES
         attribution: `${OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>`, subdomains: 'abc', modern: true }
     : { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM, subdomains: 'abc', modern: false };
 
-// Top-down vehicles, drawn facing north and rotated to the heading.
-const CAR_SVG = (body: string) => `
-<svg viewBox="0 0 24 40" width="22" height="36" aria-hidden="true">
-  <rect x="2" y="1" width="20" height="38" rx="7" fill="${body}" stroke="#ffffff" stroke-width="1.6"/>
-  <path d="M5 11 Q12 7 19 11 L18 16 H6 Z" fill="#BAE6FD" opacity=".95"/>
-  <path d="M6 29 H18 L19 33 Q12 36 5 33 Z" fill="#BAE6FD" opacity=".8"/>
-  <rect x="6" y="17" width="12" height="11" rx="2" fill="#FACC15"/>
-  <rect x="3" y="3" width="3" height="2" rx="1" fill="#FEF9C3"/><rect x="18" y="3" width="3" height="2" rx="1" fill="#FEF9C3"/>
-</svg>`;
-const MOTO_SVG = (body: string) => `
-<svg viewBox="0 0 16 36" width="15" height="34" aria-hidden="true">
-  <rect x="6" y="0.5" width="4" height="7" rx="2" fill="#1E293B"/>
-  <rect x="6" y="28.5" width="4" height="7" rx="2" fill="#1E293B"/>
-  <rect x="1" y="8" width="14" height="2.4" rx="1.2" fill="#334155"/>
-  <path d="M4 10 Q8 6 12 10 L11.5 27 Q8 30 4.5 27 Z" fill="${body}" stroke="#ffffff" stroke-width="1.4"/>
-  <circle cx="8" cy="15.5" r="3.6" fill="#FACC15" stroke="#ffffff" stroke-width="1"/>
-</svg>`;
-
-const BUS_SVG = (body: string) => `
-<svg viewBox="0 0 24 44" width="22" height="40" aria-hidden="true">
-  <rect x="2" y="1" width="20" height="42" rx="4.5" fill="${body}" stroke="#ffffff" stroke-width="1.6"/>
-  <rect x="5" y="4" width="14" height="6" rx="2" fill="#BAE6FD"/>
-  <rect x="6" y="14" width="12" height="4" rx="1.5" fill="#ffffff" opacity=".85"/><rect x="6" y="21" width="12" height="4" rx="1.5" fill="#ffffff" opacity=".85"/><rect x="6" y="28" width="12" height="4" rx="1.5" fill="#ffffff" opacity=".85"/>
-  <rect x="6" y="37" width="12" height="3" rx="1.5" fill="#BAE6FD" opacity=".8"/>
-</svg>`;
-
-function vehicleIcon(v: MapVehicle): L.DivIcon {
-  const body = v.assigned ? '#047857' : '#0F172A';
-  const svg = v.kind === 'bus' ? BUS_SVG(v.full ? '#B91C1C' : v.demo ? '#7C3AED' : '#1D4ED8') : v.kind === 'moto' ? MOTO_SVG(body) : CAR_SVG(body);
-  const ring = v.assigned ? '<span class="mbx-pulse"></span>' : '';
-  return L.divIcon({
-    className: 'mbx-vehicle',
-    html: `${ring}<div style="transform: rotate(${Math.round(v.heading ?? 0)}deg)">${svg}</div>`,
-    iconSize: [40, 40],
-    iconAnchor: [20, 20],
-  });
+function vehicleIcon(v: MapVehicle, radarAt: LatLng | null): L.DivIcon {
+  return L.divIcon({ className: 'mbx-vehicle', html: vehicleHtml(v, radarAt), iconSize: [40, 40], iconAnchor: [20, 20] });
 }
 
 const pinIcon = (color: string, label: string) => L.divIcon({
@@ -86,6 +53,10 @@ interface LiveMapProps {
   pickup?: LatLng | null;
   destination?: LatLng | null;
   vehicles?: MapVehicle[];
+  /** Radius in km of the radar turning around the pickup, while drivers are looked for. */
+  radarKm?: number | null;
+  /** Minutes for the nearest vehicle, above the pickup. */
+  etaMin?: number | null;
   /** A bus line: its stops in order, joined by a line. */
   stops?: Array<LatLng & { name: string }>;
   chosenStop?: number | null;
@@ -102,7 +73,7 @@ const stopIcon = (n: number, on: boolean) => L.divIcon({
   iconAnchor: [18, 18],
 });
 
-export function LiveMap({ pickup, destination, vehicles = [], stops, chosenStop = null, onStop, onPick, className = '' }: LiveMapProps) {
+export function LiveMap({ pickup, destination, vehicles = [], radarKm = null, etaMin = null, stops, chosenStop = null, onStop, onPick, className = '' }: LiveMapProps) {
   const el = useRef<HTMLDivElement | null>(null);
   const map = useRef<L.Map | null>(null);
   const layers = useRef<{ route: L.LayerGroup; vehicles: L.LayerGroup } | null>(null);
@@ -139,10 +110,35 @@ export function LiveMap({ pickup, destination, vehicles = [], stops, chosenStop 
     }
     if (a) L.marker([a.lat, a.lng], { icon: pinIcon('#047857', 'A'), keyboard: false }).addTo(g);
     if (b) L.marker([b.lat, b.lng], { icon: pinIcon('#F97316', 'B'), keyboard: false }).addTo(g);
+    m.invalidateSize({ pan: false }); // the page may have just shown the map
+    if (radarKm && a) return; // the radar chooses the view
     if (a && b) m.fitBounds(L.latLngBounds([[a.lat, a.lng], [b.lat, b.lng]]), { padding: [60, 60], maxZoom: 16 });
     else if (a) m.setView([a.lat, a.lng], 15);
     else if (b) m.setView([b.lat, b.lng], 15);
-  }, [pLat, pLng, dLat, dLng]);
+  }, [pLat, pLng, dLat, dLng, radarKm]);
+
+  // The radar: a circle of the true size on the ground, drawn again when the zoom changes.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !radarKm || pLat == null || pLng == null) return;
+    let mark: L.Marker | null = null;
+    const draw = () => {
+      mark?.remove();
+      const px = Math.min(1600, radarSize(radarKm, pLat, m.getZoom()));
+      mark = L.marker([pLat, pLng], { icon: L.divIcon({ className: 'mbx-radar-box', html: radarHtml(), iconSize: [px, px], iconAnchor: [px / 2, px / 2] }), interactive: false, keyboard: false, zIndexOffset: -2000 }).addTo(m);
+    };
+    m.on('zoomend', draw);
+    m.invalidateSize({ pan: false });
+    m.fitBounds(L.latLng(pLat, pLng).toBounds(radarKm * 2000), { padding: [8, 8], animate: false });
+    draw();
+    return () => { m.off('zoomend', draw); mark?.remove(); };
+  }, [radarKm, pLat, pLng]);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !etaMin || pLat == null || pLng == null) return;
+    const mark = L.marker([pLat, pLng], { icon: L.divIcon({ className: '', html: `<span class="mbx-eta">${Math.round(etaMin)} min</span>`, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: 2000 }).addTo(m);
+    return () => { mark.remove(); };
+  }, [etaMin, pLat, pLng]);
 
   // Bus line and its stops. Numbers and lines are ours; names go in as text only.
   const taps = useRef({ onStop, onPick });
@@ -184,14 +180,14 @@ export function LiveMap({ pickup, destination, vehicles = [], stops, chosenStop 
     if (!m || !g) return;
     g.clearLayers();
     for (const v of vehicles) {
-      L.marker([v.lat, v.lng], { icon: vehicleIcon(v), keyboard: false, zIndexOffset: v.assigned || v.kind === 'bus' ? 1000 : 0, interactive: false }).addTo(g);
+      L.marker([v.lat, v.lng], { icon: vehicleIcon(v, radarKm && pLat != null && pLng != null ? { lat: pLat, lng: pLng } : null), keyboard: false, zIndexOffset: v.assigned || v.kind === 'bus' ? 1000 : 0, interactive: false }).addTo(g);
     }
     const assigned = vehicles.find((v) => v.assigned);
     if (assigned && pLat != null && pLng != null) {
       m.fitBounds(L.latLngBounds([[assigned.lat, assigned.lng], [pLat, pLng]]), { padding: [70, 70], maxZoom: 16 });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, radarKm, pLat, pLng]);
 
   return <div ref={el} className={`mbx-map h-full w-full ${className}`} role={stops ? 'region' : 'img'} aria-label={stops ? 'Map of the bus line' : 'Map of your trip'} />;
 }

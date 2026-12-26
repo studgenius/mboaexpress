@@ -8,7 +8,13 @@ import { isDataSaver } from '@/lib/connectivity';
 import { translate } from '@/i18n';
 import { isNative, nativePost, startNativeLocation } from '@/lib/native';
 
-export type VehicleKind = 'car' | 'moto' | 'bus';
+/** private: a black car with its driver, checked for the private and Deluxe trips. */
+export type VehicleKind = 'car' | 'private' | 'moto' | 'bus';
+/** Minutes to come, at about 20 km/h in town. */
+export const minutesAway = (km: number) => Math.max(2, Math.round(km / 0.33) + 1);
+/** The vehicles that can take this kind of trip, nearest first. */
+export const fitting = (list: MapVehicle[], service: string) => list.filter((v) => (service.startsWith('moto') ? v.kind === 'moto' : service.startsWith('deluxe') ? v.kind === 'private' : v.kind === 'car' || v.kind === 'private'))
+  .sort((a, b) => (a.distanceKm ?? 99) - (b.distanceKm ?? 99));
 
 export interface MapVehicle extends LatLng {
   kind: VehicleKind;
@@ -202,4 +208,18 @@ export function useTestDrive(
   }, [userId, enabled, tLat, tLng]);
 
   return enabled && TEST_DRIVE_AVAILABLE ? pos : null;
+}
+
+/** While a driver is looked for: the circle where drivers are asked, and how many were. */
+export function useRideSearch(rideId: string | undefined, active: boolean): { km: number; asked: number } | null {
+  const [s, setS] = useState<{ km: number; asked: number } | null>(null);
+  useEffect(() => {
+    if (!rideId || !active) { setS(null); return; }
+    let alive = true;
+    const load = () => supabase.rpc('ride_search', { p_ride: rideId }).then(({ data }) => { if (alive && data) setS({ km: Number((data as { km: number }).km), asked: Number((data as { asked: number }).asked) }); });
+    void load();
+    const t = window.setInterval(load, 10_000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [rideId, active]);
+  return s;
 }

@@ -1,4 +1,4 @@
-import { MapPin, LocateFixed, Clock, Route, Loader2, CarFront, Bike } from 'lucide-react';
+import { MapPin, LocateFixed, Clock, Route, Loader2, CarFront, Bike, Gem } from 'lucide-react';
 import { LiveMap } from '@/components/LiveMap';
 import type { LatLng } from '@/lib/geo';
 import type { MapVehicle } from '@/lib/live-map';
@@ -31,26 +31,31 @@ interface BookingMapProps {
   pickupCoords?: LatLng | null;
   destinationCoords?: LatLng | null;
   vehicles?: MapVehicle[];
+  /** The nearest vehicles are being looked for: the radar turns. */
+  searching?: boolean;
+  etaMin?: number | null;
 }
 
-export function BookingMap({ pickup, destination, stage, distanceKm, durationMin, detecting, onUseCurrentLocation, pickupCoords, destinationCoords, vehicles = [] }: BookingMapProps) {
+export function BookingMap({ pickup, destination, stage, distanceKm, durationMin, detecting, onUseCurrentLocation, pickupCoords, destinationCoords, vehicles = [], searching = false, etaMin = null }: BookingMapProps) {
   const duration = formatDuration(durationMin);
   const cars = vehicles.filter((v) => v.kind === 'car').length;
+  const priv = vehicles.filter((v) => v.kind === 'private').length;
   const motos = vehicles.filter((v) => v.kind === 'moto').length;
 
   return (
-    <div className="relative isolate h-[210px] sm:h-[300px] overflow-hidden rounded-2xl border border-[#E2E8F0] shadow-card xl:h-[520px]">
-      <LiveMap pickup={pickupCoords} destination={destinationCoords} vehicles={vehicles} />
+    <div className="relative isolate h-[168px] overflow-hidden rounded-2xl border border-[#ECE8DD] sm:h-[300px] shadow-card xl:h-[520px]">
+      <LiveMap pickup={pickupCoords} destination={destinationCoords} vehicles={vehicles} radarKm={searching && pickupCoords ? 2 : null} etaMin={searching ? null : etaMin} />
 
       {/* Status and live vehicles */}
-      <div className="pointer-events-none absolute left-3 right-16 top-3 z-[500] flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 shadow-card backdrop-blur">
+      <div className="pointer-events-none absolute bottom-2 left-2 right-14 z-[500] flex sm:bottom-auto sm:left-3 sm:right-16 sm:top-3 flex-wrap items-center gap-2">
+        <div className={`${searching ? 'flex' : 'hidden sm:flex'} items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 shadow-card backdrop-blur`}>
           <span className={`h-2 w-2 rounded-full ${stage === 'ready' ? 'bg-[#16A34A]' : 'animate-pulse bg-[#F59E0B]'}`} />
-          <span className="text-[12px] font-semibold text-[#0F172A]">{STAGE_LABEL[stage]}</span>
+          <span className="text-[12px] font-semibold text-[#0F172A]">{searching ? 'Looking around you' : STAGE_LABEL[stage]}</span>
         </div>
         {vehicles.length > 0 && (
-          <div className="flex items-center gap-2.5 rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[12px] font-semibold text-white shadow-card backdrop-blur">
+          <div className={`${searching ? 'hidden sm:flex' : 'flex'} items-center gap-2.5 rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[12px] font-semibold text-white shadow-card backdrop-blur`}>
             {cars > 0 && <span className="flex items-center gap-1"><CarFront size={13} className="text-[#FACC15]" />{cars}</span>}
+            {priv > 0 && <span className="flex items-center gap-1"><Gem size={13} className="text-[#E9D48A]" />{priv}</span>}
             {motos > 0 && <span className="flex items-center gap-1"><Bike size={13} className="text-[#FACC15]" />{motos}</span>}
             <span className="text-white/70">nearby</span>
           </div>

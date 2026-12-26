@@ -102,7 +102,8 @@ export function LocationAutocomplete({
 
   const airports = useAirports(far);
   const trips = far ? suggestTrips(value, airports) : { airports: [], cities: [] };
-  const choose = (text: string) => { onChange(text); setShowSuggestions(false); };
+  // Chosen from the list: the phone keyboard closes and leaves the room to the prices.
+  const choose = (text: string) => { onChange(text); setShowSuggestions(false); window.setTimeout(() => { if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); }, 0); };
   // An airport is listed once, by its own line.
   const displayResults = value.trim().length >= 2 ? searchResults.filter(notExcluded).filter((l) => !(trips.airports.length && airportOf(formatLocation(l), airports))) : [];
   const special = [
@@ -167,7 +168,7 @@ export function LocationAutocomplete({
           {!loading && displayResults.length > 0 && displayResults.map((loc) => (
             <button
               key={loc.id}
-              onMouseDown={() => { onChange(formatLocation(loc)); setShowSuggestions(false); }}
+              onMouseDown={() => choose(formatLocation(loc))}
               className="flex w-full items-center gap-2.5 border-b border-[#F1F5F9] px-4 py-3 text-left transition last:border-0 hover:bg-[#F8FAFC]"
             >
               <MapPin size={14} className="shrink-0 text-[#5B6B82]" />
@@ -184,7 +185,7 @@ export function LocationAutocomplete({
               {filteredPopular.map((loc) => (
                 <button
                   key={loc.id}
-                  onMouseDown={() => { onChange(formatLocation(loc)); setShowSuggestions(false); }}
+                  onMouseDown={() => choose(formatLocation(loc))}
                   className="flex w-full items-center gap-2.5 border-b border-[#F1F5F9] px-4 py-3 text-left transition last:border-0 hover:bg-[#F8FAFC]"
                 >
                   <MapPin size={14} className="shrink-0 text-[#5B6B82]" />

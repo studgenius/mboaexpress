@@ -20,7 +20,7 @@ import { DriverFace } from '@/components/DriverFace';
 import type { RideRequest, RideReview, AiDriverRanking, Profile } from '@/lib/types';
 import { LiveMap } from '@/components/LiveMap';
 import { LogoMark } from '@/components/Logo';
-import { useAssignedDriver } from '@/lib/live-map';
+import { fitting, useAssignedDriver, useNearbyDrivers, useRideSearch } from '@/lib/live-map';
 import { haversineKm } from '@/lib/geo';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { NoCurrentRide } from '@/components/NoCurrentRide';
@@ -183,6 +183,11 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   // The assigned driver's real position, while the trip is under way.
   const trackDriver = Boolean(ride?.driver_id) && !['searching', 'completed', 'cancelled'].includes(ride?.status ?? '');
   const driverVehicle = useAssignedDriver(ride?.id, trackDriver);
+  // The radar turns while drivers are really being asked: not before the payment, nor for a trip much later.
+  const scanning = Boolean(ride && ride.status === 'searching' && !ride.driver_id && !(['pending', 'failed'].includes(ride.payment_status ?? '') && /card/i.test(ride.payment_method ?? '')) && !(ride.scheduled_time && new Date(ride.scheduled_time).getTime() - Date.now() > 90 * 60_000));
+  const search = useRideSearch(ride?.id, scanning);
+  const { vehicles: nearbyNow } = useNearbyDrivers(scanning && ride?.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null);
+  const around = fitting(nearbyNow, ride?.vehicle_type === 'Moto' ? 'moto' : ride?.service_type ?? 'standard');
 
   // Furthest distance seen while the driver comes to you: the start of the bar.
   const [approachStart, setApproachStart] = useState<{ ride: string; km: number } | null>(null);
@@ -321,7 +326,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             <LiveMap
               pickup={pickupPoint}
               destination={destPoint}
-              vehicles={driverVehicle ? [driverVehicle] : []}
+              vehicles={driverVehicle ? [driverVehicle] : scanning ? around : []}
+              radarKm={scanning ? search?.km ?? 3 : null}
             />
             {driverEtaText && (
               <div className="absolute left-3 top-3 z-[500] flex items-center gap-2 rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[12px] font-semibold text-white shadow-card backdrop-blur">
@@ -329,11 +335,12 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 {driverEtaText}
               </div>
             )}
-            {phase === 'searching' && !unpaid && !early && (
-              <div className="absolute inset-0 z-[500] flex items-center justify-center bg-white/40 backdrop-blur-[1px]">
-                <div className="flex flex-col items-center gap-2 rounded-2xl bg-[#0F172A] px-6 py-5 text-white shadow-card">
-                  <LogoMark size={84} mode="loop" title="Finding your driver" />
-                  <p className="text-sm font-semibold">{noDriver ? 'Still looking for your driver' : 'Finding your driver…'}</p>
+            {scanning && (
+              <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex justify-center">
+                <div className="flex items-center gap-2.5 rounded-full bg-white/95 py-1.5 pl-2 pr-4 shadow-[0_4px_16px_rgba(15,23,42,0.16)]">
+                  <LogoMark size={34} mode="loop" title="" />
+                  <span><span className="block text-[13px] font-semibold leading-tight text-[#0F172A]">{noDriver ? 'Still looking for your driver' : 'Finding your driver…'}</span>
+                    <span className="block text-[11px] leading-tight text-[#5B6B82]">{search ? `Within ${search.km} km` : 'Around your pickup'}{search && search.asked > 0 ? <> · <span>{search.asked === 1 ? '1 driver asked' : `${search.asked} drivers asked`}</span></> : null}</span></span>
                 </div>
               </div>
             )}

@@ -44,7 +44,7 @@ import { getEligibleRides, type EligibleRide } from '@/lib/services';
 import { estimateTrip, geocodeAddress, googleGeocodingEnabled, rememberCoordinates, type LatLng } from '@/lib/geo';
 import { connectedMethods, operatorFor, startMobilePayment, type MobileOperator } from '@/lib/payments';
 import { setRouteIntent, takeBookIntent, takeRouteIntent, type ServiceKey } from '@/components/ServicePicker';
-import { DOUALA_CENTER, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
+import { DOUALA_CENTER, fitting, minutesAway, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
 import { RouteLine } from '@/components/RouteStops';
 import { BorderCard, borderPlan, type BorderPlan } from '@/components/Borders';
 import { TripDetail, tripStatus } from '@/components/TripDetail';
@@ -219,6 +219,15 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     ? (specialCoords?.pickup ?? (specialMode === 'airport' && airportDirection === 'pickup' && selectedAirport ? { lat: selectedAirport.latitude, lng: selectedAirport.longitude } : pickupCoords))
     : (tripCoords?.pickup ?? pickupCoords);
   const { vehicles: nearby, loading: nearbyLoading } = useNearbyDrivers(mapPickup ?? DOUALA_CENTER);
+  // Both places known and nobody typing: on a phone they fold into one line and the map goes on top.
+  const routeBox = useRef<HTMLDivElement>(null);
+  const [folded, setFolded] = useState(false);
+  const foldSoon = useCallback(() => window.setTimeout(() => { if (!routeBox.current?.contains(document.activeElement)) setFolded(true); }, 350), []);
+  useEffect(() => { if (!tripCoords) { setFolded(false); return; } const t = foldSoon(); return () => window.clearTimeout(t); }, [tripCoords, foldSoon]);
+  // The radar makes one turn and a half around a new pickup, then the vehicles stay.
+  const [sweeping, setSweeping] = useState(false);
+  const sweepAt = mapPickup ? `${mapPickup.lat.toFixed(3)},${mapPickup.lng.toFixed(3)}` : '';
+  useEffect(() => { if (!sweepAt) return; setSweeping(true); const t = window.setTimeout(() => setSweeping(false), 6000); return () => window.clearTimeout(t); }, [sweepAt]);
 
   const hasBuses = (useCoaches().companies ?? []).length > 0 && serviceOpen(content, 'coaches');
   const recentRoutes = useRecentRoutes(user?.id);
@@ -814,6 +823,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   </button>
                 )}
   </>;
+  /** Minutes for the nearest vehicle of this kind; nothing when none is near or the trip is for later. */
+  const nearMin = (service: string) => { const v = scheduledTime || !mapPickup ? undefined : fitting(nearby, service)[0]; return v?.distanceKm == null ? null : minutesAway(v.distanceKm); };
   const around = <>
     <NearbyAvailability vehicles={nearby} loading={nearbyLoading} hasPickup={Boolean(mapPickup)} />
     <BookAgain routes={recentRoutes} onPick={(r) => { selectCategory('daily'); setPickup(r.pickup); setDestination(r.destination); }} />
@@ -841,18 +852,23 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         })}
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
-        <div className={`order-2 space-y-4 xl:order-1 ${tripCoords || specialCoords ? '' : 'hidden xl:block'}`}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
+        <div className={`${folded ? 'order-1' : 'order-2'} space-y-4 xl:order-1 ${tripCoords || specialCoords ? '' : 'hidden xl:block'}`}>
           <div className="xl:sticky xl:top-24">
-            <BookingMap pickup={pickup} destination={destination} stage={stage} distanceKm={tripCoords ? routeInfo?.estimatedDistanceKm : undefined} durationMin={tripCoords ? routeInfo?.estimatedDurationMin : undefined} detecting={detecting} onUseCurrentLocation={detectLocation} pickupCoords={mapPickup} destinationCoords={tripCoords?.destination ?? null} vehicles={nearby} />
+            <BookingMap pickup={pickup} destination={destination} stage={stage} distanceKm={tripCoords ? routeInfo?.estimatedDistanceKm : undefined} durationMin={tripCoords ? routeInfo?.estimatedDurationMin : undefined} detecting={detecting} onUseCurrentLocation={detectLocation} pickupCoords={mapPickup} destinationCoords={tripCoords?.destination ?? null} vehicles={nearby} searching={sweeping} etaMin={scheduledTime ? null : nearMin(isDaily ? selectedEligible?.serviceType ?? 'standard' : 'standard')} />
             {revealRide && <div className="mt-4 hidden gap-4 xl:grid">{around}</div>}
           </div>
         </div>
-        <div className="order-1 space-y-4 xl:order-2">
+        <div className={`${folded ? 'order-2' : 'order-1'} space-y-4 xl:order-2`}>
           {/* One box for the whole trip: the route, then the rides for it. */}
           <Card className="overflow-visible p-4 sm:p-6">
             {pills}
-            <div className="relative rounded-2xl border border-[#94A3B8] pl-10 pr-1 focus-within:border-[#047857]">
+            {folded && (
+              <button onClick={() => { setFolded(false); window.setTimeout(() => routeBox.current?.querySelector('input')?.focus(), 50); }} className="mbx-line flex min-h-[46px] w-full items-center gap-2 rounded-2xl px-3.5 text-left text-sm font-semibold text-[#0F172A] xl:hidden">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#047857]" /><span translate="no" className="min-w-0 truncate">{pickup.split(',')[0]}</span><span aria-hidden="true" className="shrink-0 text-[#A8861B]">→</span><span translate="no" className="min-w-0 truncate">{destination.split(',')[0]}</span><span className="ml-auto shrink-0 pl-1 text-[13px] text-[#047857] underline underline-offset-2">Change</span>
+              </button>
+            )}
+            <div ref={routeBox} onBlur={() => { if (tripCoords) foldSoon(); }} className={`relative rounded-2xl border border-[#94A3B8] pl-10 pr-1 focus-within:border-[#047857] ${folded ? 'hidden xl:block' : ''}`}>
               <span className="absolute left-4 top-[18px] h-2.5 w-2.5 rounded-full bg-[#047857]" />{!isHourly && <><span className="absolute left-[20.5px] top-[31px] h-[31px] w-px bg-[#94A3B8]" /><span className="absolute left-4 top-[65px] h-2.5 w-2.5 rounded-[2px] bg-[#F97316]" /></>}
               <LocationAutocomplete compact onActive={() => setLine('pickup')} label="Pickup" value={pickup} onChange={setPickup} icon="pickup" placeholder="Pickup: district, landmark" far={farOpen && !isDelivery} showGeolocate onGeolocate={detectLocation} detecting={detecting} excludeValue={destination} />
               {!isHourly && <>
@@ -890,7 +906,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                     <span className="flex w-[38px] shrink-0 justify-center"><ServiceArt name={option.id === 'moto' ? 'moto' : option.id === 'private_driver' ? 'private' : 'taxi'} width={option.id === 'moto' ? 25 : 35} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-x-1.5"><span className="whitespace-nowrap text-sm font-semibold leading-tight text-[#0F172A]">{RIDE_NAME[option.id]}</span></span>
-                      <span className="block text-xs text-[#5B6B82]">{closed ? 'Not possible with luggage' : option.id === 'moto' && motoZone ? `Motos are not allowed in ${motoZone} at this time` : <><UserRound size={12} className="-mt-0.5 inline text-[#0F172A]" /><b translate="no" className="font-semibold text-[#0F172A]">{option.capacity}</b> · <span>{RIDE_NOTE[option.id]}</span></>}</span>
+                      <span className="block text-xs text-[#5B6B82]">{closed ? 'Not possible with luggage' : option.id === 'moto' && motoZone ? `Motos are not allowed in ${motoZone} at this time` : <><UserRound size={12} className="-mt-0.5 inline text-[#0F172A]" /><b translate="no" className="font-semibold text-[#0F172A]">{option.capacity}</b> · <span>{option.id !== 'coride' && nearMin(option.serviceType) ? `${nearMin(option.serviceType)} min away` : RIDE_NOTE[option.id]}</span></>}</span>
                     </span>
                     <span className="shrink-0 text-right">{priced ? <><DealPrice full={q.total} off={offOf(q)} />{q.busy_reason === 'ceiling' && !offOf(q) && <small className="block text-[11px] font-semibold text-[#047857]">Official taxi limit</small>}{q.busy_pct > 0 && q.base_total && !offOf(q) ? <small className="block text-[11px] text-[#5B6B82] line-through">{formatCurrency(q.base_total)}</small> : null}{abroad && <small className="text-[11px] text-[#5B6B82]">{euros(q.total - offOf(q))}</small>}</> : <span className="text-[12px] text-[#5B6B82]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
                   </button>;
@@ -1126,8 +1142,8 @@ function useLovedOnes(userId: string | undefined): { name: string; phone: string
 
 // Live availability near the pickup (approximate, anonymous).
 function NearbyAvailability({ vehicles, loading, hasPickup }: { vehicles: MapVehicle[]; loading: boolean; hasPickup: boolean }) {
-  const eta = (km?: number) => (km == null ? null : Math.max(2, Math.round(km / 0.33) + 1)); // ~20 km/h in town
-  const rows = (['car', 'moto'] as const).map((kind) => {
+  const eta = (km?: number) => (km == null ? null : minutesAway(km));
+  const rows = (['car', 'private', 'moto'] as const).filter((k) => k !== 'private' || vehicles.some((v) => v.kind === k)).map((kind) => {
     const list = vehicles.filter((v) => v.kind === kind);
     return { kind, count: list.length, eta: eta(list[0]?.distanceKm) };
   });
@@ -1147,8 +1163,8 @@ function NearbyAvailability({ vehicles, loading, hasPickup }: { vehicles: MapVeh
           {rows.map((r) => (
             <div key={r.kind} className={`flex items-center justify-between rounded-xl px-3 py-2.5 ${r.count ? 'bg-[#F8FAFC]' : 'bg-[#F8FAFC] opacity-60'}`}>
               <span className="flex items-center gap-2.5 text-xs font-semibold text-[#0F172A]">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F172A] text-[#FACC15]">{r.kind === 'car' ? <CarFront size={16} /> : <Bike size={16} />}</span>
-                {r.kind === 'car' ? 'Cars' : 'Motos'} <span className="font-normal text-[#5B6B82]">· {r.count} available</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F172A] text-[#FACC15]">{r.kind === 'moto' ? <Bike size={16} /> : <CarFront size={16} />}</span>
+                {r.kind === 'car' ? 'Cars' : r.kind === 'private' ? 'Private cars' : 'Motos'} <span className="font-normal text-[#5B6B82]">· {r.count} available</span>
               </span>
               <span className="text-xs font-semibold text-[#047857]">{r.eta ? `~${r.eta} min` : '—'}</span>
             </div>

@@ -5234,5 +5234,10 @@ const fr: Record<string, string> = {
   "On the car and the moto. The real price is crossed out. The driver still earns the full price.": "Sur la voiture et la moto. Le prix réel est barré. Le chauffeur gagne toujours le prix entier.",
   "Price to pay": "Prix à payer",
   "Price without the discount": "Prix sans la réduction",
+  "Looking around you": "Recherche autour de vous",
+  "Within {0} km": "Dans un rayon de {0} km",
+  "1 driver asked": "1 chauffeur contacté",
+  "{0} drivers asked": "{0} chauffeurs contactés",
+  "Private cars": "Voitures privées",
 };
 export default fr;
