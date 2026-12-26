@@ -1,8 +1,9 @@
 // The recorded voices of Awa and Bato: one short sound file per scene and language, made once
 // (see voice/README.md) and downloaded only when the voice is on.
 import { guideName, type GuideName } from './guide';
-/** False would hide the voice button of the tour. */
-export const RECORDED: boolean = true;
+/** Whose voice is recorded: without one, the tour has no voice button. */
+const DONE: Record<GuideName, boolean> = { awa: true, bato: false };
+export const recorded = (who: GuideName = guideName()): boolean => DONE[who];
 /** The name of a recording comes from its words: changed words never play an old recording. */
 export function clipId(words: string): string {
   let h = 0x811c9dc5;
@@ -41,5 +42,5 @@ export function openPlayer() {
   a.play().catch(() => null);
 }
 const VOICE = 'mbx:awa-voice';
-export const voiceOn = () => { try { return RECORDED && localStorage.getItem(VOICE) === '1'; } catch { return false; } };
+export const voiceOn = () => { try { return recorded() && localStorage.getItem(VOICE) === '1'; } catch { return false; } };
 export const keepVoice = (on: boolean) => { try { localStorage.setItem(VOICE, on ? '1' : '0'); } catch { /* private mode */ } };

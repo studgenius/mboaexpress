@@ -9,7 +9,7 @@ import { language, translate } from '@/i18n';
 import { greeted, OPEN_TOUR, shouldGreet, tourFor, type Scene, type TourRole } from '@/lib/tour';
 import type { Place } from '@/lib/place';
 import { isAbroad } from '@/lib/abroad';
-import { clip, keepVoice, openPlayer, player, RECORDED, spoken, voiceOn } from '@/lib/awa-voice';
+import { clip, keepVoice, openPlayer, player, recorded, spoken, voiceOn } from '@/lib/awa-voice';
 import { Awa } from '@/components/Awa';
 import { GuideChoice } from '@/components/GuideChoice';
 import { useGuide } from '@/lib/guide';
@@ -60,6 +60,7 @@ export function Tour({ role, cfa, place, onClose, onHelp }: { role: TourRole; cf
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(!calm);
   const [sound, setSound] = useState(voiceOn);
+  useEffect(() => { setSound(voiceOn()); }, [who]);
   const [talking, setTalking] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const over = i >= steps.length, step = steps[Math.min(i, steps.length - 1)];
@@ -112,7 +113,7 @@ export function Tour({ role, cfa, place, onClose, onHelp }: { role: TourRole; cf
           <div className="mt-2 flex items-center justify-between">
             <span className="text-xs font-semibold text-[#A7F3D0]" translate="no">{Math.min(i + 1, steps.length)}/{steps.length}</span>
             <div className="flex">
-              {RECORDED && <button onClick={toggleSound} aria-pressed={sound} aria-label={sound ? 'Voice off' : 'Voice on'} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>}
+              {recorded(who) && <button onClick={toggleSound} aria-pressed={sound} aria-label={sound ? 'Voice off' : 'Voice on'} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>}
               {!over && <button onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause' : 'Play'} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">{playing ? <Pause size={19} /> : <Play size={19} />}</button>}
               <button onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"><X size={20} /></button>
             </div>
