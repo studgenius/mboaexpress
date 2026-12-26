@@ -1,0 +1,29 @@
+[
+ {
+  "id": "5ab6b935",
+  "lang": "fr",
+  "text": "Envoyer un colis au pays. Réservez ici et déposez-le au dépôt du partenaire près de chez vous. Votre famille règle ce qui est dû, s’il y a lieu, et le reçoit à sa porte avec un code.",
+  "score": 0.97,
+  "heard": "Envoyez un colis au pays. Réservez ici et déposez-le au dépôt du partenaire près de chez vous. Votre famille règle ce qui est dû, s'il y a lieu, et le reçoit à sa porte avec un code.",
+  "seconds": 11.9,
+  "seed": 11
+ },
+ {
+  "id": "cd93f025",
+  "lang": "fr",
+  "text": "Votre code à 4 chiffres. Vérifiez la plaque, puis donnez votre code au chauffeur. Sans lui, la course ne peut pas commencer.",
+  "score": 1.0,
+  "heard": "Votre code a quatre chiffres. Vérifiez la plaque, puis donnez votre code au chauffeur. Sans lui, la course ne peut pas commencer.",
+  "seconds": 8.6,
+  "seed": 11
+ },
+ {
+  "id": "24cc3238",
+  "lang": "fr",
+  "text": "Aller dans une autre ville. Voyez les départs de bus et réservez la course jusqu’à la gare.",
+  "score": 0.94,
+  "heard": "Allez dans une autre ville. Voyez les départs de bus et réservez la course jusqu'à la gare.",
+  "seconds": 5.4,
+  "seed": 11
+ }
+]
