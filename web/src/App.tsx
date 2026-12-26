@@ -396,7 +396,7 @@ function Dashboard() {
             </div>
           </div>
         </header>
-        <div className={`mx-auto max-w-[1450px] px-4 py-5 sm:px-8 sm:py-7 lg:px-10 lg:py-8 ${VIEWS_WITH_OWN_BAR.includes(view) ? '' : 'pb-36 lg:pb-24'}`}>
+        <div className={`mx-auto max-w-[1450px] px-4 py-4 sm:px-8 sm:py-7 lg:px-10 lg:py-8 ${VIEWS_WITH_OWN_BAR.includes(view) ? '' : 'pb-36 lg:pb-24'}`}>
           {role === 'driver' && profile.is_online && locationProblem && (
             <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]">{locationProblem}</p>
           )}

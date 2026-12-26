@@ -113,7 +113,7 @@ export function LocationAutocomplete({
         onFocus={() => { setShowSuggestions(true); onActive?.(); }}
         placeholder={placeholder}
         aria-label={compact ? label : undefined}
-        className={compact ? 'min-h-[52px] w-full bg-transparent text-[15px] font-semibold text-[#0F172A] outline-none placeholder:font-medium placeholder:text-[#5B6B82]' : 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-10 text-sm outline-none transition focus:border-[#047857]'}
+        className={compact ? 'min-h-[46px] w-full bg-transparent text-[15px] font-semibold text-[#0F172A] outline-none placeholder:font-medium placeholder:text-[#5B6B82]' : 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 pl-10 text-sm outline-none transition focus:border-[#047857]'}
         style={{ paddingRight: showGeolocate || compact ? 44 : 12 }}
         autoComplete="off"
       />
@@ -123,7 +123,7 @@ export function LocationAutocomplete({
           disabled={detecting}
           title="Use my location"
           aria-label="Use my location"
-          className={`absolute flex items-center ${compact ? 'right-0 top-1 h-11 w-11' : 'right-3 top-[31px] h-7 w-7'} justify-center rounded-lg bg-[#ECFDF5] text-[#047857] transition hover:bg-[#E2E8F0] disabled:opacity-60`}
+          className={`absolute flex items-center ${compact ? 'right-0 top-px h-11 w-11' : 'right-3 top-[31px] h-7 w-7'} justify-center rounded-lg bg-[#ECFDF5] text-[#047857] transition hover:bg-[#E2E8F0] disabled:opacity-60`}
         >
           {detecting ? <Loader2 size={14} className="animate-spin" /> : <LocateFixed size={14} />}
         </button>
@@ -132,7 +132,7 @@ export function LocationAutocomplete({
         <button
           onClick={() => onChange('')}
           aria-label="Clear"
-          className={`absolute flex items-center justify-center rounded-lg text-[#5B6B82] transition hover:bg-[#F1F5F9] ${compact ? 'right-0 top-1 h-11 w-11' : 'right-3 top-[31px] h-7 w-7'}`}
+          className={`absolute flex items-center justify-center rounded-lg text-[#5B6B82] transition hover:bg-[#F1F5F9] ${compact ? 'right-0 top-px h-11 w-11' : 'right-3 top-[31px] h-7 w-7'}`}
         >
           <X size={14} />
         </button>

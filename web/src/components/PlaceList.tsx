@@ -27,11 +27,11 @@ export function PlaceList({ places, recent, from, hide, onPick, onAdd, onStar }:
   ].filter((x, i, all) => !hide.includes(x.address) && all.findIndex((y) => y.address === x.address) === i).slice(0, 7);
   return (
     <div className="mt-3">
-      <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto border-b border-[#F1F5F9] px-5 pb-3 sm:-mx-6 sm:px-6">
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto border-b border-[#F1F5F9] px-4 pb-2.5 sm:-mx-6 sm:px-6">
         {(['home', 'work'] as const).map((t) => {
           const p = places.find((x) => x.type === t), Icon = t === 'home' ? Home : Briefcase;
           return (
-            <button key={t} onClick={() => (p ? onPick(p) : onAdd(t))} className={`flex min-h-[48px] min-w-[46%] items-center gap-2.5 rounded-xl px-3 text-left ${p ? 'bg-[#ECFDF5]' : 'border border-dashed border-[#CBD5E1]'}`}>
+            <button key={t} onClick={() => (p ? onPick(p) : onAdd(t))} className={`flex min-h-[44px] min-w-[46%] items-center gap-2.5 rounded-xl px-3 text-left ${p ? 'bg-[#ECFDF5]' : 'border border-dashed border-[#CBD5E1]'}`}>
               <Icon size={18} className="shrink-0 text-[#047857]" />
               {p ? <span className="min-w-0" translate="no"><span className="block truncate text-sm font-semibold text-[#0F172A]">{p.label}</span><span className="block max-w-[130px] truncate text-xs text-[#5B6B82]">{main(p.address)}</span></span>
                 : <span className="text-sm font-semibold text-[#0F172A]">{t === 'home' ? 'Add home' : 'Add work'}</span>}
@@ -42,9 +42,9 @@ export function PlaceList({ places, recent, from, hide, onPick, onAdd, onStar }:
       <ul className="divide-y divide-[#F1F5F9]">
         {list.map((x) => { const d = km(x.address); return (
           <li key={x.address} className="flex items-center">
-            <button onClick={() => onPick(x.place)} className="flex min-h-[58px] min-w-0 flex-1 items-center gap-3 text-left">
+            <button onClick={() => onPick(x.place)} className="flex min-h-[50px] min-w-0 flex-1 items-center gap-3 text-left">
               <span className="flex w-12 shrink-0 flex-col items-center text-[#0F172A]"><x.Icon size={18} />{d != null && <span translate="no" className="mt-0.5 text-[11px] font-medium text-[#5B6B82]">{d < 10 ? d.toFixed(1) : Math.round(d)} km</span>}</span>
-              <span className="min-w-0 flex-1" translate="no"><span className="block truncate text-[15px] font-semibold text-[#0F172A]">{x.title}</span><span className="block truncate text-[13px] text-[#5B6B82]">{x.title === main(x.address) ? rest(x.address) : x.address}</span></span>
+              <span className="min-w-0 flex-1" translate="no"><span className="block truncate text-sm font-semibold leading-tight text-[#0F172A]">{x.title}</span><span className="block truncate text-xs text-[#5B6B82]">{x.title === main(x.address) ? rest(x.address) : x.address}</span></span>
             </button>
             <button onClick={() => onStar(main(x.address), x.address)} aria-label={starred(x.address) ? 'Remove from my places' : 'Keep this place'} aria-pressed={starred(x.address)} className={`flex h-12 w-11 shrink-0 items-center justify-center ${starred(x.address) ? 'text-[#CA8A04]' : 'text-[#64748B]'}`}><Star size={19} fill={starred(x.address) ? 'currentColor' : 'none'} /></button>
           </li>); })}

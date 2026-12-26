@@ -57,7 +57,7 @@ const INTERCITY_TRIP_TYPES: { id: TripType; label: string; icon: React.ReactNode
 
 const CARD = 'Bank card (Visa, Mastercard)';
 const RIDE_NAME: Record<EligibleRide['id'], string> = { moto: 'Moto', standard: 'Car', coride: 'Co-Ride', private_driver: 'Private driver' };
-const RIDE_NOTE: Record<EligibleRide['id'], string> = { moto: 'The fastest, for one person', standard: 'Door to door, just for you', coride: 'Shared with others, cheaper', private_driver: 'With our car or yours' };
+const RIDE_NOTE: Record<EligibleRide['id'], string> = { moto: 'The fastest', standard: 'Door to door', coride: 'Shared, cheaper', private_driver: 'Our car or yours' };
 
 function paymentDotColor(method: string): string {
   const m = method.toLowerCase();
@@ -789,22 +789,22 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const vehicleLabel = isAirport && specialMode === 'intercity' ? (intercityKind === 'private_driver' ? 'Private driver' : 'Private car') : isDelivery ? (deliveryVehicle === 'moto' ? 'Moto delivery' : 'Car delivery') : isDaily ? (selectedEligible ? (isMotoPro ? 'Moto Pro' : selectedEligible.label) : 'Car') : vehicle;
   const routeLabel = isAirport && specialMode === 'airport' && selectedAirport ? `${airportDirection === 'dropoff' ? pickup : selectedAirport.name} → ${airportDirection === 'dropoff' ? selectedAirport.name : destination}` : `${pickup || 'Pickup'} → ${destination || (destinationDisabled ? 'Driver at disposal' : 'Destination')}`;
 
-  const pill = 'flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold';
+  const pill = 'flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold';
   const plain = 'bg-[#F1F5F9] text-[#0F172A]', changed = 'bg-[#0F172A] text-white';
   const pills = (
-    <div className="no-scrollbar -mx-5 mb-3.5 flex gap-1.5 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
+    <div className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 sm:-mx-6 sm:px-6">
       {isDaily && <button onClick={() => setSheet('when')} className={`${pill} ${scheduledTime ? changed : plain}`}><Clock size={16} /> {scheduledTime ? <span translate="no">{showTripTime(tripTime(scheduledTime) ?? new Date())}</span> : <span>Leave now</span>} <ChevronDown size={15} /></button>}
       {!isDelivery && <button onClick={() => setSheet('rider')} className={`${pill} ${rider.on ? changed : plain}`}><UserRound size={16} /> {rider.on ? <span translate="no" className="max-w-[110px] truncate">{rider.name.trim().split(' ')[0]}</span> : <span>For me</span>} <ChevronDown size={15} /></button>}
       <button onClick={() => setSheet('purpose')} className={`${pill} ${purpose.business ? changed : plain}`}>{purpose.business ? <Briefcase size={16} /> : null}{purpose.business ? 'For work' : 'Personal'} <ChevronDown size={15} /></button>
     </div>
   );
   const payPill = (
-    <button onClick={() => setShowPayment(true)} disabled={working} aria-label="Payment method" className="flex min-h-[52px] min-w-0 shrink-0 items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 text-[13px] font-semibold text-[#0F172A]">
+    <button onClick={() => setShowPayment(true)} disabled={working} aria-label="Payment method" className="flex min-h-[48px] min-w-0 shrink-0 items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 text-[13px] font-semibold text-[#0F172A]">
       <span className={`h-3 w-3 shrink-0 rounded-full ${paymentDotColor(payment)}`} /><span className="max-w-[92px] truncate">{isWallet ? 'Wallet' : payment === CARD ? 'Card' : payment}</span><ChevronDown size={15} className="shrink-0 text-[#5B6B82]" />
     </button>
   );
   const confirmButton = (
-    <button onClick={() => void submit()} disabled={working || !canSubmit} className={`flex min-h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-[15px] font-bold transition ${working || canSubmit ? 'bg-[#047857] text-white hover:bg-[#065F46]' : 'bg-[#E2E8F0] text-[#5B6B82]'}`}>
+    <button onClick={() => void submit()} disabled={working || !canSubmit} className={`flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition ${working || canSubmit ? 'bg-[#047857] text-white hover:bg-[#065F46]' : 'bg-[#E2E8F0] text-[#5B6B82]'}`}>
       {working ? <><LogoMark size={22} mode="loop" title="" /> <span className="text-[14px] leading-tight">{status.length <= 45 ? status : 'Ride requested'}</span></> : <><span>{isDelivery ? 'Confirm delivery' : 'Confirm'}</span>{fare > 0 && <span translate="no" className="whitespace-nowrap">· {formatCurrency(fare)}</span>}</>}
     </button>
   );
@@ -883,45 +883,31 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         </div>
         <div className="order-1 space-y-4 xl:order-2">
           {/* One box for the whole trip: the route, then the rides for it. */}
-          <Card className="overflow-visible p-5 sm:p-6">
+          <Card className="overflow-visible p-4 sm:p-6">
             {!isAirport && <>
             {pills}
             <div className="relative rounded-2xl border-2 border-[#0F172A] pl-10 pr-1 focus-within:border-[#047857]">
-              <span className="absolute left-4 top-[21px] h-2.5 w-2.5 rounded-full bg-[#047857]" /><span className="absolute left-[20.5px] top-[35px] h-[35px] w-px bg-[#94A3B8]" /><span className="absolute left-4 top-[75px] h-2.5 w-2.5 rounded-[2px] bg-[#F97316]" />
+              <span className="absolute left-4 top-[18px] h-2.5 w-2.5 rounded-full bg-[#047857]" /><span className="absolute left-[20.5px] top-[31px] h-[31px] w-px bg-[#94A3B8]" /><span className="absolute left-4 top-[65px] h-2.5 w-2.5 rounded-[2px] bg-[#F97316]" />
               <LocationAutocomplete compact onActive={() => setLine('pickup')} label="Pickup" value={pickup} onChange={setPickup} icon="pickup" placeholder="Pickup: district, landmark" showGeolocate onGeolocate={detectLocation} detecting={detecting} excludeValue={destination} />
               <div className="border-t border-[#E2E8F0]" />
               <LocationAutocomplete compact onActive={() => setLine('destination')} label="Destination" value={destination} onChange={setDestination} icon="destination" placeholder="Where are you going?" excludeValue={pickup} />
             </div>
             {(away || abroad) && !pickup && <p className="mt-2 text-xs text-[#475569]">You are not in Cameroon: type the pickup place there.</p>}
             {!routeReady && <PlaceList places={places} recent={recentRoutes} from={pickupCoords} hide={[pickup, destination]} onPick={fillPlace} onAdd={setSheet} onStar={(label, address) => { const kept = places.find((x) => x.address === address); if (kept) void removePlace(kept.id); else void addPlace(label, address); }} />}
-            {pickup.trim() && (
-              <div className="mt-3">
-                {!showLandmark && !landmark && !pickupNote ? (
-                  <button onClick={() => setShowLandmark(true)} className="flex items-center gap-1.5 text-xs font-semibold text-[#047857] hover:underline"><MapPin size={13} /> No exact address? Add a landmark</button>
-                ) : (
-                  <div className="space-y-2.5 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-3.5">
-                    <div className="flex items-center gap-2 text-[12px] font-semibold text-[#047857]"><MapPin size={14} /> Help your driver find you</div>
-                    <input value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Nearby landmark (e.g. behind Total Station)" className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
-                    <textarea value={pickupNote} onChange={(e) => setPickupNote(e.target.value)} rows={2} placeholder="Extra instructions (e.g. yellow gate, beside the pharmacy)" className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
-                    <p className="text-[11px] text-[#5B6B82]">Your driver sees this along with your pickup pin.</p>
-                  </div>
-                )}
-              </div>
-            )}
             </>}
             {isAirport && pills}
             {isAirport && (away || abroad) && !pickup && (specialMode === 'intercity' || airportDirection === 'dropoff') && <p className="mb-4 rounded-xl bg-[#F1F5F9] p-3 text-xs text-[#334155]">You are not in Cameroon: type the place where the person travelling will be picked up.</p>}
             {revealRide && (
-            <div className={isAirport ? '' : 'mt-3 border-t border-[#F1F5F9] pt-2'}>
+            <div className={isAirport ? '' : 'mt-1'}>
             {isDelivery && <h3 className="mb-3 text-sm font-semibold text-[#0F172A]">Your package</h3>}
             {isDaily && (
-              <div className="space-y-3">
+              <div className="space-y-1.5">
                 {busy && <p role="status" className="flex items-start gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#854D0E]"><TrendingUp size={15} className="mt-0.5 shrink-0" /><span><strong className="block">{`Busy time: +${Math.round(busy.busy_pct)}%`}</strong>{busy.busy_reason === 'demand' ? 'Many people are asking for a ride right now.' : 'This is a busy hour.'} The increase stays under the maximum set by the authorities. The price you see is the one you pay.</span></p>}
                 {border && <BorderCard plan={border} onPlace={(side, place) => (side === 'pickup' ? setPickup(place) : setDestination(place))} />}
                 {quotesError && !border && (
                   <div className="flex items-center justify-between rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[12px] text-[#DC2626]"><span>{quotesError}</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white">Retry</button></div>
                 )}
-                <button onClick={() => setShowPeople(!showPeople)} aria-expanded={showPeople} className="flex min-h-[44px] w-full items-center gap-2 text-left text-[13px] font-semibold text-[#0F172A]">
+                <button onClick={() => setShowPeople(!showPeople)} aria-expanded={showPeople} className="flex min-h-[40px] w-full items-center gap-2 text-left text-[13px] font-semibold text-[#0F172A]">
                   <Users size={16} className="text-[#047857]" /> <span>{passengers === 1 ? '1 passenger' : `${passengers} passengers`}</span><span aria-hidden="true">·</span><span>{luggage === 0 ? 'No suitcase' : luggage === 1 ? '1 suitcase' : `${luggage} suitcases`}</span><span className="ml-auto text-[#047857] underline underline-offset-2">{showPeople ? 'OK' : 'Change'}</span>
                 </button>
                 {showPeople && (
@@ -931,25 +917,25 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   </div>
                 )}
                 {!isMoto && <GroupFit luggage={luggage} passengers={passengers} />}
-                <div className="space-y-2">
+                <div className="space-y-1">
                 {!border && eligibleRides.map((option) => {
                   const active = selectedRideId === option.id;
                   const q = quotes[option.serviceType];
                   const priced = Boolean(q);
                   const closed = option.id === 'moto' && luggage > 0;
-                  return <button key={option.id} onClick={() => selectRide(option)} aria-pressed={active} disabled={!priced || closed} className={`relative flex min-h-[68px] w-full items-center gap-3 rounded-2xl border-2 px-3 py-2 text-left transition ${active ? 'border-[#047857] bg-[#ECFDF5]' : 'border-transparent hover:bg-[#F8FAFC]'} ${!priced || closed ? 'cursor-not-allowed opacity-60' : ''}`}>
-                    <span className="flex w-[58px] shrink-0 justify-center"><ServiceArt name={option.id === 'moto' ? 'moto' : option.id === 'private_driver' ? 'private' : 'taxi'} width={option.id === 'moto' ? 44 : 56} /></span>
+                  return <button key={option.id} onClick={() => selectRide(option)} aria-pressed={active} disabled={!priced || closed} className={`relative flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border-2 px-2 py-1.5 text-left transition ${active ? 'border-[#047857] bg-[#ECFDF5]' : 'border-transparent hover:bg-[#F8FAFC]'} ${!priced || closed ? 'cursor-not-allowed opacity-60' : ''}`}>
+                    <span className="flex w-[42px] shrink-0 justify-center"><ServiceArt name={option.id === 'moto' ? 'moto' : option.id === 'private_driver' ? 'private' : 'taxi'} width={option.id === 'moto' ? 31 : 42} /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-x-1.5"><span className="whitespace-nowrap text-[15px] font-semibold text-[#0F172A]">{RIDE_NAME[option.id]}</span></span>
+                      <span className="flex items-center gap-x-1.5"><span className="whitespace-nowrap text-sm font-semibold leading-tight text-[#0F172A]">{RIDE_NAME[option.id]}</span></span>
                       <span className="block text-xs text-[#5B6B82]">{closed ? 'Not possible with luggage' : option.id === 'moto' && motoZone ? `Motos are not allowed in ${motoZone} at this time` : <><UserRound size={12} className="-mt-0.5 inline text-[#0F172A]" /><b translate="no" className="font-semibold text-[#0F172A]">{option.capacity}</b> · <span>{RIDE_NOTE[option.id]}</span></>}</span>
                     </span>
-                    <span className="shrink-0 text-right">{priced ? <><strong className="block text-base font-bold leading-tight text-[#0F172A]">{formatCurrency(q.total)}</strong>{q.busy_reason === 'ceiling' && <small className="block text-[11px] font-semibold text-[#047857]">Official taxi limit</small>}{q.busy_pct > 0 && q.base_total ? <small className="block text-[11px] text-[#5B6B82] line-through">{formatCurrency(q.base_total)}</small> : null}{abroad && <small className="text-[11px] text-[#5B6B82]">{euros(q.total)}</small>}</> : <span className="text-[12px] text-[#5B6B82]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
+                    <span className="shrink-0 text-right">{priced ? <><strong className="block text-sm font-bold leading-tight text-[#0F172A]">{formatCurrency(q.total)}</strong>{q.busy_reason === 'ceiling' && <small className="block text-[11px] font-semibold text-[#047857]">Official taxi limit</small>}{q.busy_pct > 0 && q.base_total ? <small className="block text-[11px] text-[#5B6B82] line-through">{formatCurrency(q.base_total)}</small> : null}{abroad && <small className="text-[11px] text-[#5B6B82]">{euros(q.total)}</small>}</> : <span className="text-[12px] text-[#5B6B82]">{quotesLoading ? 'Getting fare...' : '—'}</span>}</span>
                   </button>;
                 })}
                 {!border && serviceOpen(content, 'deluxe') && Object.keys(quotes).length > 0 && (
-                  <button onClick={() => { setRouteIntent({ pickup, destination, ...(scheduledTime ? { at: scheduledTime } : {}) }); onNavigate('deluxe'); }} className="flex min-h-[68px] w-full items-center gap-3 rounded-2xl bg-[#0F172A] px-3 py-2 text-left text-white">
-                    <span className="flex w-[58px] shrink-0 justify-center rounded-xl bg-[#FACC15] py-2.5"><ServiceArt name="private" width={52} /></span>
-                    <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">Deluxe</span><span className="block text-xs text-[#CBD5E1]">Luxury car with a chauffeur</span></span>
+                  <button onClick={() => { setRouteIntent({ pickup, destination, ...(scheduledTime ? { at: scheduledTime } : {}) }); onNavigate('deluxe'); }} className="flex min-h-[50px] w-full items-center gap-2.5 rounded-xl bg-[#0F172A] px-2.5 py-1.5 text-left text-white">
+                    <span className="flex w-[42px] shrink-0 justify-center rounded-lg bg-[#FACC15] py-2"><ServiceArt name="private" width={36} /></span>
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-tight">Deluxe</span><span className="block text-xs text-[#CBD5E1]">Luxury car with a chauffeur</span></span>
                     <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-[#FACC15]">See <ChevronRight size={16} /></span>
                   </button>
                 )}
@@ -1000,6 +986,20 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             {isAirport && (specialMode === 'intercity' || airportDirection === 'dropoff') && savedSpots}
             </div>
             )}
+            {!isAirport && pickup.trim() && (
+              <div className="mt-3">
+                {!showLandmark && !landmark && !pickupNote ? (
+                  <button onClick={() => setShowLandmark(true)} className="flex items-center gap-1.5 text-xs font-semibold text-[#047857] hover:underline"><MapPin size={13} /> No exact address? Add a landmark</button>
+                ) : (
+                  <div className="space-y-2.5 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-3.5">
+                    <div className="flex items-center gap-2 text-[12px] font-semibold text-[#047857]"><MapPin size={14} /> Help your driver find you</div>
+                    <input value={landmark} onChange={(e) => setLandmark(e.target.value)} placeholder="Nearby landmark (e.g. behind Total Station)" className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
+                    <textarea value={pickupNote} onChange={(e) => setPickupNote(e.target.value)} rows={2} placeholder="Extra instructions (e.g. yellow gate, beside the pharmacy)" className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]" />
+                    <p className="text-[11px] text-[#5B6B82]">Your driver sees this along with your pickup pin.</p>
+                  </div>
+                )}
+              </div>
+            )}
             {revealPayment && <div>
             {waitRules && !isDelivery && (() => {
               const min = isAirport && specialMode === 'airport' && airportDirection === 'pickup' ? waitRules.airport_min : isAirport && specialMode === 'intercity' || isPrivateDriver || selectedRideId === 'private_driver' ? waitRules.long_min : isMoto || vehicle === 'Moto' ? waitRules.moto_min : waitRules.city_min;
@@ -1042,7 +1042,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
 
         </div>
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(13,47,53,0.10)] backdrop-blur-md safe-bottom xl:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E2E8F0] bg-white/95 px-4 py-2.5 shadow-[0_-8px_24px_rgba(13,47,53,0.10)] backdrop-blur-md safe-bottom xl:hidden">
         <div className="mx-auto max-w-lg">
           {routeReady && confirmNote && <div className="mb-2">{confirmNote}</div>}
           <div className="flex items-center gap-2">{routeReady ? <>{payPill}{confirmButton}</> : <p className="flex min-h-[44px] items-center text-sm font-medium text-[#475569]">{blockingReason}</p>}</div>

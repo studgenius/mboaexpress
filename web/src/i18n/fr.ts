@@ -4925,5 +4925,9 @@ const fr: Record<string, string> = {
   "Ride requested": "Course demandée",
   "Luxury car with a chauffeur": "Voiture de luxe avec chauffeur",
   "See": "Voir",
+  "The fastest": "Le plus rapide",
+  "Door to door": "De porte à porte",
+  "Shared, cheaper": "Partagé, moins cher",
+  "Our car or yours": "Notre voiture ou la vôtre",
 };
 export default fr;
