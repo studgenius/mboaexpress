@@ -4928,6 +4928,6 @@ const fr: Record<string, string> = {
   "The fastest": "Le plus rapide",
   "Door to door": "De porte à porte",
   "Shared, cheaper": "Partagé, moins cher",
-  "Our car or yours": "Notre voiture ou la vôtre",
+  "Our car or yours": "Avec ou sans voiture",
 };
 export default fr;

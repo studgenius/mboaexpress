@@ -886,7 +886,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           <Card className="overflow-visible p-4 sm:p-6">
             {!isAirport && <>
             {pills}
-            <div className="relative rounded-2xl border-2 border-[#0F172A] pl-10 pr-1 focus-within:border-[#047857]">
+            <div className="relative rounded-2xl border border-[#94A3B8] pl-10 pr-1 focus-within:border-[#047857]">
               <span className="absolute left-4 top-[18px] h-2.5 w-2.5 rounded-full bg-[#047857]" /><span className="absolute left-[20.5px] top-[31px] h-[31px] w-px bg-[#94A3B8]" /><span className="absolute left-4 top-[65px] h-2.5 w-2.5 rounded-[2px] bg-[#F97316]" />
               <LocationAutocomplete compact onActive={() => setLine('pickup')} label="Pickup" value={pickup} onChange={setPickup} icon="pickup" placeholder="Pickup: district, landmark" showGeolocate onGeolocate={detectLocation} detecting={detecting} excludeValue={destination} />
               <div className="border-t border-[#E2E8F0]" />
@@ -923,8 +923,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   const q = quotes[option.serviceType];
                   const priced = Boolean(q);
                   const closed = option.id === 'moto' && luggage > 0;
-                  return <button key={option.id} onClick={() => selectRide(option)} aria-pressed={active} disabled={!priced || closed} className={`relative flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border-2 px-2 py-1.5 text-left transition ${active ? 'border-[#047857] bg-[#ECFDF5]' : 'border-transparent hover:bg-[#F8FAFC]'} ${!priced || closed ? 'cursor-not-allowed opacity-60' : ''}`}>
-                    <span className="flex w-[42px] shrink-0 justify-center"><ServiceArt name={option.id === 'moto' ? 'moto' : option.id === 'private_driver' ? 'private' : 'taxi'} width={option.id === 'moto' ? 31 : 42} /></span>
+                  return <button key={option.id} onClick={() => selectRide(option)} aria-pressed={active} disabled={!priced || closed} className={`relative flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left transition ${active ? 'border-[#C9A227] bg-[#FDFBF4] shadow-[0_4px_14px_rgba(201,162,39,0.14)]' : 'border-transparent hover:bg-[#F8FAFC]'} ${!priced || closed ? 'cursor-not-allowed opacity-60' : ''}`}>
+                    <span className="flex w-[38px] shrink-0 justify-center"><ServiceArt name={option.id === 'moto' ? 'moto' : option.id === 'private_driver' ? 'private' : 'taxi'} width={option.id === 'moto' ? 25 : 35} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-x-1.5"><span className="whitespace-nowrap text-sm font-semibold leading-tight text-[#0F172A]">{RIDE_NAME[option.id]}</span></span>
                       <span className="block text-xs text-[#5B6B82]">{closed ? 'Not possible with luggage' : option.id === 'moto' && motoZone ? `Motos are not allowed in ${motoZone} at this time` : <><UserRound size={12} className="-mt-0.5 inline text-[#0F172A]" /><b translate="no" className="font-semibold text-[#0F172A]">{option.capacity}</b> · <span>{RIDE_NOTE[option.id]}</span></>}</span>
@@ -934,9 +934,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 })}
                 {!border && serviceOpen(content, 'deluxe') && Object.keys(quotes).length > 0 && (
                   <button onClick={() => { setRouteIntent({ pickup, destination, ...(scheduledTime ? { at: scheduledTime } : {}) }); onNavigate('deluxe'); }} className="flex min-h-[50px] w-full items-center gap-2.5 rounded-xl bg-[#0F172A] px-2.5 py-1.5 text-left text-white">
-                    <span className="flex w-[42px] shrink-0 justify-center rounded-lg bg-[#FACC15] py-2"><ServiceArt name="private" width={36} /></span>
+                    <span className="flex w-[38px] shrink-0 justify-center rounded-full bg-[#F6F3EA] py-2.5"><ServiceArt name="private" width={30} /></span>
                     <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-tight">Deluxe</span><span className="block text-xs text-[#CBD5E1]">Luxury car with a chauffeur</span></span>
-                    <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-[#FACC15]">See <ChevronRight size={16} /></span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-[#E9D48A]">See <ChevronRight size={16} /></span>
                   </button>
                 )}
                 </div>
