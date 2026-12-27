@@ -81,7 +81,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
       coaches && open('coaches') && { key: 'coaches', label: 'Intercity buses', sub: 'Departures, prices, and a ride to the station', go: () => onNavigate('coaches') },
       lines && open('buses') && { key: 'lines', label: 'Bus lines', sub: 'Lines, fares and buses on the road now', go: () => onNavigate('buses') }]) },
     { key: 'hour', art: 'taxi', width: 34, label: 'By the hour', clock: true, offers: only([
-      open('ride') && { key: 'hour', label: 'By the hour', sub: 'A taxi or a private car, one hour at least', go: () => book('hourly') }]) },
+      open('ride') && { key: 'hour', label: 'By the hour', sub: 'A taxi or a private car, stops as you go', go: () => book('hourly') }]) },
   ];
   // For work: comfort first. Deluxe is for members; its page says how to join.
   const workTabs = ([

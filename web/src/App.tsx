@@ -119,8 +119,6 @@ const DriverVisits = page(files.DriverVisits, 'DriverVisits');
 const AdminVisits = page(files.AdminVisits, 'AdminVisits');
 const DriverHome = page(files.DriverViews, 'DriverHome');
 const DriverEarnings = page(files.DriverViews, 'DriverEarnings');
-const DriverHourlyRates = page(files.DriverViews, 'DriverHourlyRates');
-const DriverExtensions = page(files.DriverViews, 'DriverExtensions');
 const MessagesPage = page(files.Messages, 'MessagesPage');
 const DriverTripHistory = page(files.DriverViews, 'DriverTripHistory');
 const DriverRatings = page(files.DriverViews, 'DriverRatings');
@@ -324,8 +322,6 @@ function Dashboard() {
       case 'earnings': return <DriverEarnings />;
       case 'plan': return <DriverPlans onNavigate={setActiveView} />;
       case 'tips': return <DriverTips onNavigate={setActiveView} />;
-      case 'rates': return <DriverHourlyRates />;
-      case 'extensions': return <DriverExtensions />;
       case 'messages': return <MessagesPage onNavigate={setActiveView} />;
       case 'dhistory': return <DriverTripHistory onNavigate={setActiveView} />;
       case 'ratings': return <DriverRatings />;
@@ -381,7 +377,7 @@ function Dashboard() {
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {/* On a page of prices she stays up here, so that she covers none. */}
-            {(onTrip || sos.alert || (role === 'driver' && profile.is_online)) && <SosPill />}
+            {(onTrip || sos.alert) && <SosPill />}
             {VIEWS_WITH_OWN_BAR.includes(view) && <AwaBarButton />}
             {/* Notifications */}
             <div ref={notifRef} className="relative">

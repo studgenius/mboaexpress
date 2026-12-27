@@ -1,5 +1,5 @@
-// SOS: one for the whole app. It shows during a trip (and 15 minutes after, so that ending a
-// trip does not take it away), for drivers as long as they are online.
+// SOS: one for the whole app. It shows during a trip and goes away when it is over; an alert
+// already sent stays on screen.
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { supabase } from '@/lib/supabase';
 import { pollMs } from '@/lib/connectivity';
@@ -16,16 +16,16 @@ export const openSos = () => put({ open: true });
 export const closeSos = () => put({ open: false });
 export const setSosAlert = (alert: SosAlertNow | null) => { put({ alert }); window.dispatchEvent(new Event(SOS_CHANGED)); };
 
-const KEY = 'mbx:riding', AFTER = 15 * 60_000;
-type Row = { id: string; status: string; service_type: string | null; scheduled_time: string | null; rider_name: string | null; completed_at: string | null };
+const KEY = 'mbx:riding';
+type Row = { id: string; status: string; service_type: string | null; scheduled_time: string | null; rider_name: string | null };
 /** Is this person on a trip now? Kept on the phone, so that a network cut does not hide the button. */
 export function useOnTrip(userId: string | undefined, role: string | undefined): boolean {
   const [on, setOn] = useState(() => { try { const [who, at] = (localStorage.getItem(KEY) ?? '').split('|'); return Boolean(who) && who === userId && Date.now() - Number(at) < 6 * 3600_000; } catch { return false; } });
   const page = useLiveTrip();
   const ask = useCallback(async () => {
     if (!userId || (role !== 'customer' && role !== 'driver')) return;
-    const { data, error } = await supabase.from('ride_requests').select('id, status, service_type, scheduled_time, rider_name, completed_at')
-      .eq(role === 'driver' ? 'driver_id' : 'user_id', userId).or(`status.in.(accepted,arrived,in_progress),and(status.eq.completed,completed_at.gt.${new Date(Date.now() - AFTER).toISOString()})`).limit(20);
+    const { data, error } = await supabase.from('ride_requests').select('id, status, service_type, scheduled_time, rider_name')
+      .eq(role === 'driver' ? 'driver_id' : 'user_id', userId).in('status', ['accepted', 'arrived', 'in_progress']).limit(20);
     if (error) return;
     // Not for a parcel sent, nor for a ride booked for someone else: this phone is not in the car.
     const yes = ((data as Row[]) ?? []).some((r) => (role === 'driver' || (r.service_type !== 'delivery' && !r.rider_name)) && !(r.status === 'accepted' && isAhead(r.scheduled_time)));

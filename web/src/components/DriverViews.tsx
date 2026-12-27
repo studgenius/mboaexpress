@@ -1,10 +1,11 @@
+import { CourseCard, courseTotal, nextStop, useCourse } from '@/components/CourseCard';
 import { airportWay, NameBoard } from '@/components/AirportMoment';
 import { RatingParts } from '@/components/Rating';
 import { CancelAsk, cancelCall, mustAsk, type CancelCall } from '@/components/CancelFee';
 import { CareCard } from '@/components/Care';
 import { HandOver, ParcelCard, RequestParcel, useParcel } from '@/components/ParcelForm';
 import { PlannedTrips } from '@/components/PlannedTrips';
-import { isAhead, usePlannedTrips, whenText } from '@/lib/planned';
+import { RIDE_CHANGED, isAhead, usePlannedTrips, whenText } from '@/lib/planned';
 import { MotoZoneNotice } from '@/components/MotoZones';
 import { CashDues } from '@/components/CashDues';
 import { BookingProof } from '@/components/BookingProof';
@@ -28,7 +29,7 @@ import { formatXaf, formatRelative, rideTypeLabel, tripValue } from '@/lib/utils
 import { ForecastStrip } from '@/components/ForecastStrip';
 import { ActionButton } from '@/components/ActionButton';
 import { StatCard, PageHeader, Card, SectionHeader, EmptyState, Spinner, Price } from '@/components/ui';
-import type { RideRequest, DriverEarning, DriverHourlyRate } from '@/lib/types';
+import type { RideRequest, DriverEarning } from '@/lib/types';
 import { RouteStops, RouteLine, shortRoute } from '@/components/RouteStops';
 import { LiveMap } from '@/components/LiveMap';
 import { LiveLine } from '@/components/LiveLine';
@@ -50,17 +51,6 @@ import { KIND_LABEL } from '@/lib/errands';
 import { queueAction } from '@/lib/offline';
 import { isNetworkError } from '@/lib/offline-core';
 
-
-interface HourlyExtension {
-  id: string;
-  ride_id: string;
-  customer_id: string;
-  driver_id: string | null;
-  requested_hours: number;
-  status: 'pending' | 'accepted' | 'declined';
-  created_at: string;
-  responded_at: string | null;
-}
 
 export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
@@ -480,201 +470,6 @@ export function DriverEarnings() {
   );
 }
 
-export function DriverHourlyRates() {
-  const { profile } = useAuth();
-  const [rate, setRate] = useState<DriverHourlyRate | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [baseRate, setBaseRate] = useState(3000);
-  const [disc2, setDisc2] = useState(5);
-  const [disc4, setDisc4] = useState(10);
-  const [disc8, setDisc8] = useState(15);
-  const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!profile) return;
-    supabase.from('driver_hourly_rates').select('*').eq('driver_id', profile.id).maybeSingle().then(({ data }) => {
-      if (data) {
-        const r = data as DriverHourlyRate;
-        setRate(r);
-        setBaseRate(r.base_hourly_rate);
-        setDisc2(r.discount_2h);
-        setDisc4(r.discount_4h);
-        setDisc8(r.discount_8h);
-      }
-      setLoading(false);
-    });
-  }, [profile]);
-
-  const save = async () => {
-    setBusy(true); setMsg('');
-    const payload = {
-      driver_id: profile?.id, vehicle_type: profile?.vehicle_type ?? 'Moto',
-      base_hourly_rate: baseRate, discount_2h: disc2, discount_4h: disc4, discount_8h: disc8,
-    };
-    let error;
-    if (rate) {
-      ({ error } = await supabase.from('driver_hourly_rates').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', rate.id));
-    } else {
-      ({ error } = await supabase.from('driver_hourly_rates').insert(payload));
-    }
-    setBusy(false);
-    setMsg(error ? 'Could not save rates' : 'Rates saved! Customers will see your discounts.');
-  };
-
-  if (loading) return <Spinner />;
-
-  return (
-    <>
-      <PageHeader title="Hourly rates & discounts" subtitle="Set your base rate and discounts for longer bookings." />
-      <div className="mx-auto max-w-lg">
-        <Card className="p-6">
-          <div className="mb-5 flex items-center gap-3 rounded-xl bg-[#ECFDF5] p-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#047857] text-white"><Clock size={16} /></div>
-            <p className="text-xs text-[#334155]">Customers can book you for 1-12 hours. Longer bookings get bigger discounts.</p>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">BASE HOURLY RATE (FCFA)</span>
-              <MoneyInput value={baseRate} onValue={(v) => setBaseRate(Number(v))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]" />
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <DiscountField label="2h discount" value={disc2} onChange={setDisc2} />
-              <DiscountField label="4h discount" value={disc4} onChange={setDisc4} />
-              <DiscountField label="8h (½ day)" value={disc8} onChange={setDisc8} />
-            </div>
-          </div>
-          <div className="mt-5 rounded-xl bg-[#F8FAFC] p-4">
-            <p className="mb-2 text-[12px] font-semibold text-[#5B6B82]">PREVIEW</p>
-            {[1, 2, 4, 8].map((h) => {
-              const disc = h >= 8 ? disc8 : h >= 4 ? disc4 : h >= 2 ? disc2 : 0;
-              const total = Math.round(baseRate * h * (1 - disc / 100));
-              return (
-                <div key={h} className="flex items-center justify-between py-1.5 text-xs">
-                  <span className="text-[#5B6B82]">{h}h booking{h >= 8 ? ' (½ day)' : ''}</span>
-                  <span className="font-semibold">{formatXaf(total)}{disc > 0 && <span className="ml-1.5 rounded bg-[#FACC15]/30 px-1.5 py-0.5 text-[11px] text-[#854D0E]">-{disc}%</span>}</span>
-                </div>
-              );
-            })}
-          </div>
-          <button onClick={save} disabled={busy} className="mt-5 w-full rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white hover:bg-[#1E293B] disabled:opacity-60">{busy ? 'Saving...' : 'Save rates'}</button>
-          {msg && <p className={`mt-3 flex items-center gap-2 text-sm font-semibold ${msg.includes('Could') ? 'text-red-600' : 'text-[#047857]'}`}>{msg.includes('Could') ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}{msg}</p>}
-        </Card>
-      </div>
-    </>
-  );
-}
-
-function DiscountField({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
-  return (
-    <div>
-      <span className="mb-1.5 block text-[12px] font-semibold text-[#5B6B82]">{label.toUpperCase()} (%)</span>
-      <input type="number" min={0} max={50} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-3 px-3 text-sm outline-none focus:border-[#047857]" />
-    </div>
-  );
-}
-
-export function DriverExtensions() {
-  const { profile } = useAuth();
-  const [extensions, setExtensions] = useState<HourlyExtension[]>([]);
-  const [rides, setRides] = useState<Record<string, RideRequest>>({});
-  const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [hourly, setHourly] = useState(0);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!profile) return;
-    supabase.from('driver_hourly_rates').select('base_hourly_rate').eq('driver_id', profile.id).maybeSingle()
-      .then(({ data }) => setHourly(Number((data as { base_hourly_rate?: number } | null)?.base_hourly_rate ?? 0)));
-  }, [profile]);
-
-  const load = () => {
-    if (!profile) return;
-    supabase.from('hourly_booking_extensions').select('*').eq('driver_id', profile.id).order('created_at', { ascending: false }).then(({ data }) => {
-      const list = (data as HourlyExtension[]) ?? [];
-      setExtensions(list);
-      if (list.length > 0) {
-        supabase.from('ride_requests').select('*').in('id', list.map((item) => item.ride_id)).then(({ data: rideData }) => {
-          const map: Record<string, RideRequest> = {};
-          for (const ride of (rideData as RideRequest[]) ?? []) map[ride.id] = ride;
-          setRides(map);
-          setLoading(false);
-        });
-      } else {
-        setLoading(false);
-      }
-    });
-  };
-
-  useEffect(() => {
-    load();
-    if (!profile) return;
-    const channel = supabase.channel(`driver-extensions-${profile.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'hourly_booking_extensions', filter: `driver_id=eq.${profile.id}` }, () => load())
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile]);
-
-  const respond = async (extension: HourlyExtension, accept: boolean) => {
-    setBusyId(extension.id);
-    setError('');
-    const { error: e } = await supabase.rpc('answer_extension', { p_id: extension.id, p_accept: accept });
-    if (e) setError(plainError(e.message));
-    setBusyId(null);
-    load();
-  };
-
-  const pending = extensions.filter((e) => e.status === 'pending');
-  const acceptedHours = extensions.filter((e) => e.status === 'accepted').reduce((n, e) => n + e.requested_hours, 0);
-
-  return (
-    <>
-      <PageHeader title="Extension requests" subtitle="Passengers on hourly bookings can ask for more time. You decide." />
-      <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
-        <Card className="p-5"><p className="text-xs text-[#5B6B82]">Waiting for you</p><p className="mt-1 font-display text-3xl font-bold">{pending.length}</p><p className="text-[12px] text-[#5B6B82]">Answer quickly: the passenger is waiting</p></Card>
-        <Card className="p-5"><p className="text-xs text-[#5B6B82]">Extra hours accepted</p><p className="mt-1 font-display text-3xl font-bold">{acceptedHours} h</p><p className="text-[12px] text-[#5B6B82]">{hourly ? `≈ ${formatXaf(acceptedHours * hourly)} at your hourly rate` : 'Set your hourly rate to see the value'}</p></Card>
-        <Card className="col-span-2 p-5 sm:col-span-1"><p className="text-xs font-semibold text-[#0F172A]">Before you accept</p><ul className="mt-1.5 space-y-1 text-[12px] text-[#5B6B82]"><li>• Bookings are capped at 12 hours a day.</li><li>• Extra time is paid at the booking's hourly rate.</li><li>• Decline if you are tired or have another trip.</li></ul></Card>
-      </div>
-      {error && <p role="alert" className="mb-3 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{error}</p>}
-      <Card>
-        {loading ? <Spinner /> : extensions.length === 0 ? (
-          <EmptyState icon={<Clock size={24} />} title="No extension requests" subtitle="Customers can request extra hours from the active ride screen." />
-        ) : (
-          <div className="divide-y divide-[#F1EEE5]">
-            {extensions.map((ext) => {
-              const ride = rides[ext.ride_id];
-              return (
-                <div key={ext.id} className="px-5 py-4 sm:px-6">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFFBEB] text-[#B45309]"><Clock size={18} /></div>
-                      <div>
-                        <p className="text-sm font-semibold">+{ext.requested_hours} h{ride ? ` · ${(ride.approved_hours ?? 1)} h booked → ${Math.min(12, (ride.approved_hours ?? 1) + ext.requested_hours)} h` : ''}</p>
-                        <p className="mt-0.5 text-[12px] text-[#5B6B82]">{ride ? <>{ride.pickup.split(',')[0]} · <span>{ride.payment_method}</span></> : 'Hourly booking'} · {formatRelative(ext.created_at)}{hourly ? ` · ≈ ${formatXaf(ext.requested_hours * hourly)}` : ''}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {ext.status === 'pending' ? (
-                        <>
-                          <button onClick={() => respond(ext, true)} disabled={busyId === ext.id} className="rounded-lg bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] disabled:opacity-60"><CheckCircle2 size={14} className="mr-1 inline" /> Accept</button>
-                          <button onClick={() => respond(ext, false)} disabled={busyId === ext.id} className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs font-semibold text-[#B45309] hover:bg-[#FFFBEB] disabled:opacity-60"><X size={14} className="mr-1 inline" /> Decline</button>
-                        </>
-                      ) : (
-                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${ext.status === 'accepted' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-[#FFFBEB] text-[#B45309]'}`}>{ext.status}</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
-    </>
-  );
-}
-
 export function DriverTripHistory({ onNavigate }: { onNavigate?: (view: string) => void }) {
   const { profile } = useAuth();
   const [trips, setTrips] = useState<RideRequest[]>([]);
@@ -969,11 +764,16 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
     setShowFlight(true);
   }, [flightRideId]);
 
+  const hourly = activeRide?.booking_mode === 'hourly';
+  const course = useCourse(activeRide?.id, hourly);
+  // The SOS button of the top bar comes and goes with the trip, at once.
+  useEffect(() => { window.dispatchEvent(new Event(RIDE_CHANGED)); }, [activeRide?.id, activeRide?.status]);
   if (loading) return <Spinner />;
 
   const started = activeRide?.status === 'in_progress';
+  const stopNow = hourly ? nextStop(course.course) : null;
   const pickupPoint = activeRide?.pickup_lat != null && activeRide?.pickup_lng != null ? { lat: activeRide.pickup_lat, lng: activeRide.pickup_lng } : null;
-  const destPoint = activeRide?.destination_lat != null && activeRide?.destination_lng != null ? { lat: activeRide.destination_lat, lng: activeRide.destination_lng } : null;
+  const destPoint = stopNow?.lat != null && stopNow.lng != null ? { lat: stopNow.lat, lng: stopNow.lng } : activeRide?.destination_lat != null && activeRide?.destination_lng != null ? { lat: activeRide.destination_lat, lng: activeRide.destination_lng } : null;
   const target = started ? destPoint : pickupPoint;
   const mapsUrl = activeRide
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target ? `${target.lat},${target.lng}` : (started ? activeRide.destination : activeRide.pickup))}`
@@ -1001,7 +801,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
     const offlineEnd = () => {
       queueAction(profile.id, 'complete_trip_offline', { p_ride: activeRide.id, p_at: new Date().toISOString() }, `Trip to ${activeRide.destination.split(',')[0]}`);
       lastRideId.current = null;
-      setFinished({ ...activeRide, status: 'completed', completed_at: new Date().toISOString() } as RideRequest);
+      setFinished({ ...activeRide, ...(hourly && course.course ? { fare: courseTotal(course.course, Date.now() + course.gap.current) } : {}), status: 'completed', completed_at: new Date().toISOString() } as RideRequest);
       setActiveRide(null);
     };
     if (!navigator.onLine) { offlineEnd(); return; }
@@ -1108,6 +908,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
         <>{booked.length > 0 && <div className="mb-5"><PlannedTrips list={booked} onOpen={(id) => { setLoading(true); setStop(id); }} title="My booked trips" /></div>}<DriverIdle onNavigate={onNavigate} /></>
       ) : (
         <div className="mx-auto max-w-lg">
+          {hourly && started && <div className="mb-4"><CourseCard rideId={activeRide.id} role="driver" state={course} onEnd={() => void completeTrip()} ending={busy} /></div>}
           <Card className="overflow-hidden">
             <div className="relative isolate h-[280px]">
               <LiveMap pickup={started && here ? null : pickupPoint} destination={!started && here ? null : destPoint} road={street} vehicles={here ? [here] : []} />
@@ -1122,7 +923,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
             </div>
             <div className="p-5">
               {legNow === 'approach' && leg && <div className="mb-4"><LiveLine from="You" to="Pickup" live={{ at: leg.at, moving: true }} middle={leftText ?? undefined} /></div>}
-              <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} live={started ? { at: leg?.at ?? 0, moving: true, left: leftText ?? (leg ? 'You are at the destination' : null) } : null} />
+              {hourly ? <p translate="no" className="text-sm font-semibold text-[#0F172A]">{activeRide.pickup}</p> : <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} live={started ? { at: leg?.at ?? 0, moving: true, left: leftText ?? (leg ? 'You are at the destination' : null) } : null} />}
               {passenger?.name && <p className="mt-3 text-sm font-semibold text-[#0F172A]">Passenger: {passenger.name}{passenger.rating != null ? ` · ${passenger.rating} ★` : ''}{passenger.for_someone && <span className="block text-xs font-normal text-[#5B6B82]">Booked by {passenger.booked_by}. Call button: {passenger.name}.</span>}</p>}
               <p className="mt-3 text-[12px] text-[#5B6B82]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}{activeRide.luggage_count ? ` · ${activeRide.luggage_count} bag${activeRide.luggage_count > 1 ? 's' : ''}` : ''}</p>
               {airportWay(activeRide) === 'in' && !started && passenger?.name && <NameBoard name={passenger.name.split(' ')[0]} flight={activeRide.flight_number} />}

@@ -180,7 +180,7 @@ Migration `20261206110000_trip_pin_and_sos_sms.sql`.
   falls back in order. Results are stored in `sos_notifications` (no phone
   numbers).
 - **SOS on every trip** (`20270216090000_sos_on_trips.sql`, `lib/sos.ts`, `components/Sos.tsx`): one red
-  button in the top bar during a trip and 15 minutes after, and for drivers online. The alert leaves after
+  button in the top bar during a trip, for the passenger and the driver (asked again on 27 December). The alert leaves after
   five seconds unless stopped. `sos_fill` finds the trip on the server; `sos_call_team` notifies every admin
   phone; `AdminSos.tsx` (`asos`) lists who to call. The person can say "I am safe" but only the team closes an
   alert, with a note. Families get the live trip link. `police_posts` holds the stations: only those with a
@@ -794,6 +794,12 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - **Unpaid trips.** `my_unpaid_ride()` blocks the next booking until the last trip is paid; the driver can record cash with `take_cash_instead()`.
 - **Trips.** Direct updates only move forward: route, time, hours and price change through functions. Trips are never deleted. One lock per driver when a job is accepted. Accepted but not started after 12 hours: cancelled and refunded.
 - **Hourly bookings** ("taxi en course", By the hour on the home page): one hour at least, yellow cab (`countries.hourly_rate_taxi`, 3,500 FCFA) or private car with driver (`hourly_rate_car`, 7,000). The database sets the price; `request_extension()` / `answer_extension()` charge the extra hours.
+- **Taxi en course, automated** (`20270218090000_taxi_en_course.sql`, `CourseCard.tsx`): `ride_courses` is the clock,
+  started by the PIN. From 5 minutes after the time counted, each half hour started adds half the hourly price
+  (`course_sweep` every minute; `course_bill` has the last word when the trip ends, also offline). Both add stops
+  (`ride_stops`, 30 km around the pickup, forgotten after 90 days). The driver can say "I cannot continue" (nothing more
+  is added); the passenger ends the time, the driver confirms or contests, and without an answer it ends after 10
+  minutes. One total at the end: cash, Mobile Money or wallet, no card. Settings: `app_settings.course`.
 - **Gifts to a number without an account** open with a 6-digit code (10 tries), because a number typed at sign-up proves nothing.
 - **Another city** (`20270126090000_long_trips_and_markets.sql`, `LongTrip.tsx`). Two services: `intercity` (car with driver, fuel and
   tolls included) and `own_car` (a driver for the passenger's car, by the day; also by the hour, `hourly_rate_driver`). One way, same

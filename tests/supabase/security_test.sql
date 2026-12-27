@@ -5641,4 +5641,67 @@ BEGIN
   IF (SELECT x ->> 'phone' FROM jsonb_array_elements(admin_sos() -> 'alerts') x WHERE x ->> 'id' = a::text) IS NOT NULL THEN PERFORM t_fail('phone kept on a closed alert'); END IF;
 END $$;
 
+\echo '105. Taxi en course: the server clock, half hours, stops, one total at the end'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; w uuid; s jsonb; st uuid; q ride_requests; bal int;
+BEGIN
+  PERFORM t_as('');
+  SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET status = 'cancelled' WHERE (user_id = u OR driver_id = d) AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, pickup_lat, pickup_lng, status, vehicle_type, fare, payment_method, payment_status, service_type, booking_mode, requested_hours, approved_hours, hourly_rate) VALUES (u, d, 'Akwa, Douala', 'Driver at your disposal', 4.05, 9.70, 'arrived', 'Car', 3500, 'Cash', 'pay_on_arrival', 'standard', 'hourly', 1, 1, 3500) RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin;
+  UPDATE ride_requests SET status = 'in_progress' WHERE id = r;
+  IF (SELECT half_fare FROM ride_courses WHERE ride_id = r) <> 1750 THEN PERFORM t_fail('half an hour at half the price'); END IF;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  IF course_state(r) ->> 'total' <> '3500' OR (course_state(r) ->> 'blocks')::int <> 0 THEN PERFORM t_fail('first hour'); END IF;
+  s := course_add_stop(r, 'Marché <Central>, Douala', 4.04, 9.71); s := course_add_stop(r, 'Bonapriso, Douala', 4.03, 9.69);
+  IF jsonb_array_length(s -> 'stops') <> 2 OR s::text LIKE '%<%' THEN PERFORM t_fail('stops'); END IF;
+  BEGIN PERFORM course_add_stop(r, 'Yaoundé', 3.85, 11.5); PERFORM t_fail('stop in another city'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'COURSE_FAR%' THEN RAISE; END IF; END;
+  st := (s -> 'stops' -> 0 ->> 'id')::uuid;
+  BEGIN PERFORM course_stop(st, 'done'); PERFORM t_fail('stop reached, said by the passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM course_act(r, 'cannot'); PERFORM t_fail('passenger acts as the driver'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN UPDATE ride_courses SET blocks = 0; PERFORM t_fail('clock changed from a phone'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM * FROM ride_stops; PERFORM t_fail('stops read directly'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(o::text);
+  IF course_state(r) IS NOT NULL THEN PERFORM t_fail('a stranger follows the trip'); END IF;
+  BEGIN PERFORM course_add_stop(r, 'Chez moi'); PERFORM t_fail('a stranger adds a stop'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(d::text); PERFORM course_stop(st, 'done');
+  BEGIN PERFORM course_act(r, 'end'); PERFORM t_fail('driver acts as the passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- 55 min: a word, no money. 64 min: grace. 66 min: one half hour. 96 min: two.
+  RESET ROLE; PERFORM t_as(''); SET LOCAL session_replication_role = replica; UPDATE ride_requests SET started_at = now() - interval '55 minutes' WHERE id = r; SET LOCAL session_replication_role = origin; PERFORM course_sweep();
+  IF (SELECT warned FROM ride_courses WHERE ride_id = r) <> 0 OR (SELECT fare FROM ride_requests WHERE id = r) <> 3500 THEN PERFORM t_fail('warning'); END IF;
+  SET LOCAL session_replication_role = replica; UPDATE ride_requests SET started_at = now() - interval '64 minutes' WHERE id = r; SET LOCAL session_replication_role = origin; PERFORM course_sweep();
+  IF (SELECT fare FROM ride_requests WHERE id = r) <> 3500 THEN PERFORM t_fail('charged during the five minutes'); END IF;
+  SET LOCAL session_replication_role = replica; UPDATE ride_requests SET started_at = now() - interval '66 minutes' WHERE id = r; SET LOCAL session_replication_role = origin; PERFORM course_sweep(); PERFORM course_sweep();
+  IF (SELECT fare FROM ride_requests WHERE id = r) <> 5250 THEN PERFORM t_fail('one half hour: ' || (SELECT fare FROM ride_requests WHERE id = r)); END IF;
+  -- The passenger ends; the driver says no, then the trip goes on to 96 minutes.
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text); PERFORM course_act(r, 'end'); PERFORM t_as(d::text); PERFORM course_act(r, 'still');
+  RESET ROLE; PERFORM t_as(''); SET LOCAL session_replication_role = replica; UPDATE ride_requests SET started_at = now() - interval '96 minutes' WHERE id = r; SET LOCAL session_replication_role = origin;
+  SET LOCAL ROLE authenticated; PERFORM t_as(d::text); UPDATE ride_requests SET status = 'completed' WHERE id = r;
+  RESET ROLE; PERFORM t_as(''); SELECT * INTO q FROM ride_requests WHERE id = r;
+  IF q.fare <> 7000 OR q.destination <> 'Marché Central, Douala' THEN PERFORM t_fail('bill: ' || q.fare || ' ' || q.destination); END IF;
+  IF (SELECT amount + tax_withheld FROM driver_earnings WHERE ride_id = r) NOT BETWEEN 5950 AND 6650 THEN PERFORM t_fail('driver share not on the whole total'); END IF;
+  -- From the wallet, with an end nobody confirmed: the time stops when the passenger said so.
+  UPDATE profiles SET wallet_balance = 9000 WHERE id = u;
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, pickup_lat, pickup_lng, status, vehicle_type, fare, payment_method, payment_status, service_type, booking_mode, requested_hours, approved_hours, hourly_rate) VALUES (u, d, 'Akwa, Douala', 'Driver at your disposal', 4.05, 9.70, 'arrived', 'Car', 3500, 'MboaExpress Wallet', 'pending', 'standard', 'hourly', 1, 1, 3500) RETURNING id INTO w;
+  SET LOCAL session_replication_role = origin;
+  UPDATE ride_requests SET status = 'in_progress' WHERE id = w;
+  SET LOCAL session_replication_role = replica; UPDATE ride_requests SET started_at = now() - interval '90 minutes' WHERE id = w; SET LOCAL session_replication_role = origin;
+  UPDATE ride_courses SET closed_at = now() - interval '11 minutes' WHERE ride_id = w; PERFORM course_sweep();
+  SELECT * INTO q FROM ride_requests WHERE id = w; SELECT wallet_balance INTO bal FROM profiles WHERE id = u;
+  IF q.status <> 'completed' OR q.fare <> 5250 OR q.payment_status <> 'paid' OR bal <> 3750 THEN PERFORM t_fail(format('wallet: %s %s %s %s', q.status, q.fare, q.payment_status, bal)); END IF;
+  IF (SELECT count(*) FROM driver_settlements WHERE ride_id = w) <> 1 THEN PERFORM t_fail('driver not paid once'); END IF;
+  -- "I cannot continue": nothing more is added; paid half way: the rest is not free, it stops there.
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, vehicle_type, fare, payment_method, payment_status, service_type, booking_mode, requested_hours, approved_hours, hourly_rate) VALUES (u, d, 'Akwa, Douala', 'Driver at your disposal', 'arrived', 'Car', 3500, 'Cash', 'pay_on_arrival', 'standard', 'hourly', 1, 1, 3500) RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin;
+  UPDATE ride_requests SET status = 'in_progress' WHERE id = r;
+  SET LOCAL ROLE authenticated; PERFORM t_as(d::text); PERFORM course_act(r, 'cannot'); PERFORM t_as(u::text);
+  BEGIN PERFORM course_act(r, 'continue'); PERFORM t_fail('continued against the driver'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'COURSE_CAP%' THEN RAISE; END IF; END;
+  RESET ROLE; PERFORM t_as(''); SET LOCAL session_replication_role = replica; UPDATE ride_requests SET started_at = now() - interval '100 minutes' WHERE id = r; SET LOCAL session_replication_role = origin; PERFORM course_sweep();
+  UPDATE ride_requests SET status = 'completed' WHERE id = r; IF (SELECT fare FROM ride_requests WHERE id = r) <> 3500 THEN PERFORM t_fail('time added although the driver stopped'); END IF;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  BEGIN INSERT INTO ride_requests (pickup, destination, service_type, vehicle_type, fare, payment_method, booking_mode, requested_hours, approved_hours, hourly_rate) VALUES ('A', 'B', 'standard', 'Car', 1, 'Bank card', 'hourly', 1, 1, 1); PERFORM t_fail('hour by card'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'COURSE_CARD%' THEN RAISE; END IF; END;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

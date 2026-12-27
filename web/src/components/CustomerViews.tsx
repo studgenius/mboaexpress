@@ -744,12 +744,13 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       luggage_count: isHourly ? luggage : 0,
       cash_change_for: isCash && cashChangeFor ? parseInt(cashChangeFor, 10) : null,
     }).select('id').maybeSingle();
-    if (error || !inserted) { setStatus(error?.message?.includes('CARE_') ? plainError(error.message) : error?.message?.includes('UNPAID_RIDE') ? 'Pay for your last trip first: see the top of this page.' : error?.message?.includes('ACCOUNT_RESTRICTED') ? 'Your account is under a security review. Please contact support.' : 'Could not send request'); submittingRef.current = false; return; }
+    if (error || !inserted) { setStatus(error && /CARE_|COURSE_/.test(error.message) ? plainError(error.message) : error?.message?.includes('UNPAID_RIDE') ? 'Pay for your last trip first: see the top of this page.' : error?.message?.includes('ACCOUNT_RESTRICTED') ? 'Your account is under a security review. Please contact support.' : 'Could not send request'); submittingRef.current = false; return; }
     if (isDelivery) {
       const { error: e } = await supabase.rpc('set_parcel_details', { p_ride: inserted.id, p: { ...parcel, item: translate(parcel.item) } });
       if (e) { await supabase.rpc('cancel_ride', { p_ride_id: inserted.id, p_reason: 'customer_cancelled' }); setStatus(plainError(e.message)); submittingRef.current = false; return; }
     }
-    if (isWallet) {
+    // By the hour, the total is paid at the last stop.
+    if (isWallet && !isHourly) {
       // wallet_pay charges this ride's stored fare and marks it paid in one
       // server transaction (the browser can no longer set payment_status).
       const { error: payError } = await supabase.rpc('wallet_pay', { p_amount: fare, p_description: `Ride: ${finalPickup} → ${finalDestination}`, p_ride_id: inserted.id });
@@ -772,7 +773,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   // ride is marked paid by the server once the provider confirms. Returns
   // false only when the user must act (e.g. a wrong phone number).
   const payRideByMobileMoney = async (rideId: string): Promise<boolean> => {
-    const operator = operatorFor(payment);
+    const operator = isHourly ? null : operatorFor(payment);
     if (!operator) { setStatus(scheduledTime ? 'Ride request sent! It is confirmed as soon as a driver accepts.' : 'Ride request sent! Finding your driver...'); return true; }
     try {
       const started = await startMobilePayment({ purpose: 'ride', operator, phone: profile?.phone ?? '', ride_id: rideId });
@@ -793,7 +794,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const [waitRules, setWaitRules] = useState<NoShow | null>(null);
   useEffect(() => { void loadNoShow().then(setWaitRules); }, []);
   const noCash = Boolean(waitRules?.cash_blocked_until);
-  const usable = useCallback((method: string) => { if (noCash && /cash/i.test(method)) return false; const op = operatorFor(method); return !op || !connected || connected.includes(op); }, [connected, noCash]);
+  const usable = useCallback((method: string) => { if (noCash && /cash/i.test(method)) return false; if (isHourly && method === CARD) return false; const op = operatorFor(method); return !op || !connected || connected.includes(op); }, [connected, noCash, isHourly]);
   useEffect(() => {
     if (!usable(payment)) setPayment((profile?.wallet_balance ?? 0) > 0 && (profile?.wallet_balance ?? 0) >= fare || noCash ? 'MboaExpress Wallet' : 'Cash');
   }, [usable, payment, fare, profile?.wallet_balance, noCash]);
@@ -1024,11 +1025,11 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             )}
             {isHourly && (
               <div className="space-y-2">
-                <NumberStepper inline label="Hours" icon={<Clock size={16} />} value={hours} min={1} max={12} onChange={setHours} unit={(n) => `${n} h`} hint={discount > 0 ? `${discount}% off for ${hours} hours` : 'One hour at least. Cheaper from 2 hours.'} />
+                <NumberStepper inline label="Hours" icon={<Clock size={16} />} value={hours} min={1} max={12} onChange={setHours} unit={(n) => `${n} h`} hint={discount > 0 ? `${discount}% off for ${hours} hours` : 'One hour to start, more on the way'} />
                 {people}
                 {fit}
                 <div className="space-y-1">
-                  {([['taxi', 'taxi', 'Yellow taxi', 'At your disposal'], ['private', 'private', 'Private car', 'With its driver'], ['own', 'steward', 'Private driver', 'Drives your car, fuel paid by you']] as const).map(([kind, art, name, note]) => (
+                  {([['taxi', 'taxi', 'Taxi by the hour', 'Stops as you go'], ['private', 'private', 'Private car', 'With its driver'], ['own', 'steward', 'Private driver', 'Drives your car, fuel paid by you']] as const).map(([kind, art, name, note]) => (
                     <button key={kind} onClick={() => { setHired(kind); if (kind !== 'own' && passengers > 4) setPassengers(4); }} aria-pressed={hired === kind} className={`flex min-h-[62px] w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition ${hired === kind ? 'border-[#C9A227] bg-[#FDFBF4] shadow-[0_4px_14px_rgba(201,162,39,0.14)]' : 'border-transparent hover:bg-[#F8FAFC]'}`}>
                       <span className="flex w-[46px] shrink-0 justify-center"><ServiceArt name={art} width={art === 'steward' ? 27 : 43} /></span>
                       <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-tight text-[#0F172A]">{name}</span><span className="mt-0.5 block text-xs leading-tight text-[#5B6B82]">{note}</span></span>
@@ -1037,7 +1038,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   ))}
                 </div>
                 {drivesMine && <OwnerCarForm car={ownerCar} onChange={setOwnerCar} />}
-                <p className="text-xs text-[#5B6B82]">As many stops as you like in the same city. If you need more time, ask in the app: it is paid at the same price per hour.</p>
+                <p className="text-xs leading-relaxed text-[#5B6B82]">{`The clock starts with your PIN. Add your stops on the way, in the same city. After ${hours} h, each half hour started adds ${formatCurrency(Math.round(hourlyRate / 2))}. You pay the total at the last stop.`}</p>
               </div>
             )}
             {isAirport && (
@@ -1115,7 +1116,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   : <><div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Base fare</span><span className="font-semibold text-[#334155]">{formatCurrency(baseFare)}</span></div><div className="flex items-center justify-between text-[12px] text-[#5B6B82]"><span>Distance & time</span><span className="font-semibold text-[#334155]">Included</span></div></>}
                 {promoOff > 0 && <div className="flex items-center justify-between text-[12px] font-semibold text-[#047857]">{pointsOn ? <span>My points</span> : codeOff ? <span>Discount code <span translate="no">{promo?.code}</span></span> : <span>{discountText(selectedQuote!.discount_rule!)}</span>}<span>−{formatCurrency(promoOff)}</span></div>}
                 {discount > 0 && <div className="flex items-center justify-between text-[12px] text-[#854D0E]"><span>Duration discount</span><span className="font-semibold">−{discount}%</span></div>}
-                <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2"><span className="text-xs font-semibold text-[#0F172A]">Total {isDaily || isDelivery || isAirport || isHourly ? 'fixed fare' : 'estimate'}</span>{promoOff > 0 ? <span className="text-right"><DealPrice full={fullFare} off={promoOff} big /></span> : <span className="font-display text-lg font-semibold text-[#0F172A]">{formatCurrency(fare)}</span>}</div>
+                <div className="flex items-center justify-between border-t border-[#F1F5F9] pt-2"><span className="text-xs font-semibold text-[#0F172A]">{isHourly ? 'To start with' : `Total ${isDaily || isDelivery || isAirport ? 'fixed fare' : 'estimate'}`}</span>{promoOff > 0 ? <span className="text-right"><DealPrice full={fullFare} off={promoOff} big /></span> : <span className="font-display text-lg font-semibold text-[#0F172A]">{formatCurrency(fare)}</span>}</div>
               </div>
             </div>
             <div className="mt-4 flex items-center gap-2">{payPill}{confirmButton}</div>
@@ -1151,7 +1152,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             </div>
             <div className="max-h-[62vh] overflow-y-auto px-5 py-4">
               <div className="mb-4 flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#ECFDF5] px-4 py-3">
-                <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#475569]">Total to pay</span>
+                <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#475569]">{isHourly ? 'To start with' : 'Total to pay'}</span>
                 <span className="text-right"><span className="block text-lg font-bold text-[#0F172A]">{formatCurrency(fare)}</span>{abroad && <span className="block text-xs text-[#475569]">{euros(fare)}</span>}</span>
               </div>
               {isDaily && (

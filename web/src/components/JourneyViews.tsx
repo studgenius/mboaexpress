@@ -1,3 +1,4 @@
+import { CourseCard, nextStop, useCourse } from '@/components/CourseCard';
 import { Siren } from 'lucide-react';
 import { openSos } from '@/lib/sos';
 import { AirportMoment } from '@/components/AirportMoment';
@@ -122,9 +123,6 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const [ride, setRide] = useState<RideRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [phase, setPhase] = useState<JourneyPhase>('searching');
-  const [extensionHours, setExtensionHours] = useState(1);
-  const [extensionMsg, setExtensionMsg] = useState('');
-  const [extensionBusy, setExtensionBusy] = useState(false);
   const [showMessages, setShowMessages] = useState(false);
   const [driverProfile, setDriverProfile] = useState<Profile | null>(null);
   const [searchSecs, setSearchSecs] = useState(0);
@@ -135,6 +133,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const shownRide = useRef<string | null>(null);
   // Trips booked ahead have their own list; one of them opens here when it is tapped.
   const planned = usePlannedTrips(user?.id);
+  const hourly = ride?.booking_mode === 'hourly';
+  const course = useCourse(ride?.id, hourly && !['searching', 'cancelled', 'expired'].includes(ride?.status ?? ''));
   const [focus, setFocus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -260,18 +260,6 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     setPhase('cancelled');
   };
 
-  const requestExtension = async () => {
-    if (!ride || !user) return;
-    const currentApproved = ride.approved_hours ?? 1;
-    const requestedTotal = currentApproved + extensionHours;
-    if (requestedTotal > 12) { setExtensionMsg(`You can only extend up to 12 hours per day. You currently have ${currentApproved}h approved.`); return; }
-    setExtensionBusy(true); setExtensionMsg('');
-    const { error } = await supabase.rpc('request_extension', { p_ride: ride.id, p_hours: extensionHours });
-    if (error) { setExtensionBusy(false); setExtensionMsg(plainError(error.message)); return; }
-    setRide({ ...ride, extension_requested_hours: extensionHours, extension_status: 'pending' });
-    setExtensionBusy(false); setExtensionMsg(`Extension request sent. Driver will accept or decline the extra ${extensionHours}h.`);
-  };
-
   const dismiss = () => { if (ride) dismissRide(ride.id); setShowFinish(false); setRide(null); };
 
   if (loading) return <Spinner />;
@@ -308,7 +296,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const driverInitial = ride.driver_name?.charAt(0).toUpperCase() ?? '?';
   const driverAssigned = Boolean(ride.driver_id) && ride.status !== 'searching';
   const pickupPoint = ride.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null;
-  const destPoint = ride.destination_lat != null && ride.destination_lng != null ? { lat: ride.destination_lat, lng: ride.destination_lng } : null;
+  const stopNow = hourly ? nextStop(course.course) : null;
+  const destPoint = stopNow?.lat != null && stopNow.lng != null ? { lat: stopNow.lat, lng: stopNow.lng } : ride.destination_lat != null && ride.destination_lng != null ? { lat: ride.destination_lat, lng: ride.destination_lng } : null;
   const approachKm = driverVehicle && pickupPoint ? haversineKm(driverVehicle, pickupPoint) : null;
   const remainKm = driverVehicle && destPoint ? haversineKm(driverVehicle, destPoint) : null;
   const roadKm = (km: number) => leg?.leftKm ?? km * 1.35;
@@ -423,6 +412,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
         </Card>
 
         <div className="space-y-4">
+          {hourly && driverAssigned && phase !== 'completed' && <CourseCard rideId={ride.id} role="passenger" state={course} />}
           <CareCard rideId={ride.id} status={ride.status} />
           <AirportMoment ride={ride} phase={phase} name={(ride.rider_name || profile?.full_name || '').split(' ')[0]} />
           {ride.service_type === 'delivery' && phase !== 'completed' && <ParcelCard rideId={ride.id} status={ride.status} sender />}
@@ -476,7 +466,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
           </Card>
           <Card className="p-5">
             <div className="space-y-3 text-sm">
-              <RouteStops pickup={ride.pickup} destination={ride.destination} className="pb-1" live={phase === 'in_progress' || over ? tripLive : null} />
+              <RouteStops pickup={ride.pickup} destination={hourly && !over ? 'Driver at your disposal' : ride.destination} className="pb-1" live={phase === 'in_progress' || over ? tripLive : null} />
               <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Fare</span><span className="text-right">{(ride.promo_amount ?? 0) > 0 ? <DealPrice full={tripValue(ride)} off={ride.promo_amount!} /> : <span className="font-semibold">{formatXaf(ride.fare)}</span>}</span></div>
               <div className="flex items-start justify-between gap-4"><span className="shrink-0 text-[#5B6B82]">Payment</span><span className="flex min-w-0 flex-col items-end gap-1 text-right font-semibold sm:flex-row sm:items-center sm:gap-2"><span>{(ride.payment_method ?? '').replace(/ \(.*\)$/, '')}</span><PaymentStatusChip status={ride.payment_status} /></span></div>
               {Boolean(ride.luggage_count) && <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Luggage</span><span className="font-semibold">{ride.luggage_count} suitcase{ride.luggage_count === 1 ? '' : 's'}</span></div>}
@@ -484,19 +474,6 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             </div>
             {driverAssigned && !booked && !ride.rider_name && ride.service_type !== 'delivery' && <button onClick={openSos} className="mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-[#FEF2F2] px-3.5 py-2 text-left"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#DC2626] text-white"><Siren size={18} /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#991B1B]">In danger? SOS</span><span className="block text-xs text-[#5B6B82]">Police in one tap, our team and your trusted contacts alerted</span></span></button>}
           </Card>
-          {ride.booking_mode === 'hourly' && phase !== 'completed' && (
-            <Card className="p-5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#047857]"><Clock size={16} /> Hourly booking controls</div>
-              <p className="mt-1 text-xs text-[#5B6B82]">Approved duration: <strong className="text-[#334155]">{ride.approved_hours ?? ride.requested_hours ?? 1}h</strong>. You can request more time up to 12h per day.</p>
-              <div className="mt-3 space-y-3">
-                <NumberStepper inline label="Extra time" icon={<Clock size={16} />} value={extensionHours} min={1} max={Math.max(1, 12 - (ride.approved_hours ?? ride.requested_hours ?? 1))} onChange={setExtensionHours} unit={(n) => `+${n} h`} />
-                <button onClick={requestExtension} disabled={extensionBusy || ride.extension_status === 'pending'} className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#047857] py-2.5 text-sm font-semibold text-white hover:bg-[#065F46] disabled:opacity-60"><Plus size={15} /> {ride.extension_status === 'pending' ? 'Waiting for the driver' : `Ask for ${extensionHours} more hour${extensionHours > 1 ? 's' : ''}`}</button>
-              </div>
-              {ride.extension_status === 'accepted' && <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#D1FAE5] px-3 py-2 text-[12px] font-semibold text-[#065F46]"><CheckCircle2 size={14} /> Driver accepted your extension. New total: {ride.approved_hours ?? 1}h.</div>}
-              {ride.extension_status === 'declined' && <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#FFFBEB] px-3 py-2 text-[12px] font-semibold text-[#B45309]"><AlertCircle size={14} /> Driver declined the extension request.</div>}
-              {extensionMsg && <p className="mt-3 text-[12px] text-[#475569]">{extensionMsg}</p>}
-            </Card>
-          )}
           {phase === 'completed' && (
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => setShowFinish(true)} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3.5 text-sm font-semibold text-white hover:bg-[#1E293B]">

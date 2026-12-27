@@ -84,8 +84,6 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'onboarding', label: 'Verification', icon: FileCheck },
         { id: 'ratings', label: 'Ratings', icon: Star },
         { id: 'pquality', label: 'Quality score', icon: Award },
-        { id: 'rates', label: 'Hourly rates', icon: Tag },
-        { id: 'extensions', label: 'Extension requests', icon: Clock },
         { id: 'psafety', label: 'Safety', icon: ShieldCheck },
         { id: 'accident', label: 'Accident report', icon: Siren },
         { id: 'support', label: 'Help & support', icon: LifeBuoy },
