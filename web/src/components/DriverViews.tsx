@@ -1,5 +1,5 @@
 import { CourseCard, nextStop, useCourse } from '@/components/CourseCard';
-import { courseTotal } from '@/lib/course';
+import { courseEarly, courseTotal } from '@/lib/course';
 import { airportWay, NameBoard } from '@/components/AirportMoment';
 import { RatingParts } from '@/components/Rating';
 import { CancelAsk, cancelCall, mustAsk, type CancelCall } from '@/components/CancelFee';
@@ -767,6 +767,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
 
   const hourly = activeRide?.booking_mode === 'hourly';
   const course = useCourse(activeRide?.id, hourly);
+  const [askEarly, setAskEarly] = useState<number | null>(null);
   // The SOS button of the top bar comes and goes with the trip, at once.
   useEffect(() => { window.dispatchEvent(new Event(RIDE_CHANGED)); }, [activeRide?.id, activeRide?.status]);
   if (loading) return <Spinner />;
@@ -795,14 +796,17 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
     else setPinMsg({ tone: 'error', text: r.message ?? 'Ask the passenger for the PIN shown in their app.' });
   };
 
-  const completeTrip = async () => {
+  const completeTrip = async (sure = false) => {
     if (!profile || !activeRide) return;
+    const early = hourly && course.course ? courseEarly(course.course, Date.now() + course.gap.current) : null;
+    if (early != null && !sure) { setAskEarly(early); return; }
+    setAskEarly(null);
     // No network (power cut, dead zone): record the end of the trip with the real
     // time; it is sent when the network returns. Collect cash as usual.
     const offlineEnd = () => {
       queueAction(profile.id, 'complete_trip_offline', { p_ride: activeRide.id, p_at: new Date().toISOString() }, `Trip to ${activeRide.destination.split(',')[0]}`);
       lastRideId.current = null;
-      setFinished({ ...activeRide, ...(hourly && course.course ? { fare: courseTotal(course.course, Date.now() + course.gap.current) } : {}), status: 'completed', completed_at: new Date().toISOString() } as RideRequest);
+      setFinished({ ...activeRide, ...(hourly && course.course ? { fare: early ?? courseTotal(course.course, Date.now() + course.gap.current) } : {}), status: 'completed', completed_at: new Date().toISOString() } as RideRequest);
       setActiveRide(null);
     };
     if (!navigator.onLine) { offlineEnd(); return; }
@@ -909,6 +913,11 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
         <>{booked.length > 0 && <div className="mb-5"><PlannedTrips list={booked} onOpen={(id) => { setLoading(true); setStop(id); }} title="My booked trips" /></div>}<DriverIdle onNavigate={onNavigate} /></>
       ) : (
         <div className="mx-auto max-w-lg">
+          {hourly && started && askEarly != null && <div className="fixed inset-0 z-[1200] flex items-end justify-center bg-[#0F172A]/55 sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="End before the time booked?"><div className="w-full max-w-md rounded-t-3xl bg-white px-5 pt-6 shadow-2xl sm:rounded-3xl" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}>
+            <h2 className="font-display text-lg font-semibold text-[#0F172A]">End before the time booked?</h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#475569]">Is your passenger finished? Ask them to tap “This is my last stop”: you then receive the whole time booked. If you end it yourself, only the time used is counted.</p>
+            <p className="mt-3 text-sm font-semibold text-[#92400E]">{`Ended by you now: ${formatXaf(askEarly)}`}</p>
+            <div className="mt-4 grid grid-cols-2 gap-2"><button onClick={() => void completeTrip(true)} className="min-h-[50px] rounded-xl border border-[#CBD5E1] px-2 text-sm font-semibold text-[#0F172A]">End it myself</button><button onClick={() => setAskEarly(null)} className="min-h-[50px] rounded-xl bg-[#047857] px-2 text-sm font-semibold text-white">Go on</button></div></div></div>}
           {hourly && started && <div className="mb-4"><CourseCard rideId={activeRide.id} role="driver" state={course} onEnd={() => void completeTrip()} ending={busy} /></div>}
           <Card className="overflow-hidden">
             <div className="relative isolate h-[280px]">
@@ -933,6 +942,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                   <span>✈ Flight {activeRide.flight_number} · status and when to be there</span><span>Open</span>
                 </button>
               )}
+              {!started && (activeRide.pickup_landmark || activeRide.pickup_note) && <p className="mt-3 flex items-start gap-2 rounded-xl bg-[#FDFBF4] p-3 text-[13px] text-[#334155]"><MapPin size={15} className="mt-0.5 shrink-0 text-[#A8861B]" /><span translate="no">{[activeRide.pickup_landmark, activeRide.pickup_note].filter(Boolean).join(' · ')}</span></p>}
               <div className="mt-3 empty:hidden"><CareCard rideId={activeRide.id} status={activeRide.status} driver /></div>
               {parcel && <div className="mt-3"><ParcelCard rideId={activeRide.id} status={activeRide.status} /></div>}
               {activeRide.service_type === 'own_car' && !started && <OwnerCarCheck rideId={activeRide.id} status={activeRide.status} />}

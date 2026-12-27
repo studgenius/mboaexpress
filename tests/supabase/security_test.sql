@@ -5727,4 +5727,34 @@ DO $$ DECLARE k int; p int; t int; BEGIN
   IF service_fare('private_driver', 3, 8) > (SELECT hourly_rate_car FROM countries WHERE code = 'CM') THEN PERFORM t_fail('3 km dearer than an hour'); END IF;
 END $$;
 
+\echo '108. Evening review: a relative is not shown to every driver, an hour ended early, the receipt'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; q ride_requests; k int; f int;
+BEGIN
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET status = 'cancelled' WHERE (user_id = u OR driver_id = d) AND status IN ('searching', 'accepted', 'arrived', 'in_progress'); UPDATE ride_requests SET payment_status = 'paid' WHERE user_id = u AND status = 'completed';
+  SET LOCAL session_replication_role = origin;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  INSERT INTO ride_requests (pickup, destination, service_type, vehicle_type, fare, payment_method, payment_status, booking_mode, requested_hours, approved_hours, hourly_rate, pickup_note) VALUES ('Akwa, Douala', 'Driver at your disposal', 'standard', 'Car', 1, 'Cash', 'pay_on_arrival', 'hourly', 1, 1, 1, 'Portail bleu, code 4512') RETURNING id INTO r;
+  PERFORM set_ride_rider(r, 'Maman Ngo', '+237677000108');
+  RESET ROLE; PERFORM t_as(''); SELECT * INTO q FROM ride_requests WHERE id = r;
+  IF coalesce(q.rider_name, q.rider_phone, q.pickup_note) IS NOT NULL THEN PERFORM t_fail('relative shown while looking for a driver'); END IF;
+  SET LOCAL ROLE authenticated; PERFORM t_as(d::text);
+  BEGIN PERFORM * FROM ride_private; PERFORM t_fail('private part read by a driver'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE; PERFORM t_as(''); UPDATE ride_requests SET driver_id = d, status = 'accepted' WHERE id = r; SELECT * INTO q FROM ride_requests WHERE id = r;
+  IF q.rider_name IS DISTINCT FROM 'Maman Ngo' OR q.rider_phone IS NULL OR q.pickup_note NOT LIKE 'Portail%' THEN PERFORM t_fail('the driver who accepted does not know who to fetch'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE ride_id = r AND phone LIKE '%677000108') THEN PERFORM t_fail('relative not told'); END IF;
+  UPDATE ride_requests SET driver_id = NULL, status = 'searching' WHERE id = r; IF (SELECT rider_phone FROM ride_requests WHERE id = r) IS NOT NULL THEN PERFORM t_fail('shown again after the driver gave it back'); END IF;
+  FOR k IN 1..3 LOOP
+    SET LOCAL session_replication_role = replica; UPDATE ride_requests SET driver_id = d, status = 'arrived', payment_status = 'pay_on_arrival', fare = 2500, destination = 'Driver at your disposal' WHERE id = r; DELETE FROM ride_courses WHERE ride_id = r; DELETE FROM trip_receipts WHERE ride_id = r; DELETE FROM driver_earnings WHERE ride_id = r; DELETE FROM driver_tax WHERE ride_id = r; DELETE FROM wallet_transactions WHERE ride_id = r; DELETE FROM cash_dues WHERE job_id = r; SET LOCAL session_replication_role = origin;
+    UPDATE ride_requests SET status = 'in_progress' WHERE id = r;
+    SET LOCAL session_replication_role = replica; UPDATE ride_requests SET started_at = now() - CASE k WHEN 1 THEN interval '6 minutes' WHEN 2 THEN interval '40 minutes' ELSE interval '96 minutes' END WHERE id = r; SET LOCAL session_replication_role = origin;
+    IF k = 2 THEN SET LOCAL ROLE authenticated; PERFORM t_as(u::text); PERFORM course_act(r, 'end'); RESET ROLE; PERFORM t_as(''); END IF;
+    SET LOCAL ROLE authenticated; PERFORM t_as(d::text); UPDATE ride_requests SET status = 'completed' WHERE id = r; RESET ROLE; PERFORM t_as('');
+    SELECT fare INTO f FROM ride_requests WHERE id = r;
+    IF f <> (ARRAY[1250, 2500, 4000])[k] THEN PERFORM t_fail(format('case %s: %s', k, f)); END IF;
+  END LOOP;
+  PERFORM build_trip_receipt(r);
+  IF NOT EXISTS (SELECT 1 FROM trip_receipts WHERE ride_id = r AND base_fare = 2500 AND time_amount = 1500 AND adjustment = 0 AND duration_min = 96 AND fare = 4000) THEN PERFORM t_fail('receipt: ' || coalesce((SELECT to_jsonb(t)::text FROM trip_receipts t WHERE ride_id = r), 'none')); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

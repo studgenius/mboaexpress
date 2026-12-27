@@ -29,9 +29,12 @@ export function breakdownLines(r: TripReceipt, tip = 0): Line[] {
   const lines: Line[] = [];
   const rebuilt = n(r.distance_amount) + n(r.time_amount) + n(r.base_fare) > 0;
   if (rebuilt) {
-    lines.push({ label: 'Base fare', amount: n(r.base_fare), kind: 'add' });
-    lines.push({ label: 'Distance', detail: `${n(r.distance_km).toFixed(1)} km × ${xaf(n(r.per_km_rate))}`, amount: n(r.distance_amount), kind: 'add' });
-    if (n(r.time_amount) || n(r.per_minute_rate)) lines.push({ label: 'Time', detail: `${Math.round(n(r.duration_min))} min × ${xaf(n(r.per_minute_rate))}`, amount: n(r.time_amount), kind: 'add' });
+    // By the hour there is no distance: the time booked, then the minutes added.
+    const hour = !n(r.distance_amount) && !n(r.per_km_rate) && n(r.per_minute_rate) > 0;
+    lines.push({ label: hour ? 'Time booked' : 'Base fare', amount: n(r.base_fare), kind: 'add' });
+    if (!hour) lines.push({ label: 'Distance', detail: `${n(r.distance_km).toFixed(1)} km × ${xaf(n(r.per_km_rate))}`, amount: n(r.distance_amount), kind: 'add' });
+    if (hour) { if (n(r.time_amount)) lines.push({ label: 'Extra time', detail: `total ${Math.round(n(r.duration_min))} min`, amount: n(r.time_amount), kind: 'add' }); }
+    else if (n(r.time_amount) || n(r.per_minute_rate)) lines.push({ label: 'Time', detail: `${Math.round(n(r.duration_min))} min × ${xaf(n(r.per_minute_rate))}`, amount: n(r.time_amount), kind: 'add' });
     if (n(r.minimum_topup)) lines.push({ label: 'Minimum fare top-up', detail: `minimum ${xaf(n(r.min_fare))}`, amount: n(r.minimum_topup), kind: 'add' });
     if (n(r.busy_amount)) lines.push({ label: 'Busy time', detail: `+${Math.round(n(r.busy_pct))}%`, amount: n(r.busy_amount), kind: 'add' });
     if (isRounding(r.adjustment)) lines.push({ label: 'Rounded up to the next 50 FCFA', amount: n(r.adjustment), kind: 'add' });

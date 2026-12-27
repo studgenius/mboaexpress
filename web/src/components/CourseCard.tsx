@@ -92,6 +92,7 @@ export function CourseCard({ rideId, role, state, onEnd, ending = false }: { rid
         </p>}
         {!driver && c.wallet_short && <p className="mb-4 rounded-xl bg-[#FFFBEB] p-3 text-xs font-semibold text-[#92400E]">Your wallet will soon be too low for the total. Top it up, or pay the driver in cash at the end.</p>}
 
+        {driver && c.next_at && !c.last && <p className="mb-4 rounded-xl bg-[#FFFBEB] p-3 text-xs font-semibold text-[#92400E]">{`Your next trip is at ${clock(c.next_at)}. Tap “I cannot continue” if you would be late.`}</p>}
         <h3 className="text-sm font-semibold text-[#0F172A]">Stops</h3>
         {c.stops.length === 0 && <p className="mt-1 text-xs text-[#5B6B82]">{driver ? 'No stop yet. Your passenger adds them, or tells you and you write them here.' : 'Add each place when you want, or tell your driver.'}</p>}
         <ol className="mt-2 space-y-1">
