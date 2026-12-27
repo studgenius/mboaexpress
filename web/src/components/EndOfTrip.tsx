@@ -2,7 +2,7 @@
 // FeedbackPrompt opens it by itself on any page, and again later if the
 // passenger was busy (twice at most).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Banknote, CheckCircle2, Loader2, Smartphone, Star, Wallet, X } from 'lucide-react';
+import { Banknote, CheckCircle2, Loader2, Mail, Smartphone, Star, Wallet, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { plainError } from '@/lib/jobs';
 import { useAuth } from '@/lib/auth';
@@ -36,6 +36,7 @@ export function FeedbackForm({ rideId, errandId, driverName, onSent, onLater }: 
   const [rated, setRated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [sentTo, setSentTo] = useState('');
   const tipping = rating >= 4 || showTip;
   const amount = tipping ? tip.value : 0;
 
@@ -57,6 +58,26 @@ export function FeedbackForm({ rideId, errandId, driverName, onSent, onLater }: 
     onSent();
   };
 
+  // Later: the questions wait in the passenger's email. Said only when they really left for it.
+  const later = async () => {
+    setBusy(true);
+    const r = await Promise.race([
+      supabase.functions.invoke('summary-mailer', { body: { kind: 'rate', what: errandId ? 'errand' : 'ride', id: errandId ?? rideId } }).then(({ data }) => data as { queued?: boolean; email?: string } | null).catch(() => null),
+      new Promise<null>((ok) => window.setTimeout(() => ok(null), 6000)),
+    ]);
+    setBusy(false);
+    if (r?.queued && r.email) setSentTo(r.email); else onLater();
+  };
+
+  if (sentTo) return (
+    <div className="pt-4 text-center" role="status">
+      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] shadow-[0_0_0_1px_#E9DDB4]"><Mail size={24} strokeWidth={1.6} className="text-[#A8861B]" /></span>
+      <p className="mt-3 font-display text-lg font-semibold text-[#0F172A]">The questions are in your email</p>
+      <p className="mt-1 text-sm text-[#5B6B82]"><span>Open the link when you have a minute. It works for 14 days.</span> <b translate="no" className="block text-[#334155]">{sentTo}</b></p>
+      <button type="button" onClick={onLater} className="mt-5 min-h-[48px] w-full rounded-xl bg-[#0F172A] text-sm font-semibold text-white">Close</button>
+    </div>
+  );
+
   return (
     <>
       <RatingSlides criteria={errandId ? ORDER_CRITERIA : RIDE_CRITERIA} value={scores} disabled={rated} onChange={setScores}>
@@ -68,7 +89,7 @@ export function FeedbackForm({ rideId, errandId, driverName, onSent, onLater }: 
           {busy && <Loader2 size={16} className="animate-spin" />} <span>{amount > 0 && tip.ok ? (rated ? `Send ${formatXaf(amount)} tip` : `Send rating and ${formatXaf(amount)} tip`) : 'Send rating'}</span>
         </button>
       </RatingSlides>
-      <button type="button" onClick={rated ? onSent : onLater} className="mt-1 min-h-[44px] w-full text-[13px] font-semibold text-[#5B6B82]">{rated ? 'No tip' : 'Rate later'}</button>
+      <button type="button" disabled={busy} onClick={rated ? onSent : () => void later()} className="mt-1 min-h-[44px] w-full text-[13px] disabled:opacity-50 font-semibold text-[#5B6B82]">{rated ? 'No tip' : 'Rate later'}</button>
     </>
   );
 }

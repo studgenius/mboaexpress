@@ -698,6 +698,7 @@ Migration `20261223090000_shelf_hold.sql`, settings in `app_settings.shelf_hold`
 Migration `20261223100000_order_updates.sql`, settings in `app_settings.order_updates` (each message can be switched off).
 - Slot (`slot_from`, `slot_to`), worked out by the trigger `order_slot` at every step, shown by `OrderTracker.tsx` in the app and on the tracking page (`/?o=` + 16 characters; old `/?errand=` links still work).
 - Messages for orders placed in the app: confirmation (email, or SMS without a mailbox), on the way (slot + delivery code), cancelled by someone else, delivered with a rating link. Orders by WhatsApp or SMS keep `errand_notify`; rides keep their own messages.
+- Rate later: `rate_later` (called by `summary-mailer`) emails `/?rate=<token>`; the page reads `rating_page` and answers with `rate_by_link`. One row per trip in `rating_links`, unreadable from the app, 14 days, one answer.
 - Rating: `rate_errand` in the app, or `/?review=<token>` without an account. The token is in `errand_review_links`, which nobody can read, because the courier can see the tracking link. One rating per order, within 14 days, stored in `ride_reviews.errand_id` and counted in the courier's quality score.
 - Texts and emails leave only if the every-minute `summary-mailer` job works (docs/TEST_DEPLOY.md); `Check Supabase` in GitHub Actions says whether it does.
 

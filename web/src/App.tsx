@@ -171,6 +171,7 @@ const StatementVerify = page(files.DriverFinances, 'StatementVerify');
 const CustomerErrands = page(files.Errands, 'CustomerErrands');
 const PublicErrand = page(files.Errands, 'PublicErrand');
 const PublicReview = page(files.Errands, 'PublicReview');
+const RateByLink = page(() => import('@/components/RateByLink'), 'RateByLink');
 const DriverErrands = page(files.ErrandsDriver, 'DriverErrands');
 const AdminErrands = page(files.AdminErrands, 'AdminErrands');
 const PartnerHub = page(files.Partners, 'PartnerHub');
@@ -504,6 +505,8 @@ function Routes() {
   // Errands sent to someone (e.g. paid by family abroad): the recipient follows them.
   const reviewToken = params.get('review');
   if (reviewToken) return <><PublicReview token={reviewToken} /><AwaHelp visitor /></>;
+  const rateToken = params.get('rate');
+  if (rateToken) return <><RateByLink token={rateToken} /><AwaHelp visitor /></>;
   const errandToken = params.get('errand') ?? params.get('o');
   if (errandToken) return <><PublicErrand token={errandToken} /><AwaHelp visitor /></>;
   const parcelToken = params.get('parcel');

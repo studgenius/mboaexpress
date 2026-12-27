@@ -4,6 +4,7 @@
 //    completed, errands delivered) and the waiting SMS / WhatsApp messages.
 //  - From the app with the user's JWT and { kind: 'trip' | 'errand', id }:
 //    "Email it to me" queues that summary and sends right away.
+//  - From the app with { kind: 'rate', what: 'ride' | 'errand', id }: "Rate later" sends the questions as a link.
 // Emails go through Resend (RESEND_API_KEY, MAIL_FROM); MAIL_PROVIDER=log
 // prints them in the terminal for local development.
 
@@ -14,7 +15,7 @@ import { sameSecret } from '../_shared/http/same.ts';
 import { internalCall } from '../_shared/http/internal.ts';
 import { keyOk } from '../_shared/channels/http.ts';
 import { flushOutbox } from '../_shared/channels/backend.ts';
-import { confirmationEmail, mailConfigured, sendMail, summaryEmail, type ConfirmationRow, type OutboxRow } from '../_shared/summaries/email.ts';
+import { confirmationEmail, mailConfigured, ratingEmail, sendMail, summaryEmail, type ConfirmationRow, type OutboxRow, type RatingRow } from '../_shared/summaries/email.ts';
 
 const env = (name: string) => Deno.env.get(name);
 
@@ -22,12 +23,13 @@ async function flushEmails(limit = 20) {
   const db = database(env);
   await loadCurrency(db);
   if (!mailConfigured(env)) return { sent: 0, failed: 0, configured: false };
-  const rows = (await db.rpcService('email_outbox_take', { p_limit: limit })) as (OutboxRow | ConfirmationRow)[];
+  const rows = (await db.rpcService('email_outbox_take', { p_limit: limit })) as (OutboxRow | ConfirmationRow | RatingRow)[];
   let sent = 0, failed = 0;
   for (const row of rows ?? []) {
     const base = (row.app_url || env('PUBLIC_APP_URL') || appUrl(env('APP_ORIGIN')) || '').replace(/\/$/, '');
     try {
-      const r = await sendMail(env, row.to, 'type' in row && row.type === 'confirmation' ? confirmationEmail(row, base) : summaryEmail(row as OutboxRow, base));
+      const type = 'type' in row ? row.type : 'summary';
+      const r = await sendMail(env, row.to, type === 'confirmation' ? confirmationEmail(row as ConfirmationRow, base) : type === 'rating' ? ratingEmail(row as RatingRow, base) : summaryEmail(row as OutboxRow, base));
       await db.rpcService('email_outbox_done', { p_id: row.id, p_ok: r.ok, p_error: r.error ?? null, p_provider_id: r.id ?? null });
       if (r.ok) sent++; else failed++;
     } catch (e) {
@@ -61,6 +63,16 @@ Deno.serve(async (request: Request) => {
   // "Email it to me" from the app.
   if (!bearer) return json({ error: 'Sign in first.' }, 401);
   const body = await request.json().catch(() => ({}));
+  if (body.kind === 'rate') {
+    if (!['ride', 'errand'].includes(body.what) || typeof body.id !== 'string') return json({ error: 'what and id required' }, 400);
+    // No email service: say so, so that the app promises nothing.
+    if (!mailConfigured(env)) return json({ queued: false });
+    try {
+      const r = await database(env).rpcAsUser('rate_later', { p_kind: body.what, p_id: body.id }, bearer) as { queued: boolean; email?: string };
+      if (r.queued) await flushEmails(10).catch((e) => console.error('rate later', e));
+      return json(r);
+    } catch (e) { return json({ queued: false }, e instanceof DbError ? (e.status === 401 ? 401 : 400) : 500); }
+  }
   if (!['trip', 'errand'].includes(body.kind) || typeof body.id !== 'string') return json({ error: 'kind and id required' }, 400);
   if (!mailConfigured(env)) return json({ error: 'Email is not set up yet on this server (RESEND_API_KEY, MAIL_FROM).' }, 503);
   try {

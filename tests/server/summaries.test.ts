@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { confirmationEmail, money, sendMail, summaryEmail, summaryTotal, summaryUrl, type OutboxRow } from '../../supabase/functions/_shared/summaries/email.ts';
+import { confirmationEmail, money, ratingEmail, sendMail, summaryEmail, summaryTotal, summaryUrl, type OutboxRow } from '../../supabase/functions/_shared/summaries/email.ts';
 
 const trip: OutboxRow = {
   id: 1, to: 'kofi@example.org', name: 'Kofi', lang: 'fr', token: 'a'.repeat(64), app_url: null,
@@ -71,4 +71,13 @@ test('order confirmation email: slot in Douala time, tracking link, escaped, nev
   assert.match(m.text, /12:30 – 13:00/);
   assert.ok(m.html.includes('https://x.test/?o=' + 'b'.repeat(16)));
   assert.ok(m.html.includes('Chez &lt;Paul&gt;') && !m.html.includes('<Paul>'));
+});
+
+test('"Rate later" email: the link, both languages, nothing unescaped', () => {
+  const row = { id: 9, type: 'rating' as const, to: 'a@b.cm', name: 'Aline', lang: 'fr' as const, token: 'b'.repeat(64), app_url: null, summary: { kind: 'ride' as const, driver: 'Samuel', what: 'Akwa → <b>Bali', at: '2026-12-27T18:00:00Z' } };
+  const m = ratingEmail(row, 'https://mboaexpress.vercel.app/');
+  assert.equal(m.subject, 'Votre course avec Samuel : donnez votre avis');
+  assert.ok(m.text.includes(`https://mboaexpress.vercel.app/?rate=${'b'.repeat(64)}`) && m.html.includes(`/?rate=${'b'.repeat(64)}`));
+  assert.ok(m.html.includes('&lt;b&gt;Bali') && !m.html.includes('<b>Bali'));
+  assert.match(ratingEmail({ ...row, lang: 'en', summary: { ...row.summary, kind: 'errand', driver: '' } }, 'https://x.test').subject, /^Your delivery: tell us/);
 });

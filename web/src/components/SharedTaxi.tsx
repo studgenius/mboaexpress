@@ -4,7 +4,7 @@
 // the passenger's ride, and the price in detail before booking.
 import { Dots } from '@/components/ActionButton';
 import { useCallback, useEffect, useState } from 'react';
-import { Clock, MapPin, Minus, Plus, UserRound } from 'lucide-react';
+import { ChevronDown, Clock, MapPin, Minus, Plus, UserRound } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { job } from '@/lib/jobs';
 import { formatXaf } from '@/lib/utils';
@@ -53,6 +53,15 @@ export function SharedRunCard({ run, reload, chosen, onStop }: { run: SharedRun;
     try { await job(fn, args); await reload(); after?.(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); await reload(); }
     setBusy('');
   };
+  const [open, setOpen] = useState(false);
+  // Nobody on board, nobody waiting: one line, opened by a tap.
+  const idle = run.stops.length === 0 && run.near.length === 0 && run.collect.length === 0 && run.street === 0;
+  if (idle && !open) return (
+    <button onClick={() => setOpen(true)} aria-expanded={false} className="mb-4 flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[#ECE8DD] bg-white px-4 py-2 text-left hover:bg-[#FDFBF4]">
+      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">Shared taxi</span><span className="block text-xs text-[#5B6B82]">Fill your free seats, each passenger pays their own.</span></span>
+      <span className="shrink-0 text-xs font-semibold text-[#047857]">{run.free === 1 ? '1 seat left' : `${run.free} seats left`}</span><ChevronDown size={16} className="shrink-0 text-[#A8861B]" />
+    </button>
+  );
   const round = 'flex h-11 w-11 items-center justify-center rounded-full border border-[#E9DDB4] bg-white text-[#0F172A] disabled:opacity-40';
   return (
     <Card className="mb-4 overflow-hidden">
@@ -101,7 +110,7 @@ export function SharedRunCard({ run, reload, chosen, onStop }: { run: SharedRun;
           ))}
         </div>
       )}
-      {run.near.length === 0 && run.stops.length === 0 && <p className="border-t border-[#F1EEE5] px-4 py-3 text-xs text-[#5B6B82] sm:px-5">Nobody is waiting for a seat near you.</p>}
+      {run.near.length === 0 && run.stops.length === 0 && <div className="flex items-center justify-between gap-3 border-t border-[#F1EEE5] px-4 py-1 text-xs sm:px-5"><span className="py-2 text-[#5B6B82]">Nobody is waiting for a seat near you.</span>{idle && <button onClick={() => setOpen(false)} className="min-h-[44px] shrink-0 font-semibold text-[#047857]">Show less</button>}</div>}
 
       {run.collect.length > 0 && (
         <div className="border-t border-[#E9DDB4] bg-[#FDFBF4] px-4 py-3 sm:px-5">

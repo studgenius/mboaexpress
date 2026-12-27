@@ -4677,7 +4677,7 @@ DO $$ DECLARE n text; BEGIN
   SELECT string_agg(c.relname, ', ') INTO n FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'v') AND c.relname NOT IN ('cameroonian_locations', 'countries', 'currencies') AND has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE');
   IF n IS NOT NULL THEN PERFORM t_fail('tables open to visitors: ' || n); END IF;
   SELECT string_agg(p.proname, ', ') INTO n FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname NOT LIKE 't\_%' AND has_function_privilege('anon', p.oid, 'execute') AND p.proname <> ALL (ARRAY['shared_trip', 'accident_report_public', 'verify_tax_statement', 'errand_public',
-    'errand_review_page', 'rate_errand_link', 'parcel_public', 'ride_payment_info', 'public_summary', 'home_country', 'city_centres', 'waitlist_join', 'waitlist_leave', 'is_admin', 'is_client_request']);
+    'rating_page', 'rate_by_link', 'errand_review_page', 'rate_errand_link', 'parcel_public', 'ride_payment_info', 'public_summary', 'home_country', 'city_centres', 'waitlist_join', 'waitlist_leave', 'is_admin', 'is_client_request']);
   IF n IS NOT NULL THEN PERFORM t_fail('functions open to visitors: ' || n); END IF;
   SELECT string_agg(id, ', ') INTO n FROM storage.buckets WHERE file_size_limit IS NULL OR allowed_mime_types IS NULL OR allowed_mime_types::text ~ 'html|svg|\*';
   IF n IS NOT NULL THEN PERFORM t_fail('files without limits: ' || n); END IF;
@@ -5782,6 +5782,37 @@ BEGIN
     VALUES (u, d, 'Akwa', 'Bonanjo', 'completed', now(), 'Car', 900, 'Cash') RETURNING id INTO r;
   SET LOCAL session_replication_role = origin; PERFORM t_as(u::text);
   IF pending_feedback() ->> 'id' IS DISTINCT FROM r::text THEN PERFORM t_fail('a trip booked ahead hides the rating of the finished one'); END IF;
+END $$;
+ROLLBACK;
+\echo '110. Rate later: a link by email, for the passenger only, one answer'
+BEGIN;
+DO $$
+DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; k text; n int; j jsonb; ok jsonb := '{"punctual":4,"courtesy":5,"driving":2,"vehicle":5}';
+BEGIN
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  UPDATE auth.users SET email = 'aline.rate@gmail.com' WHERE id = u; UPDATE profiles SET email_summaries = true WHERE id = u;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, completed_at, vehicle_type, fare, payment_method)
+    VALUES (u, d, 'Akwa, Douala', 'Bonanjo, Douala', 'completed', now(), 'Car', 900, 'Cash') RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin;
+  SET LOCAL ROLE authenticated; PERFORM t_as(d::text);
+  BEGIN PERFORM rate_later('ride', r); PERFORM t_fail('the driver got the passenger''s rating link'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(u::text); j := rate_later('ride', r); PERFORM rate_later('ride', r);
+  IF j ->> 'email' <> 'a•••@gmail.com' OR j ? 'token' THEN PERFORM t_fail('rate_later answer ' || j); END IF;
+  BEGIN PERFORM 1 FROM rating_links; PERFORM t_fail('rating links readable'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE; PERFORM t_as('');
+  SELECT count(*) INTO n FROM email_outbox WHERE kind = 'rating' AND user_id = u; IF n <> 1 THEN PERFORM t_fail('emails ' || n); END IF;
+  SELECT token INTO k FROM rating_links WHERE ride_id = r;
+  SELECT x INTO j FROM jsonb_array_elements(email_outbox_take(100)) x WHERE x ->> 'type' = 'rating';
+  IF j ->> 'token' IS DISTINCT FROM k OR j ->> 'to' <> 'aline.rate@gmail.com' THEN PERFORM t_fail('mailer row ' || j); END IF;
+  SET LOCAL ROLE anon;
+  IF rating_page('x') IS NOT NULL OR rating_page(k) ->> 'what' <> 'Akwa → Bonanjo' OR rating_page(k)::text LIKE '%' || u || '%' THEN PERFORM t_fail('rating page'); END IF;
+  BEGIN PERFORM rate_by_link(k, '{"punctual":4}'); PERFORM t_fail('a point left out'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_RATING%' THEN RAISE; END IF; END;
+  BEGIN PERFORM rate_by_link(repeat('a', 64), ok); PERFORM t_fail('invented link'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'LINK_INVALID%' THEN RAISE; END IF; END;
+  -- Opened on a phone where the driver is signed in: still the passenger's answer, once.
+  RESET ROLE; SET LOCAL ROLE authenticated; PERFORM t_as(d::text);
+  IF (rate_by_link(k, ok, 'Bien') ->> 'already')::boolean OR NOT (rate_by_link(k, '{"punctual":1,"courtesy":1,"driving":1,"vehicle":1}') ->> 'already')::boolean THEN PERFORM t_fail('one answer only'); END IF;
+  RESET ROLE; PERFORM t_as('');
+  IF NOT EXISTS (SELECT 1 FROM ride_reviews WHERE ride_id = r AND reviewer_id = u AND driver_id = d AND score = 4 AND driving = 2 AND comment = 'Bien') THEN PERFORM t_fail('answer not kept'); END IF;
 END $$;
 ROLLBACK;
 \echo 'ALL SECURITY TESTS PASSED'

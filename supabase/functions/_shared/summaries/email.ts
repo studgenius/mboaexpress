@@ -218,3 +218,38 @@ ${items.length ? `<ul style="margin:12px 0 0;padding-left:18px;font-size:13px">$
 </table></td></tr></table></body></html>`;
   return { subject: c.subject(o.ref), text, html };
 }
+
+// ---------------------------------------------------------------------------
+// "Rate later": the questions, as a link
+// ---------------------------------------------------------------------------
+export interface RatingRow { id: number; type: 'rating'; to: string; name: string | null; lang: 'fr' | 'en'; token: string; app_url: string | null; summary: { kind: 'ride' | 'errand'; driver: string; what: string; at: string } }
+const R = {
+  fr: {
+    subject: (d: string, errand: boolean) => (errand ? `Votre livraison${d ? ` avec ${d}` : ''} : donnez votre avis` : `Votre course${d ? ` avec ${d}` : ''} : donnez votre avis`),
+    intro: (errand: boolean) => (errand ? 'vous avez choisi de noter votre livraison plus tard. Trois questions, moins d’une minute.' : 'vous avez choisi de noter votre course plus tard. Quatre questions, moins d’une minute.'),
+    go: 'Donner mon avis', until: 'Ce lien fonctionne une seule fois, pendant 14 jours. Ne le transférez pas : il permet de répondre à votre place.',
+    footer: 'Vous recevez cet e-mail parce que vous avez touché « Noter plus tard » dans MboaExpress. Pour ne plus en recevoir : Profil › E-mails récapitulatifs. Vos données sont traitées selon la loi n° 2024/017.',
+  },
+  en: {
+    subject: (d: string, errand: boolean) => (errand ? `Your delivery${d ? ` with ${d}` : ''}: tell us how it went` : `Your trip${d ? ` with ${d}` : ''}: tell us how it went`),
+    intro: (errand: boolean) => (errand ? 'you chose to rate your delivery later. Three questions, less than a minute.' : 'you chose to rate your trip later. Four questions, less than a minute.'),
+    go: 'Rate now', until: 'This link works once, for 14 days. Do not forward it: it lets anyone answer for you.',
+    footer: 'You receive this email because you tapped "Rate later" in MboaExpress. To stop them: Profile › Summary emails. Your data is handled under Law No. 2024/017.',
+  },
+};
+export function ratingEmail(row: RatingRow, base: string): Mail {
+  const lang = row.lang === 'en' ? 'en' : 'fr', r = R[lang], o = row.summary, errand = o.kind === 'errand';
+  const link = `${base.replace(/\/$/, '')}/?rate=${encodeURIComponent(row.token)}`;
+  const hello = T[lang].hello(row.name ?? ''), subject = r.subject(o.driver, errand), about = `${o.what} · ${day(o.at, lang)}`;
+  const text = [hello, r.intro(errand), '', about, '', `${r.go}: ${link}`, '', r.until, '', r.footer].join('\n');
+  const html = `<!doctype html><html lang="${lang}"><body style="margin:0;background:#F8FAFC;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAFC;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #ECE8DD">
+<tr><td style="background:#065F46;padding:20px 24px;color:#ffffff"><div style="font-size:16px;font-weight:700">MboaExpress</div><div style="font-size:20px;font-weight:700;margin-top:10px">${esc(subject)}</div><div style="font-size:13px;color:#D1FAE5;margin-top:4px">${esc(about)}</div></td></tr>
+<tr><td style="padding:20px 24px;color:#334155;font-size:14px;line-height:1.5"><p style="margin:0">${esc(hello)} ${esc(r.intro(errand))}</p>
+<p style="margin:20px 0"><a href="${esc(link)}" style="display:inline-block;background:#047857;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 22px;border-radius:12px">${esc(r.go)}</a></p>
+<p style="margin:0;font-size:12px;color:#64748B">${esc(r.until)}</p></td></tr>
+<tr><td style="padding:16px 24px;border-top:1px solid #F1F5F9;color:#64748B;font-size:11px;line-height:1.5">${esc(r.footer)}</td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject, text, html };
+}
