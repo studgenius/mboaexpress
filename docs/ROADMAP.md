@@ -1,6 +1,54 @@
 # Roadmap
 
-What is decided but not built. Each item says what must be true before work starts.
+What is built, what is incomplete and what comes next. Reviewed on 27 December 2026.
+
+## 0. Where we are
+
+**Objective:** one app for moving, errands, shops and family parcels, made for Cameroon first, then Africa and the Caribbean, usable by the diaspora from anywhere: safe, clear prices, simple on any phone.
+
+### In the test site
+
+| Area | State |
+|---|---|
+| Rides | Taxi, shared taxi, moto (two passengers where allowed), private car, driver for the passenger's car, airport, other cities, carpool, trips booked ahead, older people and teenagers |
+| Taxi en course | 2,500 FCFA the first hour, then each minute; stops added by both; same timer on both phones; one total at the end |
+| Errands and shops | Market basket, gas and water, moving, partner shops, parcels in the city |
+| Diaspora | Parcels through forwarders, paying a relative's ride, wallet from abroad |
+| Buses | Intercity departures with a ride to the station; bus lines (Grenada) |
+| Pro | Company account, higher-end services first, hotels and restaurants of 8 countries |
+| Culture | Places and festivities per country; guided visits with a licensed agency |
+| Safety | PIN, plate check, trip sharing, SOS on every trip with a page for the team, driver files, selfie on hold |
+| Team | Prices, content, countries, complaints, security centre with a monthly attack test |
+
+Checks of 27 December: 108 groups of security tests, 218 server tests, about 80 pages at 5 widths, French on every page.
+
+### Incomplete, and the proposed solution
+
+| # | Gap | Why it matters | Proposed solution | Who |
+|---|---|---|---|---|
+| 1 | No SMS service | An SOS cannot text the family by itself; a relative without the app gets no PIN; phone numbers are not checked at sign-up | Orange SMS API first, Africa's Talking as a second route; set `SMS_PROVIDER` and its keys; then turn on the check of phone numbers | Owner opens the account, then half a day of work |
+| 2 | No payment service | Mobile Money and cards are simulated | Flutterwave or CinetPay; test with small real sums; then refunds and payouts | Waiting for their answer |
+| 3 | Nobody on call for SOS | An alert is only as good as the person who answers | A named person per open city, day and night, with the app installed and notifications on; a second person called after 2 minutes without an answer (to build) | Owner, then development |
+| 4 | No agreement with the police | The app shows and calls the police, it does not alert a station | Letter to the DGSN and the Gendarmerie; first agreement in Douala, entered in SOS alerts | Owner |
+| 5 | A driver can end a trip early and the SOS button goes with it | The person may still be in the car | When a trip ends far from its destination or much too early, ask "Are you safe?" for 10 minutes, and call the team without an answer (to build, first in line) | Development |
+| 6 | Web app only | iPhone and Android stop the position and the sound when the screen is locked | The Android test app exists; publish it to testers, then iPhone. Real drivers need it before opening | Developer accounts (paid) |
+| 7 | Public map and search servers | Meant for tests, may refuse many requests | Own or paid servers in `ROUTING_URL` and `PLACES_URL` | Before opening |
+| 8 | Prices are first estimates | Hourly prices outside Cameroon, one-way private car, visits | A week with 10 drivers in Douala, then Admin > Prices | Owner |
+| 9 | Exact positions of most hotels | Found on the map at the first tap, else the person chooses | Enter them in Content by country | Team |
+| 10 | Taxi en course by WhatsApp or USSD | People without internet cannot book it | A short menu: place, "1 hour", confirmation; the driver writes the stops | Development |
+| 11 | Free questions to Awa | She answers from the prepared texts only | AI key, with a monthly limit (postponed by choice) | Owner |
+| 12 | Independent security test | Our own tests do not see everything | An outside company before real payments | Budget |
+
+### Order of work proposed
+
+1. **January:** answers of the ministries; SMS; "Are you safe?" and the second person on call; tests on real phones with 5 drivers and 20 passengers.
+2. **February:** payments with real sums; Android app for testers; map servers; prices checked in the street.
+3. **March:** outside security test; training of the team and the first 50 drivers; one city, Douala, with taxi, moto, parcels and SOS only. The other services open one by one.
+4. **Then:** Yaoundé, intercity buses with one company, guided visits with one agency; Grenada bus lines; the diaspora parcels with two forwarders.
+
+### Looking simpler
+
+The app offers a lot. At the opening each city should show five services at most, and the others when they are ready ("In preparation" in Admin > Countries > Services). This is a setting, not a development.
 
 ## 1. Before a paid launch in Cameroon
 
@@ -140,7 +188,9 @@ Proposed pilot: one zone in Grenada, step A, with the bus association. Others ar
 ## 6. Later
 
 * MboaExpress's own scooters for express delivery.
-* Corporate accounts: monthly invoice, limits per employee.
+* Corporate accounts: limits per employee (the account, the monthly list and the receipts are built).
+* Taxi en course: change the order of the stops; a fixed price for half a day.
+* Night mode for drivers; a home-screen widget with the timer of the trip.
 * Family plan: a relative abroad sets a monthly amount for a parent, instead of paying ride by ride. Today: wallet gifts and "Ask a relative to pay".
 * Prices shown in more currencies. Only the euro has a fixed rate with the CFA franc.
 

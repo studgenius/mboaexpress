@@ -51,3 +51,9 @@ Per ride: fare, tax and state, seen by the driver and the team. The monthly list
 
 - Purpose: find trips done outside the app. Data: trip, kind, reason, and whether the driver was seen near the destination within 90 minutes, from the position already shared while online. No route is stored, only yes or no.
 - Kept 12 months, included in the driver's data export (without what a passenger said), read only by administrators. No automatic decision: a person contacts the driver first.
+
+## Added on 27 December 2026
+
+- **Ride for a relative** (`ride_private`): the name, the phone and the note for the driver are kept apart until a driver accepts. Drivers who only look at open requests never see them. Erased when the request is cancelled.
+- **SOS**: position followed until the person says they are safe, the team closes the alert, or 12 hours pass; details hidden from the team's list once closed. A police station is told only with a written agreement.
+- **Stops of a taxi en course** (`ride_stops`): forgotten after 90 days, like the positions of the trip; included in the export of a person's data.

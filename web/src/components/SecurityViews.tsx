@@ -317,7 +317,7 @@ export function SiemDashboard() {
   const openSev = timeline?.open_by_severity ?? {};
   const openCritical = (openSev.critical ?? 0) + (openSev.high ?? 0);
   const threat = (openSev.critical ?? 0) > 0 ? { label: 'Severe', cls: 'bg-[#DC2626]', text: 'Critical issues are open. Act now.' }
-    : (openSev.high ?? 0) > 0 ? { label: 'Elevated', cls: 'bg-[#EA580C]', text: 'High-severity issues need review today.' }
+    : (openSev.high ?? 0) > 0 ? { label: 'Elevated', cls: 'bg-[#C2410C]', text: 'High-severity issues need review today.' }
     : (openSev.medium ?? 0) > 0 ? { label: 'Guarded', cls: 'bg-[#B45309]', text: 'A few medium issues to review this week.' }
     : { label: 'Low', cls: 'bg-[#10B981]', text: 'No open issue above low severity.' };
   const typeRows = Object.entries(timeline?.by_type ?? report.events.by_type)
