@@ -1038,7 +1038,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                   ))}
                 </div>
                 {drivesMine && <OwnerCarForm car={ownerCar} onChange={setOwnerCar} />}
-                <p className="text-xs leading-relaxed text-[#5B6B82]">{`The clock starts with your PIN. Add your stops on the way, in the same city. After ${hours} h, each half hour started adds ${formatCurrency(Math.round(hourlyRate / 2))}. You pay the total at the last stop.`}</p>
+                <p className="text-xs leading-relaxed text-[#5B6B82]">{`The clock starts with your PIN. Add your stops on the way, in the same city. After ${hours} h, each minute counts: ${formatCurrency(Math.round(hourlyRate / 2))} for 30 minutes. You pay the total at the last stop.`}</p>
               </div>
             )}
             {isAirport && (
