@@ -64,7 +64,9 @@ export function SosSheet({ onCircle }: { onCircle: () => void }) {
     setSosAlert({ id: row.id, at: row.created_at, seen: false, texted: 0, police: 0 }); setStep('done');
     if (here) void stationsNear(here, place?.code ?? country.code, haversineKm).then(setNear).catch(() => null);
     const { data: sms } = await supabase.functions.invoke('sos-notify', { body: { alert_id: row.id } }).catch(() => ({ data: null }));
-    const r = sms as { sent?: number; contacts?: number; police?: number } | null;
+    const answer = sms as { sent?: number; contacts?: number; police?: number; provider?: string } | null;
+    // "log": no SMS service is connected, nothing left.
+    const r = answer?.provider === 'log' ? { ...answer, sent: 0 } : answer;
     setFamily({ asked: r?.contacts ?? 1, sent: r?.sent ?? 0 });
     setSosAlert({ id: row.id, at: row.created_at, seen: false, texted: r?.sent ?? 0, police: r?.police ?? 0 });
     going.current = false;

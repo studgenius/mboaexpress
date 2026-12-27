@@ -5630,6 +5630,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM push_outbox WHERE tag = 'sos-' || a) THEN PERFORM t_fail('team not called'); END IF;
   c := sos_notify_context(a);
   IF jsonb_array_length(c -> 'police') <> 1 OR c -> 'police' -> 0 ->> 'name' <> 'Poste accord 104' THEN PERFORM t_fail('a station without agreement would be texted'); END IF;
+  PERFORM record_sos_police(a, '[{"name":"X","provider":"log","ok":true}]'); IF EXISTS (SELECT 1 FROM sos_notifications WHERE alert_id = a AND status = 'sent') THEN PERFORM t_fail('a text that never left is shown as sent'); END IF;
   IF shared_trip(sos_link(a)) ->> 'status' <> 'in_progress' OR sos_link(a) <> sos_link(a) THEN PERFORM t_fail('live link'); END IF;
   SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
   IF NOT sos_safe(a) THEN PERFORM t_fail('safe'); END IF; IF my_sos() IS NOT NULL THEN PERFORM t_fail('still followed after safe'); END IF;
