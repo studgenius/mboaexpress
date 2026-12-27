@@ -6331,5 +6331,6 @@ const fr: Record<string, string> = {
   "Your next trip is at {0}. Tap “I cannot continue” if you would be late.": "Votre prochaine course est à {0}. Touchez « Je ne peux pas continuer » si vous risquez d’être en retard.",
   "Time booked": "Temps réservé",
   "total {0} min": "{0} min au total",
+  "By the hour, the trip does not end by itself: the passenger ends it at the last stop, or you complete it here.": "À l’heure, la course ne se termine pas toute seule : le passager la termine au dernier arrêt, ou vous la terminez ici.",
 };
 export default fr;
