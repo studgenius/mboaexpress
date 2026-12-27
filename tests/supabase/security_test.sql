@@ -5526,4 +5526,67 @@ BEGIN
   PERFORM t_as(''); UPDATE ride_requests SET pickup_lat = NULL WHERE id = x; IF (SELECT long_trip ? 'drop_place' FROM ride_requests WHERE id = x) THEN PERFORM t_fail('drop-off kept after erasure'); END IF;
 END $$;
 
+\echo '102. Guided visits: licence first, never more people than free seats, refunds, codes, one payment per car'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; a uuid; v uuid; b uuid; b2 uuid; dep uuid; n int; bal int; j jsonb; k uuid; at timestamptz := ((current_date + 20)::timestamp + interval '9 hours') AT TIME ZONE 'Africa/Douala'; drv uuid[]; c text; x uuid := gen_random_uuid();
+BEGIN
+  PERFORM t_as('');
+  INSERT INTO country_services (country_code, service, status) VALUES ('CM', 'visits', 'on') ON CONFLICT (country_code, service) DO UPDATE SET status = 'on';
+  INSERT INTO visit_agencies (name, licence_no, licence_until, insurance_until, guide_name, guide_approval, active) VALUES ('Agence 102', 'L-102', current_date + 5, current_date + 90, 'Guide', 'A-102', true) RETURNING id INTO a;
+  INSERT INTO visits (slug, country_code, city, title_en, title_fr, body_en, body_fr, meet, minutes, price, min_people, guide_max, car_pay, agency_id, status) VALUES ('t102', 'CM', 'Douala', 'Test 102', 'Test 102', 'Body', 'Texte', 'Bonanjo', 240, 10000, 4, 60, 12600, a, 'published') RETURNING id INTO v;
+  UPDATE profiles SET role = 'driver', provider_status = 'active', vehicle_type = 'Car' WHERE id = d; DELETE FROM visit_cars WHERE driver_id = d;
+  -- Five cars only, so that the seats and not the guide set the limit.
+  UPDATE profiles SET provider_status = 'pending' WHERE role = 'driver' AND id NOT IN (SELECT driver_id FROM visit_fleet(at, at + interval '4 hours') ORDER BY driver_id LIMIT 5);
+  UPDATE profiles SET wallet_balance = 900000, role = 'customer' WHERE id IN (u, o);
+  PERFORM t_as(u::text);
+  IF visit_room(v, at) <> 0 THEN PERFORM t_fail('sold after the licence ends'); END IF;
+  BEGIN PERFORM book_visit(v, 4, 40000, at); PERFORM t_fail('booked without a licence'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'VISIT_FULL%' THEN RAISE; END IF; END;
+  PERFORM t_as(''); UPDATE visit_agencies SET licence_until = current_date + 90 WHERE id = a;
+  PERFORM t_as(u::text); n := visit_room(v, at);
+  PERFORM t_as(''); IF n <> (SELECT greatest(sum(seats) - min(seats) - 1, 0) FROM visit_fleet(at, at + interval '4 hours')) OR n < 5 THEN PERFORM t_fail('largest group: ' || n); END IF;
+  PERFORM t_as(u::text);
+  BEGIN PERFORM book_visit(v, n + 1, 10000 * (n + 1), at); PERFORM t_fail('more people than seats'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'VISIT_FULL%' THEN RAISE; END IF; END;
+  BEGIN PERFORM book_visit(v, 2, 100, at); PERFORM t_fail('own price'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'PRICE_CHANGED%' THEN RAISE; END IF; END;
+  BEGIN PERFORM book_visit(v, 4, 40000, at + interval '12 hours'); PERFORM t_fail('visit at night'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'VISIT_HOURS%' THEN RAISE; END IF; END;
+  b := book_visit(v, 5, 50000, at); IF (SELECT wallet_balance FROM profiles WHERE id = u) <> 850000 THEN PERFORM t_fail('not paid'); END IF;
+  -- The seats of the first group are gone for the others.
+  PERFORM t_as(o::text); IF visit_room(v, at) <> n - 6 THEN PERFORM t_fail('seats sold twice: ' || visit_room(v, at) || ' of ' || n); END IF;
+  BEGIN PERFORM cancel_visit(b); PERFORM t_fail('cancels the visit of others'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_visits(); PERFORM t_fail('team list open'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(u::text); PERFORM cancel_visit(b); BEGIN PERFORM cancel_visit(b); PERFORM t_fail('refunded twice'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF (SELECT wallet_balance FROM profiles WHERE id = u) <> 900000 THEN PERFORM t_fail('refund wrong'); END IF;
+  b := book_visit(v, 5, 50000, at); PERFORM t_as(''); SELECT departure_id INTO dep FROM visit_bookings WHERE id = b; SELECT array_agg(driver_id ORDER BY driver_id) INTO drv FROM visit_fleet(at, at + interval '4 hours', dep);
+  -- A customer is not a driver; two cars are enough for five people and the guide.
+  PERFORM t_as(o::text); BEGIN PERFORM visit_accept(dep); PERFORM t_fail('customer drives a visit'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(drv[1]::text); PERFORM visit_accept(dep); PERFORM t_as(drv[2]::text); PERFORM visit_accept(dep);
+  PERFORM t_as(drv[3]::text); BEGIN PERFORM visit_accept(dep); PERFORM t_fail('car too many'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'VISIT_TAKEN%' THEN RAISE; END IF; END;
+  -- Promised to the visit: no other ride at that time.
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica; INSERT INTO ride_requests (id, user_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, scheduled_time, pickup_lat, pickup_lng, destination_lat, destination_lng) VALUES (x, o, 'Akwa, Douala', 'Bali, Douala', 'Car', 'Cash', 1000, 'searching', 'standard', at + interval '1 hour', 4.05, 9.70, 4.04, 9.69); SET LOCAL session_replication_role = origin;
+  PERFORM t_as(drv[1]::text); BEGIN UPDATE ride_requests SET driver_id = drv[1], status = 'accepted' WHERE id = x; PERFORM t_fail('two jobs at once'); EXCEPTION WHEN raise_exception OR insufficient_privilege THEN IF SQLERRM NOT LIKE 'VISIT_DAY%' THEN RAISE; END IF; END;
+  -- 24 hours before: confirmed, codes checked, paid once.
+  PERFORM t_as(''); UPDATE visit_departures SET starts_at = now() + interval '20 hours', ends_at = now() + interval '24 hours' WHERE id = dep; PERFORM visit_sweep();
+  IF (SELECT status FROM visit_departures WHERE id = dep) <> 'confirmed' THEN PERFORM t_fail('not confirmed: ' || coalesce((SELECT why FROM visit_departures WHERE id = dep), '-')); END IF;
+  PERFORM t_as(u::text); BEGIN PERFORM cancel_visit(b); PERFORM t_fail('cancelled after the confirmation'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'VISIT_CONFIRMED%' THEN RAISE; END IF; END;
+  PERFORM t_as(''); UPDATE visit_departures SET starts_at = now() - interval '3 hours', ends_at = now() + interval '1 hour' WHERE id = dep; SELECT code INTO c FROM visit_bookings WHERE id = b;
+  PERFORM t_as(drv[1]::text); IF (visit_board(dep, 'x') ->> 'ok')::boolean THEN PERFORM t_fail('any code'); END IF;
+  IF NOT (visit_board(dep, c) ->> 'ok')::boolean THEN PERFORM t_fail('good code refused'); END IF;
+  SELECT wallet_balance INTO bal FROM profiles WHERE id = drv[1]; IF visit_finish(dep) <> 'paid' THEN PERFORM t_fail('not finished'); END IF;
+  BEGIN PERFORM visit_finish(dep); PERFORM t_fail('paid twice'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  SELECT id INTO k FROM visit_cars WHERE departure_id = dep AND driver_id = drv[1];
+  IF (SELECT wallet_balance FROM profiles WHERE id = drv[1]) <> bal + 12600 - driver_tax_on(12600, 'standard') THEN PERFORM t_fail('driver pay'); END IF;
+  IF driver_tax_on(12600, 'standard') > 0 AND NOT EXISTS (SELECT 1 FROM driver_tax WHERE ride_id = k) THEN PERFORM t_fail('tax not recorded'); END IF;
+  j := driver_finances(current_date - 1, current_date + 1); IF (j ->> 'visits')::int <> 1 OR (j ->> 'visit_pay')::int <> 12600 THEN PERFORM t_fail('not on the finance page'); END IF;
+  PERFORM t_as(drv[2]::text); PERFORM visit_finish(dep);
+  PERFORM t_as(''); IF (SELECT agency_due FROM visit_departures WHERE id = dep) <> 45000 - 25200 THEN PERFORM t_fail('share of the agency: ' || (SELECT agency_due FROM visit_departures WHERE id = dep)); END IF;
+  -- An open departure without enough people: everybody gets the money back.
+  INSERT INTO visit_departures (visit_id, kind, starts_at, ends_at, price, min_people, car_pay) VALUES (v, 'open', at, at + interval '4 hours', 10000, 4, 12600) RETURNING id INTO dep;
+  PERFORM t_as(o::text); b2 := book_visit(v, 2, 20000, NULL, dep); BEGIN PERFORM book_visit(v, 1, 10000, NULL, dep); PERFORM t_fail('booked twice'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'ALREADY_BOOKED%' THEN RAISE; END IF; END;
+  PERFORM t_as(''); UPDATE visit_departures SET starts_at = now() + interval '20 hours', ends_at = now() + interval '24 hours' WHERE id = dep; PERFORM visit_sweep(); PERFORM visit_sweep();
+  IF (SELECT wallet_balance FROM profiles WHERE id = o) <> 900000 OR (SELECT status FROM visit_departures WHERE id = dep) <> 'cancelled' THEN PERFORM t_fail('small group not refunded'); END IF;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  BEGIN PERFORM 1 FROM visit_bookings; PERFORM t_fail('bookings readable'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM visit_refund(b, false); PERFORM t_fail('refunds himself'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM visit_pay_car(k); PERFORM t_fail('pays himself'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_save_visit('{}'); PERFORM t_fail('visit saved by anyone'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

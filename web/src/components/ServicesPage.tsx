@@ -74,6 +74,9 @@ export function ServicesPage({ onNavigate }: { onNavigate: (v: string) => void }
       open('shops') && shops.has('bar') && { key: 'bar', art: 'drinks', width: 36, label: 'Drinks', sub: 'Adults only for alcohol', back: 'Cold drinks and juices. For alcohol, the courier checks an identity document.', go: () => onNavigate('drinks'), also: 'bar biere boisson jus' },
       open('shops') && shops.size > 0 && { key: 'shops', art: 'shops', width: 46, label: 'All shops', sub: 'Everything near you', back: 'All our partner shops in one list, with those that are open now.', go: () => onNavigate('shops'), also: 'boutique commerce' },
     ]) },
+    { title: 'Discover', tiles: only([
+      open('visits') && { key: 'visits', art: 'road', width: 46, label: 'Guided visits', sub: 'History, with a guide', back: 'Historical places told by an approved guide, alone, with family or in a group. We bring you there and back.', go: () => onNavigate('visits'), also: 'tourisme guide histoire monument musee excursion groupe ecole visite' },
+    ]) },
     { title: 'Send and move', tiles: only([
       open('delivery') && { key: 'send', art: 'parcel', width: 36, label: 'Parcel in the city', sub: 'From one door to another', back: 'Give the size and the weight: we advise a moto or a car. The recipient has a code.', go: () => onNavigate('send'), also: 'colis livraison envoyer document' },
       open('errands') && { key: 'moving', art: 'truck', width: 62, label: 'Moving', sub: 'Truck and helpers', back: 'Furniture, a fridge or a whole home. Film the rooms: you get a fixed price.', go: () => onNavigate('moving'), also: 'demenagement camion meuble frigo' },

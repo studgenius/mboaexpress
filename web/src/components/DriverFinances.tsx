@@ -104,7 +104,7 @@ export function DriverFinances() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Fares collected" tone="sky" icon={<Receipt size={17} />} value={formatXaf(f.gross_fares)} sub={`${f.trips} trip${f.trips === 1 ? '' : 's'} · ${label}`} />
             <StatCard label="Commission" tone="rose" icon={<Calculator size={17} />} value={formatXaf(f.commission)} sub={f.gross_fares ? `${Math.round((f.commission / f.gross_fares) * 1000) / 10}% of fares` : 'MboaExpress share'} />
-            <StatCard label="Net earnings" tone="emerald" icon={<TrendingUp size={17} />} value={formatXaf(f.net_earnings + (f.errand_earnings ?? 0))} sub={`trips ${formatXaf(f.net_earnings)} · errands ${formatXaf(f.errand_earnings ?? 0)} (${f.errands ?? 0})`} />
+            <StatCard label="Net earnings" tone="emerald" icon={<TrendingUp size={17} />} value={formatXaf(f.net_earnings + (f.errand_earnings ?? 0))} sub={`trips ${formatXaf(f.net_earnings)} · other jobs ${formatXaf(f.errand_earnings ?? 0)} (${f.errands ?? 0})`} />
             <StatCard label="Total income" tone="violet" icon={<Wallet size={17} />} value={formatXaf(totalIncome(f))} sub={`earnings + ${formatXaf(f.tips + (f.errand_tips ?? 0))} tips`} />
           </div>
 
@@ -295,7 +295,7 @@ export function StatementVerify({ token }: { token: string }) {
           {kv('Driver / Chauffeur', f.driver.name ?? '—')}{kv('NIU', f.driver.tax_id ?? 'not provided')}
           {kv(`Fares / Courses (${f.trips})`, formatXaf(f.gross_fares))}{kv('Commission MboaExpress', `− ${formatXaf(f.commission)}`)}
           {kv('Tax withheld / Impôt retenu', `− ${formatXaf(f.tax_withheld)}`)}{kv('Net earnings / Gains nets', formatXaf(f.net_earnings))}{kv('Tips / Pourboires', formatXaf(f.tips))}
-          {f.errands ? <>{kv(`Errands / Courses à domicile (${f.errands})`, formatXaf(f.errand_fees ?? 0))}{kv('Net earnings, errands / Gains nets, courses', formatXaf(f.errand_earnings ?? 0))}{kv('Tips, errands / Pourboires, courses', formatXaf(f.errand_tips ?? 0))}</> : null}
+          {f.errands ? <>{kv(`Errands, visits / Services et visites (${f.errands})`, formatXaf(f.errand_fees ?? 0))}{kv('Net earnings, errands / Gains nets, courses', formatXaf(f.errand_earnings ?? 0))}{kv('Tips, errands / Pourboires, courses', formatXaf(f.errand_tips ?? 0))}</> : null}
           {kv('Total income / Revenu total', formatXaf(totalIncome(f)), true)}{f.taxed_fares !== undefined && <>{kv('Fares subject to the tax / Courses soumises à la retenue', formatXaf(f.taxed_fares))}{kv('Income without tax withheld / Revenus sans retenue', formatXaf(untaxedIncome(f)))}</>}
           {(f.tax_months ?? []).map((m) => <div key={m.month}>{kv(`Tax / Impôt ${m.month}`, `${formatXaf(m.tax)} · ${m.paid_on ? `paid / reversé ${new Date(m.paid_on).toLocaleDateString('fr-FR')}, ${m.reference}` : 'not paid yet / à reverser'}`)}</div>)}
         </div>

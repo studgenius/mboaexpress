@@ -1,10 +1,10 @@
 // Places, memory and festivities of the country, written by the team (Content by country).
 // A card opens the story; from there, one tap books the way.
 import { useState } from 'react';
-import { CalendarDays, ExternalLink, MapPin } from 'lucide-react';
+import { CalendarDays, ChevronRight, ExternalLink, MapPin, Users } from 'lucide-react';
 import { Scene } from '@/components/Scenes';
 import { Sheet } from '@/components/BookingSheets';
-import { countryName, say, useContent, type ContentItem } from '@/lib/place';
+import { countryName, say, serviceOpen, useContent, type ContentItem } from '@/lib/place';
 import { season } from '@/lib/season';
 import { setBookIntent, setRouteIntent } from '@/components/ServicePicker';
 
@@ -29,6 +29,7 @@ export function Discover({ userId, onNavigate }: { userId?: string; onNavigate: 
           </button>
         ))}
       </div>
+      {serviceOpen(c, 'visits') && <button onClick={() => onNavigate('visits')} className="mt-3 flex min-h-[52px] w-full items-center gap-3 rounded-2xl border border-[#E9DDB4] bg-[#FDFBF4] px-4 text-left text-[13.5px] font-semibold text-[#0F172A]"><Users size={18} className="shrink-0 text-[#A8861B]" /><span className="flex-1">Visit with a guide, alone or in a group</span><ChevronRight size={17} className="shrink-0 text-[#A8861B]" /></button>}
       {open && (
         <Sheet title={say(open.title)} onClose={() => setOpen(null)} action={open.dest ? 'Go there' : undefined} onAction={open.dest ? () => go(open) : undefined}>
           <div className="mt-3 h-[168px] overflow-hidden rounded-2xl"><Scene name={open.art} /></div>

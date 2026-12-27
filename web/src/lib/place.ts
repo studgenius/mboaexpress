@@ -8,7 +8,7 @@ import { language, translate } from '@/i18n';
 import { isAbroad } from '@/lib/abroad';
 import { nearestPlace, type PlaceRow } from '@/lib/place-core';
 
-export type Service = 'ride' | 'moto' | 'coride' | 'intercity' | 'delivery' | 'deluxe' | 'errands' | 'shops' | 'parcels' | 'coaches' | 'buses' | 'wallet' | 'gifts';
+export type Service = 'ride' | 'moto' | 'coride' | 'intercity' | 'delivery' | 'deluxe' | 'errands' | 'shops' | 'parcels' | 'coaches' | 'buses' | 'wallet' | 'gifts' | 'visits';
 export interface Place { code: string; name: string; flag: string | null; open: boolean; emergency: { label: string; number: string }[]; payments: string[]; law: string | null; motos: boolean; moto_people?: number; moto_second_pct?: number; vehicle?: { max_age: number; seats_min: number; seats_max: number; exempt?: string[] } | null; services: Partial<Record<Service, boolean>> }
 export interface ContentItem { id: string; kind: 'card' | 'faq' | 'place' | 'event'; title: { en: string; fr: string }; body: { en: string; fr: string }; action: string | null; line?: { en: string; fr: string } | null; art?: string | null; dest?: string | null; from?: string | null; to?: string | null; source?: string | null }
 export interface Content { country: Place; countries: { code: string; name: string; flag: string | null }[]; places: PlaceRow[]; items: ContentItem[]; rules?: PublicRule[]; at?: number }
@@ -66,7 +66,7 @@ export function useContent(userId?: string): Content | null {
   return useSyncExternalStore((f) => { seen.add(f); return () => { seen.delete(f); }; }, () => content);
 }
 /** Until the server has answered once, nothing is hidden: it refuses by itself. */
-export const serviceOpen = (c: Content | null, s: Service | undefined) => !s || c?.country.services[s] !== false;
+export const serviceOpen = (c: Content | null, s: Service | undefined) => !s || (s === 'visits' ? c?.country.services[s] === true : c?.country.services[s] !== false);
 /** "Grenade" in French, from the phone's own list. */
 export function countryName(c: { code: string; name: string }): string {
   try { return new Intl.DisplayNames([language()], { type: 'region' }).of(c.code) ?? c.name; } catch { return c.name; }

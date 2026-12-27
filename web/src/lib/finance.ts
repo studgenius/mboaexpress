@@ -83,6 +83,8 @@ export interface Finances {
   monthly: { month: string; trips: number; gross: number; commission: number; net: number; tax?: number; errands?: number; errand_net?: number }[];
   /** Errands delivered in the period (older frozen statements do not have them). */
   errands?: number; errand_fees?: number; errand_commission?: number; errand_earnings?: number; errand_tips?: number;
+  /** Group visits: counted with the errands, their tax apart. */
+  visits?: number; visit_pay?: number; visit_tax?: number;
   by_method?: Record<string, number>;
   /** Since the tax is withheld (December 2026). */
   taxed_fares?: number; other_ride_net?: number; tax_months?: TaxMonth[]; tax_rule?: { enabled: boolean; rate: number; base: number; cac?: number; law: string; pay_day?: number };
@@ -90,7 +92,7 @@ export interface Finances {
 }
 
 /** Income on which no tax was withheld: errands, parcels, tips, older rides. */
-export const untaxedIncome = (f: Finances) => (f.taxed_fares === undefined ? f.net_earnings : f.other_ride_net ?? 0) + f.tips + (f.errand_earnings ?? 0) + (f.errand_tips ?? 0);
+export const untaxedIncome = (f: Finances) => (f.taxed_fares === undefined ? f.net_earnings : f.other_ride_net ?? 0) + f.tips + (f.errand_earnings ?? 0) + (f.errand_tips ?? 0) - (f.visit_tax ? (f.visit_pay ?? 0) - f.visit_tax : 0);
 /** 20 % of the fare is taxed at 5 %: 1 % of the fare, plus the council surcharge if there is one. */
 export const taxPercent = (t: { rate: number; base: number; cac?: number }) => Math.round(t.rate * t.base * (1 + (t.cac ?? 0) / 100)) / 100;
 
@@ -107,7 +109,7 @@ export function printStatement(f: Finances, verify?: { code: string; link: strin
   open(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Relevé ${esc(f.from)} - ${esc(f.to)}</title><style>${CSS}</style></head><body>
 <div class="head"><div><h1>MboaExpress</h1><div class="muted">Relevé de revenus du chauffeur / Driver income statement</div></div><div style="text-align:right"><b>${day(f.from)} – ${day(f.to)}</b><div class="muted">Établi le ${day(new Date())}</div></div></div>
 <table><tr><td>${two('Chauffeur', 'Driver')}</td><td class="r">${esc(f.driver.name)}</td></tr><tr><td>${two('Téléphone', 'Phone')}</td><td class="r">${esc(f.driver.phone)}</td></tr><tr><td>${two('Numéro d’identifiant unique (NIU)', 'Taxpayer number')}</td><td class="r">${esc(f.driver.tax_id || 'non fourni / not provided')}</td></tr></table>
-<h2>1. Revenus / Income</h2><table>${row(`Courses payées par les passagers (${f.trips})`, 'Fares paid by passengers', f.gross_fares)}${row('Commission MboaExpress', 'MboaExpress commission', -f.commission)}${f.tax_withheld ? row('Impôt retenu', 'Tax withheld', -f.tax_withheld) : ''}${row('Gains nets des courses', 'Net earnings from trips', f.net_earnings, 'tot')}${row('Pourboires sur les courses', 'Tips on trips', f.tips)}${f.errands ? `${row(`Frais de livraison (${f.errands} services et colis)`, 'Delivery fees, errands and parcels', f.errand_fees ?? 0)}${row('Commission MboaExpress', 'MboaExpress commission', -(f.errand_commission ?? 0))}${row('Gains nets des livraisons', 'Net earnings from errands', f.errand_earnings ?? 0, 'tot')}${row('Pourboires sur les livraisons', 'Tips on errands', f.errand_tips ?? 0)}` : ''}${row('Revenu total', 'Total income', totalIncome(f), 'grand')}</table>
+<h2>1. Revenus / Income</h2><table>${row(`Courses payées par les passagers (${f.trips})`, 'Fares paid by passengers', f.gross_fares)}${row('Commission MboaExpress', 'MboaExpress commission', -f.commission)}${f.tax_withheld - (f.visit_tax ?? 0) > 0 ? row('Impôt retenu', 'Tax withheld', -(f.tax_withheld - (f.visit_tax ?? 0))) : ''}${row('Gains nets des courses', 'Net earnings from trips', f.net_earnings, 'tot')}${row('Pourboires sur les courses', 'Tips on trips', f.tips)}${f.errands ? `${row(`Services, colis et visites (${f.errands})`, 'Errands, parcels and visits', f.errand_fees ?? 0)}${row('Commission MboaExpress', 'MboaExpress commission', -(f.errand_commission ?? 0))}${f.visit_tax ? row('Impôt retenu sur les visites', 'Tax withheld on visits', -f.visit_tax) : ''}${row('Gains nets des services', 'Net earnings from errands and visits', f.errand_earnings ?? 0, 'tot')}${row('Pourboires sur les livraisons', 'Tips on errands', f.errand_tips ?? 0)}` : ''}${row('Revenu total', 'Total income', totalIncome(f), 'grand')}</table>
 <table>${row('dont courses payées en espèces', 'of which paid in cash', f.cash_fares)}${row('dont courses payées par voie électronique', 'of which paid digitally', f.digital_fares)}${row('Forfaits chauffeur achetés (charge)', 'Driver passes bought (expense)', f.passes)}${row('Versé sur mobile money', 'Paid out to mobile money', f.paid_out)}</table>
 <h2>2. Impôt retenu à la source / Tax withheld</h2>
 ${t && f.tax_withheld ? `<table>${row('Courses soumises à la retenue', 'Fares subject to the tax', taxed)}${row(`Base imposable : ${t.base} % du prix des courses`, 'Taxable part', Math.round((taxed * t.base) / 100))}${row(`Impôt retenu : ${t.rate} %${t.cac ? ` + ${t.cac} % de CAC` : ''}`, 'Tax withheld', f.tax_withheld, 'grand')}</table>

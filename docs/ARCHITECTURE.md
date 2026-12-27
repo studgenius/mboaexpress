@@ -889,3 +889,10 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - **Offers** (`set_vendor_offer`, `offer_price`): 5 to 50 % on the whole list, 60 days at most, paid by the shop; commission on the reduced price. No offer for pharmacies, none on alcohol or tobacco. `vendor_quote` has the last word.
 - **Places and festivities** (`content_items` of kind `place` and `event`, `Discover.tsx`, `Scenes.tsx`): written per country with a source, changed in Admin > Content by country. `season_from`/`season_to` (month-day) come back every year. The drawings are ours and general: never the copy of a monument that is an artwork, nor a photo without rights.
 - **Airport** (`AirportPage.tsx`, `AirportMoment.tsx`): both ways on one page; during the ride, a welcome or a goodbye, and the driver's phone becomes a board with the passenger's first name only.
+
+## Other cities and guided visits (27 December 2026)
+
+- **City to city:** `long_trip_estimate` measures between the two city centres (`city_at`, 20 km), so the district never changes the price. `ride_requests.long_trip` keeps `to_city`, `city_drop` and the drop-off agreed with `set_drop_place`. A trip whose destination is a whole city never ends by itself (`trip_geofence`).
+- **One name per service:** `lib/page-name.ts` lets the booking page name itself in the top bar.
+- **Guided visits:** `visit_agencies`, `visits`, `visit_departures`, `visit_bookings`, `visit_cars`, closed to the API and used only through functions. Nothing is sold unless the agency's licence, its insurance and the service `visits` are valid that day (`visit_sellable`). Largest group (`visit_largest`): seats of the cars free that day, less one car in reserve, less what other visits still need, less the guide, never above `guide_max`. `visit_sweep` (every ten minutes) confirms or refunds 24 hours before. Drivers are paid by `visit_pay_car`, tax withheld; the share of the agency (90 % less the cars) is paid by the team outside the app.
+- The sample agency (`demo`) sells only where `demo_wallet_topups` is true: the test project.
