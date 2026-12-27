@@ -5760,4 +5760,28 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM trip_receipts WHERE ride_id = r AND base_fare = 2500 AND time_amount = 1500 AND adjustment = 0 AND duration_min = 96 AND fare = 4000) THEN PERFORM t_fail('receipt: ' || coalesce((SELECT to_jsonb(t)::text FROM trip_receipts t WHERE ride_id = r), 'none')); END IF;
 END $$;
 
+\echo '109. SOS: an alert is never tied to a trip booked for another day'
+BEGIN;
+DO $$
+DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; a uuid;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  UPDATE sos_alerts SET status = 'resolved' WHERE user_id = u;
+  UPDATE ride_requests SET status = 'cancelled' WHERE user_id = u OR driver_id = u;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, scheduled_time, vehicle_type, fare, payment_method)
+    VALUES (u, d, 'Douala', 'Yaoundé', 'accepted', now() + interval '2 days', 'Car', 17250, 'Cash') RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin;
+  INSERT INTO sos_alerts (user_id) VALUES (u) RETURNING id INTO a;
+  IF (SELECT ride_id FROM sos_alerts WHERE id = a) IS NOT NULL THEN PERFORM t_fail('alert tied to a trip booked for another day'); END IF;
+  -- Alerts already stored with such a trip.
+  SET LOCAL session_replication_role = replica; UPDATE sos_alerts SET ride_id = r WHERE id = a; SET LOCAL session_replication_role = origin;
+  PERFORM t_as(u::text);
+  IF NOT (my_sos() ->> 'trip_over')::boolean THEN PERFORM t_fail('the SOS button stays because of a booked trip'); END IF;
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, completed_at, vehicle_type, fare, payment_method)
+    VALUES (u, d, 'Akwa', 'Bonanjo', 'completed', now(), 'Car', 900, 'Cash') RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin; PERFORM t_as(u::text);
+  IF pending_feedback() ->> 'id' IS DISTINCT FROM r::text THEN PERFORM t_fail('a trip booked ahead hides the rating of the finished one'); END IF;
+END $$;
+ROLLBACK;
 \echo 'ALL SECURITY TESTS PASSED'

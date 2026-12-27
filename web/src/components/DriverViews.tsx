@@ -146,9 +146,9 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
             <OnlineSwitch onBlocked={() => onNavigate('start')} dark />
           </div>
           <div className="mt-4 grid grid-cols-3 divide-x divide-white/15 rounded-2xl bg-white/[0.08] py-3 text-center ring-1 ring-white/10">
-            <button onClick={() => onNavigate('earnings')} className="px-2"><Price text={formatXaf(todayEarnings)} light className="text-base" /><span className="block text-xs text-[#D1FAE5]">Earned today</span></button>
-            <div className="px-2"><span translate="no" className="text-base font-bold">{tripsToday}</span><span className="block text-xs text-[#D1FAE5]">Jobs today</span></div>
-            <button onClick={() => onNavigate('ratings')} className="px-2"><span translate="no" className="inline-flex items-center gap-1 text-base font-bold">{profile?.rating ? profile.rating.toFixed(1) : '—'} <Star size={13} className="fill-[#E9D48A] text-[#E9D48A]" /></span><span className="block text-xs text-[#D1FAE5]">Rating</span></button>
+            <button onClick={() => onNavigate('earnings')} className="flex flex-col items-center px-2"><span className="flex h-6 items-center"><Price text={formatXaf(todayEarnings)} light className="text-base" /></span><span className="block text-xs text-[#D1FAE5]">Earned today</span></button>
+            <div className="flex flex-col items-center px-2"><span translate="no" className="flex h-6 items-center text-base font-bold">{tripsToday}</span><span className="block text-xs text-[#D1FAE5]">Jobs today</span></div>
+            <button onClick={() => onNavigate('ratings')} className="flex flex-col items-center px-2"><span translate="no" className="flex h-6 items-center gap-1 text-base font-bold">{profile?.rating ? profile.rating.toFixed(1) : '—'} <Star size={13} className="fill-[#E9D48A] text-[#E9D48A]" /></span><span className="block text-xs text-[#D1FAE5]">Rating</span></button>
           </div>
         </div>
       </Hero>

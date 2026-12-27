@@ -11,7 +11,7 @@ import { pollMs } from '@/lib/connectivity';
 import { formatXaf } from '@/lib/utils';
 import { sendTip, TipPicker, type TipChoice, type TipTarget } from '@/components/TipPicker';
 import type { RideRequest } from '@/lib/types';
-import { RatingInput } from '@/components/Rating';
+import { RatingSlides } from '@/components/RatingSlides';
 import { average, ORDER_CRITERIA, RIDE_CRITERIA, type Scores } from '@/lib/criteria';
 
 export const FEEDBACK_CHECK = 'mbx:feedback-check';
@@ -24,11 +24,12 @@ function tell(id: string, what: 'later' | 'sent') {
   try { localStorage.setItem(KEY(id), String(what === 'later' && !localStorage.getItem(KEY(id)) ? Date.now() + 3 * 3600_000 : 8e15)); } catch { /* storage unavailable */ }
 }
 
-/** Stars, a comment and a tip, sent with one button. */
+/** One point per slide, then a comment and a tip, sent with one button. */
 export function FeedbackForm({ rideId, errandId, driverName, onSent, onLater }: TipTarget & { driverName: string; onSent: () => void; onLater: () => void }) {
   const { user, refreshProfile } = useAuth();
   const [scores, setScores] = useState<Scores>({});
   const rating = average(scores);
+  const low = Object.values(scores).some((n) => n <= 2);
   const [comment, setComment] = useState('');
   const [showTip, setShowTip] = useState(false);
   const [tip, setTip] = useState<TipChoice>({ value: 0, method: 'wallet', ok: true });
@@ -58,21 +59,16 @@ export function FeedbackForm({ rideId, errandId, driverName, onSent, onLater }: 
 
   return (
     <>
-      <RatingInput criteria={errandId ? ORDER_CRITERIA : RIDE_CRITERIA} value={scores} disabled={rated} onChange={setScores} />
-      {rating > 0 && (
-        <>
-          {!rated && <textarea value={comment} onChange={(e) => setComment(e.target.value.slice(0, 500))} rows={2} placeholder={rating <= 2 ? 'What went wrong? (optional, helps us act)' : 'What went well? (optional)'} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-base outline-none mt-3 focus:border-[#047857]" />}
-          {tipping ? <div className="mt-3"><TipPicker rideId={rideId} errandId={errandId} driverName={driverName} onChoice={setTip} /></div>
-            : <button type="button" onClick={() => setShowTip(true)} className="mt-2 min-h-[40px] text-xs font-semibold text-[#047857] hover:underline">Add a tip anyway</button>}
-        </>
-      )}
-      {note && <p role="alert" className="mt-3 text-xs font-semibold text-[#B91C1C]">{note}</p>}
-      <div className="mt-4 grid grid-cols-[1fr_2fr] gap-2">
-        <button type="button" onClick={rated ? onSent : onLater} className="min-h-[48px] rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569]">{rated ? 'No tip' : 'Later'}</button>
-        <button type="button" onClick={submit} disabled={busy || rating === 0 || (amount > 0 && !tip.ok) || (rated && amount === 0)} className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-3 text-sm font-semibold text-white disabled:opacity-50">
+      <RatingSlides criteria={errandId ? ORDER_CRITERIA : RIDE_CRITERIA} value={scores} disabled={rated} onChange={setScores}>
+        {!rated && <textarea value={comment} onChange={(e) => setComment(e.target.value.slice(0, 500))} rows={2} placeholder={low ? 'What went wrong? (optional, helps us act)' : 'What went well? (optional)'} aria-label="Comment" className="mt-3 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-base outline-none focus:border-[#047857]" />}
+        {tipping ? <div className="mt-3"><TipPicker rideId={rideId} errandId={errandId} driverName={driverName} onChoice={setTip} /></div>
+          : <button type="button" onClick={() => setShowTip(true)} className="mt-2 min-h-[40px] text-xs font-semibold text-[#047857] hover:underline">Add a tip anyway</button>}
+        {note && <p role="alert" className="mt-3 text-xs font-semibold text-[#B91C1C]">{note}</p>}
+        <button type="button" onClick={submit} disabled={busy || rating === 0 || (amount > 0 && !tip.ok) || (rated && amount === 0)} className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-3 text-sm font-semibold text-white disabled:opacity-50">
           {busy && <Loader2 size={16} className="animate-spin" />} <span>{amount > 0 && tip.ok ? (rated ? `Send ${formatXaf(amount)} tip` : `Send rating and ${formatXaf(amount)} tip`) : 'Send rating'}</span>
         </button>
-      </div>
+      </RatingSlides>
+      <button type="button" onClick={rated ? onSent : onLater} className="mt-1 min-h-[44px] w-full text-[13px] font-semibold text-[#5B6B82]">{rated ? 'No tip' : 'Rate later'}</button>
     </>
   );
 }
@@ -160,7 +156,7 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
 
           {step === 'review' && (
             <>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#047857]">{`How was your trip with ${first}?`}</p>
+              <p className="text-[13px] font-semibold text-[#047857]">{`How was your trip with ${first}?`}</p>
               <FeedbackForm rideId={ride.id} driverName={driverName} onLater={onClose} onSent={() => { tell(ride.id, 'sent'); setStep('done'); }} />
             </>
           )}

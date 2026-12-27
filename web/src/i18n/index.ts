@@ -11,6 +11,9 @@ export function chosenLanguage(): Lang | null {
 }
 export const language = (): Lang => chosenLanguage() ?? 'en';
 
+/** What the screen is written in: another tab may have changed the saved choice since. */
+export const screenLanguage = (): Lang => (dict ? 'fr' : 'en');
+
 let dict: Map<string, string> | null = null;
 let patterns: { re: RegExp; to: string; order: number[]; strict: boolean }[] = [];
 const cache = new Map<string, string>();
@@ -131,7 +134,7 @@ export async function loadAdminFrench(): Promise<boolean> {
 
 /** Saves the choice on this device and restarts in that language. */
 export function setLanguage(lang: Lang): void {
-  if (lang === language() && chosenLanguage()) return;
+  if (lang === screenLanguage() && lang === chosenLanguage()) return;
   try { localStorage.setItem(KEY, lang); } catch { /* storage unavailable */ }
   window.location.reload();
 }

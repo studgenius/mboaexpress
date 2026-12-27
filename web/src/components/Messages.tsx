@@ -7,6 +7,7 @@ import { MessageThread, personName } from '@/components/MessageThread';
 import { useAuth } from '@/lib/auth';
 import { pollMs } from '@/lib/connectivity';
 import { formatRelative } from '@/lib/utils';
+import { usePlannedTrips, whenText } from '@/lib/planned';
 import { isOurs, loadConversations, onMessagesChanged, plain, type Conversation } from '@/lib/messages';
 
 const key = (c: Conversation) => `${c.kind}:${c.id}`;
@@ -16,6 +17,7 @@ export function MessagesPage({ onNavigate }: { onNavigate: (v: string) => void }
   const driver = profile?.role === 'driver';
   const [list, setList] = useState<Conversation[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const booked = usePlannedTrips(profile?.id).list;
   const [picked, setPicked] = useState<string | null>(null);
   const load = useCallback(() => loadConversations().then((l) => { setList(l); setFailed(false); }).catch(() => setFailed(true)), []);
   useEffect(() => {
@@ -31,12 +33,15 @@ export function MessagesPage({ onNavigate }: { onNavigate: (v: string) => void }
   // Booked by phone, finished, nothing written: nothing to show.
   const all = (list ?? []).filter((c) => !(c.by_phone && c.closes_at && !c.open && (!c.last || c.last_auto)));
   const chosen = all.find((c) => key(c) === picked) ?? null;
+  // Booked for another day: not "in progress", and the date matters more than when it was booked.
+  const day = (c: Conversation) => (c.kind === 'ride' && c.status === 'accepted' ? booked.find((b) => b.id === c.id)?.at : undefined);
   const groups = [
-    { title: 'In progress', items: all.filter((c) => c.open && !c.closes_at || c.by_phone && !c.closes_at && c.status !== 'cancelled') },
+    { title: 'In progress', items: all.filter((c) => !day(c) && (c.open && !c.closes_at || c.by_phone && !c.closes_at && c.status !== 'cancelled')) },
+    { title: 'Booked ahead', items: all.filter((c) => day(c)).sort((a, b) => Date.parse(day(a)!) - Date.parse(day(b)!)) },
     { title: 'Just finished', items: all.filter((c) => c.open && c.closes_at) },
   ];
   const shown = new Set(groups.flatMap((g) => g.items.map(key)));
-  groups.push({ title: 'Closed', items: all.filter((c) => !shown.has(key(c))) });
+  groups.push({ title: 'Closed conversations', items: all.filter((c) => !shown.has(key(c))) });
 
   return (
     <>
@@ -62,7 +67,7 @@ export function MessagesPage({ onNavigate }: { onNavigate: (v: string) => void }
                       <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FACC15] text-sm font-bold text-[#0F172A]"><span translate="no">{personName(c).charAt(0).toUpperCase()}</span>
                         <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0F172A] text-white ring-2 ring-white"><Icon size={11} /></span></span>
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline justify-between gap-2"><span translate={c.name ? 'no' : undefined} className="truncate text-sm font-semibold">{personName(c)}</span><span className="shrink-0 text-[12px] text-[#5B6B82]">{formatRelative(c.last_at)}</span></span>
+                        <span className="flex items-baseline justify-between gap-2"><span translate={c.name ? 'no' : undefined} className="truncate text-sm font-semibold">{personName(c)}</span><span translate={day(c) ? 'no' : undefined} className={`shrink-0 text-[12px] ${day(c) ? 'font-semibold text-[#7A5F0B]' : 'text-[#5B6B82]'}`}>{day(c) ? whenText(day(c)!) : formatRelative(c.last_at)}</span></span>
                         <span translate="no" className="block truncate text-[12px] text-[#5B6B82]">{c.title}</span>
                         <span className={`flex gap-1 text-xs ${c.unread ? 'font-semibold text-[#0F172A]' : 'text-[#5B6B82]'}`}>{c.last ? <>{c.last_mine && !c.last_auto && <span className="shrink-0">You:</span>}<span translate={isOurs({ body: c.last, automatic: c.last_auto }) ? undefined : 'no'} className="truncate">{plain(c.last)}</span></> : <span>No messages yet</span>}</span>
                       </span>

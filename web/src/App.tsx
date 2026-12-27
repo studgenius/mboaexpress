@@ -11,6 +11,7 @@ import { roleLabel } from '@/lib/roles';
 import { useBell } from '@/lib/notifications';
 import { ConnectivityBanner } from '@/components/ConnectivityBanner';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { NewVersion } from '@/components/NewVersion';
 import { pendingPayLink } from '@/lib/abroad';
 import { chosenLanguage, loadAdminFrench, setLanguage } from '@/i18n';
 import { PageBoundary } from '@/components/PageBoundary';
@@ -440,7 +441,8 @@ function Dashboard() {
           </div>
         </header>
         <div className={`mx-auto max-w-[1450px] px-4 py-4 sm:px-8 sm:py-7 lg:px-10 lg:py-8 ${VIEWS_WITH_OWN_BAR.includes(view) ? '' : 'pb-36 lg:pb-24'}`}>
-          {role === 'driver' && profile.is_online && locationProblem && (
+          <NewVersion />
+          {role === 'driver' && profile.is_online && locationProblem && (view === 'home' || view === 'navigation') && (
             <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]">{locationProblem}</p>
           )}
           <PageTitle.Provider value={barTitle}><PageBoundary key={view}><Suspense fallback={<Spinner />}>{renderView()}</Suspense></PageBoundary></PageTitle.Provider>

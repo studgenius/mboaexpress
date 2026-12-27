@@ -1,12 +1,13 @@
 import { supabase } from '@/lib/supabase';
-import { language, setLanguage, type Lang } from '@/i18n';
+import { screenLanguage, setLanguage, type Lang } from '@/i18n';
 
 /** Français / English, on the sign-in page and in the account menu. */
 export function LanguageSwitch({ userId, short }: { userId?: string; short?: boolean }) {
-  const now = language();
+  const now = screenLanguage();
   const pick = async (l: Lang) => {
     if (l === now) return;
-    if (userId) await supabase.from('profiles').update({ language: l }).eq('id', userId);
+    // The screen changes even when the network is slow.
+    if (userId) await Promise.race([supabase.from('profiles').update({ language: l }).eq('id', userId), new Promise((ok) => window.setTimeout(ok, 1500))]);
     setLanguage(l);
   };
   return (
