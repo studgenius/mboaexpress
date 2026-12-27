@@ -88,7 +88,7 @@ export function CourseCard({ rideId, role, state, onEnd, ending = false }: { rid
       <div className="p-5">
         {driver && c.closed_at && running && (
           <div role="alert" className="mb-4 rounded-2xl border border-[#E9DDB4] bg-[#FDFBF4] p-4"><p className="text-sm font-semibold text-[#0F172A]">{`Your passenger ended the trip at ${clock(c.closed_at)}. Is it right?`}</p><p className="mt-0.5 text-xs text-[#5B6B82]">Without an answer it ends by itself after 10 minutes.</p>
-            <div className="mt-3 grid grid-cols-2 gap-2"><button disabled={Boolean(busy)} onClick={() => void act('still')} className={small}>Still driving</button><ActionButton onClick={onEnd} phase={ending ? 'busy' : 'idle'}>End the trip</ActionButton></div></div>)}
+            <div className="mt-3 grid grid-cols-2 gap-2"><button disabled={Boolean(busy)} onClick={() => void act('still')} className={small}>Still driving</button><ActionButton onClick={() => onEnd?.()} phase={ending ? 'busy' : 'idle'}>End the trip</ActionButton></div></div>)}
         {!driver && c.closed_at && running && <p role="status" className="mb-4 rounded-2xl bg-[#F0FDF4] p-3.5 text-sm font-semibold text-[#065F46]">The time is stopped. Your driver confirms the end, then you pay the total.</p>}
         {!c.closed_at && <p className="mb-4 text-[13px] leading-relaxed text-[#475569]">
           {!running ? <span>{`${c.hours} h for ${formatXaf(c.base_fare)}, then ${formatXaf(c.half)} for each half hour started. The total is paid at the last stop.`}</span>
