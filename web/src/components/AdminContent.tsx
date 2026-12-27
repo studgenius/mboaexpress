@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Megaphone, Plus, Trash2 } from 'lucide-react';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { Drawer } from '@/components/Drawer';
+import { AdminFinePlaces } from '@/components/AdminFinePlaces';
 import { supabase } from '@/lib/supabase';
 
 interface Item { id: string; kind: 'card' | 'faq' | 'place' | 'event'; line_en?: string | null; line_fr?: string | null; art?: string | null; dest?: string | null; season_from?: string | null; season_to?: string | null; source?: string | null; countries: string[]; city: string | null; role: 'customer' | 'driver' | 'partner'; audience: 'all' | 'new' | 'local' | 'abroad'; title_en: string; title_fr: string; body_en: string; body_fr: string; action: string | null; position: number; starts_on: string | null; ends_on: string | null; status: 'draft' | 'published' }
@@ -40,6 +41,7 @@ export function AdminContent() {
         ))}</Card>
       )}
       {open && <Editor start={open} countries={data.countries} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); void load(); }} />}
+      <AdminFinePlaces only={only} countries={data.countries} />
     </>
   );
 }

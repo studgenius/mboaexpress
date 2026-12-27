@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { NearbyShops } from '@/components/NearbyShops';
 import { Discover } from '@/components/Discover';
+import { FinePlaces } from '@/components/FinePlaces';
 import { Building2, CalendarClock, ChevronRight, Clock, Home, Briefcase, MapPin, MessageCircle, Package, Search } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { isAbroad } from '@/lib/abroad';
@@ -32,13 +33,13 @@ interface Tab { key: string; art: ArtName; width: number; label: string; /** Sol
 function ServiceGroup({ title, tabs, openKey, onOpen, onAll }: { title: string; tabs: Tab[]; openKey?: string; onOpen: (t: Tab) => void; onAll: () => void }) {
   if (tabs.length === 0) return null;
   return (
-    <section aria-label={title} className="mb-3.5 rounded-3xl border border-[#ECE8DD] bg-white px-2 pb-4 pt-3.5 shadow-[0_6px_24px_rgba(15,23,42,0.05)] lg:pb-6 lg:pt-5">
-      <h2 className="mb-3 flex items-center gap-3 px-2.5 font-display text-[15px] font-semibold text-[#0F172A]"><span>{title}</span><span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-[#E9DDB4] to-transparent" /><button onClick={onAll} className="-my-2 flex min-h-[44px] items-center gap-0.5 font-sans text-[13px] font-semibold text-[#047857]"><span>See all</span><ChevronRight size={15} /></button></h2>
-      <div className="flex justify-around">
+    <section aria-label={title} className="mb-5">
+      <h2 className="mb-1.5 flex items-center gap-3 px-1 font-display text-[15px] font-semibold text-[#0F172A]"><span>{title}</span><span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-[#E9DDB4] to-transparent" /><button onClick={onAll} className="-my-1 flex min-h-[44px] items-center gap-0.5 font-sans text-[13px] font-semibold text-[#047857]"><span>See all</span><ChevronRight size={15} /></button></h2>
+      <div className="-mx-1.5 flex justify-around lg:mx-0 lg:justify-start lg:gap-6">
         {tabs.map((t) => (
-          <button key={t.key} aria-haspopup={t.offers.length > 1 ? 'dialog' : undefined} onClick={() => onOpen(t)} className="group flex min-w-0 flex-1 flex-col items-center gap-1.5 px-0.5 text-center outline-none">
-            <span className={`relative flex h-[50px] w-[50px] items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] transition duration-200 group-hover:shadow-[0_0_0_1.5px_#C9A227] group-focus-visible:shadow-[0_0_0_2px_#047857] group-active:scale-95 group-active:shadow-[0_0_0_1.5px_#C9A227] lg:h-14 lg:w-14 ${openKey === t.key ? 'shadow-[0_0_0_1.5px_#C9A227,0_0_0_4px_#fff,0_0_0_4.75px_#E9DDB4]' : 'shadow-[0_0_0_1px_#ECE8DD]'}`}><ServiceArt name={t.art} width={t.width} />{t.clock && <span className="absolute -bottom-0.5 -right-0.5 flex h-[19px] w-[19px] items-center justify-center rounded-full bg-white text-[#A8861B] shadow-[0_0_0_1px_#E9DDB4]"><Clock size={12} strokeWidth={2.2} /></span>}</span>
-            <span className="text-[11.5px] font-medium leading-tight text-[#334155]">{t.label}</span>
+          <button key={t.key} aria-haspopup={t.offers.length > 1 ? 'dialog' : undefined} onClick={() => onOpen(t)} className="group flex min-w-0 flex-1 flex-col items-center gap-2 px-0.5 text-center outline-none lg:max-w-[104px]">
+            <span className={`relative flex h-[min(66px,17.4vw)] w-[min(66px,17.4vw)] items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] transition duration-200 group-hover:shadow-[0_0_0_1.5px_#C9A227] group-focus-visible:shadow-[0_0_0_2px_#047857] group-active:scale-95 group-active:shadow-[0_0_0_1.5px_#C9A227] ${openKey === t.key ? 'shadow-[0_0_0_1.5px_#C9A227,0_0_0_4px_#fff,0_0_0_4.75px_#E9DDB4]' : 'shadow-[0_0_0_1px_#ECE8DD]'}`}><ServiceArt name={t.art} width={Math.round(t.width * 1.32)} />{t.clock && <span className="absolute -bottom-0.5 -right-0.5 flex h-[23px] w-[23px] items-center justify-center rounded-full bg-white text-[#A8861B] shadow-[0_0_0_1px_#E9DDB4]"><Clock size={14} strokeWidth={2.2} /></span>}</span>
+            <span className="text-[12px] font-semibold leading-tight text-[#0F172A]">{t.label}</span>
           </button>
         ))}
       </div>
@@ -132,7 +133,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
       )}
 
       {canBook && <ForecastStrip userId={profile?.id} onLater={() => book('schedule')} />}
-      {parcels.coming > 0 && open('parcels') && (
+      {!work && parcels.coming > 0 && open('parcels') && (
         <button onClick={() => onNavigate('parcels')} className="mb-3.5 flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[#E9DDB4] bg-[#FDFBF4] px-4 py-2.5 text-left">
           <Package size={19} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">{parcels.coming === 1 ? 'A parcel from abroad is coming to you' : `${parcels.coming} parcels from abroad are coming to you`}</span><span className="block text-xs text-[#5B6B82]">Where it is, and your code</span></span>
@@ -146,13 +147,14 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">{company?.account.status === 'active' ? <span translate="no">{company.account.name}</span> : 'Company account'}</span><span className="block text-xs text-[#5B6B82]">The company’s name on each receipt, and the list of trips each month</span></span>
           <ChevronRight size={18} className="shrink-0 text-[#5B6B82]" />
         </button>
+        {open('ride') && content && <FinePlaces country={content.country.code} city={profile?.city ?? ''} onNavigate={onNavigate} />}
       </>}
       <ServiceGroup title={work ? 'Also' : 'Our services'} tabs={tabs} openKey={shown?.key} onOpen={pick} onAll={() => onNavigate('services')} />
       {shown && <OfferSheet tab={shown} onClose={() => setShown(null)} />}
 
       {open('shops') && <NearbyShops onNavigate={onNavigate} />}
       <Discover userId={profile?.id} onNavigate={onNavigate} />
-      <ForYou onNavigate={onNavigate} />
+      {!work && <ForYou onNavigate={onNavigate} />}
 
       {viewOpen(content, 'channels') && (
         <button onClick={() => onNavigate('channels')} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl border border-[#ECE8DD] bg-white px-4 text-left">
@@ -161,7 +163,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
           <ChevronRight size={18} className="shrink-0 text-[#5B6B82]" />
         </button>
       )}
-      {isAbroad() && canBook && <p className="mt-3 text-xs text-[#5B6B82]">Booking for family? On the booking page tap “For me”, then “Someone else”: they get the driver and the PIN by SMS.</p>}
+      {!work && isAbroad() && canBook && <p className="mt-3 text-xs text-[#5B6B82]">Booking for family? On the booking page tap “For me”, then “Someone else”: they get the driver and the PIN by SMS.</p>}
     </>
   );
 }

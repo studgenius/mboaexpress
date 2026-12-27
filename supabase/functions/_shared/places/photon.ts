@@ -36,3 +36,12 @@ export async function askPlaces(env: Env, q: string, country: string, doFetch: F
   const res = await doFetch(url, { headers: { 'User-Agent': AGENT, Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
   return res.ok ? readPhoton(await res.json(), country) : null;
 }
+
+/** Police stations around a point (about 10 km precise: the map service never gets where the person is). */
+export const POLICE = /^police (-?\d{1,2}\.\d) (-?\d{1,3}\.\d)$/;
+export async function askPolice(env: Env, q: string, country: string, doFetch: FetchLike = fetch): Promise<Found[] | null> {
+  const m = POLICE.exec(q); if (!m) return null;
+  const base = (env('PLACES_URL') || DEFAULT_PLACES).replace(/\/$/, '');
+  const res = await doFetch(`${base}/api/?q=police&lat=${m[1]}&lon=${m[2]}&osm_tag=amenity:police&limit=20&lang=fr`, { headers: { 'User-Agent': AGENT, Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+  return res.ok ? readPhoton(await res.json(), country) : null;
+}

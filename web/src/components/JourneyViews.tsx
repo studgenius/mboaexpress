@@ -1,3 +1,5 @@
+import { Siren } from 'lucide-react';
+import { openSos } from '@/lib/sos';
 import { AirportMoment } from '@/components/AirportMoment';
 import { RatingLine, RatingParts } from '@/components/Rating';
 import { ParcelCard } from '@/components/ParcelForm';
@@ -480,9 +482,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               {Boolean(ride.luggage_count) && <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Luggage</span><span className="font-semibold">{ride.luggage_count} suitcase{ride.luggage_count === 1 ? '' : 's'}</span></div>}
               <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Booked</span><span className="font-semibold">{formatRelative(ride.created_at)}</span></div>
             </div>
-            <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#FEF9C3] p-3 text-[12px] text-[#854D0E]">
-              <ShieldCheck size={15} className="shrink-0 text-[#854D0E]" /> Your trip is protected with MboaExpress Safety. SOS available anytime.
-            </div>
+            {driverAssigned && !booked && !ride.rider_name && ride.service_type !== 'delivery' && <button onClick={openSos} className="mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-[#FEF2F2] px-3.5 py-2 text-left"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#DC2626] text-white"><Siren size={18} /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#991B1B]">In danger? SOS</span><span className="block text-xs text-[#5B6B82]">Police in one tap, our team and your trusted contacts alerted</span></span></button>}
           </Card>
           {ride.booking_mode === 'hourly' && phase !== 'completed' && (
             <Card className="p-5">

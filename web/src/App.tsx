@@ -33,6 +33,9 @@ import { usePageName } from '@/lib/page-name';
 import { AwaBarButton } from '@/components/AwaHelp';
 import { useViewHistory } from '@/lib/history';
 import { useLiveTrip } from '@/lib/planned';
+import { useOnTrip, useSos, useSosFollow } from '@/lib/sos';
+import { SosPill, SosSheet } from '@/components/Sos';
+import { SosTeamBar } from '@/components/SosTeamBar';
 import { SwipePages } from '@/components/SwipePages';
 import { PinPopup } from '@/components/PinPopup';
 
@@ -82,6 +85,7 @@ const files = {
   CoRidePage: () => import('@/components/CoRidePage'),
   AdminCoaches: () => import('@/components/AdminCoaches'),
   AdminContent: () => import('@/components/AdminContent'),
+  AdminSos: () => import('@/components/AdminSos'),
   VisitsPage: () => import('@/components/VisitsPage'),
   DriverVisits: () => import('@/components/DriverVisits'),
   AdminVisits: () => import('@/components/AdminVisits'),
@@ -109,6 +113,7 @@ const TripHistory = page(files.CustomerViews, 'TripHistory');
 const ChannelBooking = page(files.ChannelBooking, 'ChannelBooking');
 const WalletCenter = page(files.WalletViews, 'WalletCenter');
 const UbuntuCircle = page(files.UbuntuCircle, 'UbuntuCircle');
+const AdminSos = page(files.AdminSos, 'AdminSos');
 const VisitsPage = page(files.VisitsPage, 'VisitsPage');
 const DriverVisits = page(files.DriverVisits, 'DriverVisits');
 const AdminVisits = page(files.AdminVisits, 'AdminVisits');
@@ -264,6 +269,9 @@ function Dashboard() {
   const content = useContent(profile?.id);
   const pageName = usePageName();
   const liveTrip = useLiveTrip();
+  const onTrip = useOnTrip(profile?.id, profile?.role);
+  const sos = useSos();
+  useSosFollow(profile?.role === 'admin' ? undefined : profile?.id);
   const onTheBus = useShareBusPosition(profile?.id, profile?.role === 'driver', Boolean(profile?.is_online));
   if (!profile || (profile.role === 'admin' && !adminTexts)) return <Spinner />;
 
@@ -271,7 +279,7 @@ function Dashboard() {
 
   // A role can only open its own pages; anything else shows its home page.
   const view = canOpen(role, activeView) ? activeView : 'home';
-  const barTitle = view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : view === 'journey' && liveTrip ? 'Your trip' : (view === 'book' && pageName) || pageTitle(role, view);
+  const barTitle = view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : (view === 'journey' && liveTrip) || (view === 'navigation' && onTrip) ? 'Your trip' : (view === 'book' && pageName) || pageTitle(role, view);
   const renderView = () => {
     // Closed in this country: said clearly, whatever link led here.
     if (content && !viewOpen(content, view)) return <ServiceClosed c={content} onNavigate={setActiveView} />;
@@ -290,6 +298,7 @@ function Dashboard() {
       case 'visits': return <VisitsPage onNavigate={setActiveView} />;
       case 'dvisits': return <DriverVisits />;
       case 'avisits': return <AdminVisits />;
+      case 'asos': return <AdminSos />;
       case 'buses': return <BusesPage />;
       case 'mybus': return <DriverBus />;
       case 'abuses': return <AdminBuses />;
@@ -360,17 +369,19 @@ function Dashboard() {
       {menuOpen && <div className="fixed inset-0 z-[1055] bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} />}
       <main className={`transition-[margin] duration-200 ${mini ? 'lg:ml-[72px]' : 'lg:ml-[248px]'}`}>
         <ConnectivityBanner />
+        {role === 'admin' && <SosTeamBar onOpen={() => setActiveView('asos')} hidden={view === 'asos'} />}
         <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] flex min-h-[60px] items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[64px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <button className="shrink-0 rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
             <div className="min-w-0">
               <p className="hidden text-sm font-medium text-[#475569] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-              <h1 className="font-display text-base font-semibold leading-tight tracking-tight sm:hidden">{barTitle}</h1>
+              <h1 className="line-clamp-2 font-display text-base font-semibold leading-tight tracking-tight sm:hidden">{barTitle}</h1>
             </div>
             <span className="hidden sm:block"><WeatherTrafficChip /></span>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {/* On a page of prices she stays up here, so that she covers none. */}
+            {(onTrip || sos.alert || (role === 'driver' && profile.is_online)) && <SosPill />}
             {VIEWS_WITH_OWN_BAR.includes(view) && <AwaBarButton />}
             {/* Notifications */}
             <div ref={notifRef} className="relative">
@@ -401,7 +412,7 @@ function Dashboard() {
               )}
             </div>
 
-            <div className="h-8 w-px bg-[#E2E8F0]" />
+            <div className="hidden h-8 w-px bg-[#E2E8F0] sm:block" />
 
             {/* User Dropdown */}
             <div ref={dropdownRef} className="relative">
@@ -442,6 +453,7 @@ function Dashboard() {
       {role === 'driver' && <BackgroundLocationNotice online={Boolean(profile.is_online) || onTheBus} />}
       {isTourRole(role) && !payFor && <Suspense fallback={null}><Guide userId={profile.id} role={role} name={profile.full_name?.split(' ')[0] ?? ''} cfa={isCfa()} place={content?.country} quiet={!['home', 'start'].includes(view) || Boolean(profile.is_online) || menuOpen} onHelp={openAsk} /></Suspense>}
       {role === 'customer' && !payFor && <PinPopup />}
+      {role !== 'admin' && <SosSheet onCircle={() => { setActiveView('circle'); window.scrollTo({ top: 0 }); }} />}
       {!menuOpen && <SwipePages canBack={pages.canBack} canForward={pages.canForward} onBack={pages.back} onForward={pages.forward} />}
       <AwaHelp above={VIEWS_WITH_OWN_BAR.includes(view) ? 'bar' : 'tabs'} />
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />

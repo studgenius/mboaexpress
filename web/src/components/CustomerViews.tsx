@@ -1210,7 +1210,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             </div>
             <div className="border-t border-[#F1F5F9] px-5 py-4" style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
               <button onClick={closePayment} className="flex min-h-[52px] w-full items-center justify-center rounded-xl bg-[#047857] text-[15px] font-bold text-white hover:bg-[#065F46]">OK</button>
-              <div className="mt-2 flex items-center justify-center gap-2 text-[11px] text-[#5B6B82]"><ShieldCheck size={13} className="text-[#047857]" /> Fixed fare · Verified drivers · SOS in the Safety center</div>
+              <div className="mt-2 flex items-center justify-center gap-2 text-[11px] text-[#5B6B82]"><ShieldCheck size={13} className="text-[#047857]" /> Fixed fare · Verified drivers · SOS button during the trip</div>
             </div>
           </div>
         </div>

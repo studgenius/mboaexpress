@@ -3,7 +3,7 @@
 // answers; the map service gets the letters and nothing about the person.
 import { database, DbError } from '../_shared/payments/db.ts';
 import { corsHeaders } from '../_shared/http/cors.ts';
-import { askPlaces, type Found } from '../_shared/places/photon.ts';
+import { askPlaces, askPolice, POLICE, type Found } from '../_shared/places/photon.ts';
 
 const env = (name: string) => Deno.env.get(name);
 Deno.serve(async (request: Request) => {
@@ -19,7 +19,7 @@ Deno.serve(async (request: Request) => {
   try {
     const c = await db.rpcAsUser('place_question', { p_q: body.q, p_country: typeof body.country === 'string' ? body.country : 'CM' }, jwt) as { places: Found[]; ask: boolean; later?: boolean; q?: string; country?: string };
     if (c.ask && c.q && c.country) {
-      const places = await askPlaces(env, c.q, c.country).catch(() => null);
+      const places = await (POLICE.test(c.q) ? askPolice : askPlaces)(env, c.q, c.country).catch(() => null);
       if (places) { await db.rpcService('keep_places', { p_q: c.q, p_country: c.country, p_places: places }); return json({ places }); }
     }
     return json({ places: c.places, ...(c.later ? { later: true } : {}) });

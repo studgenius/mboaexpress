@@ -25,6 +25,7 @@ export interface SosContext {
   longitude: number | null;
   created_at: string;
   contacts: { id: string; name: string; phone: string }[];
+  user_phone?: string | null; language?: string; police?: { name: string; phone: string }[];
   ride: { pickup: string; destination: string; status: string; driver_name: string | null; vehicle: string | null; plate: string | null } | null;
 }
 
@@ -42,24 +43,27 @@ export function normalisePhone(raw: string, defaultCountry = '237'): string | nu
 
 const place = (a: string) => (a ?? '').split(',')[0].trim();
 
-/** One text, kept under 300 characters (two SMS at most). */
-export function buildSosMessage(ctx: SosContext, emergencyNumber = '117', timezone = 'Africa/Douala'): string {
-  const first = (ctx.user_name ?? 'Your contact').split(' ')[0];
+/** One text, kept under 300 characters (two SMS at most). The links are never cut:
+ *  the details of the trip go first when it is too long. */
+export function buildSosMessage(ctx: SosContext, emergencyNumber = '117', timezone = 'Africa/Douala', link: string | null = null, forPolice = false): string {
+  const fr = ctx.language === 'fr';
+  const name = forPolice ? ctx.user_name : (ctx.user_name ?? (fr ? 'Votre contact' : 'Your contact')).split(' ')[0];
   const time = new Date(ctx.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: timezone });
-  const parts = [`MboaExpress SOS: ${first} needs help (${time}).`];
-  if (ctx.latitude != null && ctx.longitude != null) {
-    parts.push(`Location: https://maps.google.com/?q=${ctx.latitude},${ctx.longitude}`);
-  } else {
-    parts.push('Location not shared.');
-  }
+  const head = fr ? `MboaExpress SOS : ${name} a besoin d'aide (${time}).` : `MboaExpress SOS: ${name} needs help (${time}).`;
+  const where = ctx.latitude != null && ctx.longitude != null ? `${fr ? 'Position :' : 'Location:'} https://maps.google.com/?q=${ctx.latitude},${ctx.longitude}` : fr ? 'Position inconnue.' : 'Location not shared.';
+  const live = link ? `${fr ? 'En direct :' : 'Live:'} ${link}` : '';
+  let trip = '';
   if (ctx.ride) {
     const vehicle = [ctx.ride.vehicle, ctx.ride.plate].filter(Boolean).join(' ');
-    parts.push(`Trip ${place(ctx.ride.pickup)} > ${place(ctx.ride.destination)}${vehicle ? `, ${vehicle}` : ''}${ctx.ride.driver_name ? `, driver ${ctx.ride.driver_name.split(' ')[0]}` : ''}.`);
+    trip = `${fr ? 'Trajet' : 'Trip'} ${place(ctx.ride.pickup)} > ${place(ctx.ride.destination)}${vehicle ? `, ${vehicle}` : ''}${ctx.ride.driver_name ? `, ${fr ? 'chauffeur' : 'driver'} ${ctx.ride.driver_name.split(' ')[0]}` : ''}.`;
   }
-  parts.push(emergencyNumber ? `Call ${first}. No answer? Police ${emergencyNumber}.` : `Call ${first}. No answer? Call the police.`);
-  let text = parts.join(' ');
-  if (text.length > 300) text = `${text.slice(0, 297)}...`;
-  return text;
+  const end = forPolice ? (ctx.user_phone ? `Tel ${ctx.user_phone}.` : '')
+    : fr ? (emergencyNumber ? `Appelez ${name}. Pas de réponse ? Police ${emergencyNumber}.` : `Appelez ${name}. Pas de réponse ? Appelez la police.`)
+    : emergencyNumber ? `Call ${name}. No answer? Police ${emergencyNumber}.` : `Call ${name}. No answer? Call the police.`;
+  const all = (t: string) => [head, where, live, t, end].filter(Boolean).join(' ');
+  const room = 300 - all('').length - 1;
+  if (trip.length > room) trip = room > 25 ? `${trip.slice(0, room - 3)}...` : '';
+  return all(trip);
 }
 
 async function orange(env: Env, to: string, text: string, doFetch: FetchLike): Promise<SmsResult> {

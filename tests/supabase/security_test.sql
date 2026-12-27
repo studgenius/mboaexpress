@@ -5589,4 +5589,55 @@ BEGIN
   BEGIN PERFORM admin_save_visit('{}'); PERFORM t_fail('visit saved by anyone'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 
+\echo '103. Hotels and restaurants: read by all, written by the team only'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; n int;
+BEGIN
+  PERFORM t_as(''); IF EXISTS (SELECT 1 FROM unnest(ARRAY['CM','GA','CG','CI','SN','BF','GD','BB']) c WHERE EXISTS (SELECT 1 FROM countries WHERE code = c) AND NOT EXISTS (SELECT 1 FROM fine_places f WHERE f.country_code = c AND kind = 'hotel')) THEN PERFORM t_fail('a country without a hotel'); END IF;
+  INSERT INTO fine_places (country_code, city, kind, name, status) VALUES ('CM', 'Douala', 'hotel', 'Brouillon 103', 'draft');
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  IF NOT EXISTS (SELECT 1 FROM fine_places WHERE country_code = 'CM') OR EXISTS (SELECT 1 FROM fine_places WHERE name = 'Brouillon 103') THEN PERFORM t_fail('draft shown, or nothing shown'); END IF;
+  BEGIN INSERT INTO fine_places (country_code, city, kind, name) VALUES ('CM', 'Douala', 'hotel', 'Faux hôtel'); PERFORM t_fail('hotel added by a passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  UPDATE fine_places SET name = 'X' || name; GET DIAGNOSTICS n = ROW_COUNT; IF n > 0 THEN PERFORM t_fail('hotels renamed by a passenger'); END IF;
+  DELETE FROM fine_places; GET DIAGNOSTICS n = ROW_COUNT; IF n > 0 THEN PERFORM t_fail('hotels deleted by a passenger'); END IF;
+END $$;
+
+\echo '104. SOS: the team is called, the family gets a link, and only the team closes'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; adm uuid; a uuid; r uuid; n int; c jsonb;
+BEGIN
+  PERFORM t_as('');
+  SELECT id INTO adm FROM profiles WHERE role = 'admin' LIMIT 1;
+  INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (adm, 'https://fcm.googleapis.com/fcm/send/sos104', repeat('a', 87), repeat('b', 22)) ON CONFLICT DO NOTHING;
+  SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET status = 'cancelled' WHERE user_id = u AND status IN ('accepted', 'arrived', 'in_progress');
+  INSERT INTO ride_requests (id, user_id, driver_id, pickup, destination, status, vehicle_type, fare, payment_method, service_type) VALUES (gen_random_uuid(), u, d, 'Akwa, Douala', 'Bonapriso, Douala', 'in_progress', 'car', 1500, 'Cash', 'standard') RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin;
+  INSERT INTO police_posts (country_code, city, name, phone, lat, lng, agreed, agreed_ref) VALUES ('CM', 'Douala', 'Poste accord 104', '+237233000104', 4.051, 9.701, true, 'Lettre 104'), ('CM', 'Douala', 'Poste sans accord 104', '+237233000105', 4.0505, 9.7005, false, NULL);
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  INSERT INTO sos_alerts (user_id, user_name, latitude, longitude, status, note) VALUES (u, 'Faux nom', 4.05, 9.70, 'resolved', 'x') RETURNING id INTO a;
+  IF (SELECT status FROM sos_alerts WHERE id = a) <> 'active' OR (SELECT note FROM sos_alerts WHERE id = a) IS NOT NULL THEN PERFORM t_fail('the phone chose the status'); END IF;
+  BEGIN UPDATE sos_alerts SET status = 'resolved' WHERE id = a; GET DIAGNOSTICS n = ROW_COUNT; IF n > 0 THEN PERFORM t_fail('alert closed from the phone'); END IF; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN DELETE FROM sos_alerts WHERE id = a; GET DIAGNOSTICS n = ROW_COUNT; IF n > 0 THEN PERFORM t_fail('alert erased from the phone'); END IF; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF my_sos() ->> 'id' <> a::text OR NOT sos_move(a, 4.06, 9.71) THEN PERFORM t_fail('own alert not followed'); END IF;
+  IF EXISTS (SELECT 1 FROM police_posts) THEN PERFORM t_fail('police list open to all'); END IF;
+  IF jsonb_array_length(police_near(4.05, 9.70)) < 2 THEN PERFORM t_fail('stations around not found'); END IF;
+  BEGIN PERFORM admin_sos(); PERFORM t_fail('passenger opened the team page'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_sos_act(a, 'close', 'tout va bien'); PERFORM t_fail('passenger closed as team'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM sos_link(a); PERFORM t_fail('link made by hand'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(o::text);
+  IF sos_move(a, 1, 1) OR sos_safe(a) OR my_sos() IS NOT NULL OR admin_sos_open() <> 0 THEN PERFORM t_fail('someone else touched the alert'); END IF;
+  RESET ROLE; PERFORM t_as('');
+  IF (SELECT ride_id FROM sos_alerts WHERE id = a) IS DISTINCT FROM r THEN PERFORM t_fail('trip not found by the server'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM push_outbox WHERE tag = 'sos-' || a) THEN PERFORM t_fail('team not called'); END IF;
+  c := sos_notify_context(a);
+  IF jsonb_array_length(c -> 'police') <> 1 OR c -> 'police' -> 0 ->> 'name' <> 'Poste accord 104' THEN PERFORM t_fail('a station without agreement would be texted'); END IF;
+  IF shared_trip(sos_link(a)) ->> 'status' <> 'in_progress' OR sos_link(a) <> sos_link(a) THEN PERFORM t_fail('live link'); END IF;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  IF NOT sos_safe(a) THEN PERFORM t_fail('safe'); END IF; IF my_sos() IS NOT NULL THEN PERFORM t_fail('still followed after safe'); END IF;
+  PERFORM t_as(adm::text);
+  IF admin_sos_open() < 1 THEN PERFORM t_fail('"I am safe" closed the alert for the team'); END IF;
+  BEGIN PERFORM admin_sos_act(a, 'close', ''); PERFORM t_fail('closed without a word'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOTE_NEEDED%' THEN RAISE; END IF; END;
+  PERFORM admin_sos_act(a, 'take'); PERFORM admin_sos_act(a, 'close', 'Appelée, elle va bien');
+  IF (SELECT x ->> 'phone' FROM jsonb_array_elements(admin_sos() -> 'alerts') x WHERE x ->> 'id' = a::text) IS NOT NULL THEN PERFORM t_fail('phone kept on a closed alert'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

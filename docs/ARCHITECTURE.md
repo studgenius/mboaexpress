@@ -179,6 +179,15 @@ Migration `20261206110000_trip_pin_and_sos_sms.sql`.
   (Cameroon sender `tel:+2370000`), Twilio, or `log` for testing; a comma list
   falls back in order. Results are stored in `sos_notifications` (no phone
   numbers).
+- **SOS on every trip** (`20270216090000_sos_on_trips.sql`, `lib/sos.ts`, `components/Sos.tsx`): one red
+  button in the top bar during a trip and 15 minutes after, and for drivers online. The alert leaves after
+  five seconds unless stopped. `sos_fill` finds the trip on the server; `sos_call_team` notifies every admin
+  phone; `AdminSos.tsx` (`asos`) lists who to call. The person can say "I am safe" but only the team closes an
+  alert, with a note. Families get the live trip link. `police_posts` holds the stations: only those with a
+  written agreement (`agreed`, `agreed_ref`) are texted; the others are shown to call or drive to. With the
+  `log` provider nobody is told that a text was sent.
+- **Hotels and restaurants for Pro** (`20270215090000_fine_places.sql`, `FinePlaces.tsx`): by country and city,
+  edited in Content by country. Without an exact position the map is asked, and only a sure match is used.
 
 ## Airport, intercity and flight details
 

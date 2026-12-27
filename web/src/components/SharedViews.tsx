@@ -1,3 +1,4 @@
+import { SOS_CHANGED, openSos } from '@/lib/sos';
 import { useParcelSides } from '@/lib/parcel-sides';
 import { RatingParts } from '@/components/Rating';
 import { PointsCard } from '@/components/Points';
@@ -164,15 +165,11 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
   const c = useContent(useAuth().user?.id);
   const emergency = c ? contactsFor(c.country.code, c.country.emergency, c.country.name) : contactsFor(country.code, country.emergency, country.name);
   const quickDial = emergency.contacts.filter((c) => c.kind === 'police' || c.kind === 'gendarmerie' || c.kind === 'fire');
-  const [showSos, setShowSos] = useState(false);
-  const [sosActive, setSosActive] = useState(false);
-  const [sosStatus, setSosStatus] = useState('');
   const [alerts, setAlerts] = useState<SosAlert[]>([]);
   const [loadingAlerts, setLoadingAlerts] = useState(true);
   const [circleCount, setCircleCount] = useState(0);
-  const [sosSms, setSosSms] = useState<string | null>(null);
 
-  const loadAlerts = () =>
+  const loadAlerts = () => void
     supabase.from('sos_alerts').select('*').order('created_at', { ascending: false }).limit(5).then(({ data }) => {
       setAlerts((data as SosAlert[]) ?? []);
       setLoadingAlerts(false);
@@ -187,59 +184,10 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
       saveOffline<OfflineCircle[]>(user?.id, 'circle', list, 72 * 7);
     });
     loadAlerts();
+    window.addEventListener(SOS_CHANGED, loadAlerts);
+    return () => window.removeEventListener(SOS_CHANGED, loadAlerts);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Records the alert with the phone's real position (or none) for the
-  // MboaExpress safety team. It does not call the police: the screen tells
-  // the person to dial the emergency number themselves.
-  const triggerSos = async () => {
-    setShowSos(true);
-    setSosActive(true);
-    setSosStatus('Getting your location…');
-    const position = await new Promise<GeolocationPosition | null>((resolve) => {
-      if (!('geolocation' in navigator)) { resolve(null); return; }
-      navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
-    });
-    setSosStatus('Sending your alert…');
-    setSosSms(null);
-    const lat = position ? Number(position.coords.latitude.toFixed(5)) : null;
-    const lng = position ? Number(position.coords.longitude.toFixed(5)) : null;
-    // Without internet (power cut): text the Ubuntu Circle from the phone's own SMS app, and call.
-    const circle = readOffline<OfflineCircle[]>(user?.id, 'circle') ?? [];
-    const smsFallback = (why: string) => {
-      setSosActive(false);
-      const body = sosSmsBody(profile?.full_name ?? '', position ? { lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy } : null, new Date(), currentPlace() ? helpNumber('police') : undefined);
-      setSosSms(circle.length ? smsLink(circle.map((c) => c.phone), body) : null);
-      setSosStatus(`${why} Call the police now${circle.length ? ', and text your Ubuntu Circle with the button below (it uses your phone’s SMS, no internet needed)' : ''}.`);
-    };
-    if (!navigator.onLine) { smsFallback('No internet connection: the alert cannot reach MboaExpress.'); return; }
-    const { data: alert, error } = await supabase.from('sos_alerts').insert({
-      user_id: user?.id, user_name: profile?.full_name ?? 'User',
-      latitude: lat, longitude: lng,
-      location_name: position ? `GPS ${lat}, ${lng} (±${Math.round(position.coords.accuracy)} m)` : 'Location not shared',
-      status: 'active',
-      ai_analysis: position ? 'SOS from the app with live position.' : 'SOS from the app without position: call the user back.',
-      notified_stations: 'MboaExpress safety team',
-    }).select('id').single();
-    if (error || !alert) { smsFallback('Your alert could not be sent to MboaExpress.'); return; }
-
-    // Text the Ubuntu Circle (the server checks the alert is yours and limits repeats).
-    let circleLine = '';
-    if (circleCount === 0) {
-      circleLine = ' Your Ubuntu Circle is empty: add contacts so they are texted next time.';
-    } else {
-      setSosStatus('Texting your Ubuntu Circle…');
-      const { data: sms, error: smsError } = await supabase.functions.invoke('sos-notify', { body: { alert_id: (alert as { id: string }).id } });
-      const sent = (sms as { sent?: number } | null)?.sent ?? 0;
-      circleLine = smsError || sent === 0
-        ? ' We could not text your Ubuntu Circle: call them yourself if you can.'
-        : ` ${sent} ${sent === 1 ? 'person' : 'people'} in your Ubuntu Circle ${sent === 1 ? 'was' : 'were'} texted your location.`;
-    }
-    setSosActive(false);
-    setSosStatus((position ? 'Alert sent with your location to the MboaExpress safety team.' : 'Alert sent, but without your location. Turn on location if you can.') + circleLine);
-    loadAlerts();
-  };
 
   const isDriver = profile?.role === 'driver';
   const customerTools = [
@@ -279,10 +227,10 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#DC2626] text-white shadow-[0_0_0_6px_rgba(220,38,38,0.25)]"><Siren size={26} /></div>
             <div>
               <h2 className="font-display text-xl font-bold sm:text-2xl">In danger right now?</h2>
-              <p className="mt-1 max-w-md text-sm text-[#CBD5E1]">Call the police first. Then press SOS: our safety team gets your location and your Ubuntu Circle gets a text.</p>
+              <p className="mt-1 max-w-md text-sm text-[#CBD5E1]">Press SOS: the police in one tap, and your position to our safety team and your trusted contacts.</p>
             </div>
           </div>
-          <button onClick={triggerSos} className="flex items-center justify-center gap-2 rounded-2xl bg-[#DC2626] px-8 py-4 text-base font-bold text-white shadow-[0_10px_30px_rgba(220,38,38,0.45)] transition hover:bg-[#B91C1C]">
+          <button onClick={openSos} className="flex items-center justify-center gap-2 rounded-2xl bg-[#DC2626] px-8 py-4 text-base font-bold text-white shadow-[0_10px_30px_rgba(220,38,38,0.45)] transition hover:bg-[#B91C1C]">
             <Siren size={20} /> Send SOS
           </button>
         </div>
@@ -347,25 +295,6 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
         </Card>
       </div>
 
-      {showSos && (
-        <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-[#0F172A]/60 backdrop-blur-sm sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="SOS">
-          <div className="relative w-full max-w-md rounded-t-3xl bg-white p-6 text-center shadow-2xl sm:rounded-3xl">
-            <button onClick={() => setShowSos(false)} className="absolute right-4 top-4 rounded-full bg-[#F1F5F9] p-2 text-[#475569] hover:bg-[#E2E8F0]" aria-label="Close"><X size={18} /></button>
-            <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${sosActive ? 'bg-[#FEF2F2]' : 'bg-[#D1FAE5]'}`}>
-              {sosActive ? <Loader2 size={32} className="animate-spin text-[#DC2626]" /> : <CheckCircle2 size={32} className="text-[#065F46]" />}
-            </div>
-            <h2 className="font-display text-xl font-semibold">SOS</h2>
-            <p className="mt-2 text-sm text-[#475569]" role="status" aria-live="polite">{sosStatus}</p>
-            {sosActive && <div className="mt-4 flex items-center justify-center gap-2 text-xs text-[#B45309]"><MapPin size={14} className="animate-pulse" /> Using your phone's location</div>}
-            <div className="mt-5 grid gap-2">
-              {sosSms && <a href={sosSms} className="flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-bold text-white"><MessageSquareText size={16} /> Text my Ubuntu Circle (SMS)</a>}
-              {quickDial.slice(0, 2).map((c) => (
-                <a key={c.id} href={`tel:${c.dial}`} className="flex items-center justify-center gap-2 rounded-xl bg-[#DC2626] py-3 text-sm font-bold text-white hover:bg-[#B91C1C]"><Phone size={16} /> Call {c.label.split(' (')[0]} · {c.number}</a>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

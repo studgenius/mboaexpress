@@ -97,6 +97,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
     return {
       primary: [
         { id: 'home', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'asos', label: 'SOS alerts', icon: Siren },
         { id: 'atrips', label: 'Trips', icon: Route },
         { id: 'adrivers', label: 'Drivers', icon: CarFront },
         { id: 'awatch', label: 'Drivers to watch', icon: Eye },

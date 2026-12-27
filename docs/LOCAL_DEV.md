@@ -150,7 +150,7 @@ the same time.
    trip**: **Complete trip** stays disabled until he types Amina's PIN and
    presses **Start**. Five wrong PINs lock starting for 2 minutes and appear in
    the admin Security Center.
-10. **SOS texts.** As Amina, press **Send SOS** in Safety. Her Ubuntu Circle
+10. **SOS texts.** As Amina, press **SOS** in Safety or in the top bar during a trip. Her Ubuntu Circle
    (Maman Ngo, in the sample data) is "texted": with `SMS_PROVIDER=log` the
    message is printed in the functions terminal instead of being sent. To send
    real texts set `SMS_PROVIDER=orange` (or `twilio`, or `orange,twilio` for a

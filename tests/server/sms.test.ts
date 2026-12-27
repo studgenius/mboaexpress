@@ -98,3 +98,16 @@ test("falls back to the next provider when the first fails", async () => {
   });
   assert.deepEqual(r, { ok: true, provider: "twilio" });
 });
+
+test("SOS text in French with the live link: the links are never cut", () => {
+  const link = `https://mboaexpress.vercel.app/?track=${"a".repeat(48)}`;
+  const long = { ...ctx, language: "fr", ride: { ...ctx.ride!, pickup: "Carrefour de la Station Total de Bonamoussadi", destination: "Grand marché central de New Bell" } };
+  const text = buildSosMessage(long, "117", "Africa/Douala", link);
+  assert.match(text, /^MboaExpress SOS : Amina a besoin d'aide/);
+  assert.ok(text.includes(link) && text.includes("?q=4.05123,9.70456") && text.endsWith("Police 117."));
+  assert.ok(text.length <= 300, `too long: ${text.length}`);
+});
+test("SOS text for a police station names the person and gives the phone", () => {
+  const text = buildSosMessage({ ...ctx, language: "fr", user_phone: "+237677000009" }, "117", "Africa/Douala", null, true);
+  assert.match(text, /Amina Ngo a besoin d'aide/); assert.match(text, /Tel \+237677000009\.$/);
+});
