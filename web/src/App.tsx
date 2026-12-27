@@ -366,7 +366,7 @@ function Dashboard() {
       <main className={`transition-[margin] duration-200 ${mini ? 'lg:ml-[72px]' : 'lg:ml-[248px]'}`}>
         <ConnectivityBanner />
         {role === 'admin' && <SosTeamBar onOpen={() => setActiveView('asos')} hidden={view === 'asos'} />}
-        <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] flex min-h-[60px] items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[64px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]">
+        <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] grid min-h-[60px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[64px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <button className="shrink-0 rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
             <div className="min-w-0">
@@ -375,9 +375,9 @@ function Dashboard() {
             </div>
             <span className="hidden sm:block"><WeatherTrafficChip /></span>
           </div>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {(onTrip || sos.alert) ? <SosPill /> : <span />}
+          <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
             {/* On a page of prices she stays up here, so that she covers none. */}
-            {(onTrip || sos.alert) && <SosPill />}
             {VIEWS_WITH_OWN_BAR.includes(view) && <AwaBarButton />}
             {/* Notifications */}
             <div ref={notifRef} className="relative">
@@ -411,7 +411,7 @@ function Dashboard() {
             <div className="hidden h-8 w-px bg-[#E2E8F0] sm:block" />
 
             {/* User Dropdown */}
-            <div ref={dropdownRef} className="relative">
+            <div ref={dropdownRef} className={`relative ${(onTrip || sos.alert) && VIEWS_WITH_OWN_BAR.includes(view) ? 'hidden sm:block' : ''}`}>
               <button onClick={() => setDropdownOpen(!dropdownOpen)} className="flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-[#F8FAFC]">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E2E8F0] text-xs font-semibold text-[#064E3B]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
                 <span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{profile.full_name}</span><span className="block text-[11px] text-[#5B6B82]">{roleLabel(role)}</span></span>

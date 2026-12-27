@@ -17,9 +17,13 @@ const WAIT = 5;
 
 export function SosPill() {
   const { alert } = useSos();
+  // Slim to look at, 44 px to touch.
   return (
-    <button onClick={openSos} aria-label={alert ? 'SOS sent: open it' : 'SOS: ask for help'} className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#DC2626] px-3.5 text-[13px] font-bold text-white shadow-[0_2px_8px_rgba(220,38,38,0.35)] active:bg-[#991B1B]">
-      <Siren size={17} className={alert ? 'animate-pulse' : ''} /><span translate="no">SOS</span>
+    <button onClick={openSos} aria-label={alert ? 'SOS sent: open it' : 'SOS: ask for help'} className="group flex h-11 min-w-[60px] shrink-0 items-center justify-center outline-none">
+      <span className={`flex h-[30px] items-center gap-1.5 rounded-full px-3 transition duration-200 group-focus-visible:ring-2 group-focus-visible:ring-[#DC2626] group-focus-visible:ring-offset-2 group-active:scale-95 ${alert ? 'bg-white text-[#B91C1C] shadow-[0_0_0_1.5px_#DC2626]' : 'bg-gradient-to-b from-[#DC2626] to-[#B91C1C] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_3px_rgba(153,27,27,0.35)]'}`}>
+        <span aria-hidden="true" className="relative flex h-[7px] w-[7px]"><span className={`absolute inset-0 rounded-full opacity-70 motion-safe:animate-ping ${alert ? 'bg-[#DC2626]' : 'hidden'}`} /><span className={`relative h-full w-full rounded-full ${alert ? 'bg-[#DC2626]' : 'bg-white'}`} /></span>
+        <span translate="no" className="text-[12px] font-bold leading-none tracking-[0.12em]">SOS</span>
+      </span>
     </button>
   );
 }
