@@ -1,4 +1,5 @@
 // Cards of the trips booked ahead: when, where, who. Opened, they show everything else.
+import { useState } from 'react';
 import { CalendarClock, ChevronRight, Star, UserRound } from 'lucide-react';
 import { Card, Price } from '@/components/ui';
 import { DriverFace } from '@/components/DriverFace';
@@ -37,6 +38,26 @@ export function PlannedTrips({ list, onOpen, title = 'Coming up' }: { list: Plan
         ))}
       </div>
       <p className="mt-2 px-1 text-xs text-[#5B6B82]">{list[0].mine ? 'We remind you the day before, an hour before, and when it is time to set off.' : 'We remind you the day before and an hour before.'}</p>
+    </section>
+  );
+}
+
+/** For the driver: the next booked trip on one line, the others behind "See all". */
+export function NextBooked({ list, onOpen }: { list: Planned[]; onOpen: (id: string) => void }) {
+  const [all, setAll] = useState(false);
+  if (list.length === 0) return null;
+  const next = [...list].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
+  // The passenger proposed a drop-off: never hidden behind the short view.
+  const waits = list.some((p) => p.city?.drop_place && !p.city.drop_ok && p.city.drop_by !== 'driver');
+  if (all) return <div><PlannedTrips list={list} onOpen={onOpen} title="My booked trips" /><button onClick={() => setAll(false)} className="min-h-[44px] px-1 text-[13px] font-semibold text-[#047857]">Show less</button></div>;
+  return (
+    <section aria-label="Next booked trip" className="flex items-stretch overflow-hidden rounded-2xl border border-[#ECE8DD] bg-white">
+      <button onClick={() => onOpen(next.id)} className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 px-3.5 py-2 text-left hover:bg-[#FDFBF4]">
+        <CalendarClock size={19} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
+        <span className="min-w-0 flex-1"><span translate="no" className="block truncate text-sm font-semibold text-[#0F172A]">{whenText(next.at)}</span><span translate="no" className="block truncate text-xs text-[#5B6B82]">{next.pickup.split(',')[0]} → {next.destination.split(',')[0]}</span>{waits && <span className="block text-xs font-semibold text-[#B45309]">A drop-off place waits for your answer</span>}</span>
+        {list.length === 1 && <ChevronRight size={17} className="shrink-0 text-[#A8861B]" />}
+      </button>
+      {list.length > 1 && <button onClick={() => setAll(true)} className="shrink-0 border-l border-[#F1EEE5] px-4 text-[13px] font-semibold text-[#047857]">{`See all (${list.length})`}</button>}
     </section>
   );
 }

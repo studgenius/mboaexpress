@@ -6332,5 +6332,14 @@ const fr: Record<string, string> = {
   "Time booked": "Temps réservé",
   "total {0} min": "{0} min au total",
   "By the hour, the trip does not end by itself: the passenger ends it at the last stop, or you complete it here.": "À l’heure, la course ne se termine pas toute seule : le passager la termine au dernier arrêt, ou vous la terminez ici.",
+  "Are you safe now?": "Êtes-vous en sécurité maintenant ?",
+  "Could not send your answer. Check your connection and try again.": "Votre réponse n’est pas partie. Vérifiez votre connexion et réessayez.",
+  "Yes, I am safe": "Oui, je suis en sécurité",
+  "No, I still need help": "Non, j’ai encore besoin d’aide",
+  "My trips": "Mes courses",
+  "Next booked trip": "Prochaine course réservée",
+  "A drop-off place waits for your answer": "Un lieu de dépose attend votre réponse",
+  "See all ({0})": "Tout voir ({0})",
+  "Your SOS alert is still open, and our team still follows your position.": "Votre alerte SOS est encore ouverte, et notre équipe suit toujours votre position.",
 };
 export default fr;

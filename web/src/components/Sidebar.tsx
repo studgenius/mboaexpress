@@ -67,7 +67,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
     return {
       primary: [
         { id: 'home', label: 'Requests', icon: LayoutDashboard },
-        { id: 'navigation', label: 'Current and scheduled trips', icon: Navigation },
+        { id: 'navigation', label: 'My trips', icon: Navigation },
         { id: 'derrands', label: 'Errands', icon: ShoppingBasket },
         { id: 'shifts', label: 'Shifts', icon: CalendarClock },
         { id: 'dvisits', label: 'Group visits', icon: MapPinned },

@@ -6,7 +6,7 @@ import { pollMs } from '@/lib/connectivity';
 import { RIDE_CHANGED, isAhead, useLiveTrip } from '@/lib/planned';
 
 export const SOS_CHANGED = 'mbx:sos';
-export interface SosAlertNow { id: string; at: string; seen: boolean; texted: number; police: number }
+export interface SosAlertNow { id: string; at: string; seen: boolean; texted: number; police: number; /** The trip during which it was sent has ended. */ trip_over?: boolean }
 interface State { open: boolean; alert: SosAlertNow | null }
 let state: State = { open: false, alert: null };
 const heard = new Set<() => void>();
@@ -50,8 +50,9 @@ export function useSosFollow(userId: string | undefined) {
     const ask = () => void supabase.rpc('my_sos').then(({ data, error }) => { if (!error && JSON.stringify(data ?? null) !== JSON.stringify(state.alert)) setSosAlert((data as SosAlertNow | null) ?? null); });
     ask();
     if (!id) return;
-    const t = window.setInterval(ask, 15_000);
-    return () => window.clearInterval(t);
+    const t = window.setInterval(ask, 8000);
+    window.addEventListener(RIDE_CHANGED, ask);
+    return () => { window.clearInterval(t); window.removeEventListener(RIDE_CHANGED, ask); };
   }, [userId, id]);
   useEffect(() => {
     if (!id || !('geolocation' in navigator)) return;
@@ -64,6 +65,10 @@ export function useSosFollow(userId: string | undefined) {
   }, [id]);
 }
 
+const HELP = 'mbx:sos-help';
+/** After the trip the person said that they still need help: the button stays for this alert. */
+export const stillNeedsHelp = (id: string) => { try { return localStorage.getItem(HELP) === id; } catch { return false; } };
+export function needHelpStill(id: string) { try { localStorage.setItem(HELP, id); } catch { /* storage unavailable */ } put({ alert: state.alert ? { ...state.alert } : null, open: true }); }
 export interface Station { name: string; phone: string | null; lat: number; lng: number; km: number }
 /** Police stations around: those the team checked, then the map's. */
 export async function stationsNear(at: { lat: number; lng: number }, country: string, km: (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => number): Promise<Station[]> {

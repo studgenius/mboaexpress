@@ -5,7 +5,7 @@ import { RatingParts } from '@/components/Rating';
 import { CancelAsk, cancelCall, mustAsk, type CancelCall } from '@/components/CancelFee';
 import { CareCard } from '@/components/Care';
 import { HandOver, ParcelCard, RequestParcel, useParcel } from '@/components/ParcelForm';
-import { PlannedTrips } from '@/components/PlannedTrips';
+import { NextBooked } from '@/components/PlannedTrips';
 import { RIDE_CHANGED, isAhead, usePlannedTrips, whenText } from '@/lib/planned';
 import { MotoZoneNotice } from '@/components/MotoZones';
 import { CashDues } from '@/components/CashDues';
@@ -177,7 +177,7 @@ export function DriverHome({ onNavigate }: { onNavigate: (v: string) => void }) 
         </div>
       )}
       {profile?.provider_status && ['active', 'approved'].includes(profile.provider_status) && <PushSwitch why="Hear about rides near you even when your phone is locked or the app is closed." />}
-      {mine.length > 0 && <div className="mb-4"><PlannedTrips list={mine} onOpen={openTrip} title="My booked trips" /></div>}
+      {mine.length > 0 && <div className="mb-4"><NextBooked list={mine} onOpen={openTrip} /></div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <SectionHeader title="Incoming requests" subtitle={online ? `${profile?.vehicle_type ? `${profile.vehicle_type} requests near you` : 'Requests'} · updates live` : 'Go online to receive requests'} action={now.length > 0 ? <span className="rounded-full bg-[#FFFBEB] px-2 py-1 text-[11px] font-bold text-[#B45309]">{now.length}</span> : undefined} />
@@ -910,7 +910,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
           </Card>
         </div>
       ) : !activeRide ? (
-        <>{booked.length > 0 && <div className="mb-5"><PlannedTrips list={booked} onOpen={(id) => { setLoading(true); setStop(id); }} title="My booked trips" /></div>}<DriverIdle onNavigate={onNavigate} /></>
+        <>{booked.length > 0 && <div className="mb-5"><NextBooked list={booked} onOpen={(id) => { setLoading(true); setStop(id); }} /></div>}<DriverIdle onNavigate={onNavigate} /></>
       ) : (
         <div className="mx-auto max-w-lg">
           {hourly && started && askEarly != null && <div className="fixed inset-0 z-[1200] flex items-end justify-center bg-[#0F172A]/55 sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="End before the time booked?"><div className="w-full max-w-md rounded-t-3xl bg-white px-5 pt-6 shadow-2xl sm:rounded-3xl" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}>

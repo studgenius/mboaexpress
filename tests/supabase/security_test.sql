@@ -5635,6 +5635,9 @@ BEGIN
   PERFORM record_sos_police(a, '[{"name":"X","provider":"log","ok":true}]'); IF EXISTS (SELECT 1 FROM sos_notifications WHERE alert_id = a AND status = 'sent') THEN PERFORM t_fail('a text that never left is shown as sent'); END IF;
   IF shared_trip(sos_link(a)) ->> 'status' <> 'in_progress' OR sos_link(a) <> sos_link(a) THEN PERFORM t_fail('live link'); END IF;
   SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  IF (my_sos() ->> 'trip_over')::boolean THEN PERFORM t_fail('trip said to be over while it runs'); END IF;
+  RESET ROLE; PERFORM t_as(''); SET LOCAL session_replication_role = replica; UPDATE ride_requests SET status = 'completed', completed_at = now() WHERE id = r; SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  IF NOT (my_sos() ->> 'trip_over')::boolean THEN PERFORM t_fail('end of the trip not seen: the SOS button would stay'); END IF;
   IF NOT sos_safe(a) THEN PERFORM t_fail('safe'); END IF; IF my_sos() IS NOT NULL THEN PERFORM t_fail('still followed after safe'); END IF;
   PERFORM t_as(adm::text);
   IF admin_sos_open() < 1 THEN PERFORM t_fail('"I am safe" closed the alert for the team'); END IF;

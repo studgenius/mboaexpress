@@ -9,7 +9,7 @@ import { haversineKm } from '@/lib/geo';
 import { readOffline, saveOffline } from '@/lib/offline';
 import { smsLink, sosSmsBody } from '@/lib/offline-core';
 import { useContent } from '@/lib/place';
-import { closeSos, openSos, setSosAlert, stationsNear, useSos, type Station } from '@/lib/sos';
+import { closeSos, needHelpStill, openSos, setSosAlert, stillNeedsHelp, stationsNear, useSos, type Station } from '@/lib/sos';
 import { supabase } from '@/lib/supabase';
 
 type Person = { name: string; phone: string };
@@ -138,6 +138,30 @@ export function SosSheet({ onCircle }: { onCircle: () => void }) {
             <a href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`} target="_blank" rel="noreferrer" aria-label="Directions" className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F6F3EA] text-[#0F172A]"><Navigation size={17} /></a></li>))}</ul></div>}
         {alert && (sure ? <div className="mt-4 rounded-2xl bg-[#F8FAFC] p-3"><p className="text-sm text-[#475569]">We stop following your position. Our team still calls you to check.</p><div className="mt-2 grid grid-cols-2 gap-2"><button onClick={() => setSure(false)} className="min-h-[46px] rounded-xl border border-[#CBD5E1] text-sm font-semibold">Not yet</button><button onClick={() => void safe()} className="min-h-[46px] rounded-xl bg-[#047857] text-sm font-semibold text-white">I am safe</button></div></div>
           : <button onClick={() => setSure(true)} className="mt-4 min-h-[46px] w-full text-sm font-semibold text-[#047857]">I am safe now</button>)}
+      </div>
+    </div>
+  );
+}
+
+/** The trip is over and the alert still open: one question, and the button goes with the answer. */
+export function SosAfterTrip({ onTrip }: { onTrip: boolean }) {
+  const { alert, open } = useSos();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  if (!alert?.trip_over || onTrip || open || stillNeedsHelp(alert.id)) return null;
+  const safe = async () => {
+    setBusy(true); setError(false);
+    const { error: e } = await supabase.rpc('sos_safe', { p_alert: alert.id });
+    setBusy(false); if (e) setError(true); else setSosAlert(null);
+  };
+  return (
+    <div className="fixed inset-0 z-[1390] flex items-end justify-center bg-[#0F172A]/60 sm:items-center sm:p-5" role="alertdialog" aria-modal="true" aria-label="Are you safe now?">
+      <div className="w-full max-w-md rounded-t-3xl bg-white px-5 pt-6 text-center shadow-2xl sm:rounded-3xl" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}>
+        <h2 className="font-display text-xl font-semibold text-[#0F172A]">Are you safe now?</h2>
+        <p className="mt-2 text-sm leading-relaxed text-[#475569]">Your SOS alert is still open, and our team still follows your position.</p>
+        {error && <p role="alert" className="mt-3 text-sm font-semibold text-[#B91C1C]">Could not send your answer. Check your connection and try again.</p>}
+        <button onClick={() => void safe()} disabled={busy} className="mt-5 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-[15px] font-semibold text-white disabled:opacity-60">{busy && <Loader2 size={16} className="animate-spin" />}<span>Yes, I am safe</span></button>
+        <button onClick={() => needHelpStill(alert.id)} className="mt-2 min-h-[52px] w-full rounded-xl border border-[#FECACA] text-[15px] font-semibold text-[#B91C1C]">No, I still need help</button>
       </div>
     </div>
   );

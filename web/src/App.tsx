@@ -33,8 +33,8 @@ import { usePageName } from '@/lib/page-name';
 import { AwaBarButton } from '@/components/AwaHelp';
 import { useViewHistory } from '@/lib/history';
 import { useLiveTrip } from '@/lib/planned';
-import { useOnTrip, useSos, useSosFollow } from '@/lib/sos';
-import { SosPill, SosSheet } from '@/components/Sos';
+import { stillNeedsHelp, useOnTrip, useSos, useSosFollow } from '@/lib/sos';
+import { SosAfterTrip, SosPill, SosSheet } from '@/components/Sos';
 import { SosTeamBar } from '@/components/SosTeamBar';
 import { SwipePages } from '@/components/SwipePages';
 import { PinPopup } from '@/components/PinPopup';
@@ -269,6 +269,8 @@ function Dashboard() {
   const liveTrip = useLiveTrip();
   const onTrip = useOnTrip(profile?.id, profile?.role);
   const sos = useSos();
+  // Only during a trip; an alert sent outside a trip, or still needed after it, stays until it is answered.
+  const showSos = onTrip || Boolean(sos.alert && (!sos.alert.trip_over || stillNeedsHelp(sos.alert.id)));
   useSosFollow(profile?.role === 'admin' ? undefined : profile?.id);
   const onTheBus = useShareBusPosition(profile?.id, profile?.role === 'driver', Boolean(profile?.is_online));
   if (!profile || (profile.role === 'admin' && !adminTexts)) return <Spinner />;
@@ -375,7 +377,7 @@ function Dashboard() {
             </div>
             <span className="hidden sm:block"><WeatherTrafficChip /></span>
           </div>
-          {(onTrip || sos.alert) ? <SosPill /> : <span />}
+          {showSos ? <SosPill /> : <span />}
           <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
             {/* On a page of prices she stays up here, so that she covers none. */}
             {VIEWS_WITH_OWN_BAR.includes(view) && <AwaBarButton />}
@@ -411,7 +413,7 @@ function Dashboard() {
             <div className="hidden h-8 w-px bg-[#E2E8F0] sm:block" />
 
             {/* User Dropdown */}
-            <div ref={dropdownRef} className={`relative ${(onTrip || sos.alert) && VIEWS_WITH_OWN_BAR.includes(view) ? 'hidden sm:block' : ''}`}>
+            <div ref={dropdownRef} className={`relative ${showSos && VIEWS_WITH_OWN_BAR.includes(view) ? 'hidden sm:block' : ''}`}>
               <button onClick={() => setDropdownOpen(!dropdownOpen)} className="flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-[#F8FAFC]">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E2E8F0] text-xs font-semibold text-[#064E3B]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
                 <span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{profile.full_name}</span><span className="block text-[11px] text-[#5B6B82]">{roleLabel(role)}</span></span>
@@ -449,6 +451,7 @@ function Dashboard() {
       {role === 'driver' && <BackgroundLocationNotice online={Boolean(profile.is_online) || onTheBus} />}
       {isTourRole(role) && !payFor && <Suspense fallback={null}><Guide userId={profile.id} role={role} name={profile.full_name?.split(' ')[0] ?? ''} cfa={isCfa()} place={content?.country} quiet={!['home', 'start'].includes(view) || Boolean(profile.is_online) || menuOpen} onHelp={openAsk} /></Suspense>}
       {role === 'customer' && !payFor && <PinPopup />}
+      {role !== 'admin' && <SosAfterTrip onTrip={onTrip} />}
       {role !== 'admin' && <SosSheet onCircle={() => { setActiveView('circle'); window.scrollTo({ top: 0 }); }} />}
       {!menuOpen && <SwipePages canBack={pages.canBack} canForward={pages.canForward} onBack={pages.back} onForward={pages.forward} />}
       <AwaHelp above={VIEWS_WITH_OWN_BAR.includes(view) ? 'bar' : 'tabs'} />
