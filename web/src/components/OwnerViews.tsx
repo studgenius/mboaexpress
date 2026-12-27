@@ -191,7 +191,7 @@ export function CreateCoRide() {
               <LocationAutocomplete label="Meeting point" value={pickup} onChange={setPickup} icon="pickup" placeholder="e.g. Bastos, Yaoundé" />
             </div>
             <div>
-              <LocationAutocomplete label="Arrival" value={destination} onChange={setDestination} icon="destination" placeholder="e.g. Akwa, Douala" />
+              <LocationAutocomplete label="Drop-off point" value={destination} onChange={setDestination} icon="destination" placeholder="e.g. Akwa, Douala" />
               <p className="mt-1.5 text-xs text-[#5B6B82]">Write the city too: passengers search by city.</p>
             </div>
             <div>

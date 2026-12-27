@@ -198,7 +198,7 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
         {([
           ['book', MapIcon, 'Book a ride', 'For you, or for someone else: on the booking page tap “For me”, then choose who travels.'],
           ['wallet', Wallet, 'Add money to your wallet', 'By mobile money or bank card, from any country. You can also pay in cash.'],
-          ['services', LayoutGrid, 'See all the services', 'Market, gas, meals, parcels, moving, another city.'],
+          ['services', LayoutGrid, 'See all the services', 'Market, gas, meals, parcels, moving, other cities.'],
           ['wallet', Gift, 'Send credit to a loved one', 'They use it for rides, errands and shops.'],
           ['safety', ShieldCheck, 'Choose your trusted contacts', 'They can follow your trips and are told if you press SOS.'],
         ] as const).filter(([view]) => view !== 'wallet' || !europe).map(([view, Icon, title, sub]) => (

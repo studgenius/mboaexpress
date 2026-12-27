@@ -88,7 +88,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
     open('deluxe') && { key: 'w-deluxe', art: 'steward', width: 22, label: 'Deluxe', offers: [{ key: 'deluxe', label: 'Deluxe', sub: '', go: () => onNavigate('deluxe') }] },
     open('ride') && { key: 'w-airport', art: 'plane', width: 30, label: 'Airport', offers: [{ key: 'airport', label: 'Airport', sub: '', go: () => onNavigate('airport') }] },
     open('ride') && { key: 'w-hour', art: 'private', width: 34, label: 'By the hour', clock: true, offers: [{ key: 'hour', label: 'By the hour', sub: '', go: () => book('hourly') }] },
-    open('intercity') && { key: 'w-city', art: 'road', width: 30, label: 'Another city', offers: [{ key: 'city', label: 'Another city', sub: '', go: () => book('intercity') }] },
+    open('intercity') && { key: 'w-city', art: 'road', width: 30, label: 'Other cities', offers: [{ key: 'city', label: 'Other cities', sub: '', go: () => book('intercity') }] },
   ] as (Tab | false)[]).filter((t): t is Tab => Boolean(t));
   const tabs = all.filter((t) => t.offers.length > 0);
   // One option only: no question, straight there.

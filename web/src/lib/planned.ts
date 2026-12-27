@@ -8,6 +8,7 @@ import { pollMs } from '@/lib/connectivity';
 export interface Planned {
   id: string; at: string; status: 'searching' | 'accepted'; pickup: string; destination: string; service: string | null; vehicle: string; fare: number; value: number; payment: string | null; mine: boolean;
   passenger: string | null; driver: { id: string; name: string; plate: string | null; vehicle: string | null; rating: number | null; trips: number | null } | null;
+  city?: import('@/components/CityRoute').CityTrip | null;
 }
 /** More than an hour away: nothing to follow on the map yet. */
 export const isAhead = (at: string | null | undefined, minutes = 60) => Boolean(at) && new Date(at!).getTime() - Date.now() > minutes * 60_000;

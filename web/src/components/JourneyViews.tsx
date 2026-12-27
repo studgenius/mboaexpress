@@ -4,6 +4,7 @@ import { ParcelCard } from '@/components/ParcelForm';
 import { CareCard } from '@/components/Care';
 import { DealPrice } from '@/components/Deal';
 import { StayCard } from '@/components/LongTrip';
+import { DropPlace } from '@/components/CityRoute';
 import { SharedRideCard } from '@/components/SharedTaxi';
 import { useState, useEffect, useRef } from 'react';
 import { Bike, CarFront, ShieldCheck, Banknote, Wallet, Star, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, CreditCard, ChevronLeft } from 'lucide-react';
@@ -441,6 +442,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <p className="mt-3 text-[12px] text-[#94A3B8]">The trip cannot start without it. Only the person travelling says it to the driver, face to face.</p>
             </div>
           )}
+          {ride.long_trip?.to_city && driverAssigned && phase !== 'completed' && <DropPlace rideId={ride.id} role="passenger" trip={ride.long_trip} destination={ride.destination} />}
           {ride.long_trip && driverAssigned && phase !== 'completed' && <StayCard rideId={ride.id} role="passenger" status={ride.status} />}
           {ride.service_type === 'coride' && driverAssigned && phase !== 'completed' && <SharedRideCard rideId={ride.id} status={ride.status} />}
           <Card className="p-5">

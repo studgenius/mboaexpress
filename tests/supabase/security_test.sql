@@ -5504,4 +5504,26 @@ BEGIN
   PERFORM t_as(o::text); IF (SELECT balance FROM vendors WHERE id = current_setting('t.v')::uuid) <> 77000 THEN PERFORM t_fail('the shop cannot see its own balance'); END IF;
 END $$;
 
+\echo '101. City to city: one price for the whole city, the drop-off agreed by both, no early end'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; x uuid := gen_random_uuid(); a int; b int; j jsonb;
+BEGIN
+  PERFORM t_as(u::text);
+  SELECT total INTO a FROM quote_long_trip('CM', 4.0511, 9.7679, 3.848, 11.5021) WHERE service_type = 'intercity';
+  SELECT total INTO b FROM quote_long_trip('CM', 4.095, 9.74, 3.89, 11.52) WHERE service_type = 'intercity';
+  IF a IS NULL OR a <> b THEN PERFORM t_fail('the district changes the price: ' || coalesce(a::text, '-') || ' / ' || coalesce(b::text, '-')); END IF;
+  BEGIN PERFORM quote_long_trip('CM', 4.0511, 9.7679, 4.095, 9.74); PERFORM t_fail('one city as two'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_INTERCITY%' THEN RAISE; END IF; END;
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (id, user_id, driver_id, pickup, destination, vehicle_type, payment_method, fare, status, service_type, started_at, pickup_lat, pickup_lng, destination_lat, destination_lng, long_trip)
+  VALUES (x, u, d, 'Akwa, Douala', 'Yaoundé', 'Car', 'Cash', 53400, 'in_progress', 'intercity', now() - interval '4 hours', 4.0511, 9.7679, 3.848, 11.5021, '{"back":"one_way","nights":0,"lodged":false,"to_city":"Yaoundé","city_drop":true}');
+  SET LOCAL session_replication_role = origin;
+  INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES (d, 3.848, 11.5021, now()) ON CONFLICT (user_id) DO UPDATE SET latitude = 3.848, longitude = 11.5021, updated_at = now();
+  IF (SELECT status FROM ride_requests WHERE id = x) <> 'in_progress' THEN PERFORM t_fail('trip ended in the city centre'); END IF;
+  PERFORM t_as(o::text); BEGIN PERFORM set_drop_place(x, 'Bastos'); PERFORM t_fail('a stranger writes the drop-off'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(u::text); j := set_drop_place(x, 'Bastos <b>ambassade</b>'); IF j ->> 'drop_place' LIKE '%<%' OR (j ->> 'drop_ok')::boolean THEN PERFORM t_fail('drop place: ' || j::text); END IF;
+  BEGIN PERFORM set_drop_place(x); PERFORM t_fail('accepts his own place'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOTHING_TO_ACCEPT%' THEN RAISE; END IF; END;
+  PERFORM t_as(d::text); IF NOT (set_drop_place(x) ->> 'drop_ok')::boolean THEN PERFORM t_fail('driver cannot accept'); END IF;
+  IF (SELECT fare FROM ride_requests WHERE id = x) <> 53400 THEN PERFORM t_fail('fare changed with the drop-off'); END IF;
+  PERFORM t_as(''); UPDATE ride_requests SET pickup_lat = NULL WHERE id = x; IF (SELECT long_trip ? 'drop_place' FROM ride_requests WHERE id = x) THEN PERFORM t_fail('drop-off kept after erasure'); END IF;
+END $$;
+
 \echo 'ALL SECURITY TESTS PASSED'

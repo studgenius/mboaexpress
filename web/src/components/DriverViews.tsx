@@ -13,6 +13,7 @@ import { StartReminder } from '@/components/StartGuide';
 import { ServiceArt } from '@/components/ServiceArt';
 import { OwnCarRequest, OwnerCarCheck } from '@/components/OwnCar';
 import { LongTripTags, StayCard } from '@/components/LongTrip';
+import { DropPlace } from '@/components/CityRoute';
 import { SharedRunCard, useSharedRun } from '@/components/SharedTaxi';
 import { Hero } from '@/components/Hero';
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -1133,6 +1134,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               <div className="mt-3 empty:hidden"><CareCard rideId={activeRide.id} status={activeRide.status} driver /></div>
               {parcel && <div className="mt-3"><ParcelCard rideId={activeRide.id} status={activeRide.status} /></div>}
               {activeRide.service_type === 'own_car' && !started && <OwnerCarCheck rideId={activeRide.id} status={activeRide.status} />}
+              {activeRide.long_trip?.to_city && <div className="mt-3"><DropPlace rideId={activeRide.id} role="driver" trip={activeRide.long_trip} destination={activeRide.destination} onChanged={load} /></div>}
               {activeRide.long_trip && <div className="mt-3"><StayCard rideId={activeRide.id} role="driver" status={activeRide.status} onChanged={load} /></div>}
               {activeRide.deluxe_details && <div className="mt-3"><DeluxeDetails details={activeRide.deluxe_details} /></div>}
               {showFlight && activeRide.flight_number && <FlightPopup rideId={activeRide.id} flightNumber={activeRide.flight_number} onClose={() => setShowFlight(false)} />}
@@ -1178,7 +1180,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               {!started && arrived && <WaitClock rideId={activeRide.id} role="driver" onNoShow={noShow} busy={busy} />}
               <div className="mt-4 grid grid-cols-2 gap-3"><CallButton rideId={activeRide.id} label="Call passenger" /><MessageButton kind="ride" id={activeRide.id} label="Message" /></div>
               {started && parcel && <HandOver rideId={activeRide.id} onDone={() => { load(); }} />}
-              {started && !parcel && <p className="mt-3 text-[12px] text-[#5B6B82]">{activeRide.long_trip && activeRide.long_trip.back !== 'one_way' ? 'Complete the trip when the passenger is back home: it does not end by itself.' : 'The trip completes by itself when you reach the drop-off. You can also complete it here.'}</p>}
+              {started && !parcel && <p className="mt-3 text-[12px] text-[#5B6B82]">{activeRide.long_trip && activeRide.long_trip.back !== 'one_way' ? 'Complete the trip when the passenger is back home: it does not end by itself.' : activeRide.long_trip?.city_drop ? 'Complete the trip here when the passenger is at the agreed place.' : 'The trip completes by itself when you reach the drop-off. You can also complete it here.'}</p>}
               <BookingProof rideId={activeRide.id} />
               <div className={`mt-3 grid gap-3 ${started && !parcel ? 'grid-cols-2' : ''}`}>
                 <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-2xl mbx-line min-h-[48px] px-3 text-sm font-semibold text-[#047857]">

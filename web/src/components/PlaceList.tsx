@@ -43,7 +43,7 @@ export function PlaceList({ places, recent, from, hide, onPick, onAdd, onStar, o
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto border-b border-[#F1F5F9] px-4 pb-2.5 sm:-mx-6 sm:px-6">
         {(['home', 'work'] as const).filter(saved).map(spot)}
         {onAirport && <button onClick={onAirport} className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#F6F3EA] px-3.5 text-sm font-semibold text-[#0F172A]"><Plane size={17} strokeWidth={1.8} className="text-[#A8861B]" /> Airport</button>}
-        {onCity && <button onClick={onCity} className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#F6F3EA] px-3.5 text-sm font-semibold text-[#0F172A]"><Building2 size={17} strokeWidth={1.8} className="text-[#A8861B]" /> Another city</button>}
+        {onCity && <button onClick={onCity} className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#F6F3EA] px-3.5 text-sm font-semibold text-[#0F172A]"><Building2 size={17} strokeWidth={1.8} className="text-[#A8861B]" /> Other cities</button>}
         {onHour && <button onClick={onHour} className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#F6F3EA] px-3.5 text-sm font-semibold text-[#0F172A]"><Hourglass size={17} strokeWidth={1.8} className="text-[#A8861B]" /> By the hour</button>}
         {(['home', 'work'] as const).filter((t) => !saved(t)).map(spot)}
       </div>

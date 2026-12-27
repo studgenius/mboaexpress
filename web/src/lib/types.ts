@@ -105,7 +105,7 @@ export interface RideRequest {
   approved_hours?: number;
   hourly_rate?: number | null;
   /** Another city: one way, back the same day, or nights there (written by the server). */
-  long_trip?: { back: 'one_way' | 'same_day' | 'stay'; nights: number; lodged: boolean } | null;
+  long_trip?: { back: 'one_way' | 'same_day' | 'stay'; nights: number; lodged: boolean; to_city?: string | null; city_drop?: boolean; drop_place?: string | null; drop_by?: 'passenger' | 'driver'; drop_ok?: boolean; drop_n?: number } | null;
   extension_requested_hours?: number | null;
   extension_status?: 'none' | 'pending' | 'accepted' | 'declined';
   extension_requested_at?: string | null;

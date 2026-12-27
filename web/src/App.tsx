@@ -29,6 +29,8 @@ import { useUnreadMessages } from '@/lib/messages';
 import { MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
 import { AwaHelp } from '@/components/AwaHelp';
 import { openAsk } from '@/lib/ask';
+import { usePageName } from '@/lib/page-name';
+import { AwaBarButton } from '@/components/AwaHelp';
 import { useViewHistory } from '@/lib/history';
 import { useLiveTrip } from '@/lib/planned';
 import { SwipePages } from '@/components/SwipePages';
@@ -254,6 +256,7 @@ function Dashboard() {
   // Drivers share their position while online, on every page.
   const locationProblem = useShareDriverLocation(profile?.id, profile?.role === 'driver' && Boolean(profile?.is_online));
   const content = useContent(profile?.id);
+  const pageName = usePageName();
   const liveTrip = useLiveTrip();
   const onTheBus = useShareBusPosition(profile?.id, profile?.role === 'driver', Boolean(profile?.is_online));
   if (!profile || (profile.role === 'admin' && !adminTexts)) return <Spinner />;
@@ -262,7 +265,7 @@ function Dashboard() {
 
   // A role can only open its own pages; anything else shows its home page.
   const view = canOpen(role, activeView) ? activeView : 'home';
-  const barTitle = view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : view === 'journey' && liveTrip ? 'Your trip' : pageTitle(role, view);
+  const barTitle = view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : view === 'journey' && liveTrip ? 'Your trip' : (view === 'book' && pageName) || pageTitle(role, view);
   const renderView = () => {
     // Closed in this country: said clearly, whatever link led here.
     if (content && !viewOpen(content, view)) return <ServiceClosed c={content} onNavigate={setActiveView} />;
@@ -357,7 +360,9 @@ function Dashboard() {
             </div>
             <span className="hidden sm:block"><WeatherTrafficChip /></span>
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {/* On a page of prices she stays up here, so that she covers none. */}
+            {VIEWS_WITH_OWN_BAR.includes(view) && <AwaBarButton />}
             {/* Notifications */}
             <div ref={notifRef} className="relative">
               <button onClick={() => { setNotifOpen(!notifOpen); if (!notifOpen) window.setTimeout(bell.markSeen, 1500); }} aria-label="Notifications" className="relative rounded-xl border border-[#E2E8F0] p-2.5 text-[#334155] hover:bg-[#F8FAFC]">

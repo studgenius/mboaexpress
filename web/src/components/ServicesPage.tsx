@@ -56,7 +56,7 @@ export function ServicesPage({ onNavigate }: { onNavigate: (v: string) => void }
       open('ride') && { key: 'private', art: 'private', width: 62, label: 'Private car', sub: open('deluxe') ? 'Comfort, or Deluxe' : 'A private car and its driver', back: 'A car without taxi colours, for a meeting, a ceremony or more comfort. Deluxe is for members.', go: open('deluxe') ? () => setChoice('private') : book('private'), also: 'voiture privee noire berline chauffeur confort luxe vip deluxe' },
       open('ride') && { key: 'hour', art: 'steward', width: 30, label: 'By the hour', sub: 'Weddings, errands, visits', back: 'The driver stays with you for the hours you choose, with as many stops as you like.', go: book('hourly'), also: 'mariage deuil course location chauffeur' },
       open('ride') && { key: 'airport', art: 'plane', width: 44, label: 'Airport', sub: 'Your flight followed', back: 'Give your flight number: the driver comes at the right time, even if the plane is late.', go: () => onNavigate('airport'), also: 'avion vol nsimalen' },
-      cityWays.length > 0 && { key: 'city', art: 'road', width: 46, label: 'Another city', sub: 'Driver, carpool or bus', back: 'One place to compare: a driver with a car, a seat in a car already going there, or the bus.', go: cityWays.length === 1 ? cityWays[0].go : () => setChoice('city'), also: 'voyage village kribi yaounde bafoussam covoiturage carpool occasion bus agence car' },
+      cityWays.length > 0 && { key: 'city', art: 'road', width: 46, label: 'Other cities', sub: 'Driver, carpool or bus', back: 'One place to compare: a driver with a car, a seat in a car already going there, or the bus.', go: open('intercity') ? book('intercity') : cityWays.length === 1 ? cityWays[0].go : () => setChoice('city'), also: 'voyage village kribi yaounde bafoussam covoiturage carpool occasion bus agence car' },
       lines && open('buses') && { key: 'lines', art: 'bus', width: 54, label: 'Bus lines', sub: 'Buses on the road now', back: 'The lines, the stops and the fares, with the buses moving on the map.', go: () => onNavigate('buses') }]).sort((a, b) => (work ? WORK.indexOf(a.key) - WORK.indexOf(b.key) : 0)) },
     { title: 'For your loved ones', tiles: only([
       open('ride') && { key: 'senior', art: 'family', width: 42, label: 'Older person', sub: 'Help at the door, no hurry', back: 'Car only. Say what helps: an arm to the door, the front seat, a call instead of a message.', go: book('senior'), also: 'maman papa grand-mere grand-pere personne agee senior ancien' },
@@ -109,7 +109,7 @@ export function ServicesPage({ onNavigate }: { onNavigate: (v: string) => void }
           </div>
         </section>
       ))}
-      {choice && <OfferSheet tab={choice === 'city' ? { label: 'Another city', offers: cityWays } : { label: 'Private car', offers: privateWays }} onClose={() => setChoice(null)} />}
+      {choice && <OfferSheet tab={choice === 'city' ? { label: 'Other cities', offers: cityWays } : { label: 'Private car', offers: privateWays }} onClose={() => setChoice(null)} />}
     </div>
   );
 }

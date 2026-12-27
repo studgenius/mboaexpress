@@ -125,11 +125,11 @@ export function SpecialTripPanel(p: Props) {
   const ride = (key: string, art: ArtName, width: number, name: string, seats: number, note: string, quote: SpecialQuote | undefined, on: boolean, pick: () => void, why?: string | null) => {
     const off = !quote || Boolean(why);
     return (
-      <button key={key} type="button" onClick={pick} aria-pressed={on} disabled={off} className={`flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left transition ${on && !off ? 'border-[#C9A227] bg-[#FDFBF4] shadow-[0_4px_14px_rgba(201,162,39,0.14)]' : 'border-transparent hover:bg-[#F8FAFC]'} ${off ? 'cursor-not-allowed' : ''}`}>
-        <span className={`flex w-[38px] shrink-0 justify-center ${off ? 'opacity-50' : ''}`}><ServiceArt name={art} width={width} /></span>
+      <button key={key} type="button" onClick={pick} aria-pressed={on} disabled={off} className={`flex min-h-[62px] w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition ${on && !off ? 'border-[#C9A227] bg-[#FDFBF4] shadow-[0_4px_14px_rgba(201,162,39,0.14)]' : 'border-transparent hover:bg-[#F8FAFC]'} ${off ? 'cursor-not-allowed' : ''}`}>
+        <span className={`flex w-[44px] shrink-0 justify-center ${off ? 'opacity-50' : ''}`}><ServiceArt name={art} width={width} /></span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A]">{name}</span>
-          <span className="mt-0.5 block text-[11px] leading-tight text-[#5B6B82]">{why ? why : <><UserRound size={11} className="-mt-0.5 inline text-[#0F172A]" /><b translate="no" className="font-semibold text-[#0F172A]">{seats}</b> · <span>{note}</span></>}</span>
+          <span className="block text-[14px] font-semibold leading-tight text-[#0F172A]">{name}</span>
+          <span className="mt-0.5 block text-xs leading-tight text-[#5B6B82]">{why ? why : <><UserRound size={11} className="-mt-0.5 inline text-[#0F172A]" /><b translate="no" className="font-semibold text-[#0F172A]">{seats}</b> · <span>{note}</span></>}</span>
         </span>
         <span className="shrink-0 text-right">{quote && !why ? <><Price text={p.formatCurrency(quote.total)} />{p.euros && <small translate="no" className="block text-[11px] text-[#5B6B82]">{p.euros(quote.total)}</small>}</> : p.loading ? <span className="text-[12px] text-[#5B6B82]">Getting fare...</span> : null}</span>
       </button>
@@ -142,14 +142,12 @@ export function SpecialTripPanel(p: Props) {
         <FlightCard {...p} driveMin={p.info?.duration_min ?? null} />
       ) : <>
         <PlanChoice plan={p.plan} onChange={p.setPlan} sameDay={!p.info || p.info.duration_min * 2 <= 720} leaving={p.scheduledTime} />
-        {!p.scheduledTime && (
-        <button type="button" onClick={p.onChooseTime} className="flex min-h-[52px] w-full items-center gap-3 rounded-xl border border-[#C9A227] bg-[#FDFBF4] px-3 text-left">
+        <button type="button" onClick={p.onChooseTime} className={`flex min-h-[52px] w-full items-center gap-3 rounded-xl border px-3 text-left ${p.scheduledTime ? 'border-[#ECE8DD]' : 'border-[#C9A227] bg-[#FDFBF4]'}`}>
           <CalendarClock size={18} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">When do you leave?</span>
-            <span className="block text-xs text-[#5B6B82]">Choose the day and the time</span></span>
+            {p.scheduledTime ? <span translate="no" className="block text-[13px] font-semibold text-[#047857]">{showTripTime(tripTime(p.scheduledTime) ?? new Date())}</span> : <span className="block text-xs text-[#5B6B82]">Choose the day and the time</span>}</span>
           <ChevronRight size={18} className="shrink-0 text-[#A8861B]" />
         </button>
-      )}
       </>}
       {p.scheduledTime && isAbroad() && <p className="text-xs text-[#5B6B82]">Time in Cameroon</p>}
 
@@ -160,13 +158,13 @@ export function SpecialTripPanel(p: Props) {
             {p.quotes.standard && ride('car', 'taxi', 35, 'Taxi', 4, 'Door to door', p.quotes.standard, false, () => p.onCar('standard'))}
             {p.quotes.moto && ride('moto', 'moto', 25, 'Moto', 1, 'The fastest', p.quotes.moto, false, () => p.onCar('moto'))}
           </> : <>
-            {ride('intercity', 'private', 36, 'Private driver with car', 4, 'Fuel included', p.quotes.intercity, p.intercityKind === 'intercity', () => p.setIntercityKind('intercity'), p.people > 4 ? '4 people at most' : null)}
-            {ride('own_car', 'steward', 23, 'Private driver', 8, 'Drives your car, fuel paid by you', p.quotes.own_car, p.intercityKind === 'own_car', () => p.setIntercityKind('own_car'))}
+            {ride('intercity', 'private', 42, 'Private driver with car', 4, 'Fuel included', p.quotes.intercity, p.intercityKind === 'intercity', () => p.setIntercityKind('intercity'), p.people > 4 ? '4 people at most' : null)}
+            {ride('own_car', 'steward', 27, 'Private driver', 8, 'Drives your car, fuel paid by you', p.quotes.own_car, p.intercityKind === 'own_car', () => p.setIntercityKind('own_car'))}
             {p.pool && (
-              <button type="button" onClick={() => p.setIntercityKind('coride')} aria-pressed={p.intercityKind === 'coride'} className={`flex min-h-[54px] w-full items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left transition ${p.intercityKind === 'coride' ? 'border-[#C9A227] bg-[#FDFBF4] shadow-[0_4px_14px_rgba(201,162,39,0.14)]' : 'border-transparent hover:bg-[#F8FAFC]'}`}>
-                <span className="flex w-[38px] shrink-0 justify-center"><ServiceArt name="pool" width={33} /></span>
-                <span className="min-w-0 flex-1"><span className="block text-[12.5px] font-semibold leading-tight tracking-[-0.01em] text-[#0F172A]">Carpool</span>
-                  <span className="mt-0.5 block text-[11px] leading-tight text-[#5B6B82]">{p.pool.count > 0 ? (p.pool.count === 1 ? '1 car on this road' : `${p.pool.count} cars on this road`) : p.pool.loading ? 'Looking for cars…' : 'A seat in a car going there'}</span></span>
+              <button type="button" onClick={() => p.setIntercityKind('coride')} aria-pressed={p.intercityKind === 'coride'} className={`flex min-h-[62px] w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition ${p.intercityKind === 'coride' ? 'border-[#C9A227] bg-[#FDFBF4] shadow-[0_4px_14px_rgba(201,162,39,0.14)]' : 'border-transparent hover:bg-[#F8FAFC]'}`}>
+                <span className="flex w-[44px] shrink-0 justify-center"><ServiceArt name="pool" width={39} /></span>
+                <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold leading-tight text-[#0F172A]">Carpool</span>
+                  <span className="mt-0.5 block text-xs leading-tight text-[#5B6B82]">{p.pool.count > 0 ? (p.pool.count === 1 ? '1 car on this road' : `${p.pool.count} cars on this road`) : p.pool.loading ? 'Looking for cars…' : 'A seat in a car going there'}</span></span>
                 <span className="shrink-0 text-right">{p.pool.from != null ? <><Price text={p.formatCurrency(p.pool.from)} /><small className="block text-[11px] text-[#5B6B82]">per seat</small></> : p.pool.loading ? null : <span className="text-[12px] text-[#5B6B82]">None yet</span>}</span>
               </button>
             )}
