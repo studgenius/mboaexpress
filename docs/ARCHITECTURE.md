@@ -793,13 +793,14 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - **Payments.** A refund returns everything paid for a ride (wallet, mobile money, extra hours), once. An operator that refuses, then confirms, is credited. One payment link: one payer; a second one gets the money back. When a provider's answer is lost, no other provider is asked. `payments_sweep()` (every 2 minutes) and the `payment-sweep` function finish payments whose app was closed.
 - **Unpaid trips.** `my_unpaid_ride()` blocks the next booking until the last trip is paid; the driver can record cash with `take_cash_instead()`.
 - **Trips.** Direct updates only move forward: route, time, hours and price change through functions. Trips are never deleted. One lock per driver when a job is accepted. Accepted but not started after 12 hours: cancelled and refunded.
-- **Hourly bookings** ("taxi en course", By the hour on the home page): one hour at least, yellow cab (`countries.hourly_rate_taxi`, 3,500 FCFA) or private car with driver (`hourly_rate_car`, 7,000). The database sets the price; `request_extension()` / `answer_extension()` charge the extra hours.
+- **Hourly bookings** ("taxi en course", By the hour on the home page): one hour at least, yellow cab (`countries.hourly_rate_taxi`, 2,500 FCFA) or private car with driver (`hourly_rate_car`, 2,500). The database sets the price; `request_extension()` / `answer_extension()` charge the extra hours.
 - **Taxi en course, automated** (`20270218090000_taxi_en_course.sql`, `CourseCard.tsx`): `ride_courses` is the clock,
   started by the PIN. From 5 minutes after the time counted, each half hour started adds half the hourly price
   (`course_sweep` every minute; `course_bill` has the last word when the trip ends, also offline). Both add stops
   (`ride_stops`, 30 km around the pickup, forgotten after 90 days). The driver can say "I cannot continue" (nothing more
   is added); the passenger ends the time, the driver confirms or contests, and without an answer it ends after 10
   minutes. One total at the end: cash, Mobile Money or wallet, no card. Settings: `app_settings.course`.
+  Once the time booked is over, `CoursePopup.tsx` shows both phones the same timer and the total going up (`lib/course.ts`).
 - **Gifts to a number without an account** open with a 6-digit code (10 tries), because a number typed at sign-up proves nothing.
 - **Another city** (`20270126090000_long_trips_and_markets.sql`, `LongTrip.tsx`). Two services: `intercity` (car with driver, fuel and
   tolls included) and `own_car` (a driver for the passenger's car, by the day; also by the hour, `hourly_rate_driver`). One way, same

@@ -1,4 +1,5 @@
-import { CourseCard, courseTotal, nextStop, useCourse } from '@/components/CourseCard';
+import { CourseCard, nextStop, useCourse } from '@/components/CourseCard';
+import { courseTotal } from '@/lib/course';
 import { airportWay, NameBoard } from '@/components/AirportMoment';
 import { RatingParts } from '@/components/Rating';
 import { CancelAsk, cancelCall, mustAsk, type CancelCall } from '@/components/CancelFee';

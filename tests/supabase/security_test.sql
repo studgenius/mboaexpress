@@ -4285,6 +4285,7 @@ RESET ROLE; SELECT t_as('b9720004-0000-0000-0000-000000000001'); SET ROLE authen
 SELECT take_cash_instead(current_setting('t.m')::uuid);
 RESET ROLE; SELECT t_as('b9720001-0000-0000-0000-000000000001'); SET ROLE authenticated;
 -- By the hour: our price, extra hours paid from the wallet.
+RESET ROLE; SELECT set_config('t.car', hourly_rate_car::text, false) FROM countries WHERE code = 'CM'; UPDATE countries SET hourly_rate_car = 7000 WHERE code = 'CM'; SELECT t_as('b9720001-0000-0000-0000-000000000001'); SET ROLE authenticated;
 DO $$ DECLARE r uuid; f int; BEGIN
   IF my_unpaid_ride() IS NOT NULL THEN PERFORM t_fail('still unpaid after the cash'); END IF;
   INSERT INTO ride_requests (pickup, destination, service_type, vehicle_type, fare, payment_method, booking_mode, requested_hours, approved_hours, hourly_rate) VALUES ('A', 'B', 'private_driver_city', 'Car', 1, 'MboaExpress Wallet', 'hourly', 1, 1, 1) RETURNING id, fare INTO r, f;
@@ -4303,6 +4304,7 @@ RESET ROLE; SELECT t_as('b9720004-0000-0000-0000-000000000001'); SET ROLE authen
 SELECT answer_extension((SELECT id FROM hourly_booking_extensions WHERE ride_id = current_setting('t.h')::uuid), true);
 RESET ROLE; SELECT t_as('');
 DO $$ BEGIN
+  UPDATE countries SET hourly_rate_car = current_setting('t.car')::int WHERE code = 'CM';
   PERFORM t_bal('b9720001-0000-0000-0000-000000000001', 3000, 'extra hour not charged');
   IF (SELECT approved_hours || '/' || fare FROM ride_requests WHERE id = current_setting('t.h')::uuid) <> '2/14000' THEN PERFORM t_fail('extra hour not added'); END IF;
   UPDATE ride_requests SET created_at = now() - interval '13 hours' WHERE id = current_setting('t.h')::uuid; PERFORM resilience_sweep();
@@ -4810,7 +4812,7 @@ DO $$ DECLARE a uuid := 'b9830001-0000-0000-0000-000000000001'; r ride_requests;
   INSERT INTO auth.users (id, email) VALUES (a, 'hour.a@test.cm') ON CONFLICT DO NOTHING;
   INSERT INTO profiles (id, full_name, role, country_code) VALUES (a, 'Hour A', 'customer', 'CM') ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role, country_code = 'CM';
   SELECT hourly_rate_taxi, hourly_rate_car INTO cab, car FROM countries WHERE code = 'CM';
-  IF cab IS NULL OR cab <= 0 OR cab >= car THEN PERFORM t_fail('cab ' || coalesce(cab, 0) || ', car ' || car); END IF;
+  IF cab IS NULL OR cab <= 0 OR cab > car THEN PERFORM t_fail('cab ' || coalesce(cab, 0) || ', car ' || car); END IF;
   PERFORM t_as(a::text); SET LOCAL ROLE authenticated;
   INSERT INTO ride_requests (pickup, destination, vehicle_type, payment_method, fare, status, user_id, service_type, booking_mode, requested_hours, approved_hours, hourly_rate)
     VALUES ('Akwa, Douala', 'Driver at your disposal', 'Car', 'Cash', 1, 'searching', a, 'standard', 'hourly', 2, 2, 1) RETURNING * INTO r;
@@ -4969,7 +4971,7 @@ BEGIN
   FOREACH cc IN ARRAY ARRAY['GA','CG','CI','SN','BF','GD','BB','FR','BE','DE','IT','ES','PT','US','BR','CO','CL'] LOOP
     j := admin_trip_prices(cc) -> 'prices'; IF j IS NULL OR (SELECT bool_or(v::numeric <= 0) FROM jsonb_each_text(j) z(k, v)) THEN PERFORM t_fail('no price in ' || cc); END IF;
   END LOOP;
-  IF (admin_trip_prices('CM') #>> '{prices,hour_taxi}')::numeric <> 3500 THEN PERFORM t_fail('Cameroon shows other prices than those asked'); END IF;
+  IF (admin_trip_prices('CM') #>> '{prices,hour_taxi}')::numeric <> (SELECT hourly_rate_taxi FROM countries WHERE code = 'CM') THEN PERFORM t_fail('Cameroon shows other prices than those asked'); END IF;
   UPDATE app_settings SET value = 'false' WHERE key = 'demo_wallet_topups';
   BEGIN PERFORM admin_set_country_service('GA', 'intercity', '{"status": "on", "authority": "Ministère", "reference": "1"}'); PERFORM t_fail('opened with prices nobody checked'); EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; IF e NOT LIKE 'PRICES_FIRST%' THEN PERFORM t_fail(e); END IF; END;
   PERFORM admin_set_trip_prices('GA', admin_trip_prices('GA') -> 'prices', true);
@@ -5702,6 +5704,17 @@ BEGIN
   UPDATE ride_requests SET status = 'completed' WHERE id = r; IF (SELECT fare FROM ride_requests WHERE id = r) <> 3500 THEN PERFORM t_fail('time added although the driver stopped'); END IF;
   SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
   BEGIN INSERT INTO ride_requests (pickup, destination, service_type, vehicle_type, fare, payment_method, booking_mode, requested_hours, approved_hours, hourly_rate) VALUES ('A', 'B', 'standard', 'Car', 1, 'Bank card', 'hourly', 1, 1, 1); PERFORM t_fail('hour by card'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'COURSE_CARD%' THEN RAISE; END IF; END;
+END $$;
+
+\echo '106. One hour in Cameroon: 2,500 for the taxi and the private car, 2,000 for the driver alone'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; f int; h int; x record; BEGIN
+  SET LOCAL session_replication_role = replica; UPDATE ride_requests SET payment_status = 'paid' WHERE user_id = u AND status = 'completed'; SET LOCAL session_replication_role = origin;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  FOR x IN SELECT * FROM (VALUES ('standard', 2500), ('private_driver_city', 2500)) v(kind, fare) LOOP
+    INSERT INTO ride_requests (pickup, destination, service_type, vehicle_type, fare, payment_method, payment_status, booking_mode, requested_hours, approved_hours, hourly_rate) VALUES ('Akwa, Douala', 'Driver at your disposal', x.kind, 'Car', 1, 'Cash', 'pay_on_arrival', 'hourly', 1, 1, 1) RETURNING ride_requests.fare, hourly_rate INTO f, h;
+    IF f <> x.fare OR h <> x.fare THEN PERFORM t_fail(format('%s: %s at %s', x.kind, f, h)); END IF;
+  END LOOP;
+  RESET ROLE; IF (SELECT hourly_rate_driver FROM countries WHERE code = 'CM') <> 2000 THEN PERFORM t_fail('driver alone'); END IF;
 END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

@@ -9,22 +9,12 @@ import { geocodeAddress } from '@/lib/geo';
 import { plainError } from '@/lib/jobs';
 import { currentPlace } from '@/lib/place';
 import { showTripTime } from '@/lib/abroad';
+import { CoursePopup, RisingPrice } from '@/components/CoursePopup';
+import { courseLive, type Course, type CourseStop } from '@/lib/course';
 import { supabase } from '@/lib/supabase';
 import { formatXaf } from '@/lib/utils';
 
-export interface CourseStop { id: string; label: string; lat: number | null; lng: number | null; done: boolean }
-export interface Course {
-  status: string; now: string; started_at: string | null; hours: number; base_fare: number; half: number; blocks: number; until: string | null; grace: number; total: number;
-  going_on: boolean; last: boolean; driver_stops: boolean; paid: boolean; closed_at: string | null; wallet_short: boolean; stops: CourseStop[];
-}
 const clock = (iso: string | number) => showTripTime(new Date(iso), { hour: '2-digit', minute: '2-digit' });
-/** The same sum as the server, for an end of trip without network. */
-export function courseTotal(c: Course, now: number): number {
-  if (!c.started_at || c.paid || c.last) return c.total;
-  const end = c.closed_at ? Date.parse(c.closed_at) : now;
-  const n = Math.max(c.blocks, Math.ceil(((end - Date.parse(c.started_at)) / 60_000 - c.hours * 60 - c.grace) / 30));
-  return c.base_fare + Math.min(n, (720 - c.hours * 60) / 30) * c.half;
-}
 export const nextStop = (c: Course | null) => c?.stops.find((s) => !s.done) ?? null;
 export const stopLink = (s: CourseStop) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.lat != null && s.lng != null ? `${s.lat},${s.lng}` : s.label)}`;
 
@@ -54,9 +44,11 @@ export function CourseCard({ rideId, role, state, onEnd, ending = false }: { rid
   useEffect(() => { const t = window.setInterval(() => tick((n) => n + 1), 1000); return () => window.clearInterval(t); }, []);
   if (!c) return null;
   const driver = role === 'driver', running = c.status === 'in_progress' && Boolean(c.until);
-  const left = running ? Date.parse(c.until!) - (Date.now() + gap.current) : 0;
+  const now = Date.now() + gap.current, live = courseLive(c, now), extra = running && live.over > 0 && !c.closed_at;
+  const left = running ? live.until - now : 0;
   const mins = Math.max(0, Math.ceil(left / 60_000)), over = running && left <= 0, soon = running && left < 10 * 60_000;
-  const whole = (c.hours * 60 + c.blocks * 30) * 60_000;
+  const whole = (c.hours * 60 + live.blocks * 30) * 60_000;
+  const over60 = Math.max(0, Math.floor(live.over / 1000)), timer = `+${over60 >= 3600 ? `${Math.floor(over60 / 3600)}:` : ''}${String(Math.floor(over60 / 60) % 60).padStart(2, '0')}:${String(over60 % 60).padStart(2, '0')}`;
   const next = nextStop(c), done = c.stops.filter((s) => s.done);
   const call = async (what: string, fn: string, args: Record<string, unknown>) => {
     setBusy(what); setError('');
@@ -73,16 +65,17 @@ export function CourseCard({ rideId, role, state, onEnd, ending = false }: { rid
     if (await call('add', 'course_add_stop', { p_ride: rideId, p_label: label, ...(at ? { p_lat: at.lat, p_lng: at.lng } : {}) })) { setText(''); setAdding(false); }
   };
   const small = 'flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#E6E1D3] bg-white px-3 text-sm font-semibold text-[#0F172A] disabled:opacity-50';
-  return (
+  return (<>
+    <CoursePopup rideId={rideId} role={role} course={c} now={now} busy={Boolean(busy)} onAct={(a) => void act(a)} />
     <Card className="overflow-hidden">
       <div className="bg-gradient-to-br from-[#065F46] to-[#053B2E] px-5 py-4 text-white">
         <div className="flex items-end justify-between gap-3">
-          <div className="min-w-0"><p className="flex items-center gap-1.5 text-xs text-[#D1FAE5]"><Clock size={14} /> <span>{!running ? 'The clock starts with the PIN' : c.closed_at ? 'Time stopped' : over ? 'Time counted is over' : 'Time left'}</span></p>
-            <p translate="no" className={`font-display text-3xl font-semibold tabular-nums ${soon && !c.closed_at ? 'text-[#FACC15]' : ''}`}>{!running ? `${c.hours} h` : mins >= 60 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')}` : `${mins} min`}</p></div>
-          <div className="text-right"><p className="text-xs text-[#D1FAE5]">Total so far</p><p translate="no" className="font-display text-2xl font-semibold">{formatXaf(c.total)}</p></div>
+          <div className="min-w-0"><p className="flex items-center gap-1.5 text-xs text-[#D1FAE5]"><Clock size={14} /> <span>{!running ? 'The clock starts with the PIN' : c.closed_at ? 'Time stopped' : extra ? 'Extra time' : over ? 'Time counted is over' : 'Time left'}</span></p>
+            <p translate="no" className={`font-display text-3xl font-semibold tabular-nums ${(soon || extra) && !c.closed_at ? 'text-[#FACC15]' : ''}`}>{extra ? timer : !running ? `${c.hours} h` : mins >= 60 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')}` : `${mins} min`}</p></div>
+          <div className="text-right"><p className="text-xs text-[#D1FAE5]">Total so far</p><RisingPrice value={live.total} className="font-display text-2xl font-semibold" /></div>
         </div>
         {running && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/20" aria-hidden="true"><span className="block h-full rounded-full bg-[#FACC15]" style={{ width: `${Math.min(100, Math.max(0, 100 - (left / whole) * 100))}%` }} /></div>}
-        {running && <p className="mt-2 text-xs text-[#D1FAE5]"><span>Counted until</span> <b translate="no" className="text-white">{clock(c.until!)}</b>{c.blocks > 0 && <span translate="no"> · {c.hours} h + {c.blocks} × 30 min</span>}</p>}
+        {running && <p className="mt-2 text-xs text-[#D1FAE5]"><span>Counted until</span> <b translate="no" className="text-white">{clock(live.until)}</b>{live.blocks > 0 && <span translate="no"> · {c.hours} h + {live.blocks} × 30 min</span>}</p>}
       </div>
 
       <div className="p-5">
@@ -118,12 +111,12 @@ export function CourseCard({ rideId, role, state, onEnd, ending = false }: { rid
 
         {running && !c.closed_at && !driver && <div className="mt-3 border-t border-[#F1EEE5] pt-4">
           {soon && !c.last && !c.going_on && <button disabled={Boolean(busy)} onClick={() => void act('continue')} className="mb-2 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F172A] text-sm font-semibold text-white disabled:opacity-60">{`Continue: +30 min · ${formatXaf(c.half)}`}</button>}
-          {ask ? <div className="rounded-2xl bg-[#F8FAFC] p-3"><p className="text-sm text-[#475569]">{`End the trip here? You pay ${formatXaf(c.total)}.`}</p><div className="mt-2 grid grid-cols-2 gap-2"><button onClick={() => setAsk(false)} className={small}>Not yet</button><button disabled={Boolean(busy)} onClick={() => { void act('end').then(() => setAsk(false)); }} className="min-h-[46px] rounded-xl bg-[#047857] text-sm font-semibold text-white disabled:opacity-60">Yes, end here</button></div></div>
+          {ask ? <div className="rounded-2xl bg-[#F8FAFC] p-3"><p className="text-sm text-[#475569]">{`End the trip here? You pay ${formatXaf(live.total)}.`}</p><div className="mt-2 grid grid-cols-2 gap-2"><button onClick={() => setAsk(false)} className={small}>Not yet</button><button disabled={Boolean(busy)} onClick={() => { void act('end').then(() => setAsk(false)); }} className="min-h-[46px] rounded-xl bg-[#047857] text-sm font-semibold text-white disabled:opacity-60">Yes, end here</button></div></div>
             : <button onClick={() => setAsk(true)} className={`${small} w-full`}>This is my last stop</button>}
         </div>}
-        {running && !c.closed_at && driver && !c.paid && <button disabled={Boolean(busy)} onClick={() => void act(c.driver_stops ? 'can' : 'cannot')} className={`${small} mt-3 w-full`}>{c.driver_stops ? 'I can continue after all' : `I cannot continue after ${clock(c.until!)}`}</button>}
+        {running && !c.closed_at && driver && !c.paid && <button disabled={Boolean(busy)} onClick={() => void act(c.driver_stops ? 'can' : 'cannot')} className={`${small} mt-3 w-full`}>{c.driver_stops ? 'I can continue after all' : `I cannot continue after ${clock(live.until)}`}</button>}
         {error && <p role="alert" className="mt-3 text-xs font-semibold text-[#B91C1C]">{error}</p>}
       </div>
     </Card>
-  );
+  </>);
 }
