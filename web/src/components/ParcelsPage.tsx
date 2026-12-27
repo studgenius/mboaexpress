@@ -1,8 +1,11 @@
 // Parcels from abroad: a page of its own. Family abroad sends through a partner
-// freight forwarder, the recipient follows it and gets it with a code.
+// freight forwarder, the recipient follows it and gets it with a code. Sending is shown to
+// people far from home; the person receiving sees only what is coming (lib/parcel-sides).
 import { ChevronRight, CircleHelp, KeyRound, PackageCheck, Plane, Warehouse } from 'lucide-react';
 import { Card, PageHeader, SectionHeader } from '@/components/ui';
 import { MyParcels, SendParcel } from '@/components/Parcels';
+import { useAuth } from '@/lib/auth';
+import { useParcelSides } from '@/lib/parcel-sides';
 
 const STEPS = [
   { icon: Warehouse, title: 'Book and drop off', text: 'The sender books here, then takes the parcel to the forwarder’s depot abroad.' },
@@ -13,12 +16,21 @@ const STEPS = [
 
 export function ParcelsPage({ onNavigate }: { onNavigate: (v: string) => void }) {
   const questions = () => { try { sessionStorage.setItem('mbx:faq', 'parcels'); } catch { /* storage unavailable */ } onNavigate('support'); };
+  const { profile } = useAuth();
+  const sides = useParcelSides(profile?.id);
+  const sending = sides.abroad || sides.sent > 0;
   return (
     <>
-      <PageHeader title="Parcels from abroad" subtitle="Family abroad sends a parcel with a trusted freight forwarder. We bring it to your door in Cameroon." />
+      <PageHeader title="Parcels from abroad" subtitle={sending ? 'Send a parcel home with a trusted freight forwarder. We bring it to the door.' : 'What family abroad sends you, followed until it is in your hands.'} />
       <div className="mx-auto max-w-3xl">
         <MyParcels />
-        <SendParcel />
+        {!sending && sides.coming === 0 && (
+          <Card className="mb-5 p-5">
+            <p className="flex items-center gap-2.5 text-sm font-semibold text-[#0F172A]"><PackageCheck size={18} className="shrink-0 text-[#047857]" /> <span>No parcel registered for you</span></p>
+            <p className="mt-1.5 text-[13px] text-[#5B6B82]">When family abroad hands a parcel to our partner with your phone number, it appears here by itself. You get a message, your code, and each step until the delivery.</p>
+          </Card>
+        )}
+        {sending && <SendParcel />}
         <Card className="mb-5 p-5">
           <SectionHeader title="How it works" />
           <ol className="space-y-4">{STEPS.map((s, i) => (

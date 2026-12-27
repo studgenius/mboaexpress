@@ -11,6 +11,8 @@ import { pollMs } from '@/lib/connectivity';
 import { formatXaf } from '@/lib/utils';
 import { sendTip, TipPicker, type TipChoice, type TipTarget } from '@/components/TipPicker';
 import type { RideRequest } from '@/lib/types';
+import { RatingInput } from '@/components/Rating';
+import { average, ORDER_CRITERIA, RIDE_CRITERIA, type Scores } from '@/lib/criteria';
 
 export const FEEDBACK_CHECK = 'mbx:feedback-check';
 export const FEEDBACK_DONE = 'mbx:feedback-done';
@@ -25,7 +27,8 @@ function tell(id: string, what: 'later' | 'sent') {
 /** Stars, a comment and a tip, sent with one button. */
 export function FeedbackForm({ rideId, errandId, driverName, onSent, onLater }: TipTarget & { driverName: string; onSent: () => void; onLater: () => void }) {
   const { user, refreshProfile } = useAuth();
-  const [rating, setRating] = useState(0);
+  const [scores, setScores] = useState<Scores>({});
+  const rating = average(scores);
   const [comment, setComment] = useState('');
   const [showTip, setShowTip] = useState(false);
   const [tip, setTip] = useState<TipChoice>({ value: 0, method: 'wallet', ok: true });
@@ -38,8 +41,8 @@ export function FeedbackForm({ rideId, errandId, driverName, onSent, onLater }: 
   const submit = async () => {
     setBusy(true); setNote('');
     if (!rated) {
-      const { error } = errandId ? await supabase.rpc('rate_errand', { p_errand: errandId, p_rating: rating, p_comment: comment.trim() || null })
-        : await supabase.from('ride_reviews').insert({ ride_id: rideId, reviewer_id: user?.id, rating, comment: comment.trim() || null });
+      const { error } = errandId ? await supabase.rpc('rate_errand_points', { p_errand: errandId, p_scores: scores, p_comment: comment.trim() || null })
+        : await supabase.from('ride_reviews').insert({ ride_id: rideId, reviewer_id: user?.id, rating: Math.round(rating), ...scores, comment: comment.trim() || null });
       // 23505: already rated, from another phone for instance.
       if (error && error.code !== '23505') { setBusy(false); setNote(error.message.includes('TOO_LATE') ? 'This trip can no longer be rated.' : 'Could not send your rating. Check your connection and try again.'); return; }
       setRated(true);
@@ -55,17 +58,10 @@ export function FeedbackForm({ rideId, errandId, driverName, onSent, onLater }: 
 
   return (
     <>
-      <div className="my-4 flex justify-center gap-1" role="group" aria-label="Rating">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} type="button" disabled={rated} onClick={() => setRating(n)} className="p-1.5 transition hover:scale-110" aria-pressed={n <= rating} aria-label={`${n} star${n > 1 ? 's' : ''}`}>
-            <Star size={36} className={n <= rating ? 'text-[#F59E0B]' : 'text-[#CBD5E1]'} fill={n <= rating ? 'currentColor' : 'none'} />
-          </button>
-        ))}
-      </div>
-      {rating === 0 && <p className="text-center text-sm text-[#5B6B82]">Tap the stars to rate.</p>}
+      <RatingInput criteria={errandId ? ORDER_CRITERIA : RIDE_CRITERIA} value={scores} disabled={rated} onChange={setScores} />
       {rating > 0 && (
         <>
-          {!rated && <textarea value={comment} onChange={(e) => setComment(e.target.value.slice(0, 500))} rows={2} placeholder={rating <= 2 ? 'What went wrong? (optional, helps us act)' : 'What went well? (optional)'} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-base outline-none focus:border-[#047857]" />}
+          {!rated && <textarea value={comment} onChange={(e) => setComment(e.target.value.slice(0, 500))} rows={2} placeholder={rating <= 2 ? 'What went wrong? (optional, helps us act)' : 'What went well? (optional)'} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-base outline-none mt-3 focus:border-[#047857]" />}
           {tipping ? <div className="mt-3"><TipPicker rideId={rideId} errandId={errandId} driverName={driverName} onChoice={setTip} /></div>
             : <button type="button" onClick={() => setShowTip(true)} className="mt-2 min-h-[40px] text-xs font-semibold text-[#047857] hover:underline">Add a tip anyway</button>}
         </>
@@ -164,7 +160,7 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
 
           {step === 'review' && (
             <>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#047857]">{`Rate ${first}`}</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#047857]">{`How was your trip with ${first}?`}</p>
               <FeedbackForm rideId={ride.id} driverName={driverName} onLater={onClose} onSent={() => { tell(ride.id, 'sent'); setStep('done'); }} />
             </>
           )}

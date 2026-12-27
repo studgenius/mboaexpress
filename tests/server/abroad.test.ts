@@ -20,3 +20,15 @@ test("the busy-time part and the tier are named on the receipt, and the lines ad
   assert.equal(lines.filter((l) => l.kind === "add").reduce((s, l) => s + l.amount, 0), 2400);
   assert.match(lines.find((l) => /commission/.test(l.label))!.detail!, /11% \(Gold driver\)/);
 });
+
+test("sending parcels home is for people far from Africa and the Caribbean", async () => {
+  const { inDiaspora } = await import("../../web/src/lib/abroad");
+  for (const z of ["Europe/Paris", "America/New_York", "America/Toronto", "Asia/Dubai"]) assert.equal(inDiaspora(z), true, z);
+  for (const z of ["Africa/Douala", "Africa/Abidjan", "America/Barbados", "America/Grenada", "America/Martinique", "Indian/Mauritius", "UTC", ""]) assert.equal(inDiaspora(z), false, z);
+});
+
+test("the version in the menu is the one of the package", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { APP_VERSION } = await import("../../web/src/lib/version");
+  assert.equal(JSON.parse(readFileSync("web/package.json", "utf8")).version, APP_VERSION);
+});

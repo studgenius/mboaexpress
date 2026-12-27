@@ -1,3 +1,4 @@
+import { RatingParts } from '@/components/Rating';
 import { CancelAsk, cancelCall, mustAsk, type CancelCall } from '@/components/CancelFee';
 import { CareCard } from '@/components/Care';
 import { HandOver, ParcelCard, RequestParcel, useParcel } from '@/components/ParcelForm';
@@ -782,20 +783,20 @@ const THEME_TIPS: Record<string, string> = {
 
 export function DriverRatings() {
   const { profile } = useAuth();
-  const [reviews, setReviews] = useState<{ id: string; rating: number; comment: string | null; reviewer_name: string | null; created_at: string }[]>([]);
+  const [reviews, setReviews] = useState<{ id: string; rating: number; score: number | null; comment: string | null; reviewer_name: string | null; created_at: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'top' | 'low' | 'comments'>('all');
 
   useEffect(() => {
     if (!profile) return;
-    supabase.from('ride_reviews').select('id, rating, comment, reviewer_name, created_at').eq('driver_id', profile.id).order('created_at', { ascending: false }).limit(200).then(({ data }) => {
+    supabase.from('ride_reviews').select('id, rating, score, comment, reviewer_name, created_at').eq('driver_id', profile.id).order('created_at', { ascending: false }).limit(200).then(({ data }) => {
       setReviews((data as typeof reviews) ?? []);
       setLoading(false);
     });
   }, [profile]);
 
   if (loading) return <Spinner />;
-  const avg = (list: typeof reviews) => (list.length ? list.reduce((s, r) => s + r.rating, 0) / list.length : null);
+  const avg = (list: typeof reviews) => (list.length ? list.reduce((s, r) => s + Number(r.score ?? r.rating), 0) / list.length : null);
   const all = avg(reviews.slice(0, 50));
   const monthAgo = Date.now() - 30 * 86400_000;
   const recent = avg(reviews.filter((r) => new Date(r.created_at).getTime() > monthAgo));
@@ -818,25 +819,29 @@ export function DriverRatings() {
   return (
     <>
       <PageHeader title="Ratings & reviews" subtitle="What passengers say, what they like, and what to work on." />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Your rating" tone="amber" icon={<Star size={17} />} value={all ? all.toFixed(2) : '—'} progress={all ? (all / 5) * 100 : 0} sub="last 50 reviews" />
-        <StatCard label="Last 30 days" tone={recent && before && recent < before ? 'rose' : 'emerald'} icon={<TrendingUp size={17} />} value={recent ? recent.toFixed(2) : '—'}
-          trend={recent && before ? { value: Math.abs(recent - before).toFixed(2), up: recent >= before } : undefined} sub={recent && before ? 'vs before' : 'Not enough history yet'} />
-        <StatCard label="5-star share" tone="violet" icon={<Sparkles size={17} />} value={`${reviews.length ? Math.round((dist[0].count / reviews.length) * 100) : 0}%`} progress={reviews.length ? (dist[0].count / reviews.length) * 100 : 0} sub={`${reviews.length} review${reviews.length === 1 ? '' : 's'} in total`} />
-        <StatCard label="Trips rated" tone="sky" icon={<Navigation size={17} />} value={`${reviews.length && profile?.total_trips ? Math.min(100, Math.round((reviews.length / profile.total_trips) * 100)) : 0}%`} sub={`of ${profile?.total_trips ?? 0} completed trips`} />
+      <Card className="mb-4 p-4 sm:p-5">
+        <div className="flex items-baseline justify-between gap-3"><p className="text-[13px] font-semibold text-[#0F172A]">Point by point</p><p className="text-xs text-[#5B6B82]">Average of the last 50 reviews</p></div>
+        {Object.keys(profile?.rating_parts ?? {}).length > 0 ? <div className="mt-3"><RatingParts parts={profile?.rating_parts} /></div> : <p className="mt-1.5 text-xs text-[#5B6B82]">Shown from your third review: on time, welcome, safe driving, clean vehicle. Their average is the rating passengers see.</p>}
+      </Card>
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <StatCard small label="Your rating" tone="amber" icon={<Star size={17} />} value={all ? all.toFixed(1) : '—'} progress={all ? (all / 5) * 100 : 0} sub="last 50 reviews" />
+        <StatCard small label="Last 30 days" tone={recent && before && recent < before ? 'rose' : 'emerald'} icon={<TrendingUp size={17} />} value={recent ? recent.toFixed(1) : '—'}
+          trend={recent && before ? { value: Math.abs(recent - before).toFixed(1), up: recent >= before } : undefined} sub={recent && before ? 'vs before' : 'Not enough history yet'} />
+        <StatCard small label="5-star share" tone="violet" icon={<Sparkles size={17} />} value={`${reviews.length ? Math.round((dist[0].count / reviews.length) * 100) : 0}%`} progress={reviews.length ? (dist[0].count / reviews.length) * 100 : 0} sub={`${reviews.length} review${reviews.length === 1 ? '' : 's'} in total`} />
+        <StatCard small label="Trips rated" tone="sky" icon={<Navigation size={17} />} value={`${reviews.length && profile?.total_trips ? Math.min(100, Math.round((reviews.length / profile.total_trips) * 100)) : 0}%`} sub={`of ${profile?.total_trips ?? 0} completed trips`} />
       </div>
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div><p className="text-sm font-semibold">Average rating per week</p><p className="text-[12px] text-[#5B6B82]">Last 12 weeks · weeks without reviews are left out</p></div>
+          <div><p className="text-[13px] font-semibold">Average rating per week</p><p className="text-[12px] text-[#5B6B82]">Last 12 weeks · weeks without reviews are left out</p></div>
           {weekly.length > 1 && <p className={`text-xs font-semibold ${weekly[weekly.length - 1].value >= weekly[0].value ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{weekly[weekly.length - 1].value >= weekly[0].value ? 'Improving' : 'Slipping'} since {weekly[0].label}</p>}
         </div>
         {weekly.length < 2 ? <p className="mt-3 text-xs text-[#5B6B82]">The trend appears after reviews in at least two different weeks.</p> : (
-          <div className="mt-3"><LineChart data={weekly} label="Average rating per week" format={(v) => v.toFixed(1)} height={170} /></div>
+          <div className="mt-3"><LineChart data={weekly} label="Average rating per week" format={(v) => v.toFixed(1)} height={140} /></div>
         )}
       </Card>
       <div className="mb-6 grid gap-5 lg:grid-cols-2">
         <Card className="p-5">
-          <p className="text-sm font-semibold">Stars</p>
+          <p className="text-[13px] font-semibold">Stars</p>
           <div className="mt-3 space-y-2">
             {dist.map((d) => (
               <div key={d.n} className="flex items-center gap-3 text-xs"><span className="w-6 font-semibold">{d.n}★</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-[#F1F5F9]"><div className={`h-full rounded-full ${d.n >= 4 ? 'bg-[#10B981]' : d.n === 3 ? 'bg-[#F59E0B]' : 'bg-[#EF4444]'}`} style={{ width: `${(d.count / maxCount) * 100}%` }} /></div><span className="w-6 text-right text-[#5B6B82]">{d.count}</span></div>
@@ -844,7 +849,7 @@ export function DriverRatings() {
           </div>
         </Card>
         <Card className="p-5">
-          <p className="text-sm font-semibold">What passengers mention</p>
+          <p className="text-[13px] font-semibold">What passengers mention</p>
           {themes.length === 0 ? <p className="mt-2 text-xs text-[#5B6B82]">Themes appear once passengers leave comments.</p> : (
             <div className="mt-3 flex flex-wrap gap-2">{themes.map((t) => <span key={t.key} className={`rounded-full px-3 py-1 text-xs font-semibold ${t.good ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FEF2F2] text-[#B91C1C]'}`}>{t.label} · {t.count}</span>)}</div>
           )}
@@ -864,7 +869,7 @@ export function DriverRatings() {
             {listed.slice(0, 40).map((r) => (
               <div key={r.id} className="px-5 py-4 sm:px-6">
                 <div className="flex items-start justify-between">
-                  <div><p className="text-sm font-semibold">{firstName(r.reviewer_name)}</p><p className="mt-0.5 text-[12px] text-[#5B6B82]">{formatRelative(r.created_at)}</p></div>
+                  <div><p className="text-[13px] font-semibold">{firstName(r.reviewer_name)}</p><p className="mt-0.5 text-[12px] text-[#5B6B82]">{formatRelative(r.created_at)}</p></div>
                   <div className="flex items-center gap-0.5">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={14} className={i < r.rating ? 'text-[#F59E0B]' : 'text-[#E2E8F0]'} fill="currentColor" />)}</div>
                 </div>
                 {r.comment && <p className="mt-2 text-xs text-[#475569]">{r.comment}</p>}

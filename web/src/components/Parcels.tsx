@@ -267,13 +267,25 @@ export function MyParcels() {
   );
 }
 
+/** Where the parcel is: five steps, the current one named. */
+function ParcelSteps({ p }: { p: Parcel }) {
+  const names = [...(p.origin === 'booked' ? ['Registered', 'On its way'] : []), 'In Cameroon', 'Paid', p.delivery_mode === 'home' ? 'Out for delivery' : 'Ready to collect', 'Received'];
+  const far = p.origin === 'booked' ? 2 : 0;
+  const at = ({ booked: -1, received_origin: 0, in_transit: 1, awaiting_payment: far, ready: p.delivery_mode === 'home' ? far + 1 : far + 2, assigned: far + 1, out_for_delivery: far + 2, delivered: far + 3, collected: far + 3 } as Partial<Record<ParcelStatus, number>>)[p.status] ?? -1;
+  return (
+    <ol className="mt-3 flex gap-1">{names.map((n, i) => (
+      <li key={n} aria-current={i === at ? 'step' : undefined} className="min-w-0 flex-1"><span className={`block h-1 rounded-full ${i <= at ? 'bg-[#047857]' : 'bg-[#E6E1D3]'}`} /><span className={`mt-1 block text-[11px] leading-tight ${i === at ? 'font-semibold text-[#047857]' : i < at ? 'text-[#334155]' : 'text-[#5B6B82]'}`}>{n}</span></li>
+    ))}</ol>
+  );
+}
+
 function MyParcel({ p, onChange }: { p: Parcel; onChange: () => void }) {
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   useEffect(() => {
-    if (!['ready', 'assigned', 'out_for_delivery'].includes(p.status)) { setCode(null); return; }
+    if (!['received_origin', 'in_transit', 'awaiting_payment', 'ready', 'assigned', 'out_for_delivery'].includes(p.status)) { setCode(null); return; }
     supabase.from('parcel_codes').select('code').eq('shipment_id', p.id).maybeSingle().then(({ data }) => setCode((data as { code: string } | null)?.code ?? null));
   }, [p.id, p.status, p.courier_id]);
   const due = amountDue(p);
@@ -301,9 +313,10 @@ function MyParcel({ p, onChange }: { p: Parcel; onChange: () => void }) {
         </div>
       )}
       {!atDoor && code && (
-        <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#0F172A] px-3 py-2 text-white"><KeyRound size={15} className="text-[#FACC15]" /><span className="flex-1 text-xs text-white/70">{p.delivery_mode === 'pickup' ? 'Pick-up code: give it at the counter' : 'Delivery code: give it to the courier at the door only'}</span><span className="font-display text-xl font-bold tracking-[0.3em]">{code}</span></p>
+        <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#0F172A] px-3 py-2 text-white"><KeyRound size={15} className="text-[#FACC15]" /><span className="flex-1 text-xs text-white/70">{['received_origin', 'in_transit', 'awaiting_payment'].includes(p.status) ? 'Your code for the day you receive it. Keep it to yourself.' : p.delivery_mode === 'pickup' ? 'Pick-up code: give it at the counter' : 'Delivery code: give it to the courier at the door only'}</span><span className="font-display text-xl font-bold tracking-[0.3em]">{code}</span></p>
       )}
       {['booked', 'received_origin', 'in_transit'].includes(p.status) && <p className="mt-2 text-xs text-[#475569]">{p.fees_prepaid_in_app ? 'The sender already paid the delivery in Cameroon. ' : ''}Duties, if any, are set when it reaches Douala. We text you at each step.</p>}
+      {!['held', 'returned', 'cancelled'].includes(p.status) && <ParcelSteps p={p} />}
       {p.status === 'held' && p.hold_reason && <p className="mt-2 text-xs text-[#991B1B]">Held: {p.hold_reason}</p>}
       {due > 0 && p.status === 'awaiting_payment' && (
         <div className="mt-3 rounded-xl bg-[#FFFBEB] p-3">

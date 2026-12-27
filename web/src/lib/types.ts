@@ -15,6 +15,8 @@ export interface Profile {
   tax_id?: string | null;
   is_online: boolean;
   rating: number;
+  rating_count?: number;
+  rating_parts?: Partial<Record<'punctual' | 'courtesy' | 'driving' | 'vehicle' | 'care', number>>;
   total_trips: number;
   language?: string;
   data_encrypted?: boolean;

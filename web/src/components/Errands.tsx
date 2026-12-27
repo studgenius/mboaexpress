@@ -562,7 +562,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
         </div>
       )}
       {canRate && !rated && (
-        <div className="mt-4"><RateCourier courier={driverName ?? 'your courier'} onSend={async (r, c) => { await rpc('rate_errand', { p_errand: e.id, p_rating: r, p_comment: c || null }); }} /></div>
+        <div className="mt-4"><RateCourier courier={driverName ?? 'your courier'} onSend={async (r, c) => { await rpc('rate_errand_points', { p_errand: e.id, p_scores: { punctual: r, courtesy: r, care: r }, p_comment: c || null }); }} /></div>
       )}
       {e.driver_id && (e.status === 'delivering' || (e.status === 'delivered' && e.delivered_at && Date.now() - new Date(e.delivered_at).getTime() < 24 * 3600_000)) && (
         <div className="mt-4"><TipPicker errandId={e.id} driverName={driverName ?? 'your driver'} /></div>

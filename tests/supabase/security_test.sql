@@ -2485,7 +2485,7 @@ DO $$ DECLARE sid uuid := (SELECT id FROM t_ids WHERE name = 'parcel_home'); pid
   IF (SELECT recipient_user_id FROM parcel_shipments WHERE id = sid) IS DISTINCT FROM '00000000-0000-0000-0000-0000000fd002' THEN PERFORM t_fail('recipient not matched by phone'); END IF;
   IF NOT EXISTS (SELECT 1 FROM channel_outbox WHERE phone = '237690000951' AND body LIKE '%?parcel=%' AND body LIKE '%À payer%') THEN PERFORM t_fail('recipient not texted with the amount and tracking link'); END IF;
   IF (SELECT code FROM parcel_codes WHERE shipment_id = pid) IS NULL THEN PERFORM t_fail('ready pick-up parcel has no code'); END IF;
-  IF EXISTS (SELECT 1 FROM parcel_codes WHERE shipment_id = sid) THEN PERFORM t_fail('home parcel has a code before a courier accepted'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM parcel_codes WHERE shipment_id = sid) THEN PERFORM t_fail('no code from the registration'); END IF;
   IF (SELECT balance FROM vendors WHERE id = (SELECT id FROM t_ids WHERE name = 'forwarder')) <> -300 THEN PERFORM t_fail('prepaid fees not owed by the forwarder'); END IF;
 END $$;
 
@@ -5407,6 +5407,68 @@ BEGIN
   IF EXISTS (SELECT 1 FROM corides WHERE id = current_setting('t.y')::uuid) THEN PERFORM t_fail('past departure public'); END IF;
   IF EXISTS (SELECT 1 FROM ride_reviews WHERE reviewer_id IS DISTINCT FROM auth.uid() AND driver_id IS DISTINCT FROM auth.uid()) THEN PERFORM t_fail('reviews of others with their ids'); END IF;
   IF EXISTS (SELECT 1 FROM public_driver_profiles WHERE full_name ~ ' .*[^.]$') THEN PERFORM t_fail('full names of drivers public'); END IF;
+END $$;
+
+\echo '99. Reviews on several points, points for passengers, the parcel code from the first day'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; x uuid; q uuid; pt uuid; j jsonb; c text; c2 text; was jsonb; wasd jsonb; n int; bal int; v uuid; s uuid; r record;
+BEGIN
+  PERFORM t_as(''); SELECT value INTO was FROM app_settings WHERE key = 'points'; SELECT value INTO wasd FROM app_settings WHERE key = 'discounts';
+  UPDATE app_settings SET value = value || '{"enabled": true}' WHERE key = 'points'; UPDATE app_settings SET value = value || '{"enabled": false}' WHERE key = 'discounts';
+  UPDATE profiles SET role = 'customer', full_name = 'Awa Test' WHERE id = u; UPDATE profiles SET role = 'driver', provider_status = 'active' WHERE id = d; DELETE FROM ride_reviews WHERE driver_id = d; DELETE FROM passenger_points WHERE user_id = u;
+  IF (SELECT rating_count FROM profiles WHERE id = d) <> 0 THEN PERFORM t_fail('count after deletion'); END IF;
+  -- Three reviews: the server works out the averages, whatever the phone sends.
+  FOR n IN 1 .. 3 LOOP
+    PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+    INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, vehicle_type, payment_method, payment_status, completed_at) VALUES (u, d, 'Akwa', 'Bali', 2000, 'completed', 'standard', 'Car', 'Cash', 'paid', now()) RETURNING id INTO x;
+    SET LOCAL session_replication_role = origin; PERFORM t_as(u::text);
+    INSERT INTO ride_reviews (ride_id, reviewer_id, rating, punctual, courtesy, driving, vehicle, score) VALUES (x, u, 1, 5, 4, 5, 4, 1.0);
+    IF n = 2 AND (SELECT rating FROM profiles WHERE id = d) <> 5.0 THEN PERFORM t_fail('note shown after two reviews'); END IF;
+  END LOOP;
+  SELECT * INTO r FROM profiles WHERE id = d; IF r.rating <> 4.5 OR r.rating_count <> 3 OR (r.rating_parts ->> 'courtesy')::numeric <> 4.0 THEN PERFORM t_fail('average: ' || r.rating || ' ' || r.rating_parts::text); END IF;
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica; INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, vehicle_type, completed_at) VALUES (u, d, 'A', 'B', 900, 'completed', 'standard', 'Car', now()) RETURNING id INTO x; SET LOCAL session_replication_role = origin; PERFORM t_as(u::text);
+  BEGIN INSERT INTO ride_reviews (ride_id, reviewer_id, rating, driving) VALUES (x, u, 5, 9); PERFORM t_fail('nine stars'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_RATING%' THEN RAISE; END IF; END;
+  -- Points: earned once, when the trip is finished and paid.
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica; INSERT INTO ride_requests (user_id, driver_id, pickup, destination, fare, status, service_type, vehicle_type, payment_method, payment_status) VALUES (u, d, 'Akwa', 'Bali', 3000, 'completed', 'standard', 'Car', 'Cash', 'pay_on_arrival') RETURNING id INTO x; SET LOCAL session_replication_role = origin;
+  IF points_balance(u) <> 0 THEN PERFORM t_fail('points before payment'); END IF;
+  UPDATE ride_requests SET payment_status = 'paid' WHERE id = x; UPDATE ride_requests SET payment_status = 'pending' WHERE id = x; UPDATE ride_requests SET payment_status = 'paid' WHERE id = x;
+  IF points_balance(u) <> 60 THEN PERFORM t_fail('60 points once, not ' || points_balance(u)); END IF;
+  -- Used on a trip: 50 % at most, by steps of 50, and never by somebody else.
+  INSERT INTO ride_quotes (user_id, country_code, service_type, total, capacity, distance_km, duration_min, is_intercity, expires_at) VALUES (u, 'CM', 'standard', 1500, 4, 3, 10, false, now() + interval '10 minutes') RETURNING id INTO q;
+  PERFORM t_as(u::text); BEGIN PERFORM use_points(q, true); PERFORM t_fail('60 points used'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'POINTS_NONE%' THEN RAISE; END IF; END;
+  PERFORM t_as(''); INSERT INTO passenger_points (user_id, points, kind) VALUES (u, 900, 'trip');
+  PERFORM t_as(o::text); BEGIN PERFORM use_points(q, true); PERFORM t_fail('points on the quote of another'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'QUOTE_NOT_FOUND%' THEN RAISE; END IF; END;
+  PERFORM t_as(u::text); j := use_points(q, true); IF (j ->> 'discount')::int <> 750 THEN PERFORM t_fail('half of the trip: ' || j::text); END IF;
+  PERFORM t_as(''); SELECT id INTO pt FROM promotions WHERE auto_rule = 'points'; UPDATE ride_requests SET status = 'cancelled' WHERE user_id = u AND status IN ('searching', 'accepted', 'arrived'); DELETE FROM no_shows WHERE user_id = u;
+  PERFORM t_as(u::text); x := book_ride_from_quote(q, 'Akwa', 'Bali', 'Cash');
+  IF (SELECT fare FROM ride_requests WHERE id = x) <> 750 OR points_balance(u) <> 210 THEN PERFORM t_fail('booking with points: ' || points_balance(u)); END IF;
+  -- The same points cannot pay two trips, and they come back after a cancellation.
+  PERFORM t_as(''); INSERT INTO ride_quotes (user_id, country_code, service_type, total, capacity, distance_km, duration_min, is_intercity, expires_at, promo_id, promo_amount) VALUES (u, 'CM', 'standard', 1500, 4, 3, 10, false, now() + interval '10 minutes', pt, 750) RETURNING id INTO q;
+  IF promo_discount(pt, u, 'standard', 1500) <> 200 THEN PERFORM t_fail('points spent twice'); END IF;
+  -- The driver of a cash trip receives the difference.
+  SELECT coalesce(wallet_balance, 0) INTO bal FROM profiles WHERE id = d; SET LOCAL session_replication_role = replica; UPDATE ride_requests SET driver_id = d, status = 'in_progress' WHERE id = x; SET LOCAL session_replication_role = origin;
+  UPDATE ride_requests SET status = 'completed' WHERE id = x;
+  IF NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE ride_id = x AND user_id = d AND method = 'Discount' AND amount = 750) THEN PERFORM t_fail('driver not paid for the points'); END IF;
+  IF discounts_spent() > (SELECT coalesce(sum(u2.amount), 0) FROM promotion_uses u2 WHERE u2.promotion_id <> pt) THEN PERFORM t_fail('points in the budget of the discounts'); END IF;
+  UPDATE promotion_uses SET state = 'released' WHERE ride_id = x; IF points_balance(u) <> 960 THEN PERFORM t_fail('points not given back'); END IF;
+  UPDATE passenger_points SET created_at = now() - interval '7 months' WHERE user_id = u; PERFORM points_sweep(); PERFORM points_sweep(); IF points_balance(u) <> 0 OR (SELECT count(*) FROM passenger_points WHERE user_id = u AND kind = 'expired') <> 1 THEN PERFORM t_fail('points without end'); END IF;
+  -- Parcel: the code is there from the registration, the same at the door, new after a courier gives up.
+  SELECT forwarder_id INTO v FROM parcel_shipments LIMIT 1;
+  IF v IS NOT NULL THEN
+    SET LOCAL session_replication_role = replica; INSERT INTO parcel_shipments (ref, forwarder_id, sender_name, recipient_name, recipient_phone, recipient_user_id, description, weight_kg, status, origin, delivery_mode) VALUES ('P-TEST99', v, 'Paul', 'Awa', '+237699123987', u, 'clothes', 3, 'booked', 'booked', 'home') RETURNING id INTO s; SET LOCAL session_replication_role = origin;
+    IF EXISTS (SELECT 1 FROM parcel_codes WHERE shipment_id = s) THEN PERFORM t_fail('code before registration'); END IF;
+    UPDATE parcel_shipments SET status = 'received_origin' WHERE id = s; SELECT code INTO c FROM parcel_codes WHERE shipment_id = s; IF c IS NULL THEN PERFORM t_fail('no code at registration'); END IF;
+    IF parcel_issue_code(s, 'home') <> c THEN PERFORM t_fail('the code changed at the door'); END IF;
+    UPDATE parcel_codes SET attempts = 2 WHERE shipment_id = s; PERFORM parcel_issue_code(s, 'home'); IF (SELECT attempts FROM parcel_codes WHERE shipment_id = s) <> 0 THEN PERFORM t_fail('guessed code kept'); END IF;
+    PERFORM set_config('t.s', s::text, true);
+  END IF;
+  UPDATE app_settings SET value = was WHERE key = 'points'; UPDATE app_settings SET value = wasd WHERE key = 'discounts';
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  IF v IS NOT NULL AND (SELECT count(*) FROM parcel_codes WHERE shipment_id = current_setting('t.s')::uuid) <> 1 THEN PERFORM t_fail('recipient without the code'); END IF;
+  BEGIN UPDATE profiles SET rating_count = 900 WHERE id = u; PERFORM t_fail('reviews invented'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM 1 FROM passenger_points; PERFORM t_fail('table of points open'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM points_balance(o); PERFORM t_fail('points of others'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_set_points(true, 5, 100, 10000); PERFORM t_fail('points set by anyone'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(o::text); IF v IS NOT NULL AND EXISTS (SELECT 1 FROM parcel_codes WHERE shipment_id = current_setting('t.s')::uuid) THEN PERFORM t_fail('code read by another'); END IF;
 END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

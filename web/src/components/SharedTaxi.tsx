@@ -63,12 +63,13 @@ export function SharedRunCard({ run, reload, chosen, onStop }: { run: SharedRun;
           <span className="text-right"><Price text={formatXaf(run.price)} /><span className="block text-xs text-[#5B6B82]">per person and fare</span></span>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><Seats total={run.seats} free={run.free} street={run.street} />
-          <div className="flex items-center gap-2" role="group" aria-label="People picked up in the street">
+          <div className="flex items-center gap-2" role="group" aria-label="People without the app">
             <button className={round} disabled={run.street === 0 || Boolean(busy)} onClick={() => act('street', 'taxi_street', { p_change: -1 })} aria-label="Somebody from the street got out"><Minus size={17} /></button>
-            <span className="min-w-[40px] text-center text-xs text-[#5B6B82]"><b translate="no" className="block text-base leading-tight text-[#0F172A]">{run.street}</b><span>Street</span></span>
+            <span className="min-w-[56px] max-w-[70px] text-center leading-tight text-xs text-[#5B6B82]"><b translate="no" className="block text-base leading-tight text-[#0F172A]">{run.street}</b><span>Without the app</span></span>
             <button className={round} disabled={run.free === 0 || Boolean(busy)} onClick={() => act('street', 'taxi_street', { p_change: 1 })} aria-label="Somebody got in from the street"><Plus size={17} /></button>
           </div>
         </div>
+        <p className="mt-2.5 text-xs text-[#5B6B82]">{run.street > 0 ? `Their fare, about ${formatXaf(run.street * run.price)} in cash, is all for you. Tap − when they get out.` : 'Somebody without the app gets in? Tap +. They pay you in cash, without commission.'}</p>
         {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#B91C1C]">{error}</p>}
       </div>
 
@@ -100,7 +101,7 @@ export function SharedRunCard({ run, reload, chosen, onStop }: { run: SharedRun;
           ))}
         </div>
       )}
-      {run.near.length === 0 && run.stops.length === 0 && <p className="border-t border-[#F1EEE5] px-4 py-3 text-xs text-[#5B6B82] sm:px-5">Nobody is waiting for a seat near you. Count the people you pick up in the street: passengers then see the seats that are really free.</p>}
+      {run.near.length === 0 && run.stops.length === 0 && <p className="border-t border-[#F1EEE5] px-4 py-3 text-xs text-[#5B6B82] sm:px-5">Nobody is waiting for a seat near you.</p>}
 
       {run.collect.length > 0 && (
         <div className="border-t border-[#E9DDB4] bg-[#FDFBF4] px-4 py-3 sm:px-5">

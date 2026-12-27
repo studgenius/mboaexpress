@@ -1,5 +1,7 @@
 // Everything the app does, by need: go somewhere, get something delivered, send, and look
 // after family and work. Only what is open in this country, and shops that really exist.
+import { useParcelSides } from '@/lib/parcel-sides';
+import { useWorkMode } from '@/lib/mode';
 import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -19,6 +21,8 @@ import { viewOpen } from '@/components/ForYou';
 
 interface Tile { key: string; art: ArtName; width: number; label: string; sub: string; /** The back of the card: what it is for, in a sentence or two. */ back: string; go: () => void; tag?: string; /** Words people type for it. */ also?: string }
 
+/** For work, comfort first. */
+const WORK = ['private', 'airport', 'hour', 'city', 'ride', 'moto', 'lines'];
 export function ServicesPage({ onNavigate }: { onNavigate: (v: string) => void }) {
   const { profile } = useAuth();
   const content = useContent(profile?.id);
@@ -27,6 +31,8 @@ export function ServicesPage({ onNavigate }: { onNavigate: (v: string) => void }
   const gift = useMyDiscount(content?.country.code, profile?.id);
   const [shops, setShops] = useState<Set<string>>(new Set());
   const [q, setQ] = useState('');
+  const parcels = useParcelSides(profile?.id);
+  const [work] = useWorkMode();
   useEffect(() => { void supabase.from('vendors').select('category').eq('status', 'active').limit(500).then(({ data }) => setShops(new Set(((data ?? []) as { category: string }[]).map((v) => v.category)))); }, []);
   const open = (s: Service) => serviceOpen(content, s);
   const book = (key: ServiceKey) => () => { setBookIntent(key); onNavigate('book'); };
@@ -51,7 +57,7 @@ export function ServicesPage({ onNavigate }: { onNavigate: (v: string) => void }
       open('ride') && { key: 'hour', art: 'steward', width: 30, label: 'By the hour', sub: 'Weddings, errands, visits', back: 'The driver stays with you for the hours you choose, with as many stops as you like.', go: book('hourly'), also: 'mariage deuil course location chauffeur' },
       open('ride') && { key: 'airport', art: 'plane', width: 44, label: 'Airport', sub: 'Your flight followed', back: 'Give your flight number: the driver comes at the right time, even if the plane is late.', go: book('airport'), also: 'avion vol nsimalen' },
       cityWays.length > 0 && { key: 'city', art: 'road', width: 46, label: 'Another city', sub: 'Driver, carpool or bus', back: 'One place to compare: a driver with a car, a seat in a car already going there, or the bus.', go: cityWays.length === 1 ? cityWays[0].go : () => setChoice('city'), also: 'voyage village kribi yaounde bafoussam covoiturage carpool occasion bus agence car' },
-      lines && open('buses') && { key: 'lines', art: 'bus', width: 54, label: 'Bus lines', sub: 'Buses on the road now', back: 'The lines, the stops and the fares, with the buses moving on the map.', go: () => onNavigate('buses') }]) },
+      lines && open('buses') && { key: 'lines', art: 'bus', width: 54, label: 'Bus lines', sub: 'Buses on the road now', back: 'The lines, the stops and the fares, with the buses moving on the map.', go: () => onNavigate('buses') }]).sort((a, b) => (work ? WORK.indexOf(a.key) - WORK.indexOf(b.key) : 0)) },,
     { title: 'For your loved ones', tiles: only([
       open('ride') && { key: 'senior', art: 'family', width: 42, label: 'Older person', sub: 'Help at the door, no hurry', back: 'Car only. Say what helps: an arm to the door, the front seat, a call instead of a message.', go: book('senior'), also: 'maman papa grand-mere grand-pere personne agee senior ancien' },
       open('ride') && { key: 'teen', art: 'teen', width: 34, label: 'Teenager', sub: '13 to 17, with your agreement', back: 'Car only, from 5 am to 9 pm, inside the city, with an experienced driver. You follow the trip.', go: book('teen'), also: 'ado adolescent enfant ecole lycee college' },
@@ -71,7 +77,7 @@ export function ServicesPage({ onNavigate }: { onNavigate: (v: string) => void }
     { title: 'Send and move', tiles: only([
       open('delivery') && { key: 'send', art: 'parcel', width: 36, label: 'Parcel in the city', sub: 'From one door to another', back: 'Give the size and the weight: we advise a moto or a car. The recipient has a code.', go: () => onNavigate('send'), also: 'colis livraison envoyer document' },
       open('errands') && { key: 'moving', art: 'truck', width: 62, label: 'Moving', sub: 'Truck and helpers', back: 'Furniture, a fridge or a whole home. Film the rooms: you get a fixed price.', go: () => onNavigate('moving'), also: 'demenagement camion meuble frigo' },
-      open('parcels') && { key: 'abroad', art: 'globe', width: 46, label: 'Parcel from abroad', sub: 'From the diaspora', back: 'Family abroad hands the parcel to a forwarder; we bring it to your door here.', go: () => onNavigate('parcels'), also: 'colis etranger france europe usa diaspora' },
+      open('parcels') && parcels.show && { key: 'abroad', art: 'globe', width: 46, label: 'Parcel from abroad', sub: 'From the diaspora', back: 'Family abroad hands the parcel to a forwarder; we bring it to your door here.', go: () => onNavigate('parcels'), also: 'colis etranger france europe usa diaspora' },
     ]) },
     { title: 'Work and more', tiles: only([
       { key: 'company', art: 'office', width: 38, label: 'Company account', sub: 'Work trips, one statement', back: 'A contract signed in the app, trips for your staff and one statement each month.', go: () => onNavigate('company'), also: 'entreprise professionnel contrat' },

@@ -190,6 +190,7 @@ const ESSENTIAL: Record<string, (() => Promise<unknown>)[]> = {
 function Dashboard() {
   const { profile, signOut } = useAuth();
   // A notification opens its page: /?open=derrands, or a message when the app is already open.
+  const [mini, setMini] = useState(() => { try { return localStorage.getItem('mbx:menu') === 'icons'; } catch { return false; } });
   const [firstView] = useState(() => new URLSearchParams(window.location.search).get('open') ?? 'home');
   const pages = useViewHistory(firstView);
   const { view: activeView, go: setActiveView } = pages;
@@ -340,9 +341,9 @@ function Dashboard() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
-      <Sidebar unread={unreadMessages} activeView={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); }} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onSignOut={signOut} />
+      <Sidebar mini={mini} setMini={(v) => { setMini(v); try { localStorage.setItem('mbx:menu', v ? 'icons' : 'names'); } catch { /* storage unavailable */ } }} unread={unreadMessages} activeView={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); }} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onSignOut={signOut} />
       {menuOpen && <div className="fixed inset-0 z-[1055] bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} />}
-      <main className="lg:ml-[248px]">
+      <main className={`transition-[margin] duration-200 ${mini ? 'lg:ml-[72px]' : 'lg:ml-[248px]'}`}>
         <ConnectivityBanner />
         <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] flex min-h-[60px] items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[64px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">

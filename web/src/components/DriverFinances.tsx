@@ -204,7 +204,7 @@ export function DriverFinances() {
 const monthName = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString(document.documentElement.lang === 'fr' ? 'fr-FR' : 'en-GB', { month: 'long', year: 'numeric' });
 
 interface Rate { service: string; base: number; km: number; min: number; least: number; normal: number; yours: number; example: number; tax_pct: number }
-const RATE_NAME: Record<string, string> = { moto: 'Moto', standard: 'Car', delivery: 'Small delivery' };
+const RATE_NAME: Record<string, string> = { moto: 'Moto', standard: 'Taxi', delivery: 'Small delivery' };
 
 /** Prices, commission and tax of today, with what is left on a 5 km trip. */
 function RatesCard() {

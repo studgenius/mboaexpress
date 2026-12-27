@@ -124,19 +124,20 @@ const STAT_TONES = {
 } as const;
 export type StatTone = keyof typeof STAT_TONES;
 
-export function StatCard({ label, value, sub, icon, tone = 'slate', progress, trend }: {
+export function StatCard({ label, value, sub, icon, tone = 'slate', progress, trend, small }: {
+  /** Tighter, for pages with many figures. */ small?: boolean;
   label: string; value: React.ReactNode; sub?: React.ReactNode; icon?: React.ReactNode; tone?: StatTone;
   /** 0-100: a thin bar under the value */ progress?: number;
   /** a signed change shown as ▲/▼ */ trend?: { value: string; up: boolean };
 }) {
   const t = STAT_TONES[tone];
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#ECE8DD] bg-white p-4 shadow-[0_4px_18px_rgba(15,23,42,0.04)] sm:p-5">
+    <div className={`relative overflow-hidden rounded-2xl border border-[#ECE8DD] bg-white shadow-[0_4px_18px_rgba(15,23,42,0.04)] ${small ? 'p-3.5' : 'p-4 sm:p-5'}`}>
       <div className="relative flex items-start justify-between gap-3">
         <p className="text-[12px] font-semibold text-[#5B6B82]">{label}</p>
-        {icon && <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] shadow-[0_0_0_1px_#ECE8DD] ${t.icon}`}>{icon}</span>}
+        {icon && !small && <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] shadow-[0_0_0_1px_#ECE8DD] ${t.icon}`}>{icon}</span>}
       </div>
-      <p className={`relative mt-1 font-display text-lg font-bold leading-tight sm:text-xl tracking-tight ${t.value}`}>{typeof value === 'string' && /\d.*(FCFA|XAF)$/.test(value) ? <Price text={value} light className="!text-inherit" /> : value}</p>
+      <p className={`relative mt-1 font-display font-bold leading-tight tracking-tight ${small ? 'text-[15px]' : 'text-lg sm:text-xl'} ${t.value}`}>{typeof value === 'string' && /\d.*(FCFA|XAF)$/.test(value) ? <Price text={value} light className="!text-inherit" /> : value}</p>
       {progress != null && <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-[#F1F5F9]"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} /></div>}
       {(sub || trend) && (
         <p className="relative mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-[#5B6B82]">

@@ -1,3 +1,6 @@
+import { useParcelSides } from '@/lib/parcel-sides';
+import { RatingParts } from '@/components/Rating';
+import { PointsCard } from '@/components/Points';
 import { fold } from '@/lib/trip-shape';
 import { translate } from '@/i18n';
 import { currency, formatMoney, isCfa } from '@/lib/money';
@@ -91,10 +94,11 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
             </div>
             {/* Drivers see their rating; passengers their trips and wallet; admins their account security. */}
             {isProvider ? (
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="flex items-center gap-1.5 text-lg font-semibold"><Star size={15} className="text-[#FACC15]" fill="currentColor" />{profile?.rating?.toFixed(1) ?? '5.0'}</p><p className="text-[12px] text-white/70">Rating from passengers</p></div>
+              <><div className="mt-5 grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="flex items-center gap-1.5 text-[15px] font-semibold"><Star size={13} className="text-[#FACC15]" fill="currentColor" />{(profile?.rating_count ?? 0) >= 3 ? profile?.rating?.toFixed(1) : '—'}</p><p className="text-[12px] text-white/70">{(profile?.rating_count ?? 0) >= 3 ? `Average of ${profile?.rating_count} reviews` : 'Shown from 3 reviews'}</p></div>
                 <div className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-lg font-semibold">{profile?.total_trips ?? 0}</p><p className="text-[12px] text-white/70">Trips completed</p></div>
               </div>
+              <div className="mt-3"><RatingParts parts={profile?.rating_parts} light /></div></>
             ) : isBusiness ? (
               <button onClick={() => onNavigate?.('home')} className="mt-5 flex w-full items-center justify-between rounded-xl bg-white/10 px-3 py-2.5 text-left hover:bg-white/15">
                 <span><span className="flex items-center gap-1.5 text-sm font-semibold"><Building2 size={14} className="text-[#FACC15]" /> My business</span><span className="text-[12px] text-white/70">Shop profile, products, orders and payouts</span></span>
@@ -412,6 +416,7 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
   const parcels = c?.country.services.parcels !== false;
   const emergency = c ? contactsFor(c.country.code, c.country.emergency, c.country.name) : contactsFor(country.code, country.emergency, country.name);
   const parcelRef = useRef<HTMLDivElement | null>(null);
+  const sides = useParcelSides(profile?.role === 'customer' ? profile.id : undefined);
   const [toParcels] = useState(() => { try { const v = sessionStorage.getItem('mbx:faq') === 'parcels'; sessionStorage.removeItem('mbx:faq'); return v; } catch { return false; } });
   useEffect(() => { if (!toParcels) return; const t = window.setTimeout(() => parcelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); return () => window.clearTimeout(t); }, [toParcels]);
   // A business sees the offices for its kind of business (e.g. the Order of pharmacists for a pharmacy).
@@ -442,7 +447,7 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
           <SectionHeader title={isDriver ? 'Driver questions' : isBusiness ? 'Partner questions' : 'Your questions'} subtitle={isDriver ? 'Verification, earnings, trips, ratings and safety' : isBusiness ? 'Orders, payouts, products and rules' : 'Choose a topic, or type a word'} />
           {isDriver || isBusiness || profile?.role === 'admin' ? <FaqList list={faqs} firstOpen={!toParcels} /> : <FaqTopics list={faqs} />}
         </Card>
-        {!isDriver && !isBusiness && parcels && (
+        {!isDriver && !isBusiness && parcels && (sides.show || toParcels) && (
           <div ref={parcelRef} className="scroll-mt-24">
             <Card>
               <SectionHeader title="Parcels from abroad" subtitle="Sending, prices, customs and delivery" />
@@ -534,7 +539,8 @@ export function Promotions() {
 
   return (
     <>
-      <PageHeader title="Promotions" subtitle="Discount codes and special offers for your rides." />
+      <PageHeader title="Points and offers" subtitle="Your points, and the discount codes open now." />
+      <PointsCard />
       {promotions.length === 0 ? (
         <Card><EmptyState icon={<Tag size={24} />} title="No active promotions" subtitle="Check back soon for discount codes and rewards." /></Card>
       ) : (

@@ -5,6 +5,11 @@ const phoneZone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().
 /** From the phone's clock settings only: no location is read or sent. */
 export const isAbroad = (): boolean => phoneZone !== '' && !phoneZone.startsWith('Africa/') && phoneZone !== 'UTC';
 
+// Clocks of the Caribbean and of its coasts: at home there, not abroad.
+const CARIBBEAN = new Set(['Anguilla', 'Antigua', 'Aruba', 'Barbados', 'Belize', 'Blanc-Sablon', 'Cayenne', 'Cayman', 'Curacao', 'Dominica', 'Grand_Turk', 'Grenada', 'Guadeloupe', 'Guyana', 'Havana', 'Jamaica', 'Kralendijk', 'Lower_Princes', 'Marigot', 'Martinique', 'Montserrat', 'Nassau', 'Paramaribo', 'Port-au-Prince', 'Port_of_Spain', 'Puerto_Rico', 'Santo_Domingo', 'St_Barthelemy', 'St_Kitts', 'St_Lucia', 'St_Thomas', 'St_Vincent', 'Tortola']);
+/** Far from home: neither in Africa nor in the Caribbean. */
+export const inDiaspora = (zone = phoneZone): boolean => zone !== '' && zone !== 'UTC' && !/^(Africa|Etc)\//.test(zone) && !['Indian/Antananarivo', 'Indian/Comoro', 'Indian/Mauritius', 'Indian/Mahe', 'Atlantic/Cape_Verde', 'Atlantic/St_Helena'].includes(zone) && !CARIBBEAN.has(zone.replace('America/', ''));
+
 export const TRIP_ZONE = 'Africa/Douala';
 
 /** Minutes a time zone is ahead of UTC at a given moment. */

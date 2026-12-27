@@ -28,8 +28,8 @@ async function itemsFor(profile: Profile): Promise<BellItem[]> {
         count(supabase.from('ride_requests').select('id', { count: 'exact', head: true }).eq('user_id', profile.id).in('status', ['searching', 'accepted', 'arrived', 'in_progress']).or(`scheduled_time.is.null,scheduled_time.lte.${new Date(Date.now() + 3600_000).toISOString()}`)),
         count(supabase.from('errands').select('id', { count: 'exact', head: true }).eq('customer_id', profile.id).not('status', 'in', '(delivered,cancelled)')),
       ]);
-      const parcels = await count(supabase.from('parcel_shipments').select('id', { count: 'exact', head: true }).eq('recipient_user_id', profile.id).in('status', ['awaiting_payment', 'ready', 'assigned', 'out_for_delivery']));
-      if (parcels) out.push({ id: 'parcels', title: 'A parcel for you is in Cameroon', desc: 'See what is due, the delivery code and the tracking.', view: 'parcels', urgent: true });
+      const parcels = await count(supabase.from('parcel_shipments').select('id', { count: 'exact', head: true }).eq('recipient_user_id', profile.id).in('status', ['received_origin', 'in_transit', 'awaiting_payment', 'ready', 'assigned', 'out_for_delivery']));
+      if (parcels) out.push({ id: 'parcels', title: 'A parcel from abroad is coming to you', desc: 'Your code, where it is, and what is due, if anything.', view: 'parcels', urgent: true });
       const asked = await count(supabase.from('ride_pay_requests').select('id', { count: 'exact', head: true }).eq('requester_id', profile.id).eq('status', 'paid').gte('paid_at', since(48)));
       if (asked) out.push({ id: 'ridepaid', title: 'Your ride is paid', desc: 'Call your driver when you are ready.', view: 'home', urgent: true });
       if (rides) out.push({ id: 'ride', title: 'Your ride is under way', desc: 'Follow it, share it or call your driver.', view: 'journey', urgent: true });

@@ -71,7 +71,7 @@ export function getEligibleRides(opts: { distanceKm: number; passengers: number;
     rides.push({ id: 'moto', serviceType: 'moto', label: 'Moto', description: 'Fast motorcycle ride', iconName: 'Bike', fare: round(fares.baseMoto + fares.perKmMoto * distanceKm), etaText: '3–6 min away', capacity: motoPeople, badge: 'FASTEST' });
   }
 
-  rides.push({ id: 'standard', serviceType: 'standard', label: 'Standard Car', description: 'Comfortable everyday ride · up to 4', iconName: 'CarFront', fare: carFare, etaText: '5–9 min away', capacity: 4, badge: 'BEST VALUE' });
+  rides.push({ id: 'standard', serviceType: 'standard', label: 'Taxi', description: 'Comfortable everyday ride · up to 4', iconName: 'CarFront', fare: carFare, etaText: '5–9 min away', capacity: 4, badge: 'BEST VALUE' });
 
   // One seat in a yellow taxi: the server gives the price (per person, one to three fares).
   if (!isIntercity) {

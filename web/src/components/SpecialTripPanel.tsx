@@ -157,7 +157,7 @@ export function SpecialTripPanel(p: Props) {
         <div className="space-y-1">
           {airport ? <>
             {ride('airport', 'plane', 30, 'Airport transfer', 4, `Follows your flight, waits ${p.waitMin} min`, p.quotes.airport ?? p.quotes.intercity, true, () => undefined)}
-            {p.quotes.standard && ride('car', 'taxi', 35, 'Car', 4, 'Door to door', p.quotes.standard, false, () => p.onCar('standard'))}
+            {p.quotes.standard && ride('car', 'taxi', 35, 'Taxi', 4, 'Door to door', p.quotes.standard, false, () => p.onCar('standard'))}
             {p.quotes.moto && ride('moto', 'moto', 25, 'Moto', 1, 'The fastest', p.quotes.moto, false, () => p.onCar('moto'))}
           </> : <>
             {ride('intercity', 'private', 36, 'Private driver with car', 4, 'Fuel included', p.quotes.intercity, p.intercityKind === 'intercity', () => p.setIntercityKind('intercity'), p.people > 4 ? '4 people at most' : null)}

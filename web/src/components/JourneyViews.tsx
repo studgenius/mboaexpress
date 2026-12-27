@@ -1,3 +1,4 @@
+import { RatingLine, RatingParts } from '@/components/Rating';
 import { ParcelCard } from '@/components/ParcelForm';
 import { CareCard } from '@/components/Care';
 import { DealPrice } from '@/components/Deal';
@@ -447,12 +448,13 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 <p className="text-base font-semibold">{driverName}</p>
                 <p className="mt-0.5 text-xs text-[#5B6B82]">{rideTypeLabel(ride.vehicle_type, ride.service_type)} · <span>{(ride.payment_method ?? '').replace(/ \(.*\)$/, '')}</span></p>
                 {driverAssigned && driverProfile ? (
-                  <div className="mt-1 flex items-center gap-1 text-xs text-[#5B6B82]"><Star size={12} className="text-[#F59E0B]" fill="currentColor" /> {driverProfile.rating?.toFixed(1) ?? '5.0'} · {driverProfile.total_trips ?? 0} trips</div>
+                  <div className="mt-1"><RatingLine rating={driverProfile.rating} count={driverProfile.rating_count} trips={driverProfile.total_trips} /></div>
                 ) : (
                   <div className="mt-1 flex items-center gap-1 text-xs text-[#5B6B82]"><Lock size={11} /> Contact unlocked once a driver accepts</div>
                 )}
               </div>
             </div>
+            {driverAssigned && Object.keys(driverProfile?.rating_parts ?? {}).length > 0 && <div className="mt-3.5"><RatingParts parts={driverProfile?.rating_parts} /></div>}
             {driverAssigned && driverProfile && (
               <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#F8FAFC] p-3 text-xs">
                 <div><span className="block text-[11px] font-semibold uppercase tracking-wider text-[#5B6B82]">Vehicle</span><span className="mt-0.5 block font-semibold text-[#334155]">{driverProfile.vehicle_type ?? ride.vehicle_type}</span></div>

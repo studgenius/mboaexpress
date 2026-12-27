@@ -92,6 +92,26 @@ function MethodRow({ card, onTopUp }: { card: MethodCard; onTopUp: () => void })
   );
 }
 
+const WHY: [string, string][] = [
+  ['No cash, no change', 'You put money in once, then a trip is paid in one tap. Nobody looks for coins.'],
+  ['Refunds at once', 'A cancelled trip, or a fee owed to you: the money is back in seconds, not in days.'],
+  ['Shopping without surprises', 'For a market basket we hold the estimate here, and you pay only what it really cost.'],
+  ['Help from the family', 'A loved one, here or abroad, can put credit in it for your trips and your shopping.'],
+];
+/** What the wallet is for, in four lines, and what it is not. */
+function WalletWhy({ europe }: { europe: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card className="p-0">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left"><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">What is the wallet for?</span><span className="block text-xs text-[#5B6B82]">Money set aside for MboaExpress. Optional.</span></span><ChevronDown size={18} className={`shrink-0 text-[#A8861B] transition ${open ? 'rotate-180' : ''}`} /></button>
+      {open && <div className="space-y-2.5 border-t border-[#F1EEE5] px-4 py-3.5">
+        {WHY.slice(0, europe ? 3 : 4).map(([t, d]) => <p key={t} className="text-[13px] leading-snug text-[#475569]"><b className="font-semibold text-[#0F172A]">{t}.</b> <span>{d}</span></p>)}
+        <p className="border-t border-[#F1EEE5] pt-2.5 text-xs text-[#5B6B82]">It is not a bank account: the money is used in MboaExpress and is not taken out in cash. You can always pay with cash or Mobile Money instead.</p>
+      </div>}
+    </Card>
+  );
+}
+
 const QUICK_AMOUNTS = [1000, 2000, 5000, 10000, 25000];
 
 export function WalletCenter() {
@@ -146,6 +166,7 @@ export function WalletCenter() {
             <p className="mt-0.5 text-xs text-[#D1FAE5]">Available balance</p>
             {!europe && <button onClick={() => setTopUpOpen(topUpMethods[0] ?? '')} className="mt-4 flex min-h-[46px] items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-[#065F46] transition hover:bg-[#FDFBF4]"><Plus size={16} /> Add money</button>}
           </Hero>
+          <WalletWhy europe={Boolean(europe)} />
 
         {/* Transactions */}
         <div>

@@ -36,7 +36,7 @@ export function rideTypeLabel(vehicleType: string | null | undefined, serviceTyp
   if (v.includes('coride') || s.includes('coride')) return 'Shared taxi';
   if (v.includes('private') || s.includes('private')) return 'Private car';
   if (/moto|bike/.test(v)) return 'Moto';
-  return 'Car';
+  return s === 'standard' || v === 'standard' || v === 'taxi' ? 'Taxi' : 'Car';
 }
 
 const STATUS_LABEL: Record<string, string> = { pending: 'Waiting', searching: 'Searching', accepted: 'Driver on the way', arrived: 'Driver at pickup', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled' };

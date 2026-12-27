@@ -1,5 +1,7 @@
-import { Logo } from '@/components/Logo';
-import { LayoutGrid, BusFront, Navigation, LayoutDashboard, Map, Users, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package, Eye } from 'lucide-react';
+import { Logo, LogoMark } from '@/components/Logo';
+import { useParcelSides } from '@/lib/parcel-sides';
+import { APP_VERSION } from '@/lib/version';
+import { LayoutGrid, BusFront, Navigation, LayoutDashboard, Map, Users, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package, Eye, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/roles';
@@ -38,11 +40,11 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'journey', label: 'Scheduled trips', icon: CalendarClock },
         { id: 'history', label: 'Trip history', icon: Clock3 },
         { id: 'wallet', label: 'Wallet', icon: Wallet },
+        { id: 'promotions', label: 'Points and offers', icon: Sparkles },
         { id: 'company', label: 'Company account', icon: Building2 },
       ],
       secondary: [
         { id: 'borders', label: 'Neighbouring countries', icon: Globe2 },
-        { id: 'promotions', label: 'Promotions', icon: Tag },
         { id: 'safety', label: 'Safety', icon: ShieldCheck },
         { id: 'support', label: 'Help & support', icon: LifeBuoy },
         { id: 'complaints', label: 'Complaints', icon: AlertCircle },
@@ -161,7 +163,7 @@ const GROUPS: Partial<Record<UserRole, [string, string[]][]>> = {
   customer: [
     ['Travel', ['book', 'journey', 'coride', 'coaches', 'buses', 'deluxe', 'history']],
     ['Send and buy', ['shops', 'errands', 'parcels']],
-    ['My account', ['wallet', 'company', 'messages', 'channels']],
+    ['My account', ['wallet', 'promotions', 'company', 'messages', 'channels']],
   ],
   driver: [
     ['Work', ['navigation', 'mybus', 'derrands', 'shifts', 'messages', 'dhistory']],
@@ -169,13 +171,14 @@ const GROUPS: Partial<Record<UserRole, [string, string[]][]>> = {
   ],
 };
 
-export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuOpen, onSignOut }: { unread?: number; activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
+export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuOpen, onSignOut, mini, setMini }: { /** Icons only. */ mini: boolean; setMini: (v: boolean) => void; unread?: number; activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
   const { profile } = useAuth();
   const role = profile?.role ?? 'customer';
   const all = getNavItems(role);
   const coaches = (useCoaches(role === 'customer').companies ?? []).length > 0;
   const content = useContent(profile?.id);
-  const nav = { primary: all.primary.filter((i) => (i.id !== 'coaches' || coaches) && viewOpen(content, i.id)), secondary: all.secondary.filter((i) => viewOpen(content, i.id)) };
+  const parcels = useParcelSides(role === 'customer' ? profile?.id : undefined);
+  const nav = { primary: all.primary.filter((i) => (i.id !== 'coaches' || coaches) && (i.id !== 'parcels' || parcels.show) && viewOpen(content, i.id)), secondary: all.secondary.filter((i) => viewOpen(content, i.id)) };
   const { secondary } = nav;
   // Buses only where there are lines, and for the drivers who run one.
   const buses = useBusAccess(role, profile?.id) && viewOpen(content, 'buses');
@@ -196,64 +199,68 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
   const grouped = groups.flatMap(([, items]) => items.map((i) => i.id));
   const loose = primary.filter((i) => !grouped.includes(i.id));
   const label = 'px-3 text-[12px] font-semibold text-[#94A3B8]';
-  const entry = (item: NavItem) => <NavButton key={item.id} item={item.id === 'messages' && unread > 0 ? { ...item, badge: String(unread) } : item} active={activeView === item.id} onClick={() => onNavigate(item.id)} />;
+  const entry = (item: NavItem) => <NavButton key={item.id} item={item.id === 'messages' && unread > 0 ? { ...item, badge: String(unread) } : item} mini={mini} active={activeView === item.id} onClick={() => onNavigate(item.id)} />;
 
   return (
-    <aside className={`fixed inset-y-0 left-0 z-[1060] flex w-[248px] flex-col overflow-y-auto bg-[#0F172A] px-5 py-6 text-white transition-transform no-scrollbar lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-      <div className="mb-8 flex items-center justify-between px-2">
-        <Logo size={34} mode="once" tone="dark" />
-        <button onClick={() => setMenuOpen(false)} className="lg:hidden"><X size={20} /></button>
+    <aside className={`fixed inset-y-0 left-0 z-[1060] flex ${mini ? 'w-[72px] px-3' : 'w-[248px] px-5'} flex-col overflow-y-auto bg-[#0F172A] py-6 text-white transition-[transform,width] duration-200 no-scrollbar lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <div className={`flex items-center ${mini ? 'mb-4 flex-col gap-3' : 'mb-7 justify-between pl-2'}`}>
+        {mini ? <LogoMark size={34} title="MboaExpress" /> : <Logo size={34} mode="once" tone="dark" />}
+        <span className="flex items-center">
+          <button onClick={() => setMini(!mini)} aria-expanded={!mini} aria-label={mini ? 'Show the names in the menu' : 'Show icons only'} title={mini ? 'Show the names in the menu' : 'Show icons only'} className="flex h-11 w-11 items-center justify-center rounded-xl text-[#94A3B8] transition hover:bg-white/[0.08] hover:text-white">{mini ? <PanelLeftOpen size={19} strokeWidth={1.8} /> : <PanelLeftClose size={19} strokeWidth={1.8} />}</button>
+          {!mini && <button onClick={() => setMenuOpen(false)} aria-label="Close" className="flex h-11 w-9 items-center justify-center lg:hidden"><X size={20} /></button>}
+        </span>
       </div>
 
-      <div className="mb-5 flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.06] p-3">
+      <div className={`mb-5 flex items-center gap-3 ${mini ? 'justify-center' : 'rounded-xl border border-white/10 bg-white/[0.06] p-3'}`} title={mini ? profile?.full_name ?? undefined : undefined}>
         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FACC15] text-xs font-bold text-[#0F172A]">
           {profile?.full_name?.charAt(0).toUpperCase() ?? 'U'}
         </div>
-        <div className="min-w-0">
+        {!mini && <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{profile?.full_name ?? 'User'}</p>
           <p className="text-[11px] text-[#CBD5E1]">{roleLabel}</p>
-        </div>
+        </div>}
       </div>
 
-      {!groups.length && <p className={label}>Menu</p>}
+      {!groups.length && !mini && <p className={label}>Menu</p>}
       <nav className={`space-y-1 ${groups.length ? '' : 'mt-3'}`}>{loose.map(entry)}</nav>
       {groups.map(([name, items]) => (
-        <div key={name} className="mt-6">
-          <p className={label}>{name}</p>
+        <div key={name} className={mini ? 'mt-3 border-t border-white/10 pt-1' : 'mt-6'}>
+          {!mini && <p className={label}>{name}</p>}
           <nav className="mt-2 space-y-0.5">{items.map(entry)}</nav>
         </div>
       ))}
-      <button onClick={() => setMoreOpen(!moreOpen)} className="mt-7 flex w-full items-center justify-between rounded-lg px-3 py-1 text-[12px] font-semibold text-[#94A3B8] transition hover:text-[#CBD5E1]">
-        <span>{role === 'admin' ? 'Settings & tools' : role === 'driver' ? 'Account & tools' : 'More'}</span>
+      <button onClick={() => setMoreOpen(!moreOpen)} aria-expanded={showSecondary} aria-label={mini ? 'More' : undefined} title={mini ? 'More' : undefined} className={`flex w-full items-center rounded-lg text-[12px] font-semibold text-[#94A3B8] transition hover:text-[#CBD5E1] ${mini ? 'mt-3 min-h-[44px] justify-center border-t border-white/10' : 'mt-7 justify-between px-3 py-1'}`}>
+        <span className={mini ? 'hidden' : ''}>{role === 'admin' ? 'Settings & tools' : role === 'driver' ? 'Account & tools' : 'More'}</span>
         <ChevronDown size={14} className={`transition-transform ${showSecondary ? 'rotate-180' : ''}`} />
       </button>
       <nav className={`grid transition-all duration-300 ${showSecondary ? 'mt-3 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
         <div className="space-y-1 overflow-hidden">
-          {secondary.map((item) => <NavButton key={item.id} item={item} active={activeView === item.id} onClick={() => onNavigate(item.id)} />)}
+          {secondary.map((item) => <NavButton key={item.id} item={item} mini={mini} active={activeView === item.id} onClick={() => onNavigate(item.id)} />)}
         </div>
       </nav>
 
       <div className="mt-auto space-y-1 pb-20 lg:pb-0">
-        <p className="px-3 pt-6 text-[12px] font-semibold text-[#94A3B8]">Account</p>
+        {mini ? <div className="mt-3 border-t border-white/10" /> : <p className="px-3 pt-6 text-[12px] font-semibold text-[#94A3B8]">Account</p>}
         <nav className="space-y-1">
-          <NavButton item={{ id: 'profile', label: 'Profile', icon: UserRound }} active={activeView === 'profile'} onClick={() => onNavigate('profile')} />
-          <NavButton item={{ id: 'settings', label: 'Settings', icon: Settings }} active={activeView === 'settings'} onClick={() => onNavigate('settings')} />
-          {hasShop && role !== 'partner' && <NavButton item={{ id: 'partner', label: 'My shop', icon: Store }} active={activeView === 'partner'} onClick={() => onNavigate('partner')} />}
+          <NavButton item={{ id: 'profile', label: 'Profile', icon: UserRound }} mini={mini} active={activeView === 'profile'} onClick={() => onNavigate('profile')} />
+          <NavButton item={{ id: 'settings', label: 'Settings', icon: Settings }} mini={mini} active={activeView === 'settings'} onClick={() => onNavigate('settings')} />
+          {hasShop && role !== 'partner' && <NavButton item={{ id: 'partner', label: 'My shop', icon: Store }} mini={mini} active={activeView === 'partner'} onClick={() => onNavigate('partner')} />}
         </nav>
-        <button onClick={onSignOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#CBD5E1] transition hover:bg-white/[0.08] hover:text-white">
-          <LogOut size={18} /> Sign out
+        <button onClick={onSignOut} aria-label="Sign out" title={mini ? 'Sign out' : undefined} className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-sm text-[#CBD5E1] transition hover:bg-white/[0.08] hover:text-white ${mini ? 'justify-center' : ''}`}>
+          <LogOut size={18} /> {!mini && <span>Sign out</span>}
         </button>
+        {!mini && <p className="border-t border-white/10 px-3 pt-3.5 text-[11px] leading-relaxed text-[#94A3B8]"><span translate="no">© {new Date().getFullYear()} MboaExpress</span>. <span>All rights reserved.</span><br /><span>Version</span> <span translate="no">{APP_VERSION}</span></p>}
       </div>
     </aside>
   );
 }
 
-function NavButton({ item, active, onClick }: { item: NavItem; active: boolean; onClick: () => void }) {
+function NavButton({ item, active, onClick, mini }: { item: NavItem; active: boolean; onClick: () => void; mini?: boolean }) {
   const Icon = item.icon;
   return (
-    <button onClick={onClick} className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm transition ${active ? 'bg-[#FACC15] font-semibold text-[#0F172A]' : 'text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white'}`}>
-      <span className="flex min-w-0 items-center gap-3 text-left"><Icon size={18} className={`shrink-0 ${active ? '' : 'text-[#94A3B8] transition group-hover:text-white'}`} /><span className="truncate">{item.label}</span></span>
-      {item.badge && <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${active ? 'bg-[#0F172A] text-white' : item.id === 'messages' ? 'bg-[#B91C1C] text-white' : 'bg-white/10 text-[#E2E8F0]'}`}>{item.badge}</span>}
+    <button onClick={onClick} aria-label={mini ? item.label : undefined} title={mini ? item.label : undefined} aria-current={active ? 'page' : undefined} className={`group relative flex w-full items-center rounded-xl text-sm transition ${mini ? 'min-h-[44px] justify-center' : 'justify-between px-3 py-2.5'} ${active ? 'bg-[#FACC15] font-semibold text-[#0F172A]' : 'text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white'}`}>
+      <span className="flex min-w-0 items-center gap-3 text-left"><Icon size={mini ? 20 : 18} className={`shrink-0 ${active ? '' : 'text-[#94A3B8] transition group-hover:text-white'}`} />{!mini && <span className="truncate">{item.label}</span>}</span>
+      {item.badge && (mini ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#EF4444]" /> : <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${active ? 'bg-[#0F172A] text-white' : item.id === 'messages' ? 'bg-[#B91C1C] text-white' : 'bg-white/10 text-[#E2E8F0]'}`}>{item.badge}</span>)}
     </button>
   );
 }

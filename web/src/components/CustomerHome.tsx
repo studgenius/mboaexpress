@@ -3,9 +3,12 @@
 // driver, airport and other cities are not here: they appear with their price once the
 // two addresses are known. Options open in a sheet.
 import { useState } from 'react';
-import { CalendarClock, ChevronRight, Clock, Home, Briefcase, MapPin, MessageCircle, Search } from 'lucide-react';
+import { Building2, CalendarClock, ChevronRight, Clock, Home, Briefcase, MapPin, MessageCircle, Package, Search } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { isAbroad } from '@/lib/abroad';
+import { useWorkMode } from '@/lib/mode';
+import { useParcelSides } from '@/lib/parcel-sides';
+import { useBusiness } from '@/lib/business';
 import { serviceOpen, useContent } from '@/lib/place';
 import { useCoaches } from '@/lib/coaches';
 import { useBusAccess } from '@/lib/bus';
@@ -49,6 +52,9 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const lines = useBusAccess('customer', profile?.id);
   const coaches = (useCoaches().companies ?? []).length > 0;
   const gift = useMyDiscount(content?.country.code, profile?.id);
+  const parcels = useParcelSides(profile?.id);
+  const [work, setWork] = useWorkMode();
+  const { business: company } = useBusiness();
   const [shown, setShown] = useState<Tab | null>(null);
   const first = profile?.full_name?.split(' ')[0] ?? '';
   const open = (s: Parameters<typeof serviceOpen>[1]) => serviceOpen(content, s);
@@ -67,13 +73,21 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
     { key: 'parcels', art: 'parcel', width: 23, label: 'Send', offers: only([
       open('delivery') && { key: 'send', label: 'Send in the city', sub: 'By moto or car, delivered with a code', go: () => onNavigate('send') },
       open('errands') && { key: 'moving', label: 'Moving', sub: 'Truck and helpers at a fixed price', go: () => onNavigate('moving') },
-      open('parcels') && { key: 'abroad', label: 'Parcels from abroad', sub: 'Send home, or follow what family sent you', go: () => onNavigate('parcels') }]) },
+      open('parcels') && parcels.show && { key: 'abroad', label: 'Parcels from abroad', sub: parcels.abroad ? 'Send home with a trusted forwarder' : 'Follow what family sent you', go: () => onNavigate('parcels') }]) },
     { key: 'bus', art: 'bus', width: 34, label: 'Bus', offers: only([
       coaches && open('coaches') && { key: 'coaches', label: 'Intercity buses', sub: 'Departures, prices, and a ride to the station', go: () => onNavigate('coaches') },
       lines && open('buses') && { key: 'lines', label: 'Bus lines', sub: 'Lines, fares and buses on the road now', go: () => onNavigate('buses') }]) },
     { key: 'hour', art: 'taxi', width: 34, label: 'By the hour', clock: true, offers: only([
       open('ride') && { key: 'hour', label: 'By the hour', sub: 'A taxi or a private car, one hour at least', go: () => book('hourly') }]) },
   ];
+  // For work: comfort first. Deluxe is for members; its page says how to join.
+  const workTabs = ([
+    open('ride') && { key: 'w-private', art: 'private', width: 34, label: 'Private car', offers: [{ key: 'private', label: 'Private car', sub: '', go: () => book('private') }] },
+    open('deluxe') && { key: 'w-deluxe', art: 'steward', width: 22, label: 'Deluxe', offers: [{ key: 'deluxe', label: 'Deluxe', sub: '', go: () => onNavigate('deluxe') }] },
+    open('ride') && { key: 'w-airport', art: 'plane', width: 30, label: 'Airport', offers: [{ key: 'airport', label: 'Airport', sub: '', go: () => book('airport') }] },
+    open('ride') && { key: 'w-hour', art: 'private', width: 34, label: 'By the hour', clock: true, offers: [{ key: 'hour', label: 'By the hour', sub: '', go: () => book('hourly') }] },
+    open('intercity') && { key: 'w-city', art: 'road', width: 30, label: 'Another city', offers: [{ key: 'city', label: 'Another city', sub: '', go: () => book('intercity') }] },
+  ] as (Tab | false)[]).filter((t): t is Tab => Boolean(t));
   const tabs = all.filter((t) => t.offers.length > 0);
   // One option only: no question, straight there.
   const pick = (t: Tab) => { if (t.offers.length === 1) t.offers[0].go(); else setShown(t); };
@@ -89,9 +103,14 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
       <MyRideRequests onNavigate={onNavigate} />
 
       {canBook && (
-        <section className="relative mb-4 overflow-hidden rounded-3xl bg-gradient-to-br from-[#065F46] to-[#053B2E] p-3.5 shadow-[0_8px_22px_rgba(4,120,87,0.24)] sm:p-6">
+        <section className={`relative mb-4 overflow-hidden rounded-3xl bg-gradient-to-br p-3.5 sm:p-6 ${work ? 'from-[#1E293B] to-[#0F172A] shadow-[0_8px_22px_rgba(15,23,42,0.28)]' : 'from-[#065F46] to-[#053B2E] shadow-[0_8px_22px_rgba(4,120,87,0.24)]'}`}>
           <Cloth />
-          <h1 className="relative px-1 font-display text-lg font-semibold text-white sm:text-2xl"><span>Hello</span> <span translate="no">{first}</span></h1>
+          <div className="relative flex items-center justify-between gap-3 px-1">
+            <h1 className="min-w-0 truncate font-display text-lg font-semibold text-white sm:text-2xl"><span>Hello</span> <span translate="no">{first}</span></h1>
+            <div role="radiogroup" aria-label="Personal or for work?" className="flex shrink-0 rounded-full bg-white/10 p-0.5 text-[12px] font-semibold">
+              {([[false, 'Everyday'], [true, 'Pro']] as const).map(([v, name]) => <button key={name} role="radio" aria-checked={work === v} onClick={() => setWork(v)} className={`-my-1.5 flex min-h-[44px] items-center`}><span className={`rounded-full px-3 py-1.5 transition ${work === v ? 'bg-white text-[#0F172A]' : 'text-white/85'}`}>{name}</span></button>)}
+            </div>
+          </div>
           <div className="relative mt-2.5 flex items-stretch rounded-2xl bg-white p-1 shadow-lg">
             <button onClick={() => onNavigate('book')} className="flex min-h-[50px] min-w-0 flex-1 items-center gap-3 rounded-xl px-2.5 text-left">
               <Search size={20} strokeWidth={2} className="shrink-0 text-[#047857]" />
@@ -111,7 +130,22 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
       )}
 
       {canBook && <ForecastStrip userId={profile?.id} onLater={() => book('schedule')} />}
-      <ServiceGroup title="Our services" tabs={tabs} openKey={shown?.key} onOpen={pick} onAll={() => onNavigate('services')} />
+      {parcels.coming > 0 && open('parcels') && (
+        <button onClick={() => onNavigate('parcels')} className="mb-3.5 flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[#E9DDB4] bg-[#FDFBF4] px-4 py-2.5 text-left">
+          <Package size={19} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
+          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">{parcels.coming === 1 ? 'A parcel from abroad is coming to you' : `${parcels.coming} parcels from abroad are coming to you`}</span><span className="block text-xs text-[#5B6B82]">Where it is, and your code</span></span>
+          <ChevronRight size={18} className="shrink-0 text-[#A8861B]" />
+        </button>
+      )}
+      {work && canBook && <>
+        <ServiceGroup title="For your work trips" tabs={workTabs} onOpen={pick} onAll={() => onNavigate('services')} />
+        <button onClick={() => onNavigate('company')} className="mb-3.5 flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[#ECE8DD] bg-white px-4 py-2.5 text-left">
+          <Building2 size={19} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
+          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">{company?.account.status === 'active' ? <span translate="no">{company.account.name}</span> : 'Company account'}</span><span className="block text-xs text-[#5B6B82]">The company’s name on each receipt, and the list of trips each month</span></span>
+          <ChevronRight size={18} className="shrink-0 text-[#5B6B82]" />
+        </button>
+      </>}
+      <ServiceGroup title={work ? 'Also' : 'Our services'} tabs={tabs} openKey={shown?.key} onOpen={pick} onAll={() => onNavigate('services')} />
       {shown && <OfferSheet tab={shown} onClose={() => setShown(null)} />}
 
       <ForYou onNavigate={onNavigate} />
