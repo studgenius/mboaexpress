@@ -1,3 +1,4 @@
+import { AirportMoment } from '@/components/AirportMoment';
 import { RatingLine, RatingParts } from '@/components/Rating';
 import { ParcelCard } from '@/components/ParcelForm';
 import { CareCard } from '@/components/Care';
@@ -420,6 +421,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
 
         <div className="space-y-4">
           <CareCard rideId={ride.id} status={ride.status} />
+          <AirportMoment ride={ride} phase={phase} name={(ride.rider_name || profile?.full_name || '').split(' ')[0]} />
           {ride.service_type === 'delivery' && phase !== 'completed' && <ParcelCard rideId={ride.id} status={ride.status} sender />}
           {ride.rider_name && ride.rider_phone && ride.status !== 'in_progress' && <SendToRider name={ride.rider_name} phone={ride.rider_phone} pin={tripPin} driver={ride.driver_name ?? null} plate={driverProfile?.vehicle_plate ?? null} pickup={ride.pickup} />}
           {pinNeeded && tripPin && (

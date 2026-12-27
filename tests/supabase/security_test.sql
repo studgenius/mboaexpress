@@ -1707,7 +1707,7 @@ RESET ROLE;
 SELECT t_as('00000000-0000-0000-0000-0000000ff002');
 SET ROLE authenticated;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM vendors) OR EXISTS (SELECT 1 FROM vendor_products) THEN PERFORM t_fail('customer sees a shop that is not live'); END IF;
+  IF EXISTS (SELECT 1 FROM vendors) OR EXISTS (SELECT 1 FROM shops) OR EXISTS (SELECT 1 FROM vendor_products) THEN PERFORM t_fail('customer sees a shop that is not live'); END IF;
   BEGIN INSERT INTO vendor_products (vendor_id, name, price) VALUES ((SELECT v::uuid FROM t_v WHERE k = 'vendor'), 'Fake', 100); PERFORM t_fail('stranger added a product'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM save_vendor_contract((SELECT v::uuid FROM t_v WHERE k = 'vendor'), repeat('x', 300), '{}', 'ai'); PERFORM t_fail('non-admin drafted a contract'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM admin_vendor_settings('{"default_commission_pct": 1}'); PERFORM t_fail('non-admin changed partner settings'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -1756,7 +1756,7 @@ RESET ROLE;
 SELECT t_as('00000000-0000-0000-0000-0000000ff002');
 SET ROLE authenticated;
 DO $$ DECLARE vid uuid := (SELECT v::uuid FROM t_v WHERE k = 'vendor'); q jsonb; r jsonb; items jsonb; BEGIN
-  IF NOT EXISTS (SELECT 1 FROM vendors WHERE id = vid) THEN PERFORM t_fail('live shop not visible'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM shops WHERE id = vid) THEN PERFORM t_fail('live shop not visible'); END IF;
   SELECT jsonb_agg(jsonb_build_object('product_id', id, 'qty', CASE WHEN name = 'Baguette' THEN 10 ELSE 4 END)) INTO items FROM vendor_products WHERE vendor_id = vid;
   q := vendor_order_quote(jsonb_build_object('vendor_id', vid, 'items', items, 'address', 'Bonapriso', 'lat', 4.03, 'lng', 9.695));
   IF (q ->> 'estimate')::int <> 10 * 150 + 4 * 300 THEN PERFORM t_fail('vendor order total wrong'); END IF;
@@ -2084,7 +2084,7 @@ RESET ROLE;
 SELECT t_as('00000000-0000-0000-0000-0000000fd002');
 SET ROLE authenticated;
 DO $$ DECLARE p jsonb := jsonb_build_object('vendor_id', (SELECT v FROM t_j WHERE k = 'vendor'), 'items', '[{"product_id":"00000000-0000-0000-0000-0000000fd101","qty":2}]'::jsonb, 'address', 'Bonapriso', 'lat', 4.03, 'lng', 9.69); q jsonb; r jsonb; BEGIN
-  IF NOT EXISTS (SELECT 1 FROM vendors WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'vendor')) THEN PERFORM t_fail('journey: customer cannot see the live shop'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM shops WHERE id = (SELECT v::uuid FROM t_j WHERE k = 'vendor')) THEN PERFORM t_fail('journey: customer cannot see the live shop'); END IF;
   q := vendor_order_quote(p);
   IF (q ->> 'estimate')::int <> 6000 THEN PERFORM t_fail('journey: quote goods'); END IF;
   r := place_vendor_order_checked(p);
@@ -5469,6 +5469,39 @@ BEGIN
   BEGIN PERFORM points_balance(o); PERFORM t_fail('points of others'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM admin_set_points(true, 5, 100, 10000); PERFORM t_fail('points set by anyone'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM t_as(o::text); IF v IS NOT NULL AND EXISTS (SELECT 1 FROM parcel_codes WHERE shipment_id = current_setting('t.s')::uuid) THEN PERFORM t_fail('code read by another'); END IF;
+END $$;
+
+\echo '100. Shops: private figures stay private, honest offers; places and festivities for everybody'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; v uuid; p uuid; w uuid; j jsonb; today date := (now() AT TIME ZONE 'Africa/Douala')::date;
+BEGIN
+  PERFORM t_as('');
+  INSERT INTO vendors (owner_id, name, category, address, city, phone, contact_name, status, is_open, last_seen_at, balance, niu, lat, lng, min_order) VALUES (o, 'Boutique 100', 'grocery', 'Akwa, Douala', 'Douala', '+237690000100', 'Secret Contact', 'active', true, now(), 77000, 'P0100', 4.05, 9.70, 1000) RETURNING id INTO v;
+  INSERT INTO vendor_members (vendor_id, user_id, role) VALUES (v, o, 'owner') ON CONFLICT DO NOTHING;
+  INSERT INTO vendor_products (vendor_id, name, price) VALUES (v, 'Riz', 1010) RETURNING id INTO p; INSERT INTO vendor_products (vendor_id, name, price, age_restricted) VALUES (v, 'Vin', 3000, true) RETURNING id INTO w;
+  PERFORM set_config('t.v', v::text, true); UPDATE profiles SET role = 'customer' WHERE id = u;
+  PERFORM t_as(u::text); BEGIN PERFORM set_vendor_offer(v, 20, today + 5); PERFORM t_fail('offer set by a customer'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(o::text);
+  BEGIN PERFORM set_vendor_offer(v, 90, today + 5); PERFORM t_fail('90 percent'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'PERCENT%' THEN RAISE; END IF; END;
+  BEGIN PERFORM set_vendor_offer(v, 20, today - 1); PERFORM t_fail('offer in the past'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'OFFER_DATE%' THEN RAISE; END IF; END;
+  PERFORM set_vendor_offer(v, 20, today + 5);
+  -- 1010 less 20 % is 810 to the nearest 5; the wine keeps its price; the minimum is counted before the offer.
+  j := vendor_quote(jsonb_build_object('vendor_id', v, 'items', jsonb_build_array(jsonb_build_object('product_id', p, 'qty', 1))), u);
+  IF (j ->> 'estimate')::int <> 810 OR (j ->> 'before_offer')::int <> 1010 THEN PERFORM t_fail('offer: ' || j::text); END IF;
+  j := vendor_quote(jsonb_build_object('vendor_id', v, 'items', jsonb_build_array(jsonb_build_object('product_id', w, 'qty', 1))), u);
+  IF (j ->> 'estimate')::int <> 3000 THEN PERFORM t_fail('alcohol discounted'); END IF;
+  PERFORM t_as(''); UPDATE vendors SET offer_until = today - 1 WHERE id = v;
+  j := vendor_quote(jsonb_build_object('vendor_id', v, 'items', jsonb_build_array(jsonb_build_object('product_id', p, 'qty', 1))), u);
+  IF (j ->> 'estimate')::int <> 1010 OR (SELECT offer_pct FROM shops WHERE id = v) <> 0 THEN PERFORM t_fail('offer after its last day'); END IF;
+  UPDATE vendors SET offer_until = today + 5, category = 'pharmacy' WHERE id = v; IF (SELECT offer_pct FROM shops WHERE id = v) <> 0 THEN PERFORM t_fail('pharmacy with an offer'); END IF;
+  -- Places: published for passengers, whatever the city.
+  INSERT INTO content_items (kind, countries, city, role, audience, title_en, title_fr, body_en, body_fr, line_en, line_fr, art, season_from, season_to, status) VALUES ('event', '{CM}', 'Douala', 'customer', 'all', 'Ngondo', 'Le Ngondo', 'Canoes', 'Pirogues', 'December', 'Premier dimanche de décembre', 'canoes', '11-20', '12-10', 'published');
+  PERFORM t_as(u::text); j := app_content('CM', 'Garoua', false);
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j -> 'items') i WHERE i ->> 'kind' = 'event' AND i -> 'line' ->> 'fr' LIKE '%dimanche de décembre%') THEN PERFORM t_fail('no Ngondo'); END IF;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  IF EXISTS (SELECT 1 FROM vendors WHERE id = current_setting('t.v')::uuid) THEN PERFORM t_fail('balance and tax number of a shop readable'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM shops WHERE id = current_setting('t.v')::uuid) OR (SELECT count(*) FROM vendor_products WHERE vendor_id = current_setting('t.v')::uuid) <> 2 THEN PERFORM t_fail('shop or products hidden'); END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'shops' AND column_name IN ('balance', 'niu', 'rccm', 'phone', 'email', 'owner_id', 'contact_name', 'admin_note', 'commission_pct')) THEN PERFORM t_fail('private column in shops'); END IF;
+  PERFORM t_as(o::text); IF (SELECT balance FROM vendors WHERE id = current_setting('t.v')::uuid) <> 77000 THEN PERFORM t_fail('the shop cannot see its own balance'); END IF;
 END $$;
 
 \echo 'ALL SECURITY TESTS PASSED'

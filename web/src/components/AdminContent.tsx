@@ -1,11 +1,12 @@
 // Team: suggestions and answers per country, city and kind of person, in both languages.
+import { Scene, SCENE_NAMES } from '@/components/Scenes';
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Megaphone, Plus, Trash2 } from 'lucide-react';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { Drawer } from '@/components/Drawer';
 import { supabase } from '@/lib/supabase';
 
-interface Item { id: string; kind: 'card' | 'faq'; countries: string[]; city: string | null; role: 'customer' | 'driver' | 'partner'; audience: 'all' | 'new' | 'local' | 'abroad'; title_en: string; title_fr: string; body_en: string; body_fr: string; action: string | null; position: number; starts_on: string | null; ends_on: string | null; status: 'draft' | 'published' }
+interface Item { id: string; kind: 'card' | 'faq' | 'place' | 'event'; line_en?: string | null; line_fr?: string | null; art?: string | null; dest?: string | null; season_from?: string | null; season_to?: string | null; source?: string | null; countries: string[]; city: string | null; role: 'customer' | 'driver' | 'partner'; audience: 'all' | 'new' | 'local' | 'abroad'; title_en: string; title_fr: string; body_en: string; body_fr: string; action: string | null; position: number; starts_on: string | null; ends_on: string | null; status: 'draft' | 'published' }
 interface Country { code: string; name: string; flag: string | null }
 const field = 'mt-1 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]';
 const lab = 'text-[12px] font-semibold text-[#475569]';
@@ -33,7 +34,7 @@ export function AdminContent() {
         <Card className="divide-y divide-[#F1F5F9]">{list.map((i) => (
           <button key={i.id} onClick={() => setOpen(i)} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[#F8FAFC] sm:px-5">
             <span translate="no" className="w-10 shrink-0 text-center text-xl">{flags(i)}</span>
-            <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{i.title_en}</span><span className="block text-xs text-[#5B6B82]"><span>{i.kind === 'card' ? 'Suggestion' : 'Answer'}</span> · <span>{i.role === 'driver' ? 'Drivers' : i.role === 'partner' ? 'Businesses' : AUDIENCE[i.audience]}</span></span></span>
+            <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{i.title_en}</span><span className="block text-xs text-[#5B6B82]"><span>{i.kind === 'card' ? 'Suggestion' : i.kind === 'place' ? 'Place' : i.kind === 'event' ? 'Festivity' : 'Answer'}</span> · <span>{i.role === 'driver' ? 'Drivers' : i.role === 'partner' ? 'Businesses' : AUDIENCE[i.audience]}</span></span></span>
             <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${i.status === 'published' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{i.status === 'published' ? 'Published' : 'Draft'}</span>
           </button>
         ))}</Card>
@@ -62,7 +63,7 @@ function Editor({ start, countries, onClose, onSaved }: { start: Item; countries
         {f.id && <button onClick={remove} disabled={busy} aria-label="Delete the content" className="flex min-h-[48px] w-12 items-center justify-center rounded-xl border border-[#FECACA] text-[#B91C1C]"><Trash2 size={17} /></button>}
         <button onClick={save} disabled={busy} className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#047857] text-sm font-semibold text-white disabled:opacity-60">{busy && <Loader2 size={15} className="animate-spin" />} Save the content</button></div></div>}>
       <div className="grid grid-cols-2 gap-3">
-        <label><span className={lab}>Kind</span><select className={field} value={f.kind} onChange={(e) => set({ kind: e.target.value as Item['kind'] })}><option value="card">Suggestion</option><option value="faq">Answer</option></select></label>
+        <label><span className={lab}>Kind</span><select className={field} value={f.kind} onChange={(e) => set({ kind: e.target.value as Item['kind'] })}><option value="card">Suggestion</option><option value="faq">Answer</option><option value="place">Place</option><option value="event">Festivity</option></select></label>
         <label><span className={lab}>Status</span><select className={field} value={f.status} onChange={(e) => set({ status: e.target.value as Item['status'] })}><option value="draft">Draft</option><option value="published">Published</option></select></label>
         <fieldset className="col-span-2"><legend className={lab}>Countries</legend><div className="mt-1 flex flex-wrap gap-1.5">{countries.map((c) => { const on = f.countries.includes(c.code); return <button key={c.code} type="button" aria-pressed={on} onClick={() => set({ countries: on ? f.countries.filter((x) => x !== c.code) : [...f.countries, c.code] })} className={`min-h-[40px] rounded-full border px-3 text-xs font-semibold ${on ? 'border-[#047857] bg-[#ECFDF5] text-[#047857]' : 'border-[#E2E8F0] text-[#475569]'}`} translate="no">{c.flag} {c.name}</button>; })}</div></fieldset>
         <label><span className={lab}>City (optional)</span><input className={field} maxLength={60} value={f.city ?? ''} onChange={(e) => set({ city: e.target.value })} /></label>
@@ -72,6 +73,16 @@ function Editor({ start, countries, onClose, onSaved }: { start: Item; countries
         <label><span className={lab}>Order</span><input inputMode="numeric" className={field} value={f.position || ''} onChange={(e) => set({ position: Number(e.target.value.replace(/\D/g, '').slice(0, 2)) })} /></label>
         <label><span className={lab}>From</span><input type="date" className={field} value={f.starts_on ?? ''} onChange={(e) => set({ starts_on: e.target.value || null })} /></label>
         <label><span className={lab}>Until</span><input type="date" className={field} value={f.ends_on ?? ''} onChange={(e) => set({ ends_on: e.target.value || null })} /></label>
+        {(f.kind === 'place' || f.kind === 'event') && <>
+          <div className="col-span-2 h-32 overflow-hidden rounded-xl"><Scene name={f.art} /></div>
+          <label><span className={lab}>Picture</span><select className={field} value={f.art ?? 'city'} onChange={(e) => set({ art: e.target.value })}>{SCENE_NAMES.map((n) => <option key={n} value={n} translate="no">{n}</option>)}</select></label>
+          <label><span className={lab}>Address for “Go there”</span><input className={field} maxLength={120} value={f.dest ?? ''} onChange={(e) => set({ dest: e.target.value })} /></label>
+          {f.kind === 'event' && <><label><span className={lab}>Every year from (month-day)</span><input className={field} placeholder="12-01" maxLength={5} value={f.season_from ?? ''} onChange={(e) => set({ season_from: e.target.value })} /></label>
+            <label><span className={lab}>Every year until (month-day)</span><input className={field} placeholder="12-10" maxLength={5} value={f.season_to ?? ''} onChange={(e) => set({ season_to: e.target.value })} /></label></>}
+          <label><span className={lab}>Short line in English</span><input className={field} maxLength={120} value={f.line_en ?? ''} onChange={(e) => set({ line_en: e.target.value })} /></label>
+          <label><span className={lab}>Short line in French</span><input className={field} maxLength={120} value={f.line_fr ?? ''} onChange={(e) => set({ line_fr: e.target.value })} /></label>
+          <label className="col-span-2"><span className={lab}>Source (web address)</span><input type="url" className={field} maxLength={300} placeholder="https://" value={f.source ?? ''} onChange={(e) => set({ source: e.target.value })} /></label>
+        </>}
         <label className="col-span-2"><span className={lab}>Title in English</span><input className={field} maxLength={120} value={f.title_en} onChange={(e) => set({ title_en: e.target.value })} /></label>
         <label className="col-span-2"><span className={lab}>Text in English</span><textarea rows={3} className={field} maxLength={900} value={f.body_en} onChange={(e) => set({ body_en: e.target.value })} /></label>
         <label className="col-span-2"><span className={lab}>Title in French</span><input className={field} maxLength={120} value={f.title_fr} onChange={(e) => set({ title_fr: e.target.value })} /></label>

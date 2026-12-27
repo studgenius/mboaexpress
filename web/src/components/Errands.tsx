@@ -464,7 +464,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
   const [shopPhone, setShopPhone] = useState<string | null>(null);
   useEffect(() => {
     if (!e?.vendor_id) { setShopPhone(null); return; }
-    supabase.from('vendors').select('phone').eq('id', e.vendor_id).maybeSingle().then(({ data }) => setShopPhone((data as { phone: string } | null)?.phone ?? null));
+    void supabase.rpc('order_shop_phone', { p_errand: e.id }).then(({ data }) => setShopPhone((data as string | null) ?? null));
   }, [e?.vendor_id]);
   const canRate = Boolean(e && e.status === 'delivered' && e.driver_id && e.customer_id === profile?.id && e.delivered_at && Date.now() - new Date(e.delivered_at).getTime() < 14 * 24 * 3600_000);
   const [rated, setRated] = useState(true);

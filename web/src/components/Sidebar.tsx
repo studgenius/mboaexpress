@@ -139,13 +139,13 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
 // Pages a role may open: its menu, the account menu, and pages linked from
 // inside its own screens. Anything else falls back to the home page.
 const LINKED_PAGES: Record<UserRole, string[]> = {
-  customer: ['circle', 'application', 'buses', 'send', 'market', 'essentials', 'moving', 'meals', 'bakery', 'groceries', 'pharmacy', 'drinks'],
+  customer: ['airport', 'circle', 'application', 'buses', 'send', 'market', 'essentials', 'moving', 'meals', 'bakery', 'groceries', 'pharmacy', 'drinks'],
   driver: ['circle', 'mybus'],
   owner: ['circle'],
   admin: [],
   partner: [],
 };
-const ACCOUNT_PAGES: Record<string, string> = { send: 'Parcel in the city', market: 'Market basket', essentials: 'Gas and water', moving: 'Moving', meals: 'Meals', bakery: 'Bakery', groceries: 'Groceries', pharmacy: 'Pharmacy', drinks: 'Drinks', buses: 'Buses', mybus: 'My bus line', profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', start: 'My file' };
+const ACCOUNT_PAGES: Record<string, string> = { airport: 'Airport', send: 'Parcel in the city', market: 'Market basket', essentials: 'Gas and water', moving: 'Moving', meals: 'Meals', bakery: 'Bakery', groceries: 'Groceries', pharmacy: 'Pharmacy', drinks: 'Drinks', buses: 'Buses', mybus: 'My bus line', profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', start: 'My file' };
 
 export function canOpen(role: UserRole, view: string): boolean {
   const { primary, secondary } = getNavItems(role);

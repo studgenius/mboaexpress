@@ -10,7 +10,7 @@ import { nearestPlace, type PlaceRow } from '@/lib/place-core';
 
 export type Service = 'ride' | 'moto' | 'coride' | 'intercity' | 'delivery' | 'deluxe' | 'errands' | 'shops' | 'parcels' | 'coaches' | 'buses' | 'wallet' | 'gifts';
 export interface Place { code: string; name: string; flag: string | null; open: boolean; emergency: { label: string; number: string }[]; payments: string[]; law: string | null; motos: boolean; moto_people?: number; moto_second_pct?: number; vehicle?: { max_age: number; seats_min: number; seats_max: number; exempt?: string[] } | null; services: Partial<Record<Service, boolean>> }
-export interface ContentItem { id: string; kind: 'card' | 'faq'; title: { en: string; fr: string }; body: { en: string; fr: string }; action: string | null }
+export interface ContentItem { id: string; kind: 'card' | 'faq' | 'place' | 'event'; title: { en: string; fr: string }; body: { en: string; fr: string }; action: string | null; line?: { en: string; fr: string } | null; art?: string | null; dest?: string | null; from?: string | null; to?: string | null; source?: string | null }
 export interface Content { country: Place; countries: { code: string; name: string; flag: string | null }[]; places: PlaceRow[]; items: ContentItem[]; rules?: PublicRule[]; at?: number }
 export interface PublicRule { area: string; status: 'in_force' | 'announced'; app: boolean; body: { en: string; fr: string }; source: string; url: string | null }
 
@@ -35,6 +35,13 @@ async function position(): Promise<{ lat: number; lng: number } | null> {
     return await new Promise((ok) => navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => ok(null), { maximumAge: 1_800_000, timeout: 8000 }));
   } catch { return null; }
 }
+/** The position when it is already allowed; null otherwise, without a question. */
+export const positionKnown = position;
+/** The position, asked for: only after a tap on a button that says why. */
+export const positionAsked = (): Promise<{ lat: number; lng: number } | null> => new Promise((ok) => {
+  if (!navigator.geolocation) { ok(null); return; }
+  navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => ok(null), { maximumAge: 600_000, timeout: 15_000 });
+});
 let running: Promise<void> | null = null, doneFor = '';
 /** Once per person and per opening of the app. */
 export function refreshPlace(userId: string): Promise<void> {

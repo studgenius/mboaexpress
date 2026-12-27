@@ -3,6 +3,8 @@
 //    runs its shop (orders, products, settings, money).
 //  - Shops: customers browse live shops, fill a basket and order; delivery
 //    by MboaExpress drivers (the order then follows like an errand).
+import { ART_OF, ShopLogo } from '@/components/ShopLogo';
+import { offerPrice, takeShop, type Shop } from '@/lib/near';
 import { MoneyInput } from '@/components/MoneyInput';
 import { StartReminder } from '@/components/StartGuide';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -592,6 +594,7 @@ function ShopSettings({ vendor, onChange }: { vendor: Vendor; onChange: () => vo
         <button onClick={() => save()} className={`${primary} mt-4`}><Save size={15} /> Save</button>
         {msg && <p className="mt-2 text-sm text-[#475569]">{msg}</p>}
       </Card>
+      {!['pharmacy', 'forwarder'].includes(vendor.category) && <OfferEditor vendor={vendor} onChange={onChange} />}
       <div className="lg:col-span-2"><ProfileEditor vendor={vendor} onChange={onChange} /></div>
       <Card className="p-5">
         <SectionHeader title="Agreement" />
@@ -601,6 +604,28 @@ function ShopSettings({ vendor, onChange }: { vendor: Vendor; onChange: () => vo
         <AcceptedContract vendorId={vendor.id} />
       </Card>
     </div>
+  );
+}
+
+/** A discount on the whole shop, shown on the logo on the customers' home page. */
+function OfferEditor({ vendor, onChange }: { vendor: Vendor; onChange: () => void }) {
+  const iso = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
+  const live = Boolean(vendor.offer_pct && vendor.offer_until && vendor.offer_until >= iso(0));
+  const [pct, setPct] = useState(vendor.offer_pct ?? 10), [until, setUntil] = useState(live ? vendor.offer_until! : iso(7));
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
+  const save = async (p: number) => { setBusy(true); setMsg(''); try { await rpc('set_vendor_offer', { p_vendor: vendor.id, p_pct: p, p_until: p ? until : null }); setMsg(p ? 'Your offer is on.' : 'Your offer is over.'); onChange(); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } setBusy(false); };
+  return (
+    <Card className="p-5">
+      <SectionHeader title="Offer" subtitle="A discount on everything you sell here. It hangs from your logo on the home page of customers near you." />
+      <div className="flex items-center gap-4"><ShopLogo shop={vendor} size={64} off={pct} />
+        <div className="grid flex-1 grid-cols-2 gap-3">
+          <label><span className={label}>Discount %</span><input type="number" min={5} max={50} value={pct} onChange={(e) => setPct(Number(e.target.value))} className={field} /></label>
+          <label><span className={label}>Last day</span><input type="date" min={iso(0)} max={iso(60)} value={until} onChange={(e) => setUntil(e.target.value)} className={field} /></label>
+        </div></div>
+      <p className="mt-3 text-xs text-[#5B6B82]">You pay for this discount: our commission is worked out on the reduced price. Alcohol and tobacco stay at their price.</p>
+      <div className="mt-3 flex flex-wrap gap-2"><button onClick={() => void save(pct)} disabled={busy} className={primary}>{live ? 'Change the offer' : 'Start the offer'}</button>{live && <button onClick={() => void save(0)} disabled={busy} className={ghost}>Stop the offer</button>}</div>
+      {msg && <p role="status" className="mt-2 text-sm text-[#475569]">{msg}</p>}
+    </Card>
   );
 }
 
@@ -702,28 +727,29 @@ const PAGES: Record<ShopPage, PageWords> = {
   drinks: { cats: ['bar'], art: 'drinks', width: 40, title: 'Drinks', text: 'Cold drinks and juices. Alcohol is for adults only, checked at the door.', steps: ['Choose your drinks', 'The shop prepares them', 'Show an ID for alcohol'], search: 'Juice, water, beer…', list: 'Drinks', shops: 'Bars and drinks shops', none: 'No drinks shop yet near you' },
   shops: { cats: null, art: 'shops', width: 56, title: 'All shops', text: 'All our partner shops, with those that are open now.', steps: ['Choose a shop', 'Fill your basket', 'Receive it with a code'], search: 'A shop or a product', list: 'Today’s specials', shops: 'Shops near you', none: 'No shops yet' },
 };
-type Found = VendorProduct & { vendors: { name: string; category: VendorCategory; is_open: boolean; status: string } };
+type Found = VendorProduct & { vendors: Shop };
 
 export function Shops({ page = 'shops', onNavigate }: { page?: ShopPage; onNavigate?: (v: string) => void }) {
   const w = PAGES[page];
-  const [vendors, setVendors] = useState<Vendor[] | null>(null);
-  const [products, setProducts] = useState<Found[]>([]);
+  const [vendors, setVendors] = useState<Shop[] | null>(null);
+  const [found, setFound] = useState<VendorProduct[]>([]);
   const [cat, setCat] = useState<VendorCategory | 'all'>('all');
   const [q, setQ] = useState('');
-  const [open, setOpen] = useState<{ vendor: Vendor; add?: string } | null>(null);
+  const [open, setOpen] = useState<{ vendor: Shop; add?: string } | null>(null);
+  const [wanted] = useState(takeShop);
   const [orderId, setOrderId] = useState<string | null>(null);
   useEffect(() => {
-    let shops = supabase.from('vendors').select('*').eq('status', 'active').neq('category', 'forwarder');
+    let shops = supabase.from('shops').select('*').neq('category', 'forwarder');
     if (w.cats) shops = shops.in('category', w.cats);
-    void shops.order('featured', { ascending: false }).order('name').then(({ data }) => setVendors((data as Vendor[]) ?? []));
-    void supabase.from('vendor_products').select('*, vendors!inner(name, status, is_open, category)').eq('is_available', true).eq('vendors.status', 'active').order('is_daily_special', { ascending: false }).order('sort').limit(200)
-      .then(({ data }) => setProducts(((data as Found[]) ?? []).filter((p) => !p.prescription && p.vendors.category !== 'forwarder' && (!w.cats || w.cats.includes(p.vendors.category)))));
+    void shops.order('featured', { ascending: false }).order('name').then(({ data }) => { const list = (data as Shop[] | null) ?? []; setVendors(list); const v = wanted && list.find((x) => x.id === wanted); if (v) setOpen({ vendor: v }); });
+    void supabase.from('vendor_products').select('*').eq('is_available', true).order('is_daily_special', { ascending: false }).order('sort').limit(400).then(({ data }) => setFound((data as VendorProduct[] | null) ?? []));
   }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
   const words = fold(q).split(/\s+/).filter(Boolean), hit = (...t: (string | null | undefined)[]) => words.every((x) => fold(t.filter(Boolean).join(' ')).includes(x));
   const all = vendors ?? [];
+  const products: Found[] = found.flatMap((p) => { const v = p.prescription ? undefined : all.find((x) => x.id === p.vendor_id); return v ? [{ ...p, vendors: v }] : []; });
   const cats = (Object.keys(CATEGORY_LABEL) as VendorCategory[]).filter((c) => all.some((v) => v.category === c));
   // A shop is found by its name, and by what it sells.
-  const shown = all.filter((v) => (cat === 'all' || v.category === cat) && (hit(v.name, v.description) || (words.length > 0 && products.some((p) => p.vendor_id === v.id && hit(p.name, p.section))))).sort((a, b) => Number(b.is_open) - Number(a.is_open));
+  const shown = all.filter((v) => (cat === 'all' || v.category === cat) && (hit(v.name, v.description) || (words.length > 0 && products.some((p) => p.vendor_id === v.id && hit(p.name, p.section))))).sort((a, b) => Number(b.is_open) - Number(a.is_open) || Number(b.offer_pct > 0) - Number(a.offer_pct > 0));
   // On the page of all shops: the specials of the day; a search shows everything that matches.
   const goods = products.filter((p) => (cat === 'all' || p.vendors.category === cat) && (w.cats || words.length > 0 || p.is_daily_special) && hit(p.name, p.section, p.vendors.name)).sort((a, b) => Number(b.vendors.is_open) - Number(a.vendors.is_open)).slice(0, 12);
   if (open) return <VendorStore vendor={open.vendor} add={open.add} onBack={() => setOpen(null)} onOrdered={(id) => { setOpen(null); setOrderId(id); }} />;
@@ -740,7 +766,7 @@ export function Shops({ page = 'shops', onNavigate }: { page?: ShopPage; onNavig
               {p.photo_path ? <img src={mediaUrl(p.photo_path) ?? ''} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F6F3EA]"><ServiceArt name={ART_OF[p.vendors.category]} width={30} /></span>}
               <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-1.5"><span className="text-sm font-semibold text-[#0F172A]">{p.name}</span>{p.is_daily_special && <span className="rounded-full border border-[#C9A227] px-1.5 text-[11px] font-semibold text-[#7A5F0B]">Today</span>}{p.age_restricted && <span translate="no" className="rounded-full bg-[#FEE2E2] px-1.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</span>
                 <span className="block truncate text-xs text-[#5B6B82]"><span translate="no">{p.vendors.name}</span>{!p.vendors.is_open && <> · <span className="text-[#B45309]">Closed</span></>}</span></span>
-              <Price text={xaf(p.price)} />{p.vendors.is_open && <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><Plus size={15} /></span>}
+              <OfferPrice p={p} pct={p.vendors.offer_pct} />{p.vendors.is_open && <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><Plus size={15} /></span>}
             </button>))}</Card>
         </section>
       )}
@@ -750,7 +776,7 @@ export function Shops({ page = 'shops', onNavigate }: { page?: ShopPage; onNavig
         <div className="grid gap-2.5 sm:grid-cols-2">
           {shown.map((v) => (
             <button key={v.id} onClick={() => setOpen({ vendor: v })} className={`flex items-center gap-3 rounded-2xl border bg-white p-3.5 text-left ${v.featured ? 'border-[#E9DDB4]' : 'border-[#ECE8DD]'}`}>
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#F6F3EA]">{v.logo_path ? <img src={mediaUrl(v.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <ServiceArt name={ART_OF[v.category]} width={36} />}</span>
+              <ShopLogo shop={v} size={56} off={v.offer_pct} closed={!v.is_open} />
               <span className="min-w-0 flex-1">
                 <span translate="no" className="block truncate text-sm font-semibold">{v.name}</span>
                 <span className="block truncate text-xs text-[#5B6B82]">{!w.cats && <><span>{CATEGORY_LABEL[v.category]}</span> · </>}<span translate="no">{v.address.split(',')[0]}</span></span>
@@ -767,16 +793,21 @@ export function Shops({ page = 'shops', onNavigate }: { page?: ShopPage; onNavig
     </div>
   );
 }
-const ART_OF: Record<VendorCategory, ArtName> = { restaurant: 'plate', bakery: 'bread', supermarket: 'basket', grocery: 'basket', pharmacy: 'pharma', bar: 'drinks', forwarder: 'parcel', other: 'shops' };
+/** What is paid, and the price of the list crossed out when the shop makes an offer. */
+function OfferPrice({ p, pct }: { p: Pick<VendorProduct, 'price' | 'age_restricted'>; pct: number }) {
+  const now = offerPrice(p.price, pct, p.age_restricted);
+  if (now === p.price) return <Price text={xaf(p.price)} />;
+  return <span className="shrink-0 text-right"><Price text={xaf(now)} /><s translate="no" className="block text-[11px] leading-tight text-[#5B6B82] decoration-[#B4532A]">{xaf(p.price)}</s></span>;
+}
 const NOTE_FOR: Partial<Record<VendorCategory, string>> = { restaurant: 'Note for the kitchen (no onions, little chilli…)', bakery: 'Note for the bakery (name on the cake, well baked…)', pharmacy: 'Note for the pharmacist' };
 
-function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Vendor; /** Tapped on the list: already in the basket. */ add?: string; onBack: () => void; onOrdered: (id: string) => void }) {
+function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Shop; /** Tapped on the list: already in the basket. */ add?: string; onBack: () => void; onOrdered: (id: string) => void }) {
   const { profile, refreshProfile } = useAuth();
   const [products, setProducts] = useState<VendorProduct[]>([]);
   const [cart, setCart] = useState<Record<string, number>>(first && vendor.is_open ? { [first]: 1 } : {});
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
-  const [quote, setQuote] = useState<{ estimate: number; delivery_fee: number; total_estimate: number; hold: number; distance_km: number; wallet_balance: number; age_restricted?: boolean; payload: Record<string, unknown> } | null>(null);
+  const [quote, setQuote] = useState<{ before_offer?: number; offer_pct?: number; estimate: number; delivery_fee: number; total_estimate: number; hold: number; distance_km: number; wallet_balance: number; age_restricted?: boolean; payload: Record<string, unknown> } | null>(null);
   const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -788,7 +819,8 @@ function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Vendor
     return [...by.entries()];
   }, [products]);
   const lines = products.filter((p) => (cart[p.id] ?? 0) > 0);
-  const subtotal = lines.reduce((s, p) => s + p.price * cart[p.id], 0);
+  const pay = (p: VendorProduct) => offerPrice(p.price, vendor.offer_pct, p.age_restricted);
+  const subtotal = lines.reduce((s, p) => s + pay(p) * cart[p.id], 0);
   const add = (id: string, d: number) => setCart({ ...cart, [id]: Math.max(0, Math.min(99, (cart[id] ?? 0) + d)) });
   const run = async (fn: () => Promise<void>) => { setBusy(true); setError(''); try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } };
   const getQuote = () => run(async () => {
@@ -803,18 +835,18 @@ function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Vendor
     refreshProfile();
     onOrdered(r.id);
   });
-  const Icon = CATEGORY_ICON[vendor.category];
   const low = Boolean(quote && quote.wallet_balance < quote.hold);
   return (
     <>
       <button onClick={onBack} className={`${ghost} mb-4`}><ChevronLeft size={14} /> Back to the list</button>
       <Card className="mb-5 flex items-center gap-4 p-5">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#ECFDF5] text-[#047857]">{vendor.logo_path ? <img src={mediaUrl(vendor.logo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Icon size={26} />}</span>
+        <ShopLogo shop={vendor} size={64} off={vendor.offer_pct} />
         <div className="min-w-0">
           <h2 className="font-display text-xl font-bold">{vendor.name}</h2>
           <p className="text-xs text-[#5B6B82]">{CATEGORY_LABEL[vendor.category]} · <MapPin size={11} className="inline" /> {vendor.address.split(',').slice(0, 2).join(',')}{vendor.opening_hours ? ` · ${vendor.opening_hours}` : ''}</p>
           {vendor.description && <p className="mt-1 text-sm text-[#475569]">{vendor.description}</p>}
           {profileBadges(vendor.category, vendor.profile as BusinessProfile).length > 0 && <p className="mt-1.5 flex flex-wrap gap-1">{profileBadges(vendor.category, vendor.profile as BusinessProfile).map((b) => <span key={b} className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#047857]">{b}</span>)}</p>}
+          {vendor.offer_pct > 0 && vendor.offer_until && <p className="mt-1 text-xs font-semibold text-[#B4532A]">{`${vendor.offer_pct}% off until ${new Date(`${vendor.offer_until}T12:00`).toLocaleDateString([], { day: 'numeric', month: 'long' })}`}{products.some((p) => p.age_restricted) && <span> · except alcohol and tobacco</span>}</p>}
           {!vendor.is_open && <p className="mt-1 text-xs font-semibold text-[#B45309]">Closed right now: you can look, but ordering opens when the shop does.</p>}
         </div>
       </Card>
@@ -827,7 +859,7 @@ function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Vendor
                 {list.map((p) => (
                   <div key={p.id} className={`flex items-center gap-3 py-2.5 ${p.is_available ? '' : 'opacity-50'}`}>
                     {p.photo_path ? <img src={mediaUrl(p.photo_path) ?? ''} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <span className="h-14 w-14 rounded-lg bg-[#F8FAFC]" />}
-                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.name}{p.is_daily_special && <span className="ml-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-bold text-[#92400E]">TODAY</span>}{p.age_restricted && <span className="ml-1 rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</p><p className="text-xs text-[#5B6B82]">{xaf(p.price)}{p.unit ? ` / ${p.unit}` : ''}{p.is_available ? '' : ' · unavailable'}{p.prescription ? ' · with a prescription, at the pharmacy only' : ''}</p></div>
+                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.name}{p.is_daily_special && <span className="ml-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-bold text-[#92400E]">TODAY</span>}{p.age_restricted && <span className="ml-1 rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</p><p className="text-xs text-[#5B6B82]">{pay(p) < p.price && <><b translate="no" className="text-[13px] text-[#0F172A]">{xaf(pay(p))}</b> </>}<span translate="no" className={pay(p) < p.price ? 'line-through decoration-[#B4532A]' : ''}>{xaf(p.price)}</span>{p.unit ? ` / ${p.unit}` : ''}{p.is_available ? '' : ' · unavailable'}{p.prescription ? ' · with a prescription, at the pharmacy only' : ''}</p></div>
                     {p.is_available && vendor.is_open && !p.prescription && (
                       <span className="flex items-center gap-1.5">
                         {(cart[p.id] ?? 0) > 0 && <><button onClick={() => add(p.id, -1)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0]" aria-label={`Less ${p.name}`}><Minus size={13} /></button><span className="w-5 text-center text-sm font-semibold">{cart[p.id]}</span></>}
@@ -845,12 +877,12 @@ function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Vendor
           <SectionHeader title="Your basket" subtitle="Paid from your wallet; delivered by an MboaExpress driver with a 4-digit code." />
           {lines.length === 0 ? <p className="text-sm text-[#5B6B82]">Add products to order.</p> : (
             <>
-              <div className="mb-3 space-y-1 text-sm">{lines.map((p) => <div key={p.id} className="flex justify-between"><span>{cart[p.id]} × {p.name}</span><span>{xaf(p.price * cart[p.id])}</span></div>)}</div>
+              <div className="mb-3 space-y-1 text-sm">{lines.map((p) => <div key={p.id} className="flex justify-between"><span>{cart[p.id]} × {p.name}</span><span>{xaf(pay(p) * cart[p.id])}</span></div>)}</div>
               <LocationAutocomplete label="Deliver to" value={address} onChange={setAddress} placeholder="Neighbourhood or landmark" />
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={NOTE_FOR[vendor.category] ?? 'Note for the shop'} className={`${field} mt-2`} />
               {!quote ? <button onClick={getQuote} disabled={busy} className={`${primary} mt-3 w-full`}>{busy ? <Loader2 size={16} className="animate-spin" /> : null} See the total ({xaf(subtotal)} + delivery)</button> : (
                 <>
-                  <div className="mt-3"><DetailRow label="Products" value={xaf(quote.estimate)} /><DetailRow label={`Delivery (${quote.distance_km} km)`} value={xaf(quote.delivery_fee)} /><DetailRow label="Total" value={xaf(quote.total_estimate)} strong /></div>
+                  <div className="mt-3">{(quote.before_offer ?? 0) > quote.estimate && <><DetailRow label="Products" value={xaf(quote.before_offer!)} /><DetailRow label={`Offer of the shop, −${quote.offer_pct}%`} value={`−${xaf(quote.before_offer! - quote.estimate)}`} /></>}{!((quote.before_offer ?? 0) > quote.estimate) && <DetailRow label="Products" value={xaf(quote.estimate)} />}<DetailRow label={`Delivery (${quote.distance_km} km)`} value={xaf(quote.delivery_fee)} /><DetailRow label="Total" value={xaf(quote.total_estimate)} strong /></div>
                   {low && <p className="mt-2 rounded-xl bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">Your wallet has {xaf(quote.wallet_balance)}. Top up first in Wallet.</p>}
                   {quote.age_restricted && (
                     <label className="mt-3 flex items-start gap-2 rounded-xl bg-[#FEF2F2] px-3 py-2.5 text-xs text-[#7F1D1D]">

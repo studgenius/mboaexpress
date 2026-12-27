@@ -3,6 +3,8 @@
 // driver, airport and other cities are not here: they appear with their price once the
 // two addresses are known. Options open in a sheet.
 import { useState } from 'react';
+import { NearbyShops } from '@/components/NearbyShops';
+import { Discover } from '@/components/Discover';
 import { Building2, CalendarClock, ChevronRight, Clock, Home, Briefcase, MapPin, MessageCircle, Package, Search } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { isAbroad } from '@/lib/abroad';
@@ -84,7 +86,7 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const workTabs = ([
     open('ride') && { key: 'w-private', art: 'private', width: 34, label: 'Private car', offers: [{ key: 'private', label: 'Private car', sub: '', go: () => book('private') }] },
     open('deluxe') && { key: 'w-deluxe', art: 'steward', width: 22, label: 'Deluxe', offers: [{ key: 'deluxe', label: 'Deluxe', sub: '', go: () => onNavigate('deluxe') }] },
-    open('ride') && { key: 'w-airport', art: 'plane', width: 30, label: 'Airport', offers: [{ key: 'airport', label: 'Airport', sub: '', go: () => book('airport') }] },
+    open('ride') && { key: 'w-airport', art: 'plane', width: 30, label: 'Airport', offers: [{ key: 'airport', label: 'Airport', sub: '', go: () => onNavigate('airport') }] },
     open('ride') && { key: 'w-hour', art: 'private', width: 34, label: 'By the hour', clock: true, offers: [{ key: 'hour', label: 'By the hour', sub: '', go: () => book('hourly') }] },
     open('intercity') && { key: 'w-city', art: 'road', width: 30, label: 'Another city', offers: [{ key: 'city', label: 'Another city', sub: '', go: () => book('intercity') }] },
   ] as (Tab | false)[]).filter((t): t is Tab => Boolean(t));
@@ -148,6 +150,8 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
       <ServiceGroup title={work ? 'Also' : 'Our services'} tabs={tabs} openKey={shown?.key} onOpen={pick} onAll={() => onNavigate('services')} />
       {shown && <OfferSheet tab={shown} onClose={() => setShown(null)} />}
 
+      {open('shops') && <NearbyShops onNavigate={onNavigate} />}
+      <Discover userId={profile?.id} onNavigate={onNavigate} />
       <ForYou onNavigate={onNavigate} />
 
       {viewOpen(content, 'channels') && (

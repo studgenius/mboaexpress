@@ -1,3 +1,4 @@
+import { airportWay, NameBoard } from '@/components/AirportMoment';
 import { RatingParts } from '@/components/Rating';
 import { CancelAsk, cancelCall, mustAsk, type CancelCall } from '@/components/CancelFee';
 import { CareCard } from '@/components/Care';
@@ -1123,6 +1124,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} live={started ? { at: leg?.at ?? 0, moving: true, left: leftText ?? (leg ? 'You are at the destination' : null) } : null} />
               {passenger?.name && <p className="mt-3 text-sm font-semibold text-[#0F172A]">Passenger: {passenger.name}{passenger.rating != null ? ` · ${passenger.rating} ★` : ''}{passenger.for_someone && <span className="block text-xs font-normal text-[#5B6B82]">Booked by {passenger.booked_by}. Call button: {passenger.name}.</span>}</p>}
               <p className="mt-3 text-[12px] text-[#5B6B82]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}{activeRide.luggage_count ? ` · ${activeRide.luggage_count} bag${activeRide.luggage_count > 1 ? 's' : ''}` : ''}</p>
+              {airportWay(activeRide) === 'in' && !started && passenger?.name && <NameBoard name={passenger.name.split(' ')[0]} flight={activeRide.flight_number} />}
               {activeRide.flight_number && (
                 <button onClick={() => setShowFlight(true)} className="mt-3 flex w-full items-center justify-between rounded-xl bg-[#F1F5F9] px-3 py-2.5 text-left text-xs font-semibold text-[#0F172A] hover:bg-[#E2E8F0]">
                   <span>✈ Flight {activeRide.flight_number} · status and when to be there</span><span>Open</span>

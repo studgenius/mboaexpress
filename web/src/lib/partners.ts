@@ -13,6 +13,7 @@ export interface Vendor {
   status: VendorStatus; commission_pct: number; payout_frequency: 'daily' | 'weekly' | 'monthly'; prep_minutes: number; hold_minutes?: number | null; min_order: number;
   is_open: boolean; featured: boolean; balance: number; admin_note: string | null; activated_at: string | null; created_at: string;
   profile?: Record<string, string | number | boolean | string[]>;
+  offer_pct?: number | null; offer_until?: string | null;
   last_seen_at?: string | null; auto_closed_at?: string | null;
 }
 export interface VendorProduct {
