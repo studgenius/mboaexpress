@@ -8,6 +8,7 @@ import { ROLE_LABEL } from '@/lib/roles';
 import { useAuth } from '@/lib/auth';
 import { useBusAccess } from '@/lib/bus';
 import { useWorkMode } from '@/lib/mode';
+import { ModeSwitch, ModeTag } from '@/components/Mode';
 import { useCoaches } from '@/lib/coaches';
 import { useContent } from '@/lib/place';
 import { viewOpen } from '@/components/ForYou';
@@ -67,7 +68,6 @@ export function getNavItems(role: UserRole, work = false): { primary: NavItem[];
         { id: 'history', label: 'Trip history', icon: Clock3 },
         { id: 'wallet', label: 'Wallet', icon: Wallet },
         { id: 'promotions', label: 'Points and offers', icon: Sparkles },
-        { id: 'company', label: 'Company account', icon: Building2 },
       ],
       secondary: [
         { id: 'borders', label: 'Neighbouring countries', icon: Globe2 },
@@ -191,7 +191,7 @@ const GROUPS: Partial<Record<UserRole, [string, string[]][]>> = {
   customer: [
     ['Travel', ['book', 'journey', 'coride', 'coaches', 'buses', 'deluxe', 'history']],
     ['Send and buy', ['shops', 'errands', 'parcels']],
-    ['My account', ['wallet', 'promotions', 'company', 'messages', 'channels']],
+    ['My account', ['wallet', 'promotions', 'messages', 'channels']],
   ],
   driver: [
     ['Work', ['navigation', 'mybus', 'derrands', 'shifts', 'dvisits', 'messages', 'dhistory']],
@@ -231,6 +231,12 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
   const from = useRef<{ x: number; y: number } | null>(null);
   const [work, setWork] = useWorkMode();
   const pro = work && role === 'customer';
+  // The menu stays open and changes under the eyes. A page that the other menu does not have gives way to the home page.
+  const leave = (next: boolean) => {
+    const n = getNavItems(role, next), was = menuOpen;
+    if (![...n.primary, ...n.secondary].some((x) => x.id === activeView) && !['profile', 'settings'].includes(activeView)) { onNavigate('home'); setMenuOpen(was); }
+  };
+  const change = (next: boolean) => { setWork(next); leave(next); };
   const all = getNavItems(role, pro);
   const coaches = (useCoaches(role === 'customer').companies ?? []).length > 0;
   const content = useContent(profile?.id);
@@ -273,15 +279,19 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
         </span>
       </div>
 
-      <div className={`mb-5 flex items-center gap-3 ${mini ? 'justify-center' : 'rounded-xl border border-white/10 bg-white/[0.06] p-3'}`} title={mini ? profile?.full_name ?? undefined : undefined}>
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FACC15] text-xs font-bold text-[#0F172A]">
-          {profile?.full_name?.charAt(0).toUpperCase() ?? 'U'}
+      <div className={`mb-5 ${mini ? '' : 'rounded-xl border border-white/10 bg-white/[0.06] p-3'}`} title={mini ? profile?.full_name ?? undefined : undefined}>
+        <div className={`flex items-center gap-3 ${mini ? 'justify-center' : ''}`}>
+          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-[#0F172A] ${pro ? 'bg-[#E9D48A]' : 'bg-[#FACC15]'}`}>
+            {profile?.full_name?.charAt(0).toUpperCase() ?? 'U'}
+          </div>
+          {!mini && <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2"><span translate="no" className="min-w-0 truncate text-sm font-semibold">{profile?.full_name ?? 'User'}</span>{role === 'customer' && <ModeTag dark />}</p>
+            <p className="text-[11px] text-[#CBD5E1]">{role !== 'customer' ? roleLabel : pro ? 'Work profile' : 'Personal profile'}</p>
+          </div>}
         </div>
-        {!mini && <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{profile?.full_name ?? 'User'}</p>
-          <p className="text-[11px] text-[#CBD5E1]">{roleLabel}</p>
-        </div>}
-        {!mini && role === 'customer' && <button role="switch" aria-checked={pro} aria-label="Pro mode" onClick={() => { setWork(!pro); onNavigate('home'); }} className={`ml-auto min-h-[44px] shrink-0 rounded-full px-3.5 text-[12px] font-semibold ${pro ? 'bg-[#E9D48A] text-[#0F172A]' : 'border border-white/20 text-[#CBD5E1]'}`}>Pro</button>}
+        {role === 'customer' && (mini
+          ? <button onClick={() => change(!pro)} aria-label={pro ? 'Pro. Switch to Everyday' : 'Everyday. Switch to Pro'} className="mt-1 flex min-h-[44px] w-full items-center justify-center"><ModeTag dark /></button>
+          : <div className="mt-3"><ModeSwitch dark onChange={leave} /></div>)}
       </div>
 
       {!groups.length && !mini && <p className={label}>Menu</p>}

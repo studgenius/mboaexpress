@@ -5499,7 +5499,7 @@ const fr: Record<string, string> = {
   "When do I see my PIN?": "Quand vois-je mon code PIN ?",
   "It opens on your screen when your driver is about two minutes away, on any page of the app, and stays there until the driver has typed it. You can fold it to the top of the screen. Check the plate and the face before you say it.": "Il s’ouvre sur votre écran quand votre chauffeur est à environ deux minutes, sur toutes les pages de l’application, et reste affiché jusqu’à ce que le chauffeur l’ait saisi. Vous pouvez le replier en haut de l’écran. Vérifiez la plaque et le visage avant de le dire.",
   "Can my company use MboaExpress for work trips?": "Mon entreprise peut-elle utiliser MboaExpress pour ses déplacements ?",
-  "Yes. Open Company account in the menu, enter your company and sign the contract in the app. Once we have checked and countersigned it, your staff enter your code once and book “For work”. Each month you download the list of these trips. For now each trip is paid when it is taken.": "Oui. Ouvrez Compte entreprise dans le menu, entrez votre entreprise et signez le contrat dans l’application. Une fois le contrat vérifié et contresigné par nous, votre personnel saisit votre code une fois et réserve « Pour le travail ». Chaque mois, vous téléchargez la liste de ces courses. Pour l’instant, chaque course est payée au moment où elle est faite.",
+  "Yes. Switch to Pro, then open Company account in the menu, enter your company and sign the contract in the app. Once we have checked and countersigned it, your staff enter your code once and book “For work”. Each month you download the list of these trips. For now each trip is paid when it is taken.": "Oui. Passez en Pro, puis ouvrez Compte entreprise dans le menu, entrez votre entreprise et signez le contrat dans l’application. Une fois le contrat vérifié et contresigné par nous, votre personnel saisit votre code une fois et réserve « Pour le travail ». Chaque mois, vous téléchargez la liste de ces courses. Pour l’instant, chaque course est payée au moment où elle est faite.",
   "Moto or car: which one for my parcel in town?": "Moto ou voiture : que choisir pour un paquet en ville ?",
   "Open Services, then Parcel in the city. Choose what you send and check the size and the weight: the app advises a moto or a car and says why. Enter who receives it. That person gets a 4-digit code by SMS, and the courier can only finish the delivery with it.": "Ouvrez Services, puis Colis en ville. Choisissez ce que vous envoyez et vérifiez la taille et le poids : l’application conseille une moto ou une voiture et dit pourquoi. Indiquez qui le reçoit. Cette personne reçoit un code à 4 chiffres par SMS, et le livreur ne peut terminer la livraison qu’avec ce code.",
   "Number of pieces": "Nombre de colis",
@@ -6580,5 +6580,9 @@ const fr: Record<string, string> = {
   "Family": "Famille",
   "Quiet trip": "Trajet calme",
   "Quiet trip please: I have a call.": "Trajet calme, s’il vous plaît : j’ai un appel.",
+  "Work profile": "Profil professionnel",
+  "Personal profile": "Profil personnel",
+  "Pro. Switch to Everyday": "Pro. Passer en Perso",
+  "Everyday. Switch to Pro": "Perso. Passer en Pro",
 };
 export default fr;

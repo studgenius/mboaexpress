@@ -20,6 +20,7 @@ import { MessageCircle, Play, Search } from 'lucide-react';
 import { MfaSettings } from '@/components/Mfa';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { legalFor } from '@/lib/legal-countries';
+import { ModeSwitch, ModeTag } from '@/components/Mode';
 import { roleLabel } from '@/lib/roles';
 import { readOffline, saveOffline, type OfflineCircle } from '@/lib/offline';
 import { smsLink, sosSmsBody } from '@/lib/offline-core';
@@ -90,10 +91,11 @@ export function Profile({ onNavigate }: { onNavigate?: (view: string) => void })
             <div className="flex items-center gap-4">
               <DriverFace driverId={isProvider ? user?.id : null} name={profile?.full_name} size={76} version={start?.photo.status} />
               <div className="min-w-0">
-                <p className="truncate text-lg font-semibold">{profile?.full_name}</p>
+                <p className="flex items-center gap-2"><span translate="no" className="min-w-0 truncate text-lg font-semibold">{profile?.full_name}</span>{profile?.role === 'customer' && <ModeTag dark />}</p>
                 <p className="text-sm text-white/70">{roleLabel(profile?.role)}{profile?.created_at ? ` · since ${new Date(profile.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : ''}</p>
               </div>
             </div>
+            {profile?.role === 'customer' && <div className="mt-4"><ModeSwitch dark /></div>}
             {/* Drivers see their rating; passengers their trips and wallet; admins their account security. */}
             {isProvider ? (
               <><div className="mt-5 grid grid-cols-2 gap-3">

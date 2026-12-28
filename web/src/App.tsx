@@ -14,6 +14,7 @@ import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { NewVersion } from '@/components/NewVersion';
 import { DirectToAnswer } from '@/components/PayDriver';
 import { useWorkMode } from '@/lib/mode';
+import { ModeTag } from '@/components/Mode';
 import { TripEndAsk } from '@/components/TripEnd';
 import { useTripEnd } from '@/lib/trip-end';
 import { pendingPayLink } from '@/lib/abroad';
@@ -431,8 +432,8 @@ function Dashboard() {
             {/* User Dropdown */}
             <div ref={dropdownRef} className={`relative ${showSos && VIEWS_WITH_OWN_BAR.includes(view) ? 'hidden sm:block' : ''}`}>
               <button onClick={() => setDropdownOpen(!dropdownOpen)} className="flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-[#F8FAFC]">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E2E8F0] text-xs font-semibold text-[#064E3B]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
-                <span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{profile.full_name}</span><span className="block text-[11px] text-[#5B6B82]">{roleLabel(role)}</span></span>
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${work && role === 'customer' ? 'bg-[#E9D48A] text-[#0F172A]' : 'bg-[#E2E8F0] text-[#064E3B]'}`}>{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
+                <span className="hidden text-left sm:block"><span className="flex items-center gap-2"><span translate="no" className="text-xs font-semibold">{profile.full_name}</span>{role === 'customer' && <ModeTag />}</span><span className="block text-[11px] text-[#5B6B82]">{roleLabel(role)}</span></span>
                 <ChevronDown size={15} className={`text-[#5B6B82] transition ${dropdownOpen ? 'rotate-180' : ''}`} />
               </button>
               {dropdownOpen && (
@@ -440,7 +441,7 @@ function Dashboard() {
                   <div className="border-b border-[#F1F5F9] p-4">
                     <div className="flex items-center gap-3">
                       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E2E8F0] text-sm font-semibold text-[#064E3B]">{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
-                      <div className="min-w-0"><p className="truncate text-sm font-semibold">{profile.full_name}</p><p className="text-[11px] text-[#5B6B82]">{roleLabel(role)}</p></div>
+                      <div className="min-w-0"><p className="flex items-center gap-2"><span translate="no" className="min-w-0 truncate text-sm font-semibold">{profile.full_name}</span>{role === 'customer' && <ModeTag />}</p><p className="text-[11px] text-[#5B6B82]">{roleLabel(role)}</p></div>
                     </div>
                   </div>
                   <div className="p-2">
