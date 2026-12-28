@@ -3,6 +3,8 @@
 //    runs its shop (orders, products, settings, money).
 //  - Shops: customers browse live shops, fill a basket and order; delivery
 //    by MboaExpress drivers (the order then follows like an errand).
+import { ItemPicture } from '@/components/ItemPicture';
+import { Sheet } from '@/components/BookingSheets';
 import { ART_OF, ShopLogo } from '@/components/ShopLogo';
 import { offerPrice, takeShop, type Shop } from '@/lib/near';
 import { MoneyInput } from '@/components/MoneyInput';
@@ -510,6 +512,8 @@ function ProductsEditor({ vendor }: { vendor: Vendor }) {
   const [msg, setMsg] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const [photoFor, setPhotoFor] = useState<string | null>(null);
+  const [sending, setSending] = useState<string | null>(null);
+  const withPhoto = rows.filter((r) => r.photo_path).length;
   const flags = productFlags(vendor.category);
   const load = () => supabase.from('vendor_products').select('*').eq('vendor_id', vendor.id).order('section').order('sort').then(({ data }) => setRows((data as VendorProduct[]) ?? []));
   useEffect(() => { load(); }, [vendor.id]);
@@ -532,23 +536,32 @@ function ProductsEditor({ vendor }: { vendor: Vendor }) {
         const f = e.target.files?.[0]; e.target.value = '';
         const target = rows.find((r) => r.id === photoFor);
         if (!f || !target) return;
+        setMsg(''); setSending(target.id);
         try { const path = await uploadVendorMedia(vendor.id, f, 'product'); const next = { ...target, photo_path: path }; set(target.id, { photo_path: path }); if (!target.id.startsWith('new-')) await save(next); } catch (x) { setMsg(x instanceof Error ? x.message : String(x)); }
+        setSending(null);
       }} />
+      {rows.length > 0 && <div className="mb-3 rounded-2xl border border-[#E9DDB4] bg-[#FDFBF4] p-3.5">
+        <p className="text-sm font-semibold text-[#0F172A]">{withPhoto === rows.length ? 'Every product has its photo' : `${withPhoto} of ${rows.length} products have a photo`}</p>
+        <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#ECE8DD]"><div className="h-full rounded-full bg-[#047857]" style={{ width: `${(withPhoto / rows.length) * 100}%` }} /></div>
+        {withPhoto < rows.length && <p className="mt-2 text-xs text-[#475569]">Tap a picture to take or choose the photo. Daylight, a plain background, the item alone and in the middle. Your own photos only, not from the internet. Until then customers see a drawing.</p>}
+      </div>}
       <div className="space-y-2">
         {rows.map((r) => (
-          <div key={r.id} className="grid grid-cols-[48px_1fr] items-center gap-2 rounded-xl border border-[#F1F5F9] p-2 sm:grid-cols-[48px_120px_1fr_100px_80px_auto]">
-            <button onClick={() => { setPhotoFor(r.id); fileRef.current?.click(); }} className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg bg-[#F1F5F9] text-[#5B6B82]" aria-label="Photo">{r.photo_path ? <img src={mediaUrl(r.photo_path) ?? ''} alt="" className="h-full w-full object-cover" /> : <Camera size={16} />}</button>
-            <input value={r.section} onChange={(e) => set(r.id, { section: e.target.value })} placeholder="Section" className={field} />
-            <input value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} placeholder="Product" className={field} />
+          <div key={r.id} className="flex gap-3 rounded-2xl border border-[#ECE8DD] p-2.5">
+            <button onClick={() => { setPhotoFor(r.id); fileRef.current?.click(); }} disabled={sending === r.id} className="relative h-[92px] w-[92px] shrink-0 overflow-hidden rounded-xl" aria-label={r.photo_path ? 'Change the photo' : 'Add a photo'}><ItemPicture item={r} category={vendor.category} /><span className={`absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 py-1 text-[11px] font-semibold text-white ${r.photo_path ? 'bg-[#0F172A]/70' : 'bg-[#047857]'}`}>{sending === r.id ? <Loader2 size={12} className="animate-spin" /> : <Camera size={12} />} <span>{r.photo_path ? 'Change' : 'Photo'}</span></span></button>
+            <div className="grid min-w-0 flex-1 grid-cols-2 items-center gap-2 sm:grid-cols-[120px_1fr_100px_80px]">
+            <input value={r.section} onChange={(e) => set(r.id, { section: e.target.value })} placeholder="Section" className={`${field} col-span-2 sm:col-span-1`} />
+            <input value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} placeholder="Product" className={`${field} order-first col-span-2 sm:order-none sm:col-span-1`} />
             <MoneyInput value={r.price || ''} onValue={(v) => set(r.id, { price: Number(v) })} placeholder="Price" className={field} aria-label="Price (FCFA)" />
             <input value={r.unit} onChange={(e) => set(r.id, { unit: e.target.value })} placeholder="Unit" className={field} />
-            <div className="flex items-center gap-2">
+            <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-2">
               <label className="flex items-center gap-1 text-[12px]"><input type="checkbox" checked={r.is_available} onChange={(e) => set(r.id, { is_available: e.target.checked })} className="accent-[#047857]" /> Available</label>
               <label className="flex items-center gap-1 text-[12px]" title="Menu of the day"><input type="checkbox" checked={r.is_daily_special} onChange={(e) => set(r.id, { is_daily_special: e.target.checked })} className="accent-[#B45309]" /> Today</label>
               {flags.ageRestricted && <label className="flex items-center gap-1 text-[12px]" title="Alcohol, tobacco: the customer confirms 18+ and the courier checks ID"><input type="checkbox" checked={Boolean(r.age_restricted)} onChange={(e) => set(r.id, { age_restricted: e.target.checked })} className="accent-[#B91C1C]" /> 18+</label>}
               {flags.prescription && <label className="flex items-center gap-1 text-[12px]" title="Prescription medicine: shown, but sold at the pharmacy only"><input type="checkbox" checked={Boolean(r.prescription)} onChange={(e) => set(r.id, { prescription: e.target.checked })} className="accent-[#0F172A]" /> Rx</label>}
               <button onClick={() => save(r)} disabled={r.name.trim().length < 2 || r.price <= 0} className={ghost} aria-label="Save"><Save size={13} /></button>
               <button onClick={() => remove(r)} className={ghost} aria-label="Remove"><Trash2 size={13} /></button>
+            </div>
             </div>
           </div>
         ))}
@@ -761,13 +774,15 @@ export function Shops({ page = 'shops', onNavigate }: { page?: ShopPage; onNavig
       {goods.length > 0 && (
         <section className="mb-5">
           <h2 className="mb-2 px-1 font-display text-[16px] font-semibold text-[#0F172A]">{words.length > 0 && !w.cats ? 'Products' : w.list}</h2>
-          <Card className="divide-y divide-[#F1EEE5]">{goods.map((p) => (
-            <button key={p.id} onClick={() => { const vendor = all.find((v) => v.id === p.vendor_id); if (vendor) setOpen({ vendor, add: p.id }); }} className="flex min-h-[64px] w-full items-center gap-3 px-3.5 py-2.5 text-left">
-              {p.photo_path ? <img src={mediaUrl(p.photo_path) ?? ''} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F6F3EA]"><ServiceArt name={ART_OF[p.vendors.category]} width={30} /></span>}
-              <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-1.5"><span className="text-sm font-semibold text-[#0F172A]">{p.name}</span>{p.is_daily_special && <span className="rounded-full border border-[#C9A227] px-1.5 text-[11px] font-semibold text-[#7A5F0B]">Today</span>}{p.age_restricted && <span translate="no" className="rounded-full bg-[#FEE2E2] px-1.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</span>
-                <span className="block truncate text-xs text-[#5B6B82]"><span translate="no">{p.vendors.name}</span>{!p.vendors.is_open && <> · <span className="text-[#B45309]">Closed</span></>}</span></span>
-              <OfferPrice p={p} pct={p.vendors.offer_pct} />{p.vendors.is_open && <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><Plus size={15} /></span>}
-            </button>))}</Card>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">{goods.map((p) => (
+            <button key={p.id} onClick={() => { const vendor = all.find((v) => v.id === p.vendor_id); if (vendor) setOpen({ vendor, add: p.id }); }} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#ECE8DD] bg-white text-left">
+              <span className={`relative block aspect-[4/3] w-full overflow-hidden ${p.vendors.is_open ? '' : 'opacity-60 grayscale'}`}><ItemPicture item={p} category={p.vendors.category} />
+                <span className="absolute left-2 top-2 flex gap-1">{p.is_daily_special && <span className="rounded-full bg-[#7A5F0B] px-2 py-0.5 text-[11px] font-semibold text-white">Today</span>}{p.age_restricted && <span translate="no" className="rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</span>
+                {p.vendors.is_open && <span aria-hidden className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-[#047857] text-white shadow-[0_0_0_2px_#fff]"><Plus size={16} /></span>}</span>
+              <span className="flex min-w-0 flex-1 flex-col px-3 py-2.5"><span className="line-clamp-2 text-[13.5px] font-semibold leading-tight text-[#0F172A]">{p.name}</span>
+                <span className="mt-0.5 block truncate text-xs text-[#5B6B82]"><span translate="no">{p.vendors.name}</span>{!p.vendors.is_open && <> · <span className="text-[#B45309]">Closed</span></>}</span>
+                <span className="mt-auto pt-1.5"><OfferPrice p={p} pct={p.vendors.offer_pct} left /></span></span>
+            </button>))}</div>
         </section>
       )}
       {shown.length > 0 && <h2 className="mb-2 px-1 font-display text-[16px] font-semibold text-[#0F172A]">{w.shops}</h2>}
@@ -794,10 +809,10 @@ export function Shops({ page = 'shops', onNavigate }: { page?: ShopPage; onNavig
   );
 }
 /** What is paid, and the price of the list crossed out when the shop makes an offer. */
-function OfferPrice({ p, pct }: { p: Pick<VendorProduct, 'price' | 'age_restricted'>; pct: number }) {
+function OfferPrice({ p, pct, left = false }: { left?: boolean; p: Pick<VendorProduct, 'price' | 'age_restricted'>; pct: number }) {
   const now = offerPrice(p.price, pct, p.age_restricted);
   if (now === p.price) return <Price text={xaf(p.price)} />;
-  return <span className="shrink-0 text-right"><Price text={xaf(now)} /><s translate="no" className="block text-[11px] leading-tight text-[#5B6B82] decoration-[#B4532A]">{xaf(p.price)}</s></span>;
+  return <span className={left ? 'flex flex-wrap items-baseline gap-x-1.5' : 'shrink-0 text-right'}><Price text={xaf(now)} /><s translate="no" className="block text-[11px] leading-tight text-[#5B6B82] decoration-[#B4532A]">{xaf(p.price)}</s></span>;
 }
 const NOTE_FOR: Partial<Record<VendorCategory, string>> = { restaurant: 'Note for the kitchen (no onions, little chilli…)', bakery: 'Note for the bakery (name on the cake, well baked…)', pharmacy: 'Note for the pharmacist' };
 
@@ -808,6 +823,7 @@ function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Shop; 
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
   const [quote, setQuote] = useState<{ before_offer?: number; offer_pct?: number; estimate: number; delivery_fee: number; total_estimate: number; hold: number; distance_km: number; wallet_balance: number; age_restricted?: boolean; payload: Record<string, unknown> } | null>(null);
+  const [look, setLook] = useState<VendorProduct | null>(null);
   const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -839,6 +855,15 @@ function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Shop; 
   return (
     <>
       <button onClick={onBack} className={`${ghost} mb-4`}><ChevronLeft size={14} /> Back to the list</button>
+      {look && (
+        <Sheet title={look.name} onClose={() => setLook(null)} action={look.is_available && vendor.is_open && !look.prescription ? 'Add to the basket' : undefined} onAction={() => { add(look.id, 1); setLook(null); }}>
+          <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[#ECE8DD]"><ItemPicture item={look} category={vendor.category} eager /></div>
+          {!look.photo_path && <p className="mt-2 text-xs text-[#5B6B82]">A drawing, not the real item: the shop has not added its photo yet.</p>}
+          <p className="mt-3 flex items-baseline gap-1.5"><OfferPrice p={look} pct={vendor.offer_pct} left />{look.unit && <span className="text-xs text-[#5B6B82]">/ <span>{look.unit}</span></span>}</p>
+          {look.description && <p translate="no" className="mt-2 text-[14.5px] leading-relaxed text-[#334155]">{look.description}</p>}
+          {look.prescription && <p className="mt-2 text-xs font-semibold text-[#B45309]">With a prescription, at the pharmacy only.</p>}
+        </Sheet>
+      )}
       <Card className="mb-5 flex items-center gap-4 p-5">
         <ShopLogo shop={vendor} size={64} off={vendor.offer_pct} />
         <div className="min-w-0">
@@ -855,19 +880,22 @@ function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Shop; 
           {sections.map(([section, list]) => (
             <Card key={section} className="p-4">
               <SectionHeader title={section} />
-              <div className="divide-y divide-[#F1F5F9]">
-                {list.map((p) => (
-                  <div key={p.id} className={`flex items-center gap-3 py-2.5 ${p.is_available ? '' : 'opacity-50'}`}>
-                    {p.photo_path ? <img src={mediaUrl(p.photo_path) ?? ''} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <span className="h-14 w-14 rounded-lg bg-[#F8FAFC]" />}
-                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.name}{p.is_daily_special && <span className="ml-1 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-bold text-[#92400E]">TODAY</span>}{p.age_restricted && <span className="ml-1 rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</p><p className="text-xs text-[#5B6B82]">{pay(p) < p.price && <><b translate="no" className="text-[13px] text-[#0F172A]">{xaf(pay(p))}</b> </>}<span translate="no" className={pay(p) < p.price ? 'line-through decoration-[#B4532A]' : ''}>{xaf(p.price)}</span>{p.unit ? ` / ${p.unit}` : ''}{p.is_available ? '' : ' · unavailable'}{p.prescription ? ' · with a prescription, at the pharmacy only' : ''}</p></div>
-                    {p.is_available && vendor.is_open && !p.prescription && (
-                      <span className="flex items-center gap-1.5">
-                        {(cart[p.id] ?? 0) > 0 && <><button onClick={() => add(p.id, -1)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0]" aria-label={`Less ${p.name}`}><Minus size={13} /></button><span className="w-5 text-center text-sm font-semibold">{cart[p.id]}</span></>}
-                        <button onClick={() => add(p.id, 1)} className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#047857] text-white" aria-label={`Add ${p.name}`}><Plus size={13} /></button>
-                      </span>
-                    )}
-                  </div>
-                ))}
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {list.map((p) => { const can = p.is_available && vendor.is_open && !p.prescription, n = cart[p.id] ?? 0; return (
+                  <div key={p.id} className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border ${n > 0 ? 'border-[#047857]' : 'border-[#ECE8DD]'}`}>
+                    <button onClick={() => setLook(p)} aria-haspopup="dialog" className="flex min-w-0 flex-1 flex-col text-left">
+                      <span className={`relative block aspect-[4/3] w-full overflow-hidden ${p.is_available ? '' : 'opacity-50 grayscale'}`}><ItemPicture item={p} category={vendor.category} />
+                        <span className="absolute left-2 top-2 flex gap-1">{p.is_daily_special && <span className="rounded-full bg-[#7A5F0B] px-2 py-0.5 text-[11px] font-semibold text-white">Today</span>}{p.age_restricted && <span translate="no" className="rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</span></span>
+                      <span className="block w-full px-3 pt-2.5"><span className="line-clamp-2 text-[13.5px] font-semibold leading-tight text-[#0F172A]">{p.name}</span>
+                        <span className="mt-1 flex flex-wrap items-baseline gap-x-1"><OfferPrice p={p} pct={vendor.offer_pct} left />{p.unit && <span className="text-xs text-[#5B6B82]">/ <span>{p.unit}</span></span>}</span></span>
+                    </button>
+                    <div className="flex min-h-[56px] items-center justify-between px-2 pb-2 pt-1.5">
+                      {!can ? <span className="px-1 text-xs text-[#B45309]">{p.prescription ? 'At the pharmacy only' : !p.is_available ? 'Not available' : 'Closed'}</span> : n > 0 ? <>
+                        <button onClick={() => add(p.id, -1)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0]" aria-label={`Less ${p.name}`}><Minus size={15} /></button><span translate="no" className="text-sm font-semibold">{n}</span>
+                        <button onClick={() => add(p.id, 1)} className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#047857] text-white" aria-label={`Add ${p.name}`}><Plus size={15} /></button></>
+                        : <button onClick={() => add(p.id, 1)} className="mbx-line flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold text-[#047857]" aria-label={`Add ${p.name}`}><Plus size={15} /> <span>Add</span></button>}
+                    </div>
+                  </div>); })}
               </div>
             </Card>
           ))}

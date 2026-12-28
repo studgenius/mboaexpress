@@ -33,6 +33,7 @@ export const DRIVER_FAQS: Faq[] = [
 ];
 
 export const PARTNER_FAQS: Faq[] = [
+  { q: 'How do I add photos of my products?', a: 'Open My business, then Products, and tap the picture of a product to take or choose its photo. Use daylight and a plain background, with the item alone. Use your own photos only. Until you add one, customers see a drawing and are told that it is a drawing.' },
   { q: 'How do I offer a discount?', a: 'In your shop settings, open Offer: choose 5 to 50% and the last day. The discount hangs from your logo on the home page of customers near you, and the old price is crossed out. You pay for it, and our commission is worked out on the reduced price. Alcohol, tobacco and medicines are not discounted.' },
   { q: 'How do I start selling?', a: 'Set up your business in My business: kind of business, address, contact and the questions for your kind of shop. Our team prepares your partnership contract; you get an SMS when it is ready. Read it, accept it with your signature, add your products and open the shop.' },
   { q: 'How do orders work?', a: 'A new order appears in Orders. Accept it (or say you cannot, and the customer is refunded in full), prepare it within your preparation time, then press Ready for pick-up. An MboaExpress courier collects it and delivers it with the customer’s 4-digit code.' },
