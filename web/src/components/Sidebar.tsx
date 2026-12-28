@@ -1,7 +1,7 @@
 import { Logo, LogoMark } from '@/components/Logo';
 import { useParcelSides } from '@/lib/parcel-sides';
 import { APP_VERSION } from '@/lib/version';
-import { MapPinned, LayoutGrid, BusFront, Navigation, LayoutDashboard, Map, Users, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package, Eye, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
+import { Smartphone, MapPinned, LayoutGrid, BusFront, Navigation, LayoutDashboard, Map, Users, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package, Eye, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/roles';
@@ -98,6 +98,7 @@ export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: Na
         { id: 'asos', label: 'SOS alerts', icon: Siren },
         { id: 'atrips', label: 'Trips', icon: Route },
         { id: 'adrivers', label: 'Drivers', icon: CarFront },
+        { id: 'apay', label: 'Ways to pay', icon: Smartphone },
         { id: 'awatch', label: 'Drivers to watch', icon: Eye },
         { id: 'averification', label: 'Driver verification', icon: ShieldCheck },
         { id: 'apassengers', label: 'Passengers', icon: Users },

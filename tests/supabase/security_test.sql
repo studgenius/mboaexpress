@@ -5815,4 +5815,80 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM ride_reviews WHERE ride_id = r AND reviewer_id = u AND driver_id = d AND score = 4 AND driving = 2 AND comment = 'Bien') THEN PERFORM t_fail('answer not kept'); END IF;
 END $$;
 ROLLBACK;
+\echo '111. Paying the driver directly: numbers, answers, commission, operators that are down'
+BEGIN;
+DO $$
+DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; j jsonb; due int; due2 int; n int; adm uuid; i int;
+BEGIN
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  SELECT id INTO adm FROM profiles WHERE role = 'admin' LIMIT 1;
+  UPDATE ride_requests SET status = 'cancelled' WHERE driver_id = d AND status IN ('accepted', 'arrived', 'in_progress');
+  UPDATE cash_dues SET forgiven_at = now() WHERE driver_id = d; UPDATE profiles SET wallet_balance = 0 WHERE id = d; DELETE FROM payment_attempts;
+  UPDATE app_settings SET value = value || '{"enabled": true}' WHERE key = 'cash_commission';
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, started_at, vehicle_type, service_type, fare, payment_method, payment_status)
+    VALUES (u, d, 'Akwa, Douala', 'Bonanjo, Douala', 'in_progress', now(), 'Car', 'standard', 2000, 'MTN MoMo', 'pending') RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin;
+  SET LOCAL ROLE authenticated;
+  PERFORM t_as(u::text);
+  BEGIN PERFORM save_pay_number('mtn', '670000001', 'Faux Nom'); PERFORM t_fail('a passenger saved a payment number'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(d::text);
+  BEGIN PERFORM save_pay_number('mtn', '670000001', 'Samuel Ndongo'); PERFORM t_fail('number changed during a trip'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'IN_TRIP%' THEN RAISE; END IF; END;
+  RESET ROLE; PERFORM t_as('');
+  INSERT INTO driver_pay_numbers VALUES (d, 'mtn', '237670000001', 'Samuel Ndongo');
+  SET LOCAL ROLE authenticated; PERFORM t_as(o::text);
+  BEGIN PERFORM ride_pay_ways(r); PERFORM t_fail('ways to pay shown to somebody else'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  SELECT count(*) INTO n FROM driver_pay_numbers; IF n <> 0 THEN PERFORM t_fail('payment numbers readable by others'); END IF;
+  PERFORM t_as(u::text);
+  j := ride_pay_ways(r); IF j #>> '{numbers,0,phone}' <> '237670000001' THEN PERFORM t_fail('number missing ' || j); END IF;
+  BEGIN PERFORM paid_driver_direct(r, 'mtn'); PERFORM t_fail('paid before arrival'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_NOW%' THEN RAISE; END IF; END;
+  RESET ROLE; PERFORM t_as(''); UPDATE ride_requests SET status = 'completed', completed_at = now() WHERE id = r;
+  IF EXISTS (SELECT 1 FROM cash_dues WHERE job_id = r) THEN PERFORM t_fail('commission noted before the way to pay is known'); END IF;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  BEGIN PERFORM paid_driver_direct(r, 'orange'); PERFORM t_fail('paid on a number the driver does not have'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NO_NUMBER%' THEN RAISE; END IF; END;
+  PERFORM paid_driver_direct(r, 'mtn', 'mp-12 <b>'); PERFORM paid_driver_direct(r, 'mtn');
+  IF (SELECT payment_status FROM ride_requests WHERE id = r) = 'paid' THEN PERFORM t_fail('the passenger alone closed the payment'); END IF;
+  IF (SELECT ref FROM direct_payments WHERE ride_id = r) <> 'MP-12B' THEN PERFORM t_fail('reference not cleaned'); END IF;
+  BEGIN UPDATE direct_payments SET state = 'received' WHERE ride_id = r; PERFORM t_fail('state written by hand'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM answer_direct_payment(r, true); PERFORM t_fail('the passenger answered for the driver'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(d::text);
+  IF answer_direct_payment(r, false) <> 'refused' THEN PERFORM t_fail('first no'); END IF;
+  PERFORM t_as(u::text); PERFORM paid_driver_direct(r, 'mtn');
+  PERFORM t_as(d::text); IF answer_direct_payment(r, false) <> 'checking' THEN PERFORM t_fail('second no goes to the team'); END IF;
+  PERFORM t_as(u::text);
+  BEGIN PERFORM paid_driver_direct(r, 'mtn'); PERFORM t_fail('sent again while the team checks'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CHECKING%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_settle_direct(r, true); PERFORM t_fail('settled by a passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_pay_ways(); PERFORM t_fail('team page open to all'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_set_channel('mtn', 'closed'); PERFORM t_fail('operator closed by a passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(d::text); IF answer_direct_payment(r, true) <> 'received' THEN PERFORM t_fail('late yes'); END IF;
+  RESET ROLE; PERFORM t_as('');
+  IF (SELECT payment_status || payment_method FROM ride_requests WHERE id = r) <> 'paidCash · MTN MoMo' THEN PERFORM t_fail('ride not paid'); END IF;
+  -- The driver holds the whole fare: the commission is owed once, the wallet gets nothing.
+  SELECT count(*), sum(amount) INTO n, due FROM cash_dues WHERE job_id = r;
+  SELECT 2000 - e.amount - e.tax_withheld INTO due2 FROM driver_earnings e WHERE ride_id = r;
+  IF n <> 1 OR due <> due2 OR (SELECT wallet_balance FROM profiles WHERE id = d) <> 0 OR EXISTS (SELECT 1 FROM driver_settlements WHERE ride_id = r) THEN PERFORM t_fail('commission ' || n || ' ' || coalesce(due, 0) || ' ' || due2); END IF;
+  -- Silence for a day counts as received.
+  UPDATE ride_requests SET payment_status = 'pay_on_arrival' WHERE id = r; UPDATE direct_payments SET state = 'sent', sent_at = now() - interval '25 hours' WHERE ride_id = r; PERFORM direct_pay_sweep();
+  IF (SELECT payment_status FROM ride_requests WHERE id = r) <> 'paid' OR (SELECT settled_by FROM direct_payments WHERE ride_id = r) <> 'time' THEN PERFORM t_fail('silence'); END IF;
+  -- One person alone cannot make an operator look down; three can.
+  FOR i IN 1..6 LOOP INSERT INTO payment_attempts (reference, user_id, purpose, amount, operator, phone, status, failure_reason) VALUES ('T111-' || i, u, 'wallet_topup', 500, 'mtn', '237670000009', 'failed', 'NO_PROVIDER_AVAILABLE'); END LOOP;
+  IF NOT (SELECT up FROM pay_channel_stats() WHERE operator = 'mtn') THEN PERFORM t_fail('one person closed an operator'); END IF;
+  INSERT INTO payment_attempts (reference, user_id, purpose, amount, operator, phone, status, failure_reason) VALUES ('T111-a', o, 'wallet_topup', 500, 'mtn', '237670000009', 'failed', 'NO_ANSWER'), ('T111-b', d, 'wallet_topup', 500, 'mtn', '237670000009', 'failed', 'NO_ANSWER');
+  IF (SELECT up FROM pay_channel_stats() WHERE operator = 'mtn') OR NOT (SELECT up FROM pay_channel_stats() WHERE operator = 'orange') THEN PERFORM t_fail('operator down not seen'); END IF;
+  UPDATE pay_channels SET mode = 'closed' WHERE operator = 'orange';
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  IF pay_ways_down() <> ARRAY['mtn', 'orange'] THEN PERFORM t_fail('ways down ' || pay_ways_down()::text); END IF;
+  BEGIN PERFORM start_payment('wallet_topup', 'orange', '690000001', 500); PERFORM t_fail('payment started on a closed operator'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CHANNEL_DOWN%' THEN RAISE; END IF; END;
+  -- The team: operators, a disagreement, two drivers with one number.
+  PERFORM t_as(adm::text); PERFORM admin_set_channel('orange', 'auto');
+  RESET ROLE; PERFORM t_as(''); UPDATE direct_payments SET state = 'checking' WHERE ride_id = r; UPDATE cash_dues SET collected = 0, forgiven_at = NULL WHERE job_id = r;
+  INSERT INTO driver_pay_numbers VALUES (o, 'mtn', '237670000077', 'Autre Personne');
+  SET LOCAL ROLE authenticated; PERFORM t_as(adm::text);
+  IF jsonb_array_length(admin_pay_ways() -> 'checks') <> 1 THEN PERFORM t_fail('team list'); END IF;
+  PERFORM admin_settle_direct(r, false);
+  PERFORM t_as(d::text); PERFORM save_pay_number('mtn', '670 000 077', 'Samuel  Ndongo');
+  RESET ROLE; PERFORM t_as('');
+  IF (SELECT forgiven_at FROM cash_dues WHERE job_id = r) IS NULL THEN PERFORM t_fail('commission kept on a trip never paid'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM siem_events WHERE event_type = 'payment_anomaly' AND user_id = d AND fingerprint LIKE 'pay-number-%') THEN PERFORM t_fail('shared number not seen'); END IF;
+END $$;
+ROLLBACK;
 \echo 'ALL SECURITY TESTS PASSED'

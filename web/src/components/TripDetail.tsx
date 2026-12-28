@@ -1,6 +1,7 @@
 // Full detail of one trip in a side panel, for passengers (receipt, book
 // again, report, archive), drivers (earning, commission, statement) and
 // admins (people, money, safety signals).
+import { payLabel } from '@/lib/pay-ways';
 import { useEffect, useState } from 'react';
 import { Archive, ArchiveRestore, CheckCircle2, Circle, Download, Flag, Phone, RotateCcw, ShieldAlert, Star, XCircle } from 'lucide-react';
 import { TipPicker } from '@/components/TipPicker';
@@ -84,7 +85,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
     <Drawer open onClose={onClose} title={`${ride.pickup.split(',')[0]} → ${ride.destination.split(',')[0]}`} subtitle={`${when(ride.created_at)} · ${rideTypeLabel(ride.vehicle_type, ride.service_type)}`}
       footer={mode === 'passenger' ? (
         <div className="grid grid-cols-2 gap-2">
-          {ride.status === 'completed' && <button onClick={() => printPassengerReceipt({ company: x?.work ?? undefined, id: ride.id, date: when(ride.completed_at ?? ride.created_at) ?? '', pickup: ride.pickup, destination: ride.destination, service: rideTypeLabel(ride.vehicle_type, ride.service_type), driver: driverName, plate: x?.driver?.vehicle_plate ?? null, fare: ride.fare, tip: x?.tip ?? 0, paymentMethod: ride.payment_method ?? '—', paymentStatus: ride.payment_status === 'paid' ? 'Paid' : (ride.payment_status ?? '—').replace(/_/g, ' '), passenger: 'You' })} className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white"><Download size={16} /> Download receipt (PDF)</button>}
+          {ride.status === 'completed' && <button onClick={() => printPassengerReceipt({ company: x?.work ?? undefined, id: ride.id, date: when(ride.completed_at ?? ride.created_at) ?? '', pickup: ride.pickup, destination: ride.destination, service: rideTypeLabel(ride.vehicle_type, ride.service_type), driver: driverName, plate: x?.driver?.vehicle_plate ?? null, fare: ride.fare, tip: x?.tip ?? 0, paymentMethod: payLabel(ride.payment_method) || '—', paymentStatus: ride.payment_status === 'paid' ? 'Paid' : (ride.payment_status ?? '—').replace(/_/g, ' '), passenger: 'You' })} className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white"><Download size={16} /> Download receipt (PDF)</button>}
           {ride.status !== 'searching' && <SummaryActions kind="trip" id={ride.id} className="col-span-2" />}
           {onBookAgain && <button onClick={onBookAgain} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"><RotateCcw size={14} /> Book again</button>}
           {onArchive && <button onClick={() => onArchive(!archived)} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">{archived ? <><ArchiveRestore size={14} /> Restore</> : <><Archive size={14} /> Archive</>}</button>}
@@ -99,7 +100,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
             passenger: x?.passenger?.full_name?.split(' ')[0] ?? 'Passenger', driver: driverName ?? '', plate: x?.driver?.vehicle_plate ?? null,
             fare: tripValue(ride), commission: x?.earning != null ? Math.max(0, tripValue(ride) - x.earning) : 0,
             commissionPct: x?.earning != null && ride.fare ? Math.round(((tripValue(ride) - x.earning) / tripValue(ride)) * 100) : 0,
-            earning: x?.earning ?? 0, tip: x?.tip ?? 0, paymentMethod: ride.payment_method ?? '—',
+            earning: x?.earning ?? 0, tip: x?.tip ?? 0, paymentMethod: payLabel(ride.payment_method) || '—',
             paymentStatus: ride.payment_status === 'paid' ? 'Paid' : (ride.payment_status ?? '—').replace(/_/g, ' '),
           })} className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white"><Download size={16} /> Download statement (PDF)</button>}
           {onReport && <button onClick={onReport} className="col-span-2 flex items-center justify-center gap-1.5 py-1 text-xs font-semibold text-[#B91C1C] hover:underline"><Flag size={13} /> Report a problem with this trip</button>}
@@ -159,7 +160,7 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
             <DetailRow label="Distance (est.)" value={km ? `${km.toFixed(1)} km` : '—'} />
             <DetailRow label="Duration" value={minutes ? `${minutes} min` : '—'} />
             <DetailRow label="Passengers" value={ride.passenger_count ?? 1} />
-            <DetailRow label="Payment" value={`${ride.payment_method ?? '—'} · ${ride.payment_status === 'paid' ? 'paid' : (ride.payment_status ?? '—').replace(/_/g, ' ')}`} />
+            <DetailRow label="Payment" value={`${payLabel(ride.payment_method) || '—'} · ${ride.payment_status === 'paid' ? 'paid' : (ride.payment_status ?? '—').replace(/_/g, ' ')}`} />
             {x && x.tip > 0 && <DetailRow label="Tip" value={formatXaf(x.tip)} />}
             {mode === 'admin' && x?.earning != null && <DetailRow label="Driver earning / commission" value={`${formatXaf(x.earning)} / ${formatXaf(Math.max(0, tripValue(ride) - x.earning))}`} />}
             <DetailRow label="Trip no." value={<span className="font-mono text-xs">{ride.id.slice(0, 8).toUpperCase()}</span>} />

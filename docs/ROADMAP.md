@@ -27,7 +27,7 @@ Checks of 27 December: 108 groups of security tests, 218 server tests, about 80 
 | # | Gap | Why it matters | Proposed solution | Who |
 |---|---|---|---|---|
 | 1 | No SMS service | An SOS cannot text the family by itself; a relative without the app gets no PIN; phone numbers are not checked at sign-up | Orange SMS API first, Africa's Talking as a second route; set `SMS_PROVIDER` and its keys; then turn on the check of phone numbers | Owner opens the account, then half a day of work |
-| 2 | No payment service | Mobile Money and cards are simulated | Flutterwave or CinetPay; test with small real sums; then refunds and payouts | Waiting for their answer |
+| 2 | No payment service | Mobile Money and cards are simulated | Several local providers, one after the other; test each with a small real payment and payout. In the meantime, the passenger pays the driver directly (built on 28 December 2026) | Company to register first |
 | 3 | Nobody on call for SOS | An alert is only as good as the person who answers | A named person per open city, day and night, with the app installed and notifications on; a second person called after 2 minutes without an answer (to build) | Owner, then development |
 | 4 | No agreement with the police | The app shows and calls the police, it does not alert a station | Letter to the DGSN and the Gendarmerie; first agreement in Douala, entered in SOS alerts | Owner |
 | 5 | A driver can end a trip early and the SOS button goes with it | The person may still be in the car | When a trip ends far from its destination or much too early, ask "Are you safe?" for 10 minutes, and call the team without an answer (to build, first in line) | Development |

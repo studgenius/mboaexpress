@@ -5,6 +5,7 @@
 //  - SummaryActions: "Summary page" (open / copy / share the link) and
 //    "Email it to me", for the customer's trip and errand screens.
 //  - EmailSummariesSetting: switch the automatic backup emails on or off.
+import { payLabel } from '@/lib/pay-ways';
 import { formatMoney } from '@/lib/money';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Copy, ExternalLink, Loader2, Mail, Printer, Share2, XCircle, ShoppingBasket, CarFront, Check } from 'lucide-react';
@@ -142,7 +143,7 @@ function TripSummary({ s }: { s: Summary }) {
               </>
             ) : null}
             <Row k={s.status === 'completed' ? 'Total paid' : 'Fare'} v={xaf(summaryTotal(s))} strong />
-            {s.payment_method && <Row k="Payment" v={`${s.payment_method}${s.payment_status ? ` · ${s.payment_status.replace(/_/g, ' ')}` : ''}`} />}
+            {s.payment_method && <Row k="Payment" v={`${payLabel(s.payment_method)}${s.payment_status ? ` · ${s.payment_status.replace(/_/g, ' ')}` : ''}`} />}
             {s.tip?.amount ? <Row k="Tip" v={xaf(s.tip.amount)} /> : null}
             {r && <Row k="Receipt" v={r.receipt_no} />}
             {s.cancel_reason && <Row k="Reason" v={s.cancel_reason} />}

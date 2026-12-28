@@ -12,6 +12,7 @@ import { useBell } from '@/lib/notifications';
 import { ConnectivityBanner } from '@/components/ConnectivityBanner';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { NewVersion } from '@/components/NewVersion';
+import { DirectToAnswer } from '@/components/PayDriver';
 import { pendingPayLink } from '@/lib/abroad';
 import { chosenLanguage, loadAdminFrench, setLanguage } from '@/i18n';
 import { PageBoundary } from '@/components/PageBoundary';
@@ -87,6 +88,7 @@ const files = {
   AdminCoaches: () => import('@/components/AdminCoaches'),
   AdminContent: () => import('@/components/AdminContent'),
   AdminSos: () => import('@/components/AdminSos'),
+  AdminPayWays: () => import('@/components/AdminPayWays'),
   VisitsPage: () => import('@/components/VisitsPage'),
   DriverVisits: () => import('@/components/DriverVisits'),
   AdminVisits: () => import('@/components/AdminVisits'),
@@ -115,6 +117,7 @@ const ChannelBooking = page(files.ChannelBooking, 'ChannelBooking');
 const WalletCenter = page(files.WalletViews, 'WalletCenter');
 const UbuntuCircle = page(files.UbuntuCircle, 'UbuntuCircle');
 const AdminSos = page(files.AdminSos, 'AdminSos');
+const AdminPayWays = page(files.AdminPayWays, 'AdminPayWays');
 const VisitsPage = page(files.VisitsPage, 'VisitsPage');
 const DriverVisits = page(files.DriverVisits, 'DriverVisits');
 const AdminVisits = page(files.AdminVisits, 'AdminVisits');
@@ -301,6 +304,7 @@ function Dashboard() {
       case 'dvisits': return <DriverVisits />;
       case 'avisits': return <AdminVisits />;
       case 'asos': return <AdminSos />;
+      case 'apay': return <AdminPayWays />;
       case 'buses': return <BusesPage />;
       case 'mybus': return <DriverBus />;
       case 'abuses': return <AdminBuses />;
@@ -443,6 +447,7 @@ function Dashboard() {
         </header>
         <div className={`mx-auto max-w-[1450px] px-4 py-4 sm:px-8 sm:py-7 lg:px-10 lg:py-8 ${VIEWS_WITH_OWN_BAR.includes(view) ? '' : 'pb-36 lg:pb-24'}`}>
           <NewVersion />
+          {role === 'driver' && (view === 'home' || view === 'wallet') && <DirectToAnswer userId={profile.id} />}
           {role === 'driver' && profile.is_online && locationProblem && (view === 'home' || view === 'navigation') && (
             <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]">{locationProblem}</p>
           )}

@@ -2,7 +2,7 @@
 // FeedbackPrompt opens it by itself on any page, and again later if the
 // passenger was busy (twice at most).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Banknote, CheckCircle2, Loader2, Mail, Smartphone, Star, Wallet, X } from 'lucide-react';
+import { Banknote, CheckCircle2, Loader2, Mail, Smartphone, TriangleAlert, Star, Wallet, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { plainError } from '@/lib/jobs';
 import { useAuth } from '@/lib/auth';
@@ -11,6 +11,8 @@ import { pollMs } from '@/lib/connectivity';
 import { formatXaf } from '@/lib/utils';
 import { sendTip, TipPicker, type TipChoice, type TipTarget } from '@/components/TipPicker';
 import type { RideRequest } from '@/lib/types';
+import { DirectPay } from '@/components/PayDriver';
+import { isDirect, isDown, payLabel, usePayWays } from '@/lib/pay-ways';
 import { RatingSlides } from '@/components/RatingSlides';
 import { average, ORDER_CRITERIA, RIDE_CRITERIA, type Scores } from '@/lib/criteria';
 
@@ -107,7 +109,12 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
   const first = driverName.split(' ')[0];
   const operator = operatorFor(ride.payment_method ?? '');
   const isCash = /cash/i.test(ride.payment_method ?? '');
+  const { ways, reload } = usePayWays(ride.id, step === 'pay' && !paid);
+  const down = isDown(ways?.down ?? [], ride.payment_method ?? '');
+  // The money is on its way to the driver, or being checked: nothing else to ask.
+  const sent = Boolean(ways?.direct && ['sent', 'checking', 'not_paid'].includes(ways.direct.state));
   useEffect(() => { if (ride.payment_status === 'paid') setPaid(true); }, [ride.payment_status]);
+  useEffect(() => { if (ways?.direct?.state === 'received') setPaid(true); }, [ways?.direct?.state]);
 
   const payWallet = async () => {
     setBusy(true); setNote('');
@@ -151,13 +158,15 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
               {paid ? (
                 <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[#F0FDF4] p-4 ring-1 ring-[#BBF7D0]">
                   <CheckCircle2 size={22} className="shrink-0 text-[#047857]" />
-                  <p className="text-sm font-semibold text-[#065F46]">{isCash ? `${formatXaf(ride.fare)} paid in cash, confirmed by ${first}.` : `${formatXaf(ride.fare)} paid with ${paidBy}.`}</p>
+                  <p className="text-sm font-semibold text-[#065F46]">{isDirect(ride.payment_method) || ways?.direct?.state === 'received' ? `${formatXaf(ride.fare)} received by ${first}.` : isCash ? `${formatXaf(ride.fare)} paid in cash, confirmed by ${first}.` : `${formatXaf(ride.fare)} paid with ${paidBy}.`}</p>
                 </div>
-              ) : isCash ? (
+              ) : sent || isDirect(ride.payment_method) ? null : isCash ? (
                 <div className="mt-3 rounded-2xl bg-[#FFFBEB] p-4 ring-1 ring-[#FDE68A]">
                   <p className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><Banknote size={18} className="text-[#B45309]" /> {`Please pay ${formatXaf(ride.fare)} in cash to ${first}.`}</p>
                   <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#854D0E]"><Loader2 size={12} className="animate-spin" /> Waiting for {first} to confirm the cash.</p>
                 </div>
+              ) : operator && down ? (
+                <p role="alert" className="mt-3 flex items-start gap-2.5 rounded-2xl bg-[#FFFBEB] p-4 text-sm text-[#854D0E] ring-1 ring-[#FDE68A]"><TriangleAlert size={18} className="mt-0.5 shrink-0" /><span>{`${ride.payment_method} is not answering at the moment. Choose another way below.`}</span></p>
               ) : operator ? (
                 <div className="mt-3 space-y-3">
                   <p className="flex items-center gap-2 text-sm font-semibold"><Smartphone size={18} className="text-[#B45309]" /> {`Pay ${formatXaf(ride.fare)} with ${ride.payment_method}`}</p>
@@ -167,10 +176,11 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
               ) : (
                 <p className="mt-3 rounded-2xl bg-[#F8FAFC] p-4 text-sm text-[#334155]">Payment: {ride.payment_method}. {ride.payment_status === 'pending' ? 'Waiting for confirmation.' : ''}</p>
               )}
-              {!paid && !isCash && (profile?.wallet_balance ?? 0) >= ride.fare && <button onClick={payWallet} disabled={busy} className="mt-3 min-h-[44px] w-full rounded-xl border border-[#CBD5E1] py-3 text-sm font-semibold text-[#0F172A] disabled:opacity-50">{`Pay from my wallet · ${formatXaf(profile?.wallet_balance ?? 0)} available`}</button>}
+              {!paid && <DirectPay rideId={ride.id} amount={ride.fare} driver={first} ways={ways} reload={reload} cashToo={!isCash || isDirect(ride.payment_method)} />}
+              {!paid && !sent && !isCash && (profile?.wallet_balance ?? 0) >= ride.fare && <button onClick={payWallet} disabled={busy} className="mt-3 min-h-[44px] w-full rounded-xl border border-[#CBD5E1] py-3 text-sm font-semibold text-[#0F172A] disabled:opacity-50">{`Pay from my wallet · ${formatXaf(profile?.wallet_balance ?? 0)} available`}</button>}
               {note && <p role="status" className="mt-3 text-xs text-[#475569]">{note}</p>}
               <button onClick={() => { setNote(''); setStep('review'); }} className="mt-5 w-full rounded-xl bg-[#047857] py-3.5 text-sm font-semibold text-white hover:bg-[#065F46]">
-                {paid ? 'Continue' : isCash ? "I've paid · continue" : 'Continue'}
+                {!paid && isCash && !isDirect(ride.payment_method) ? "I've paid · continue" : 'Continue'}
               </button>
             </>
           )}

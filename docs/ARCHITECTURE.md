@@ -843,6 +843,15 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - City rides booked with a quote only: not airport, intercity, Deluxe, deliveries, WhatsApp or SMS.
 - `moto_zones`: circles with optional hours, edited in Admin, Rules. `moto_closed(lat, lng, at)` looks 30 minutes ahead. Enforced for quotes, bookings, small deliveries, WhatsApp/SMS prices, couriers and parcels. Only the start and the end are checked, not the route in between.
 
+## Paying the driver directly, and operators that do not answer
+
+- Drivers give their own mobile money numbers (`driver_pay_numbers`, `save_pay_number`; refused during a trip, a change is pushed to the driver, a number shared by several drivers goes to the Security Center).
+- `ride_pay_ways` gives the passenger of one ride the operators that are down, the driver's numbers (trip under way, or finished less than 7 days ago and unpaid) and the state of a direct payment. The app keeps it on the phone during the trip.
+- `paid_driver_direct` (passenger: "I have sent it") → `answer_direct_payment` (driver: received or not). Two "not received" go to the team (`admin_settle_direct`). No answer: a reminder after 10 minutes, counted as received after 24 hours (`direct_pay_sweep`).
+- The ride becomes `Cash · MTN MoMo` or `Cash · Orange Money`: MboaExpress never holds the money, every rule for cash applies, the commission is noted in `cash_dues` once.
+- `pay_channel_stats`: an operator is down when 3 different people or more met no answer in 30 minutes and at least 60% of payments did. The team can force it (`admin_set_channel`, page "Ways to pay", view `apay`). A closed operator is refused by `start_payment`.
+- To settle before real money: whether drivers may receive fares on a personal account (MTN, Orange, a lawyer).
+
 ## Commission on cash trips, and drivers to watch
 
 - The driver keeps the cash. The commission is written in `cash_dues` and taken from the wallet, in parts if needed, whenever money arrives (`collect_driver_tax`, trigger `collect_on_credit`). The wallet itself never goes below zero.

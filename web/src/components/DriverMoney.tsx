@@ -1,5 +1,6 @@
 // Driver wallet: what is in the wallet (digital fares after commission,
 // wallet tips), cash kept, payouts to mobile money, and recent movements.
+import { PayNumbers } from '@/components/PayDriver';
 import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Banknote, CheckCircle2, Clock, Coins, Loader2, Send, Smartphone, Wallet, X } from 'lucide-react';
@@ -74,6 +75,7 @@ export function DriverWallet() {
             </div>
           </Hero>
           <CashDues onPaid={load} />
+          {profile && <PayNumbers userId={profile.id} name={profile.full_name ?? ''} />}
 
           <div className="grid grid-cols-2 gap-3">
             <StatCard label="Digital fares, 30 days" tone="emerald" icon={<Smartphone size={17} />} value={formatXaf(s.digital_30)} sub="credited to your wallet, after commission" />

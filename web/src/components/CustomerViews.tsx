@@ -53,6 +53,7 @@ import { useRecentRoutes } from '@/lib/recent-routes';
 import { getEligibleRides, type EligibleRide } from '@/lib/services';
 import { estimateTrip, geocodeAddress, googleGeocodingEnabled, haversineKm, type LatLng } from '@/lib/geo';
 import { connectedMethods, operatorFor, startMobilePayment, type MobileOperator } from '@/lib/payments';
+import { isDown, usePayDown } from '@/lib/pay-ways';
 import { setBookIntent, setRouteIntent, takeBookIntent, takeRouteIntent, type ServiceKey } from '@/components/ServicePicker';
 import { DOUALA_CENTER, fitting, minutesAway, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
 import { RouteLine } from '@/components/RouteStops';
@@ -791,10 +792,11 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   // Card and mobile money are offered only where a payment service is connected.
   const [connected, setConnected] = useState<MobileOperator[] | null>(null);
   useEffect(() => { void connectedMethods().then(setConnected); }, []);
+  const down = usePayDown();
   const [waitRules, setWaitRules] = useState<NoShow | null>(null);
   useEffect(() => { void loadNoShow().then(setWaitRules); }, []);
   const noCash = Boolean(waitRules?.cash_blocked_until);
-  const usable = useCallback((method: string) => { if (noCash && /cash/i.test(method)) return false; if (isHourly && method === CARD) return false; const op = operatorFor(method); return !op || !connected || connected.includes(op); }, [connected, noCash, isHourly]);
+  const usable = useCallback((method: string) => { if (noCash && /cash/i.test(method)) return false; if (isHourly && method === CARD) return false; if (isDown(down, method)) return false; const op = operatorFor(method); return !op || !connected || connected.includes(op); }, [connected, noCash, isHourly, down]);
   useEffect(() => {
     if (!usable(payment)) setPayment((profile?.wallet_balance ?? 0) > 0 && (profile?.wallet_balance ?? 0) >= fare || noCash ? 'MboaExpress Wallet' : 'Cash');
   }, [usable, payment, fare, profile?.wallet_balance, noCash]);
@@ -1176,13 +1178,14 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-white' : 'bg-[#F8FAFC]'}`}><span className={`h-3 w-3 rounded-full ${paymentDotColor(method)}`} /></span>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-[#0F172A]">{method}</p>
-                        <p className="text-[11px] text-[#5B6B82]">{ok ? paymentHint(method) : noCash && /cash/i.test(method) ? 'Not after several missed rides: pay in advance' : 'Not available yet'}</p>
+                        <p className="text-[11px] text-[#5B6B82]">{ok ? paymentHint(method) : noCash && /cash/i.test(method) ? 'Not after several missed rides: pay in advance' : isDown(down, method) ? 'Not answering at the moment' : 'Not available yet'}</p>
                       </div>
                       <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-[#047857] bg-[#047857]' : 'border-[#CBD5E1]'}`}>{selected && <Check size={12} className="text-white" strokeWidth={3} />}</span>
                     </button>
                   );
                 })}
               </div>
+              {isCash && !abroad && country.code === 'CM' && <p className="mt-3 text-xs text-[#5B6B82]">On arrival, you can also send it to your driver's mobile money if they have given a number.</p>}
               {isCash && rider.on && <p className="mt-3 rounded-xl bg-[#FFFBEB] p-3 text-xs font-semibold text-[#854D0E]">{`${rider.name || 'The person travelling'} will have to pay the driver ${formatCurrency(fare)} in cash. To pay yourself, choose your wallet or a card.`}</p>}
               {!rider.on && !abroad && isDaily && selectedQuote && !quotesExpired && !codeOff && <AskToPay quoteId={selectedQuote.quote_id} pickup={pickup} destination={destination} amount={Math.min(fullFare, selectedQuote.base_total ?? fullFare)} />}
               {isCash && (

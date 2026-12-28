@@ -17,6 +17,7 @@ import { supabase } from '@/lib/supabase';
 import { plainError } from '@/lib/jobs';
 import { RideTime } from '@/components/RideTime';
 import { useAuth } from '@/lib/auth';
+import { usePayWays } from '@/lib/pay-ways';
 import { connectedMethods, operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
 import { CallButton, ShareTripButton } from '@/components/TripActions';
 import { pollMs } from '@/lib/connectivity';
@@ -182,6 +183,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
       });
     return () => { stop = true; };
   }, [ride?.id, ride?.payment_status, ride?.payment_method]);
+
+  // The ways to pay, kept on the phone before arrival.
+  usePayWays(ride?.id, Boolean(ride && ride.status === 'in_progress' && ride.payment_status !== 'paid'));
 
   useEffect(() => {
     if (!ride?.driver_id) { setDriverProfile(null); return; }

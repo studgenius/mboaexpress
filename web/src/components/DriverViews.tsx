@@ -5,6 +5,8 @@ import { RatingParts } from '@/components/Rating';
 import { CancelAsk, cancelCall, mustAsk, type CancelCall } from '@/components/CancelFee';
 import { CareCard } from '@/components/Care';
 import { HandOver, ParcelCard, RequestParcel, useParcel } from '@/components/ParcelForm';
+import { DirectToAnswer } from '@/components/PayDriver';
+import { isDirect, payLabel } from '@/lib/pay-ways';
 import { NextBooked } from '@/components/PlannedTrips';
 import { RIDE_CHANGED, isAhead, usePlannedTrips, whenText } from '@/lib/planned';
 import { MotoZoneNotice } from '@/components/MotoZones';
@@ -279,7 +281,7 @@ function RequestRow({ req, busyWith, onBusy, onOpenJob, onAccept }: { req: RideR
           </div>
           <div>
             <RouteLine pickup={req.pickup} destination={req.destination} />
-            <p className="mt-0.5 text-[12px] text-[#5B6B82]">{req.payment_method} · {formatRelative(req.created_at)} · {rideTypeLabel(req.vehicle_type, req.service_type)}</p>
+            <p className="mt-0.5 text-[12px] text-[#5B6B82]">{payLabel(req.payment_method)} · {formatRelative(req.created_at)} · {rideTypeLabel(req.vehicle_type, req.service_type)}</p>
             {(req.booking_mode === 'hourly' || req.flight_number || req.luggage_count || req.scheduled_time || (req.passenger_count ?? 1) > 1) && (
               <p className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-semibold">
                 {req.booking_mode === 'hourly' && <span className="rounded-full border border-[#C9A227] px-2 py-0.5 text-[#7A5F0B]">{`Hired for ${req.approved_hours ?? req.requested_hours ?? 1} h`}</span>}
@@ -426,7 +428,7 @@ export function DriverEarnings() {
               id: r?.id ?? open.id, date: new Date(open.created_at).toLocaleString(), pickup: r?.pickup ?? '', destination: r?.destination ?? '',
               service: rideTypeLabel(r?.vehicle_type, r?.service_type), distanceKm: d.km, durationMin: d.minutes, passenger,
               driver: profile?.full_name ?? '', plate: profile?.vehicle_plate ?? null, fare: d.fare, commission: d.commission, commissionPct: d.pct,
-              earning: open.amount, tip: d.tip, paymentMethod: open.payment_method, paymentStatus: r?.payment_status === 'paid' ? 'Paid' : r?.payment_status ?? '—',
+              earning: open.amount, tip: d.tip, paymentMethod: payLabel(open.payment_method), paymentStatus: r?.payment_status === 'paid' ? 'Paid' : r?.payment_status ?? '—',
             })} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#334155] hover:bg-[#F8FAFC]"><Download size={16} /> Download statement (PDF)</button>}>
             <div className="space-y-5">
               <div className="rounded-2xl bg-gradient-to-br from-[#065F46] to-[#053B2E] p-5 text-white">
@@ -442,7 +444,7 @@ export function DriverEarnings() {
                   <DetailRow label={`Commission (${d.pct}%)`} value={`− ${formatXaf(d.commission)}`} />
                   <DetailRow label="Your earning" value={formatXaf(open.amount)} />
                   <DetailRow label="Tip (100% yours)" value={formatXaf(d.tip)} />
-                  <DetailRow label="Payment" value={`${open.payment_method}${r?.payment_status ? ` · ${r.payment_status === 'paid' ? 'paid' : r.payment_status.replace(/_/g, ' ')}` : ''}`} />
+                  <DetailRow label="Payment" value={`${payLabel(open.payment_method)}${r?.payment_status ? ` · ${r.payment_status === 'paid' ? 'paid' : r.payment_status.replace(/_/g, ' ')}` : ''}`} />
                 </div>
               </div>
               <div>
@@ -892,8 +894,8 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               <div className="flex items-center justify-between text-sm"><span className="text-[#5B6B82]">Fare</span><span className="font-display text-xl font-bold">{formatXaf(tripValue(finished))}</span></div>
               {(finished.promo_amount ?? 0) > 0 && <p className="text-xs text-[#5B6B82]">{`The passenger pays ${formatXaf(finished.fare)}. MboaExpress adds ${formatXaf(finished.promo_amount ?? 0)} to your wallet.`}</p>}
               {finished.payment_status === 'paid' ? (
-                <p className="flex items-center gap-2 rounded-xl bg-[#F0FDF4] p-3 text-sm font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]"><CheckCircle2 size={18} /> {finishedCash ? 'Paid in cash. Your earning is recorded.' : `Paid with ${finished.payment_method}. Your earning is recorded.`}</p>
-              ) : finishedCash ? (
+                <p className="flex items-center gap-2 rounded-xl bg-[#F0FDF4] p-3 text-sm font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]"><CheckCircle2 size={18} /> {isDirect(finished.payment_method) ? 'Received on your mobile money. Your earning is recorded.' : finishedCash ? 'Paid in cash. Your earning is recorded.' : `Paid with ${finished.payment_method}. Your earning is recorded.`}</p>
+              ) : isDirect(finished.payment_method) ? <DirectToAnswer userId={profile?.id ?? ''} /> : finishedCash ? (
                 <div className="rounded-xl bg-[#FFFBEB] p-4 ring-1 ring-[#FDE68A]">
                   <p className="text-sm font-semibold text-[#0F172A]">{`Collect ${formatXaf(finished.fare)} in cash from the passenger.`}</p>
                   <button onClick={confirmCash} disabled={cashBusy} className="mt-3 w-full rounded-xl bg-[#0F172A] py-3 text-sm font-semibold text-white disabled:opacity-60">{cashBusy ? 'Saving…' : 'Cash received'}</button>
@@ -910,7 +912,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
           </Card>
         </div>
       ) : !activeRide ? (
-        <>{booked.length > 0 && <div className="mb-5"><NextBooked list={booked} onOpen={(id) => { setLoading(true); setStop(id); }} /></div>}<DriverIdle onNavigate={onNavigate} /></>
+        <>{booked.length > 0 && <div className="mb-5"><NextBooked list={booked} onOpen={(id) => { setLoading(true); setStop(id); }} /></div>}<DirectToAnswer userId={profile?.id ?? ''} /><DriverIdle onNavigate={onNavigate} /></>
       ) : (
         <div className="mx-auto max-w-lg">
           {hourly && started && askEarly != null && <div className="fixed inset-0 z-[1200] flex items-end justify-center bg-[#0F172A]/55 sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label="End before the time booked?"><div className="w-full max-w-md rounded-t-3xl bg-white px-5 pt-6 shadow-2xl sm:rounded-3xl" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}>
@@ -935,7 +937,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               {legNow === 'approach' && leg && <div className="mb-4"><LiveLine from="You" to="Pickup" live={{ at: leg.at, moving: true }} middle={leftText ?? undefined} /></div>}
               {hourly ? <p translate="no" className="text-sm font-semibold text-[#0F172A]">{activeRide.pickup}</p> : <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} live={started ? { at: leg?.at ?? 0, moving: true, left: leftText ?? (leg ? 'You are at the destination' : null) } : null} />}
               {passenger?.name && <p className="mt-3 text-sm font-semibold text-[#0F172A]">Passenger: {passenger.name}{passenger.rating != null ? ` · ${passenger.rating} ★` : ''}{passenger.for_someone && <span className="block text-xs font-normal text-[#5B6B82]">Booked by {passenger.booked_by}. Call button: {passenger.name}.</span>}</p>}
-              <p className="mt-3 text-[12px] text-[#5B6B82]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {activeRide.payment_method} · {formatXaf(activeRide.fare)}{activeRide.luggage_count ? ` · ${activeRide.luggage_count} bag${activeRide.luggage_count > 1 ? 's' : ''}` : ''}</p>
+              <p className="mt-3 text-[12px] text-[#5B6B82]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {payLabel(activeRide.payment_method)} · {formatXaf(activeRide.fare)}{activeRide.luggage_count ? ` · ${activeRide.luggage_count} bag${activeRide.luggage_count > 1 ? 's' : ''}` : ''}</p>
               {airportWay(activeRide) === 'in' && !started && passenger?.name && <NameBoard name={passenger.name.split(' ')[0]} flight={activeRide.flight_number} />}
               {activeRide.flight_number && (
                 <button onClick={() => setShowFlight(true)} className="mt-3 flex w-full items-center justify-between rounded-xl bg-[#F1F5F9] px-3 py-2.5 text-left text-xs font-semibold text-[#0F172A] hover:bg-[#E2E8F0]">
