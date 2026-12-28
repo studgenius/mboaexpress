@@ -15,6 +15,8 @@ import { NewVersion } from '@/components/NewVersion';
 import { DirectToAnswer } from '@/components/PayDriver';
 import { useWorkMode } from '@/lib/mode';
 import { ModeTag } from '@/components/Mode';
+import { RelayCard } from '@/components/Relay';
+import { useRelay } from '@/lib/relay';
 import { TripEndAsk } from '@/components/TripEnd';
 import { useTripEnd } from '@/lib/trip-end';
 import { pendingPayLink } from '@/lib/abroad';
@@ -281,6 +283,7 @@ function Dashboard() {
   const pageName = usePageName();
   const liveTrip = useLiveTrip();
   const riding = useOnTrip(profile?.id, profile?.role);
+  const relay = useRelay(profile?.id, profile?.role);
   const tripEnd = useTripEnd(profile?.id, profile?.role, riding);
   // After a trip that ended early, SOS stays 10 minutes unless the passenger says that all is well.
   const onTrip = riding || Boolean(tripEnd.end?.sos);
@@ -462,6 +465,7 @@ function Dashboard() {
           {role === 'driver' && profile.is_online && locationProblem && (view === 'home' || view === 'navigation') && (
             <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]">{locationProblem}</p>
           )}
+          {relay.relay && (role === 'customer' ? ['home', 'journey'] : ['home', 'navigation']).includes(view) && <RelayCard relay={relay.relay} reload={relay.reload} offline={relay.offline} />}
           <PageTitle.Provider value={barTitle}><PageBoundary key={view}><Suspense fallback={<Spinner />}>{renderView()}</Suspense></PageBoundary></PageTitle.Provider>
         </div>
       </main>

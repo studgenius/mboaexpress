@@ -32,6 +32,7 @@ through the Supabase Auth admin API, and delete the person's files in the
 * Papers (ID, licence, registration, insurance, RCCM, NIU): private bucket `driver-documents`, opened only by the person and administrators.
 * When an account is deleted, the files of `driver-documents/<id>` and `profile-photos/<id>` must be removed by hand in Supabase Storage; the data request says so.
 * Trips that ended before the destination (`trip_early_ends`): the reason given by the driver, the distance left, the passenger's answer. Read by the team only; the driver never sees the answer. In the data export of each person, without the other's words.
+* Border trips (`border_relays`): the two trips, the times of the crossing or the refusal, ready-made messages. Never the reason of a refusal, nor a copy of the travel papers. The other driver sees a first name and a plate. Before a real driver of another country is used, the transfer rule of that country applies.
 * Meetings of "My work day": on the phone only, never sent to our servers. The places typed are looked up on the map to work out the time to leave.
 * Driver's payment numbers (`driver_pay_numbers`): read only by the driver, and by the passenger of a trip under way or not yet paid (7 days). Erased with the account; the number and reference kept in `direct_payments` too.
 * Payment link: 64 random characters, open 48 hours, no phone number and no street.

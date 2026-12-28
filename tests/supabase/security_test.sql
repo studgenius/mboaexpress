@@ -5971,4 +5971,122 @@ BEGIN
   END LOOP;
 END $$;
 ROLLBACK;
+\echo '113. Border relay: who sees a half, two drivers first, the order, a refusal at the border, the way back'
+BEGIN;
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  ('b9f10000-0000-0000-0000-000000000001', 'relay.far@t.cm', '{"full_name":"Obiang Far","phone":"690720091","role":"driver"}'),
+  ('b9f10000-0000-0000-0000-000000000002', 'relay.none@t.cm', '{"full_name":"Not Chosen","phone":"690720092","role":"driver"}');
+DO $$
+DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; a uuid := 'b9720004-0000-0000-0000-000000000001'; z uuid := 'b9f10000-0000-0000-0000-000000000001'; n uuid := 'b9f10000-0000-0000-0000-000000000002';
+  adm uuid; q jsonb; j jsonb; rel uuid; x border_relays%ROWTYPE; k int; w int; w2 int; bk uuid; p text; t int;
+BEGIN
+  PERFORM t_as(''); SELECT id INTO adm FROM profiles WHERE role = 'admin' LIMIT 1;
+  SET LOCAL session_replication_role = replica;
+  UPDATE profiles SET provider_status = 'active', vehicle_type = 'Car', is_online = true, wallet_balance = 0 WHERE id IN (a, z, n);
+  UPDATE profiles SET wallet_balance = 300000 WHERE id = u;
+  UPDATE ride_requests SET status = 'cancelled' WHERE (driver_id IN (a, z, n) OR user_id = u) AND status NOT IN ('completed', 'cancelled');
+  UPDATE ride_requests SET payment_status = 'paid' WHERE user_id = u AND status = 'completed';
+  DELETE FROM cash_dues WHERE driver_id IN (a, z, n); DELETE FROM relay_drivers;
+  INSERT INTO app_settings (key, value) VALUES ('demo_wallet_topups', 'false') ON CONFLICT (key) DO UPDATE SET value = 'false';
+  UPDATE border_crossings SET relay = 'test', status = 'unknown', checked_at = NULL, partner = NULL, near_meet = NULL, far_meet = NULL WHERE id = 'kye-ossi-bitam';
+  SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated;
+
+  -- Not a test project: closed, and the team cannot open it before everything is there.
+  PERFORM t_as(u::text); IF relay_quote(3.848, 11.502, 2.0837, 11.4834) IS NOT NULL THEN PERFORM t_fail('test relay outside a test project'); END IF;
+  BEGIN PERFORM admin_relays(); PERFORM t_fail('relays read by a passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_relay_driver('kye-ossi-bitam', z, 'far'); PERFORM t_fail('a passenger chose a driver'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM 1 FROM border_relays; PERFORM t_fail('table read directly'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(adm::text);
+  FOREACH p IN ARRAY ARRAY['test', 'open'] LOOP BEGIN PERFORM admin_relay_set('kye-ossi-bitam', p, 'A', 'B'); PERFORM t_fail('relay set to ' || p); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'STATUS|POST' THEN RAISE; END IF; END; END LOOP;
+  BEGIN PERFORM admin_relay_driver('kye-ossi-bitam', z, 'far'); PERFORM t_fail('a driver of Cameroon chosen for Gabon'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'COUNTRY' THEN RAISE; END IF; END;
+  RESET ROLE; PERFORM t_as(''); UPDATE profiles SET country_code = 'GA' WHERE id = z; SET LOCAL ROLE authenticated; PERFORM t_as(adm::text);
+  PERFORM admin_relay_driver('kye-ossi-bitam', a, 'near'); PERFORM admin_relay_driver('kye-ossi-bitam', z, 'far');
+  PERFORM admin_check_crossing('kye-ossi-bitam', 'open', 'Border police, by phone');
+  BEGIN PERFORM admin_relay_set('kye-ossi-bitam', 'open', 'A', 'B'); PERFORM t_fail('opened without a partner'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'PARTNER' THEN RAISE; END IF; END;
+  PERFORM admin_check_crossing('kye-ossi-bitam', 'open', 'Border police, by phone', NULL, NULL, 'Transport du Nord, Bitam'); PERFORM admin_relay_set('kye-ossi-bitam', 'open', 'Car park', 'Station');
+
+  FOR k IN 1..3 LOOP
+    RESET ROLE; PERFORM t_as(''); DELETE FROM cash_dues WHERE driver_id IN (a, z); SET LOCAL ROLE authenticated;
+    PERFORM t_as(u::text); q := relay_quote(3.848, 11.502, 2.0837, 11.4834); t := (q ->> 'total')::int;
+    IF k = 1 THEN
+      IF t <> (q -> 'one' ->> 'fare')::int + (q -> 'two' ->> 'fare')::int OR q ->> 'state' <> 'open' THEN PERFORM t_fail('quote ' || q::text); END IF;
+      BEGIN PERFORM relay_book('Bastos, Yaoundé', 3.848, 11.502, 'Bitam, Gabon', 2.0837, 11.4834, now() + interval '8 hours', 1, 0, 'Cash', 100, true); PERFORM t_fail('own price'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'QUOTE_EXPIRED' THEN RAISE; END IF; END;
+      BEGIN PERFORM relay_book('Bastos, Yaoundé', 3.848, 11.502, 'Bitam, Gabon', 2.0837, 11.4834, now() + interval '8 hours', 1, 0, 'Cash', t, false); PERFORM t_fail('without papers'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'PAPERS_FIRST' THEN RAISE; END IF; END;
+      BEGIN PERFORM relay_book('Bastos, Yaoundé', 3.848, 11.502, 'Bitam, Gabon', 2.0837, 11.4834, now() + interval '1 hour', 1, 0, 'Cash', t, true); PERFORM t_fail('too soon'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'TOO_SOON' THEN RAISE; END IF; END;
+    END IF;
+    RESET ROLE; PERFORM t_as(''); SELECT wallet_balance INTO w FROM profiles WHERE id = u; SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+    rel := relay_book('Bastos, Yaoundé', 3.848, 11.502, 'Bitam, Gabon', 2.0837, 11.4834, now() + interval '8 hours', 1, 0, 'Cash', t, true);
+    IF k = 1 THEN BEGIN PERFORM relay_book('Bastos, Yaoundé', 3.848, 11.502, 'Bitam, Gabon', 2.0837, 11.4834, now() + interval '9 hours', 1, 0, 'Cash', t, true); PERFORM t_fail('two at once'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'RELAY_ACTIVE' THEN RAISE; END IF; END; END IF;
+    RESET ROLE; PERFORM t_as(''); SELECT * INTO x FROM border_relays WHERE id = rel;
+    IF w - (SELECT wallet_balance FROM profiles WHERE id = u) <> (q -> 'two' ->> 'fare')::int THEN PERFORM t_fail('second half not kept'); END IF;
+    SET LOCAL ROLE authenticated;
+
+    IF k = 1 THEN
+      -- Each half is seen and taken only on its own side.
+      PERFORM t_as(n::text); IF EXISTS (SELECT 1 FROM ride_requests WHERE id IN (x.leg1, x.leg2)) THEN PERFORM t_fail('seen by a driver who was not chosen'); END IF;
+      BEGIN PERFORM accept_ride(x.leg2); PERFORM t_fail('taken by a driver who was not chosen'); EXCEPTION WHEN insufficient_privilege OR raise_exception THEN NULL; END;
+      PERFORM t_as(a::text); IF (SELECT array_agg(id) FROM ride_requests WHERE id IN (x.leg1, x.leg2)) IS DISTINCT FROM ARRAY[x.leg1] THEN PERFORM t_fail('sees the wrong half'); END IF;
+      BEGIN PERFORM accept_ride(x.leg2); PERFORM t_fail('took the other side'); EXCEPTION WHEN insufficient_privilege OR raise_exception THEN NULL; END;
+      PERFORM t_as(o::text); IF my_relay() IS NOT NULL THEN PERFORM t_fail('seen by a stranger'); END IF;
+      BEGIN PERFORM relay_crossing(rel); PERFORM t_fail('stranger crossed'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      BEGIN PERFORM relay_say(rel, 'late'); PERFORM t_fail('stranger wrote'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    END IF;
+    PERFORM t_as(a::text); PERFORM accept_ride(x.leg1);
+    IF k = 1 THEN
+      -- Nobody leaves before the other driver is there.
+      RESET ROLE; PERFORM t_as(''); UPDATE ride_requests SET status = 'arrived' WHERE id = x.leg1; SELECT pin INTO p FROM ride_pins WHERE ride_id = x.leg1; SET LOCAL ROLE authenticated; PERFORM t_as(a::text);
+      BEGIN PERFORM start_trip_with_pin(x.leg1, p); PERFORM t_fail('left without the second driver'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'RELAY_WAIT' THEN RAISE; END IF; END;
+    END IF;
+    PERFORM t_as(z::text); PERFORM accept_ride(x.leg2); j := my_relay();
+    IF j ->> 'me' <> 'two' OR j ->> 'step' <> 'ready' OR j ? 'total' OR j ? 'pin' THEN PERFORM t_fail('driver two ' || j::text); END IF;
+    IF k = 3 THEN
+      -- Cancelled before the road: both halves, and everything comes back.
+      PERFORM t_as(u::text); PERFORM cancel_ride(x.leg1, 'Plans changed');
+      RESET ROLE; PERFORM t_as('');
+      IF (SELECT string_agg(status, ',') FROM ride_requests WHERE id IN (x.leg1, x.leg2)) <> 'cancelled,cancelled' OR (SELECT wallet_balance FROM profiles WHERE id = u) <> w THEN PERFORM t_fail('cancel together ' || (SELECT wallet_balance FROM profiles WHERE id = u) || ' / ' || w); END IF;
+      CONTINUE;
+    END IF;
+    RESET ROLE; PERFORM t_as(''); UPDATE ride_requests SET status = 'arrived' WHERE id = x.leg1 AND status = 'accepted'; UPDATE ride_requests SET status = 'in_progress' WHERE id = x.leg1;
+    -- Driver 1 is near the post: driver 2 is called, and his hour follows.
+    SET LOCAL session_replication_role = replica; DELETE FROM user_locations WHERE user_id IN (a, z); INSERT INTO user_locations (user_id, latitude, longitude) VALUES (a, 2.30, 11.36), (z, 2.1580, 11.3560); SET LOCAL session_replication_role = origin;
+    PERFORM relay_sweep();
+    IF (SELECT come_at FROM border_relays WHERE id = rel) IS NULL OR (SELECT scheduled_time FROM ride_requests WHERE id = x.leg2) > now() + interval '80 minutes' THEN PERFORM t_fail('second driver not called'); END IF;
+    -- Driver 2 is there early: no waiting is counted, no "passenger did not come".
+    UPDATE ride_requests SET status = 'arrived' WHERE id = x.leg2; SET LOCAL session_replication_role = replica; UPDATE ride_requests SET arrived_at = now() - interval '3 hours', scheduled_time = now() - interval '3 hours' WHERE id = x.leg2; SET LOCAL session_replication_role = origin;
+    SELECT pin INTO p FROM ride_pins WHERE ride_id = x.leg2; SET LOCAL ROLE authenticated; PERFORM t_as(z::text);
+    BEGIN PERFORM passenger_no_show(x.leg2); PERFORM t_fail('no-show before the crossing'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'TOO_EARLY' THEN RAISE; END IF; END;
+    BEGIN PERFORM start_trip_with_pin(x.leg2, p); PERFORM t_fail('second half before the first'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'RELAY_ORDER' THEN RAISE; END IF; END;
+    PERFORM t_as(u::text); IF my_relay() ->> 'pin' IS NOT NULL THEN PERFORM t_fail('PIN shown too early'); END IF;
+    BEGIN PERFORM relay_crossing(rel); PERFORM t_fail('crossed on the road'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'RELAY_ORDER' THEN RAISE; END IF; END;
+    PERFORM t_as(a::text); PERFORM relay_say(rel, 'control'); PERFORM relay_say(rel, 'control');
+    RESET ROLE; PERFORM t_as(''); UPDATE ride_requests SET status = 'completed', payment_status = 'paid' WHERE id = x.leg1; SET LOCAL ROLE authenticated;
+    PERFORM t_as(u::text); j := my_relay();
+    IF j ->> 'step' <> 'at_post' OR j ->> 'pin' IS DISTINCT FROM p OR jsonb_array_length(j -> 'notes') <> 1 THEN PERFORM t_fail('at the post ' || j::text); END IF;
+    PERFORM relay_crossing(rel); IF my_relay() ->> 'step' <> 'crossing' THEN PERFORM t_fail('crossing'); END IF;
+    BEGIN PERFORM cancel_ride(x.leg2, NULL); PERFORM t_fail('left the second driver without his travel'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'RELAY_STOP' THEN RAISE; END IF; END;
+    IF k = 1 THEN
+      PERFORM t_as(z::text); IF NOT (start_trip_with_pin(x.leg2, p) ->> 'ok')::boolean THEN PERFORM t_fail('PIN at the border'); END IF;
+      PERFORM t_as(a::text); IF my_relay() IS NOT NULL THEN PERFORM t_fail('first driver still held'); END IF;
+      PERFORM t_as(u::text); IF my_relay() ->> 'step' <> 'riding' THEN PERFORM t_fail('riding'); END IF;
+      BEGIN PERFORM relay_refused(rel); PERFORM t_fail('refused after the crossing'); EXCEPTION WHEN raise_exception THEN NULL; END;
+      RESET ROLE; PERFORM t_as(''); SET LOCAL session_replication_role = replica; UPDATE ride_requests SET started_at = now() - interval '1 hour' WHERE id = x.leg2; SET LOCAL session_replication_role = origin; UPDATE ride_requests SET status = 'completed' WHERE id = x.leg2;
+      SET LOCAL ROLE authenticated; PERFORM t_as(u::text); IF my_relay() IS NOT NULL THEN PERFORM t_fail('still open'); END IF;
+      RESET ROLE; PERFORM t_as(''); IF (SELECT count(*) FROM driver_earnings WHERE ride_id IN (x.leg1, x.leg2)) <> 2 THEN PERFORM t_fail('two earnings'); END IF;
+      IF (SELECT tax_withheld FROM driver_earnings WHERE ride_id = x.leg2) <> 0 THEN PERFORM t_fail('tax of Cameroon on a driver of Gabon'); END IF;
+      SET LOCAL ROLE authenticated;
+    ELSE
+      -- Refused: driver 2 was seen there, his travel is paid once; driver 1 drives back.
+      RESET ROLE; PERFORM t_as(''); SELECT wallet_balance INTO w FROM profiles WHERE id = u; SELECT wallet_balance INTO w2 FROM profiles WHERE id = z; SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+      j := relay_refused(rel); IF (relay_refused(rel) ->> 'fee')::int <> (j ->> 'fee')::int OR (j ->> 'fee')::int <> (q ->> 'travel')::int THEN PERFORM t_fail('travel ' || j::text); END IF;
+      RESET ROLE; PERFORM t_as('');
+      IF (SELECT wallet_balance FROM profiles WHERE id = u) - w <> (q -> 'two' ->> 'fare')::int - (q ->> 'travel')::int OR (SELECT wallet_balance FROM profiles WHERE id = z) - w2 <> (q ->> 'travel')::int THEN PERFORM t_fail('refusal money'); END IF;
+      IF EXISTS (SELECT 1 FROM no_shows WHERE ride_id = x.leg2) THEN PERFORM t_fail('refusal counted as a no-show'); END IF;
+      SET LOCAL ROLE authenticated; PERFORM t_as(u::text); IF my_relay() ->> 'step' <> 'refused' THEN PERFORM t_fail('refused step'); END IF;
+      bk := relay_back(rel, 'Cash'); IF relay_back(rel, 'Cash') <> bk OR my_relay() IS NOT NULL THEN PERFORM t_fail('two ways back'); END IF;
+      RESET ROLE; PERFORM t_as(''); IF (SELECT driver_id || status || fare FROM ride_requests WHERE id = bk) <> a || 'accepted' || (q ->> 'back') THEN PERFORM t_fail('way back'); END IF;
+      SET LOCAL session_replication_role = replica; UPDATE ride_requests SET status = 'completed', payment_status = 'paid', completed_at = now() - interval '1 day' WHERE id = bk; SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated;
+    END IF;
+  END LOOP;
+END $$;
+ROLLBACK;
 \echo 'ALL SECURITY TESTS PASSED'

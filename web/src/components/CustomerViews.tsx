@@ -57,6 +57,7 @@ import { isDown, usePayDown } from '@/lib/pay-ways';
 import { setBookIntent, setRouteIntent, takeBookIntent, takeRouteIntent, type ServiceKey } from '@/components/ServicePicker';
 import { DOUALA_CENTER, fitting, minutesAway, useNearbyDrivers, type MapVehicle } from '@/lib/live-map';
 import { RouteLine } from '@/components/RouteStops';
+import { RelayOffer } from '@/components/Relay';
 import { BorderCard, borderPlan, type BorderPlan } from '@/components/Borders';
 import { TripDetail, tripStatus } from '@/components/TripDetail';
 
@@ -989,6 +990,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             {isDaily && (
               <div className="space-y-1.5">
                 {busy && <p role="status" className="flex items-start gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#854D0E]"><TrendingUp size={15} className="mt-0.5 shrink-0" /><span><strong className="block">{`Busy time: +${Math.round(busy.busy_pct)}%`}</strong>{busy.busy_reason === 'demand' ? 'Many people are asking for a ride right now.' : 'This is a busy hour.'} The increase stays under the maximum set by the authorities. The price you see is the one you pay.</span></p>}
+                {border && tripCoords && <RelayOffer from={tripCoords.pickup} to={tripCoords.destination} pickup={pickup} destination={destination} passengers={passengers} luggage={luggage} balance={profile?.wallet_balance ?? 0} onBooked={() => onNavigate('journey')} onTopUp={() => onNavigate('wallet')} />}
                 {border && <BorderCard plan={border} onPlace={(side, place) => (side === 'pickup' ? setPickup(place) : setDestination(place))} />}
                 {quotesError && !border && (
                   <div className="flex items-center justify-between rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[12px] text-[#DC2626]"><span>{quotesError}</span><button onClick={fetchQuotes} className="rounded-lg bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white">Retry</button></div>
@@ -1133,7 +1135,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
 
         </div>
       </div>
-      <div className="fixed bottom-0 left-[var(--rail,0px)] right-0 z-30 border-t border-[#ECE8DD] bg-white/95 px-4 py-2.5 shadow-[0_-6px_20px_rgba(15,23,42,0.05)] backdrop-blur-md safe-bottom xl:hidden">
+      {/* A trip across a border has its own buttons in its card. */}
+      <div className={`${border ? 'hidden' : ''} fixed bottom-0 left-[var(--rail,0px)] right-0 z-30 border-t border-[#ECE8DD] bg-white/95 px-4 py-2.5 shadow-[0_-6px_20px_rgba(15,23,42,0.05)] backdrop-blur-md safe-bottom xl:hidden`}>
         <div className="mx-auto max-w-lg">
           {routeReady && confirmNote && <div className="mb-2">{confirmNote}</div>}
           <div className="flex items-center gap-2">{routeReady ? <>{payPill}{confirmButton}</> : <p className="flex min-h-[44px] items-center text-sm font-medium text-[#475569]">{blockingReason}</p>}</div>

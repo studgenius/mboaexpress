@@ -849,6 +849,15 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - It changes what is shown, never what is allowed: the server rules are the same. A trip is a work trip through `set_trip_purpose`.
 - My work day (`lib/work-day.ts`, `lib/day-plan.ts`): meetings in the phone's storage only, one list per account.
 
+## Border relay (prototype)
+
+- One booking (`relay_book`), two ordinary trips tied by `border_relays`: `leg1` to the post, `leg2` from the other side. Everything a trip has (PIN, SOS, receipt, commission) works for each half. The tax of Cameroon is held only for drivers of Cameroon.
+- `border_crossings.relay`: `off`, `test` (test project only), `open` (post confirmed in the last 30 days, licensed partner, both meeting points, a driver on each side). Drivers are chosen by the team for one side (`relay_drivers`); a half is seen and taken only on its side.
+- Order (`guard_relay_ride`): half 1 cannot start before driver 2 has accepted; half 2 not before half 1 is over. Cancelled before the road: both. At the border the passenger uses `relay_refused`: half 2 is paid back, less `travel_pct` when driver 2 was seen there; `relay_back` gives the way back at `back_pct`, to driver 1 when he is still within `stay_min`.
+- `relay_sweep` every minute: the hour of half 2 follows the position of driver 1, driver 2 is called `call_min` before, the passenger without news is asked, then the team.
+- Driver 2's waiting starts after the time to cross (`wait_start`). Settings in `app_settings.border_relay`.
+- Half 2 is always paid by wallet at booking. Only posts in the same currency.
+
 ## Who ends a trip
 
 - `trip_end_state(ride)`: `near` (within 500 m, setting `early_radius_m`), `far`, `unseen` (no position for 3 minutes) or `exempt` (by the hour, parcels, another city, a driver for the day).

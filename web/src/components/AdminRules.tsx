@@ -1,5 +1,6 @@
 // Team: what the law asks of MboaExpress. Our licences, the papers of drivers,
 // the driver tax to pay every month, and which border posts are open.
+import { AdminRelay } from '@/components/AdminRelay';
 import { currency, toMajor } from '@/lib/money';
 import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useState } from 'react';
@@ -182,6 +183,7 @@ export function AdminRules() {
           {title(Clock, 'Waiting at the pickup and missed rides', 'The driver and the passenger see the same countdown. The driver must call or write before leaving.')}
           <NoShowRules run={run} />
         </Card>
+        <AdminRelay />
         <Card className="p-5 xl:col-span-2">
           {title(MapPin, 'Border posts', 'Passengers can book the ride to a post only if it was confirmed open in the last 30 days.')}
           <ul className="mt-2 grid gap-x-8 xl:grid-cols-2">{r.crossings.map((c) => <CrossingRow key={`${c.id}-${c.checked_on}-${c.state}`} c={c} asked={r.demand[c.far_country] ?? 0} run={run} />)}</ul>
