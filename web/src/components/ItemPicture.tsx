@@ -49,5 +49,8 @@ export function ItemPicture({ item, category, eager = false }: { item: Pictured;
   const url = item.photo_path && broken !== item.photo_path ? mediaUrl(item.photo_path) : null;
   if (url) return <img src={url} alt={item.name} translate="no" loading={eager ? undefined : 'lazy'} decoding="async" onError={() => setBroken(item.photo_path)} className="h-full w-full bg-[#F6F3EA] object-cover" />;
   const kind = itemKind(item.name, item.section);
-  return <span aria-hidden="true" className="flex h-full w-full items-center justify-center bg-gradient-to-b from-[#FBF9F2] to-[#F1EBDA]">{kind ? <svg viewBox="0 0 120 90" className="h-[82%] w-[82%]">{DRAW[kind]}</svg> : <span className="flex h-[70%] w-[60%] items-center justify-center [&>svg]:h-full [&>svg]:w-full"><ServiceArt name={ART_OF[category]} width={60} /></span>}</span>;
+  return <span aria-hidden="true" className="flex h-full w-full items-center justify-center bg-gradient-to-b from-[#FBF9F2] to-[#F1EBDA]">{kind ? <svg viewBox="0 0 120 90" className="h-[78%] w-[78%]">{DRAW[kind]}</svg> : <span className="flex h-[70%] w-[60%] items-center justify-center [&>svg]:h-full [&>svg]:w-full"><ServiceArt name={ART_OF[category]} width={60} /></span>}</span>;
 }
+
+/** In a list: a circle of the size of the shop's logo. */
+export const RoundPicture = ({ item, category, dim = false }: { item: Pictured; category: VendorCategory; dim?: boolean }) => <span className={`block h-16 w-16 shrink-0 overflow-hidden rounded-full shadow-[0_0_0_1px_#ECE8DD] ${dim ? 'opacity-55 grayscale' : ''}`}><ItemPicture item={item} category={category} /></span>;

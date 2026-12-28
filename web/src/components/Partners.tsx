@@ -3,7 +3,7 @@
 //    runs its shop (orders, products, settings, money).
 //  - Shops: customers browse live shops, fill a basket and order; delivery
 //    by MboaExpress drivers (the order then follows like an errand).
-import { ItemPicture } from '@/components/ItemPicture';
+import { ItemPicture, RoundPicture } from '@/components/ItemPicture';
 import { Sheet } from '@/components/BookingSheets';
 import { ART_OF, ShopLogo } from '@/components/ShopLogo';
 import { offerPrice, takeShop, type Shop } from '@/lib/near';
@@ -774,15 +774,14 @@ export function Shops({ page = 'shops', onNavigate }: { page?: ShopPage; onNavig
       {goods.length > 0 && (
         <section className="mb-5">
           <h2 className="mb-2 px-1 font-display text-[16px] font-semibold text-[#0F172A]">{words.length > 0 && !w.cats ? 'Products' : w.list}</h2>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">{goods.map((p) => (
-            <button key={p.id} onClick={() => { const vendor = all.find((v) => v.id === p.vendor_id); if (vendor) setOpen({ vendor, add: p.id }); }} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#ECE8DD] bg-white text-left">
-              <span className={`relative block aspect-[4/3] w-full overflow-hidden ${p.vendors.is_open ? '' : 'opacity-60 grayscale'}`}><ItemPicture item={p} category={p.vendors.category} />
-                <span className="absolute left-2 top-2 flex gap-1">{p.is_daily_special && <span className="rounded-full bg-[#7A5F0B] px-2 py-0.5 text-[11px] font-semibold text-white">Today</span>}{p.age_restricted && <span translate="no" className="rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</span>
-                {p.vendors.is_open && <span aria-hidden className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-[#047857] text-white shadow-[0_0_0_2px_#fff]"><Plus size={16} /></span>}</span>
-              <span className="flex min-w-0 flex-1 flex-col px-3 py-2.5"><span className="line-clamp-2 text-[13.5px] font-semibold leading-tight text-[#0F172A]">{p.name}</span>
+          <Card className="divide-y divide-[#F1EEE5]">{goods.map((p) => (
+            <button key={p.id} onClick={() => { const vendor = all.find((v) => v.id === p.vendor_id); if (vendor) setOpen({ vendor, add: p.id }); }} className="flex w-full items-center gap-3 px-3.5 py-3 text-left">
+              <RoundPicture item={p} category={p.vendors.category} dim={!p.vendors.is_open} />
+              <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-1.5"><span className="text-sm font-semibold leading-tight text-[#0F172A]">{p.name}</span>{p.is_daily_special && <span className="rounded-full border border-[#C9A227] px-1.5 text-[11px] font-semibold text-[#7A5F0B]">Today</span>}{p.age_restricted && <span translate="no" className="rounded-full bg-[#FEE2E2] px-1.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</span>
                 <span className="mt-0.5 block truncate text-xs text-[#5B6B82]"><span translate="no">{p.vendors.name}</span>{!p.vendors.is_open && <> · <span className="text-[#B45309]">Closed</span></>}</span>
-                <span className="mt-auto pt-1.5"><OfferPrice p={p} pct={p.vendors.offer_pct} left /></span></span>
-            </button>))}</div>
+                <span className="mt-1 block"><OfferPrice p={p} pct={p.vendors.offer_pct} left /></span></span>
+              {p.vendors.is_open && <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#047857] text-white"><Plus size={16} /></span>}
+            </button>))}</Card>
         </section>
       )}
       {shown.length > 0 && <h2 className="mb-2 px-1 font-display text-[16px] font-semibold text-[#0F172A]">{w.shops}</h2>}
@@ -857,7 +856,7 @@ function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Shop; 
       <button onClick={onBack} className={`${ghost} mb-4`}><ChevronLeft size={14} /> Back to the list</button>
       {look && (
         <Sheet title={look.name} onClose={() => setLook(null)} action={look.is_available && vendor.is_open && !look.prescription ? 'Add to the basket' : undefined} onAction={() => { add(look.id, 1); setLook(null); }}>
-          <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[#ECE8DD]"><ItemPicture item={look} category={vendor.category} eager /></div>
+          <div className="mx-auto h-[168px] w-[224px] max-w-full overflow-hidden rounded-2xl border border-[#ECE8DD]"><ItemPicture item={look} category={vendor.category} eager /></div>
           {!look.photo_path && <p className="mt-2 text-xs text-[#5B6B82]">A drawing, not the real item: the shop has not added its photo yet.</p>}
           <p className="mt-3 flex items-baseline gap-1.5"><OfferPrice p={look} pct={vendor.offer_pct} left />{look.unit && <span className="text-xs text-[#5B6B82]">/ <span>{look.unit}</span></span>}</p>
           {look.description && <p translate="no" className="mt-2 text-[14.5px] leading-relaxed text-[#334155]">{look.description}</p>}
@@ -880,21 +879,18 @@ function VendorStore({ vendor, add: first, onBack, onOrdered }: { vendor: Shop; 
           {sections.map(([section, list]) => (
             <Card key={section} className="p-4">
               <SectionHeader title={section} />
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              <div className="divide-y divide-[#F1EEE5]">
                 {list.map((p) => { const can = p.is_available && vendor.is_open && !p.prescription, n = cart[p.id] ?? 0; return (
-                  <div key={p.id} className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border ${n > 0 ? 'border-[#047857]' : 'border-[#ECE8DD]'}`}>
-                    <button onClick={() => setLook(p)} aria-haspopup="dialog" className="flex min-w-0 flex-1 flex-col text-left">
-                      <span className={`relative block aspect-[4/3] w-full overflow-hidden ${p.is_available ? '' : 'opacity-50 grayscale'}`}><ItemPicture item={p} category={vendor.category} />
-                        <span className="absolute left-2 top-2 flex gap-1">{p.is_daily_special && <span className="rounded-full bg-[#7A5F0B] px-2 py-0.5 text-[11px] font-semibold text-white">Today</span>}{p.age_restricted && <span translate="no" className="rounded-full bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</span></span>
-                      <span className="block w-full px-3 pt-2.5"><span className="line-clamp-2 text-[13.5px] font-semibold leading-tight text-[#0F172A]">{p.name}</span>
-                        <span className="mt-1 flex flex-wrap items-baseline gap-x-1"><OfferPrice p={p} pct={vendor.offer_pct} left />{p.unit && <span className="text-xs text-[#5B6B82]">/ <span>{p.unit}</span></span>}</span></span>
+                  <div key={p.id} className="flex items-center gap-2 py-3">
+                    <button onClick={() => setLook(p)} aria-haspopup="dialog" className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                      <RoundPicture item={p} category={vendor.category} dim={!p.is_available} />
+                      <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-1.5"><span className="text-sm font-semibold leading-tight text-[#0F172A]">{p.name}</span>{p.is_daily_special && <span className="rounded-full border border-[#C9A227] px-1.5 text-[11px] font-semibold text-[#7A5F0B]">Today</span>}{p.age_restricted && <span translate="no" className="rounded-full bg-[#FEE2E2] px-1.5 text-[11px] font-bold text-[#991B1B]">18+</span>}</span>
+                        <span className="mt-1 flex flex-wrap items-baseline gap-x-1"><OfferPrice p={p} pct={vendor.offer_pct} left />{p.unit && <span className="text-xs text-[#5B6B82]">/ <span>{p.unit}</span></span>}</span>
+                        {!can && <span className="mt-0.5 block text-xs text-[#B45309]">{p.prescription ? 'At the pharmacy only' : !p.is_available ? 'Not available' : 'Closed'}</span>}</span>
                     </button>
-                    <div className="flex min-h-[56px] items-center justify-between px-2 pb-2 pt-1.5">
-                      {!can ? <span className="px-1 text-xs text-[#B45309]">{p.prescription ? 'At the pharmacy only' : !p.is_available ? 'Not available' : 'Closed'}</span> : n > 0 ? <>
-                        <button onClick={() => add(p.id, -1)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0]" aria-label={`Less ${p.name}`}><Minus size={15} /></button><span translate="no" className="text-sm font-semibold">{n}</span>
-                        <button onClick={() => add(p.id, 1)} className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#047857] text-white" aria-label={`Add ${p.name}`}><Plus size={15} /></button></>
-                        : <button onClick={() => add(p.id, 1)} className="mbx-line flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold text-[#047857]" aria-label={`Add ${p.name}`}><Plus size={15} /> <span>Add</span></button>}
-                    </div>
+                    {can && <span className="flex shrink-0 items-center gap-1">
+                      {n > 0 && <><button onClick={() => add(p.id, -1)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0]" aria-label={`Less ${p.name}`}><Minus size={15} /></button><span translate="no" className="w-5 text-center text-sm font-semibold">{n}</span></>}
+                      <button onClick={() => add(p.id, 1)} className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#047857] text-white" aria-label={`Add ${p.name}`}><Plus size={15} /></button></span>}
                   </div>); })}
               </div>
             </Card>
