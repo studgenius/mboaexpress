@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { serviceOpen, useContent, type Service } from '@/lib/place';
 import { useCoaches } from '@/lib/coaches';
 import { useBusAccess } from '@/lib/bus';
+import { useRelayRoads } from '@/lib/relay';
 import { useMyDiscount } from '@/lib/discount';
 import { fold } from '@/lib/trip-shape';
 import { translate } from '@/i18n';
@@ -26,6 +27,7 @@ export function ServicesPage({ onNavigate }: { onNavigate: (v: string) => void }
   const content = useContent(profile?.id);
   const coaches = (useCoaches().companies ?? []).length > 0;
   const lines = useBusAccess('customer', profile?.id);
+  const { roads } = useRelayRoads(profile?.id);
   const gift = useMyDiscount(content?.country.code, profile?.id);
   const [shops, setShops] = useState<Set<string>>(new Set());
   const [q, setQ] = useState('');
@@ -53,6 +55,7 @@ export function ServicesPage({ onNavigate }: { onNavigate: (v: string) => void }
       open('ride') && { key: 'airport', art: 'plane', width: 44, label: 'Airport', sub: 'Your flight followed', back: 'Give your flight number: the driver comes at the right time, even if the plane is late.', go: () => onNavigate('airport'), also: 'avion vol nsimalen' },
       open('ride') && { key: 'hour', art: 'steward', width: 30, label: 'By the hour', sub: 'The car waits between meetings', back: 'One car for several meetings. You add the stops as you go and pay the time used.', go: book('hourly'), also: 'location chauffeur disposition journee' },
       open('intercity') && { key: 'city', art: 'road', width: 46, label: 'Other cities', sub: 'A car and its driver', back: 'Douala to Yaoundé and back, with one driver who stays with you if you need him for several days.', go: book('intercity'), also: 'voyage mission yaounde kribi bafoussam' },
+      roads.length > 0 && { key: 'relay', art: 'border', width: 54, label: 'Border relay', sub: 'Two drivers, one price', back: 'To the other side of the border: a driver takes you to the post, you cross with your papers, another one waits for you.', go: () => onNavigate('relay'), also: 'frontiere pays voisin gabon bitam etranger' },
       open('ride') && { key: 'ride', art: 'taxi', width: 58, label: 'Taxi', sub: 'For a short trip', back: 'A yellow taxi for you alone, now or later, at a fixed price. The receipt is in your history.', tag: off, go: book('ride'), also: 'course cab' },
       open('moto') && { key: 'moto', art: 'moto', width: 42, label: 'Moto', sub: 'When the roads are full', back: 'The fastest in traffic jams. The driver gives you a helmet.', tag: off, go: book('moto'), also: 'bendskin urgent retard' },
     ]) },
@@ -77,6 +80,7 @@ export function ServicesPage({ onNavigate }: { onNavigate: (v: string) => void }
       open('ride') && { key: 'hour', art: 'steward', width: 30, label: 'By the hour', sub: 'Taxi or car, stops as you go', back: 'One hour to start, your stops on the way, then each minute counts. You pay at the last stop.', go: book('hourly'), also: 'mariage deuil course location chauffeur' },
       open('ride') && { key: 'airport', art: 'plane', width: 44, label: 'Airport', sub: 'Your flight followed', back: 'Give your flight number: the driver comes at the right time, even if the plane is late.', go: () => onNavigate('airport'), also: 'avion vol nsimalen' },
       cityWays.length > 0 && { key: 'city', art: 'road', width: 46, label: 'Other cities', sub: 'Driver, carpool or bus', back: 'One place to compare: a driver with a car, a seat in a car already going there, or the bus.', go: open('intercity') ? book('intercity') : cityWays.length === 1 ? cityWays[0].go : () => setChoice('city'), also: 'voyage village kribi yaounde bafoussam covoiturage carpool occasion bus agence car' },
+      roads.length > 0 && { key: 'relay', art: 'border', width: 54, label: 'Border relay', sub: 'Two drivers, one price', back: 'To the other side of the border: a driver takes you to the post, you cross with your papers, another one waits for you.', go: () => onNavigate('relay'), also: 'frontiere pays voisin gabon bitam etranger' },
       lines && open('buses') && { key: 'lines', art: 'bus', width: 54, label: 'Bus lines', sub: 'Buses on the road now', back: 'The lines, the stops and the fares, with the buses moving on the map.', go: () => onNavigate('buses') }]) },
     { title: 'For your loved ones', tiles: only([
       open('ride') && { key: 'senior', art: 'family', width: 42, label: 'Older person', sub: 'Help at the door, no hurry', back: 'Car only. Say what helps: an arm to the door, the front seat, a call instead of a message.', go: book('senior'), also: 'maman papa grand-mere grand-pere personne agee senior ancien' },

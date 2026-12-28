@@ -65,6 +65,7 @@ const files = {
   AdminRules: () => import('@/components/AdminRules'),
   AdminDriverWatch: () => import('@/components/AdminDriverWatch'),
   Borders: () => import('@/components/Borders'),
+  RelayPage: () => import('@/components/RelayPage'),
   AdminDriverServices: () => import('@/components/AdminDriverServices'),
   AdminErrands: () => import('@/components/AdminErrands'),
   AdminPartners: () => import('@/components/AdminPartners'),
@@ -173,6 +174,7 @@ const AdminBuses = page(files.AdminBuses, 'AdminBuses');
 const AdminRules = page(files.AdminRules, 'AdminRules');
 const AdminDriverWatch = page(files.AdminDriverWatch, 'AdminDriverWatch');
 const BordersPage = page(files.Borders, 'BordersPage');
+const RelayPage = page(files.RelayPage, 'RelayPage');
 const DriverAccident = page(files.AccidentReport, 'DriverAccident');
 const AccidentPublic = page(files.AccidentReport, 'AccidentPublic');
 const DriverFinances = page(files.DriverFinances, 'DriverFinances');
@@ -322,6 +324,7 @@ function Dashboard() {
       case 'buses': return <BusesPage />;
       case 'mybus': return <DriverBus />;
       case 'abuses': return <AdminBuses />;
+      case 'relay': return <RelayPage onNavigate={setActiveView} relay={relay.relay} />;
       case 'borders': return <BordersPage onNavigate={setActiveView} />;
       case 'coride': return <FindCoRides onNavigate={setActiveView} />;
       case 'send': return <SendInCity onNavigate={setActiveView} />;
@@ -465,7 +468,7 @@ function Dashboard() {
           {role === 'driver' && profile.is_online && locationProblem && (view === 'home' || view === 'navigation') && (
             <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]">{locationProblem}</p>
           )}
-          {relay.relay && (role === 'customer' ? ['home', 'journey'] : ['home', 'navigation']).includes(view) && <RelayCard relay={relay.relay} reload={relay.reload} offline={relay.offline} />}
+          {relay.relay && (role === 'customer' ? ['home', 'journey', 'relay'] : ['home', 'navigation']).includes(view) && <RelayCard relay={relay.relay} reload={relay.reload} offline={relay.offline} />}
           <PageTitle.Provider value={barTitle}><PageBoundary key={view}><Suspense fallback={<Spinner />}>{renderView()}</Suspense></PageBoundary></PageTitle.Provider>
         </div>
       </main>

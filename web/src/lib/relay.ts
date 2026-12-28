@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { pollMs } from '@/lib/connectivity';
 import type { Bead } from '@/components/Thread';
+import type { LatLng } from '@/lib/geo';
 import { RIDE_CHANGED } from '@/lib/planned';
 
 export type RelayStep = 'seeking' | 'ready' | 'to_border' | 'at_post' | 'crossing' | 'riding' | 'refused';
@@ -49,4 +50,35 @@ export function useRelay(userId: string | undefined, role: string | undefined) {
     return () => { window.clearInterval(t); window.removeEventListener('focus', look); window.removeEventListener(RIDE_CHANGED, look); };
   }, [on, load, active]);
   return { relay, reload: load, offline };
+}
+
+export interface RelayRoad { id: string; state: 'test' | 'open'; near_country: string; far_country: string; far_name: string; far_town: string; near_place: string; far_place: string; town_lat: number | null; town_lng: number | null }
+let seen: { user: string; at: number; roads: RelayRoad[] } | null = null;
+/** The roads offered today. Asked once, then kept ten minutes: several pages show them. */
+export function useRelayRoads(userId: string | undefined) {
+  const fresh = seen && seen.user === userId && Date.now() - seen.at < 600_000 ? seen.roads : null;
+  const [roads, setRoads] = useState<RelayRoad[]>(fresh ?? []), [loading, setLoading] = useState(!fresh);
+  useEffect(() => {
+    if (!userId) return;
+    if (seen && seen.user === userId && Date.now() - seen.at < 600_000) { setRoads(seen.roads); setLoading(false); return; }
+    let live = true;
+    void supabase.rpc('relay_roads').then(({ data, error }) => {
+      if (!error) seen = { user: userId, at: Date.now(), roads: (data as RelayRoad[] | null) ?? [] };
+      if (live) { if (!error) setRoads(seen!.roads); setLoading(false); }
+    });
+    return () => { live = false; };
+  }, [userId]);
+  return { roads, loading };
+}
+/** The country to look in for an address: the far town and its post are on the other side. */
+export function countryOf(address: string, roads: RelayRoad[], home: string): string {
+  const last = address.split(',').pop()!.trim().toLowerCase();
+  const r = roads.find((x) => [x.far_town, x.far_place, x.far_place.split(',').pop()!].some((n) => n.trim().toLowerCase() === last));
+  return r ? r.far_country : home;
+}
+/** An address in the far town, when no map knows it: the centre of that town. */
+export function farTown(address: string, roads: RelayRoad[]): LatLng | null {
+  const last = address.split(',').pop()!.trim().toLowerCase();
+  const r = roads.find((x) => x.far_town.toLowerCase() === last && x.town_lat !== null && x.town_lng !== null);
+  return r ? { lat: r.town_lat!, lng: r.town_lng! } : null;
 }

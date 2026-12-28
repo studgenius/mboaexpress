@@ -34,6 +34,7 @@ export function getNavItems(role: UserRole, work = false): { primary: NavItem[];
         { id: 'book', label: 'Book a ride', icon: Map },
         { id: 'journey', label: 'Scheduled trips', icon: CalendarClock },
         { id: 'airport', label: 'Airport', icon: Plane },
+        { id: 'borders', label: 'Neighbouring countries', icon: Globe2 },
         { id: 'deluxe', label: 'Deluxe', icon: Crown },
         { id: 'send', label: 'Send documents', icon: Package },
         { id: 'company', label: 'Company account', icon: Building2 },
@@ -43,7 +44,6 @@ export function getNavItems(role: UserRole, work = false): { primary: NavItem[];
         { id: 'channels', label: 'WhatsApp / SMS', icon: MessageSquare },
       ],
       secondary: [
-        { id: 'borders', label: 'Neighbouring countries', icon: Globe2 },
         { id: 'safety', label: 'Safety', icon: ShieldCheck },
         { id: 'support', label: 'Help & support', icon: LifeBuoy },
         { id: 'complaints', label: 'Complaints', icon: AlertCircle },
@@ -58,6 +58,7 @@ export function getNavItems(role: UserRole, work = false): { primary: NavItem[];
         { id: 'book', label: 'Book a ride', icon: Map },
         { id: 'coride', label: 'Carpool', icon: Users },
         { id: 'coaches', label: 'Intercity buses', icon: BusFront },
+        { id: 'borders', label: 'Neighbouring countries', icon: Globe2 },
         { id: 'deluxe', label: 'Deluxe', icon: Crown },
         { id: 'errands', label: 'My orders', icon: ShoppingBasket },
         { id: 'shops', label: 'Shops', icon: Store },
@@ -70,7 +71,6 @@ export function getNavItems(role: UserRole, work = false): { primary: NavItem[];
         { id: 'promotions', label: 'Points and offers', icon: Sparkles },
       ],
       secondary: [
-        { id: 'borders', label: 'Neighbouring countries', icon: Globe2 },
         { id: 'safety', label: 'Safety', icon: ShieldCheck },
         { id: 'support', label: 'Help & support', icon: LifeBuoy },
         { id: 'complaints', label: 'Complaints', icon: AlertCircle },
@@ -167,13 +167,13 @@ export function getNavItems(role: UserRole, work = false): { primary: NavItem[];
 // Pages a role may open: its menu, the account menu, and pages linked from
 // inside its own screens. Anything else falls back to the home page.
 const LINKED_PAGES: Record<UserRole, string[]> = {
-  customer: ['visits', 'airport', 'circle', 'application', 'buses', 'send', 'market', 'essentials', 'moving', 'meals', 'bakery', 'groceries', 'pharmacy', 'drinks'],
+  customer: ['relay', 'visits', 'airport', 'circle', 'application', 'buses', 'send', 'market', 'essentials', 'moving', 'meals', 'bakery', 'groceries', 'pharmacy', 'drinks'],
   driver: ['circle', 'mybus'],
   owner: ['circle'],
   admin: [],
   partner: [],
 };
-const ACCOUNT_PAGES: Record<string, string> = { visits: 'Guided visits', airport: 'Airport', send: 'Parcel in the city', market: 'Market basket', essentials: 'Gas and water', moving: 'Moving', meals: 'Meals', bakery: 'Bakery', groceries: 'Groceries', pharmacy: 'Pharmacy', drinks: 'Drinks', buses: 'Buses', mybus: 'My bus line', profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', start: 'My file' };
+const ACCOUNT_PAGES: Record<string, string> = { relay: 'Border relay', visits: 'Guided visits', airport: 'Airport', send: 'Parcel in the city', market: 'Market basket', essentials: 'Gas and water', moving: 'Moving', meals: 'Meals', bakery: 'Bakery', groceries: 'Groceries', pharmacy: 'Pharmacy', drinks: 'Drinks', buses: 'Buses', mybus: 'My bus line', profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', start: 'My file' };
 
 export function canOpen(role: UserRole, view: string): boolean {
   const { primary, secondary } = getNavItems(role);
@@ -189,7 +189,7 @@ export function pageTitle(role: UserRole, view: string): string {
 // The long menus read in three short parts; an entry not listed here stays at the top.
 const GROUPS: Partial<Record<UserRole, [string, string[]][]>> = {
   customer: [
-    ['Travel', ['book', 'journey', 'coride', 'coaches', 'buses', 'deluxe', 'history']],
+    ['Travel', ['book', 'journey', 'coride', 'coaches', 'buses', 'borders', 'deluxe', 'history']],
     ['Send and buy', ['shops', 'errands', 'parcels']],
     ['My account', ['wallet', 'promotions', 'messages', 'channels']],
   ],
@@ -200,7 +200,7 @@ const GROUPS: Partial<Record<UserRole, [string, string[]][]>> = {
 };
 
 const WORK_GROUPS: [string, string[]][] = [
-  ['Work trips', ['book', 'journey', 'airport', 'deluxe']],
+  ['Work trips', ['book', 'journey', 'airport', 'borders', 'deluxe']],
   ['My company', ['send', 'company', 'history', 'wallet']],
   ['Messages', ['messages', 'channels']],
 ];

@@ -2,9 +2,12 @@
 // stop at the border: a ride to the post, the passenger crosses with their
 // papers, and rides on with a local partner once there is one.
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, CircleHelp, MapPin, OctagonX } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, CircleHelp, MapPin, OctagonX } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Card, PageHeader, Spinner } from '@/components/ui';
+import { ServiceArt } from '@/components/ServiceArt';
+import { useAuth } from '@/lib/auth';
+import { useRelayRoads } from '@/lib/relay';
 import { setRouteIntent } from '@/components/ServicePicker';
 import type { LatLng } from '@/lib/geo';
 
@@ -64,6 +67,8 @@ export function BorderCard({ plan, onPlace }: { plan: BorderPlan; onPlace: (side
 }
 
 export function BordersPage({ onNavigate }: { onNavigate: (v: string) => void }) {
+  const { profile } = useAuth();
+  const { roads } = useRelayRoads(profile?.id);
   const [posts, setPosts] = useState<Post[] | null>(null);
   useEffect(() => { void supabase.rpc('border_posts').then(({ data }) => setPosts((data as Post[]) ?? [])); }, []);
   if (!posts) return <Spinner />;
@@ -74,6 +79,18 @@ export function BordersPage({ onNavigate }: { onNavigate: (v: string) => void })
     <>
       <PageHeader title="Neighbouring countries" subtitle="Ride to the border, cross with your papers, ride on from the other side." />
       <div className="mx-auto max-w-2xl space-y-4">
+        {roads.length > 0 && (
+          <button onClick={() => onNavigate('relay')} className="flex w-full items-center gap-4 rounded-3xl bg-gradient-to-br from-[#065F46] to-[#053B2E] p-4 text-left text-white shadow-[0_8px_22px_rgba(4,120,87,0.24)]">
+            <span className="flex h-[60px] w-[68px] shrink-0 items-center justify-center rounded-2xl bg-[#FBF9F2]"><ServiceArt name="border" width={56} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-[17px] font-semibold leading-snug">All the way, with two drivers</span>
+              <span className="mt-0.5 block text-[13px] text-[#D1FAE5]">A driver on each side, one booking, one price.</span>
+              <span className="mt-2 flex flex-wrap gap-1.5">{roads.map((r) => <span key={r.id} className="rounded-full bg-white/15 px-2.5 py-1 text-[12px] font-semibold text-[#E9D48A]"><span translate="no">{r.far_town}</span> · <span>{r.far_name}</span>{r.state === 'test' && <span translate="no"> · Test</span>}</span>)}</span>
+            </span>
+            <ChevronRight size={20} className="shrink-0 text-[#E9D48A]" />
+          </button>
+        )}
+        {roads.length > 0 && <h3 className="px-1 pt-1 font-display text-[15px] font-semibold text-[#0F172A]">Or a ride to the border post only</h3>}
         {countries.map((c) => (
           <Card key={c} className="overflow-hidden">
             <p className="border-b border-[#F1F5F9] px-4 py-3 font-semibold">{c}</p>

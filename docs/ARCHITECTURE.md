@@ -861,6 +861,7 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - `border_crossings.relay`: `off`, `test` (test project only), `open` (post confirmed in the last 30 days, licensed partner, both meeting points, a driver on each side). Drivers are chosen by the team for one side (`relay_drivers`); a half is seen and taken only on its side.
 - Order (`guard_relay_ride`): half 1 cannot start before driver 2 has accepted; half 2 not before half 1 is over. Cancelled before the road: both. At the border the passenger uses `relay_refused`: half 2 is paid back, less `travel_pct` when driver 2 was seen there; `relay_back` gives the way back at `back_pct`, to driver 1 when he is still within `stay_min`.
 - `relay_sweep` every minute: the hour of half 2 follows the position of driver 1, driver 2 is called `call_min` before, the passenger without news is asked, then the team.
+- A service of its own: page `relay` (`RelayPage.tsx`), opened from Neighbouring countries and from Services. The ordinary booking page only shows a door to it (`RelayDoor`), with the addresses carried over. `relay_roads()` says which roads are offered today; when none is, the tile and the option are not shown.
 - Driver 2's waiting starts after the time to cross (`wait_start`). Settings in `app_settings.border_relay`.
 - Half 2 is always paid by wallet at booking. Only posts in the same currency.
 

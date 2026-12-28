@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, ChevronDown, Footprints, Loader2, WifiOff } from 'lucide-react';
 import { Card, Price } from '@/components/ui';
 import { DriverFace } from '@/components/DriverFace';
+import { ServiceArt } from '@/components/ServiceArt';
 import { Sheet } from '@/components/BookingSheets';
 import { supabase } from '@/lib/supabase';
 import { job } from '@/lib/jobs';
@@ -108,14 +109,32 @@ function PayPick({ value, onChange, cash = 'Cash', wallet = 'Wallet' }: { value:
   return <div role="radiogroup" aria-label="How do you pay?" className="grid grid-cols-2 gap-1 rounded-2xl border border-[#ECE8DD] bg-white p-1">{([['Cash', cash], ['MboaExpress Wallet', wallet]] as const).map(([v, name]) => <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={`min-h-[44px] rounded-xl px-2 text-[13px] font-semibold ${value === v ? 'bg-[#065F46] text-white' : 'text-[#475569]'}`}>{name}</button>)}</div>;
 }
 
-/** On the booking page, when the two places are on two sides of a border we cover. */
-export function RelayOffer({ from, to, pickup, destination, passengers, luggage, balance, onBooked, onTopUp }: { from: LatLng; to: LatLng; pickup: string; destination: string; passengers: number; luggage: number; balance: number; onBooked: () => void; onTopUp: () => void }) {
-  const [q, setQ] = useState<RelayQuote | null>(null), [at, setAt] = useState(''), [pay, setPay] = useState<'Cash' | 'MboaExpress Wallet'>('Cash'), [papers, setPapers] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+/** On the ordinary booking page: the relay is another service, this is the door to it. */
+export function RelayDoor({ from, to, onGo }: { from: LatLng; to: LatLng; onGo: () => void }) {
+  const [q, setQ] = useState<RelayQuote | null>(null);
   useEffect(() => {
     let live = true;
-    void supabase.rpc('relay_quote', { p_from_lat: from.lat, p_from_lng: from.lng, p_to_lat: to.lat, p_to_lng: to.lng }).then(({ data }) => { if (!live) return; const x = data as RelayQuote | null; setQ(x); if (x) setAt((v) => v || toTripInput(new Date(Date.now() + (x.state === 'test' ? 45 : 24 * 60) * 60_000))); });
+    void supabase.rpc('relay_quote', { p_from_lat: from.lat, p_from_lng: from.lng, p_to_lat: to.lat, p_to_lng: to.lng }).then(({ data }) => { if (live) setQ(data as RelayQuote | null); });
     return () => { live = false; };
   }, [from.lat, from.lng, to.lat, to.lng]);
+  if (!q) return null;
+  return (
+    <button onClick={onGo} className="mb-3 flex min-h-[72px] w-full items-center gap-3 rounded-2xl border border-[#E9DDB4] bg-[#FDFBF4] px-4 py-3 text-left">
+      <ServiceArt name="border" width={46} />
+      <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-[#0F172A]"><span>All the way, with two drivers</span>{q.state === 'test' && <TestTag />}</span><span className="mt-0.5 block text-[13px] text-[#475569]"><span>Border relay</span> · <span translate="no" className="font-semibold text-[#0F172A]">{formatXaf(q.total)}</span></span></span>
+      <ArrowRight size={18} className="shrink-0 text-[#A8861B]" />
+    </button>
+  );
+}
+
+/** One price for the two halves, on the page of the border relay. */
+export function RelayOffer({ from, to, pickup, destination, passengers, luggage, when, balance, onNone, onBooked, onTopUp }: { from: LatLng; to: LatLng; pickup: string; destination: string; passengers: number; luggage: number; when?: string; balance: number; onNone: (none: boolean) => void; onBooked: () => void; onTopUp: () => void }) {
+  const [q, setQ] = useState<RelayQuote | null>(null), [at, setAt] = useState(when ?? ''), [pay, setPay] = useState<'Cash' | 'MboaExpress Wallet'>('Cash'), [papers, setPapers] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    void supabase.rpc('relay_quote', { p_from_lat: from.lat, p_from_lng: from.lng, p_to_lat: to.lat, p_to_lng: to.lng }).then(({ data }) => { if (!live) return; const x = data as RelayQuote | null; setQ(x); onNone(!x); if (x) setAt((v) => v || toTripInput(new Date(Date.now() + (x.state === 'test' ? 45 : 24 * 60) * 60_000))); });
+    return () => { live = false; };
+  }, [from.lat, from.lng, to.lat, to.lng, onNone]);
   if (!q) return null;
   const now = pay === 'Cash' ? q.two.fare : q.total, low = balance < now, leave = tripIso(at);
   const mins = (n: number) => (n >= 60 ? `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, '0')}` : `${n} min`);
@@ -128,10 +147,6 @@ export function RelayOffer({ from, to, pickup, destination, passengers, luggage,
   };
   return (
     <div className="mb-3 overflow-hidden rounded-2xl border border-[#E9DDB4] bg-white">
-      <div className="bg-gradient-to-br from-[#065F46] to-[#053B2E] p-4 text-white">
-        <p className="flex items-start justify-between gap-3"><span className="font-display text-[17px] font-semibold leading-snug">All the way, with two drivers</span>{q.state === 'test' && <TestTag />}</p>
-        <p className="mt-1 text-[13px] text-[#D1FAE5]">One booking, one price. Driver 1 takes you to the border, you cross on foot, driver 2 waits for you.</p>
-      </div>
       <div className="p-4">
         <ol>
           <Point bead="done"><p translate="no" className="truncate text-sm font-semibold text-[#0F172A]">{short(pickup)}</p><p className="mt-0.5 flex justify-between gap-3 text-[13px] text-[#475569]"><span><span>Driver 1</span> · <span translate="no" className="whitespace-nowrap">{Math.round(q.one.km)} km · {mins(q.one.min)}</span></span><Price text={formatXaf(q.one.fare)} /></p></Point>

@@ -6089,4 +6089,21 @@ BEGIN
   END LOOP;
 END $$;
 ROLLBACK;
+\echo '114. border relay page: only the roads offered, only to someone signed in'
+BEGIN;
+DO $$
+DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; j jsonb;
+BEGIN
+  IF has_function_privilege('anon', 'public.relay_roads()', 'EXECUTE') THEN PERFORM t_fail('roads open to visitors'); END IF;
+  DELETE FROM app_settings WHERE key = 'demo_wallet_topups';
+  UPDATE border_crossings SET relay = 'test' WHERE id = 'kye-ossi-bitam';
+  PERFORM t_as(u::text);
+  IF relay_roads() <> '[]'::jsonb THEN PERFORM t_fail('test road shown outside a test project'); END IF;
+  INSERT INTO app_settings (key, value) VALUES ('demo_wallet_topups', 'true');
+  j := relay_roads();
+  IF jsonb_array_length(j) <> 1 OR j -> 0 ->> 'id' <> 'kye-ossi-bitam' OR j -> 0 ->> 'state' <> 'test' THEN PERFORM t_fail('road missing: ' || j::text); END IF;
+  IF j::text ILIKE '%driver%' OR j::text ILIKE '%partner%' THEN PERFORM t_fail('too much told'); END IF;
+END $$;
+ROLLBACK;
+
 \echo 'ALL SECURITY TESTS PASSED'
