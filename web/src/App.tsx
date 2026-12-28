@@ -13,6 +13,8 @@ import { ConnectivityBanner } from '@/components/ConnectivityBanner';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { NewVersion } from '@/components/NewVersion';
 import { DirectToAnswer } from '@/components/PayDriver';
+import { TripEndAsk } from '@/components/TripEnd';
+import { useTripEnd } from '@/lib/trip-end';
 import { pendingPayLink } from '@/lib/abroad';
 import { chosenLanguage, loadAdminFrench, setLanguage } from '@/i18n';
 import { PageBoundary } from '@/components/PageBoundary';
@@ -209,6 +211,9 @@ function Dashboard() {
   const { profile, signOut } = useAuth();
   // A notification opens its page: /?open=derrands, or a message when the app is already open.
   const [mini, setMini] = useState(() => { try { return localStorage.getItem('mbx:menu') === 'icons'; } catch { return false; } });
+  const keepMini = (v: boolean) => { setMini(v); try { localStorage.setItem('mbx:menu', v ? 'icons' : 'names'); } catch { /* storage unavailable */ } };
+  // The strip of icons takes its own room on a phone: the page and the bars at the bottom start beside it.
+  useEffect(() => { document.documentElement.style.setProperty('--rail', mini ? '56px' : '0px'); }, [mini]);
   const [firstView] = useState(() => new URLSearchParams(window.location.search).get('open') ?? 'home');
   const pages = useViewHistory(firstView);
   const { view: activeView, go: setActiveView } = pages;
@@ -272,7 +277,10 @@ function Dashboard() {
   const content = useContent(profile?.id);
   const pageName = usePageName();
   const liveTrip = useLiveTrip();
-  const onTrip = useOnTrip(profile?.id, profile?.role);
+  const riding = useOnTrip(profile?.id, profile?.role);
+  const tripEnd = useTripEnd(profile?.id, profile?.role, riding);
+  // After a trip that ended early, SOS stays 10 minutes unless the passenger says that all is well.
+  const onTrip = riding || Boolean(tripEnd.end?.sos);
   const sos = useSos();
   // Only during a trip; an alert sent outside a trip, or still needed after it, stays until it is answered.
   const showSos = onTrip || Boolean(sos.alert && (!sos.alert.trip_over || stillNeedsHelp(sos.alert.id)));
@@ -369,14 +377,14 @@ function Dashboard() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
-      <Sidebar mini={mini} setMini={(v) => { setMini(v); try { localStorage.setItem('mbx:menu', v ? 'icons' : 'names'); } catch { /* storage unavailable */ } }} unread={unreadMessages} activeView={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); }} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onSignOut={signOut} />
+      <Sidebar mini={mini} setMini={keepMini} unread={unreadMessages} activeView={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); }} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onSignOut={signOut} />
       {menuOpen && <div className="fixed inset-0 z-[1055] bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} />}
-      <main className={`transition-[margin] duration-200 ${mini ? 'lg:ml-[72px]' : 'lg:ml-[248px]'}`}>
+      <main className={`transition-[margin] duration-200 ${mini ? 'ml-14 lg:ml-[72px]' : 'lg:ml-[248px]'}`}>
         <ConnectivityBanner />
         {role === 'admin' && <SosTeamBar onOpen={() => setActiveView('asos')} hidden={view === 'asos'} />}
         <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] grid min-h-[60px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[64px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <button className="shrink-0 rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" aria-label="Menu" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
+            <button className={`shrink-0 rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden ${mini ? 'hidden' : ''}`} aria-label="Menu" onClick={() => keepMini(true)}><Menu size={21} /></button>
             <div className="min-w-0">
               <p className="hidden text-sm font-medium text-[#475569] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
               <h1 className="line-clamp-2 font-display text-base font-semibold leading-tight tracking-tight sm:hidden">{barTitle}</h1>
@@ -460,6 +468,7 @@ function Dashboard() {
       {isTourRole(role) && !payFor && <Suspense fallback={null}><Guide userId={profile.id} role={role} name={profile.full_name?.split(' ')[0] ?? ''} cfa={isCfa()} place={content?.country} quiet={!['home', 'start'].includes(view) || Boolean(profile.is_online) || menuOpen} onHelp={openAsk} /></Suspense>}
       {role === 'customer' && !payFor && <PinPopup />}
       {role !== 'admin' && <SosAfterTrip onTrip={onTrip} />}
+      {role === 'customer' && !sos.open && <TripEndAsk end={tripEnd.end} reload={tripEnd.reload} onBook={() => setActiveView('book')} />}
       {role !== 'admin' && <SosSheet onCircle={() => { setActiveView('circle'); window.scrollTo({ top: 0 }); }} />}
       {!menuOpen && <SwipePages canBack={pages.canBack} canForward={pages.canForward} onBack={pages.back} onForward={pages.forward} />}
       <AwaHelp above={VIEWS_WITH_OWN_BAR.includes(view) ? 'bar' : 'tabs'} />

@@ -843,6 +843,15 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - City rides booked with a quote only: not airport, intercity, Deluxe, deliveries, WhatsApp or SMS.
 - `moto_zones`: circles with optional hours, edited in Admin, Rules. `moto_closed(lat, lng, at)` looks 30 minutes ahead. Enforced for quotes, bookings, small deliveries, WhatsApp/SMS prices, couriers and parcels. Only the start and the end are checked, not the route in between.
 
+## Who ends a trip
+
+- `trip_end_state(ride)`: `near` (within 500 m, setting `early_radius_m`), `far`, `unseen` (no position for 3 minutes) or `exempt` (by the hour, parcels, another city, a driver for the day).
+- "Complete trip" is refused when far (`guard_trip_end`); the driver gives a reason with `end_trip_early`. Unseen: the trip ends and the passenger is asked whether they arrived. An end sent later from a phone without network is asked, never refused.
+- The passenger says "I get out here" (`ask_to_get_out`), the driver confirms. After 10 minutes still in the car, the team is told.
+- Price: the passenger's choice is the full price. The driver stops: the smaller of the distance from the start and the progress towards the destination; nothing for a breakdown in the first 5 minutes. Paid in advance: the difference goes back to the wallet.
+- Question to the passenger (`my_trip_end`, `answer_trip_end`). "No", or no answer in 3 minutes (`trip_end_sweep`): the team is told (page SOS alerts, `admin_trip_ends`), and SOS stays 10 minutes. The driver never sees the answer.
+- `driver_drops.kind = 'ended_early'` counts in Drivers to watch, except when the passenger asked first.
+
 ## Paying the driver directly, and operators that do not answer
 
 - Drivers give their own mobile money numbers (`driver_pay_numbers`, `save_pay_number`; refused during a trip, a change is pushed to the driver, a number shared by several drivers goes to the Security Center).

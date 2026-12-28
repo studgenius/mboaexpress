@@ -1129,7 +1129,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
 
         </div>
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#ECE8DD] bg-white/95 px-4 py-2.5 shadow-[0_-6px_20px_rgba(15,23,42,0.05)] backdrop-blur-md safe-bottom xl:hidden">
+      <div className="fixed bottom-0 left-[var(--rail,0px)] right-0 z-30 border-t border-[#ECE8DD] bg-white/95 px-4 py-2.5 shadow-[0_-6px_20px_rgba(15,23,42,0.05)] backdrop-blur-md safe-bottom xl:hidden">
         <div className="mx-auto max-w-lg">
           {routeReady && confirmNote && <div className="mb-2">{confirmNote}</div>}
           <div className="flex items-center gap-2">{routeReady ? <>{payPill}{confirmButton}</> : <p className="flex min-h-[44px] items-center text-sm font-medium text-[#475569]">{blockingReason}</p>}</div>

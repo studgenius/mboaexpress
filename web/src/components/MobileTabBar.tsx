@@ -40,7 +40,7 @@ export function MobileTabBar({ unread = 0, role, view, onNavigate, onMore }: { u
   const tabs = (TABS[role] ?? [{ id: 'home', label: 'Home', icon: LayoutDashboard } as Tab]).filter((t) => viewOpen(c, t.id));
   if (VIEWS_WITH_OWN_BAR.includes(view)) return null;
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-[1040] border-t border-[#ECE8DD] bg-white/95 backdrop-blur-md safe-bottom lg:hidden">
+    <nav aria-label="Main" className="fixed bottom-0 left-[var(--rail,0px)] right-0 z-[1040] border-t border-[#ECE8DD] bg-white/95 backdrop-blur-md safe-bottom lg:hidden">
       <ul className="mx-auto flex max-w-lg items-stretch justify-around">
         {tabs.map((t) => {
           const active = view === t.id;

@@ -186,9 +186,9 @@ function useWide() {
 export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuOpen, onSignOut, mini: icons, setMini }: { /** Icons only. */ mini: boolean; setMini: (v: boolean) => void; unread?: number; activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
   const { profile } = useAuth();
   const role = profile?.role ?? 'customer';
-  // Icons only is for large screens: on a phone the menu always shows its names.
+  // Icons only: a strip beside the page. On a phone, opening it shows the names over the page.
   const wide = useWide();
-  const mini = icons && wide;
+  const mini = icons && (wide || !menuOpen);
   // The page behind stays still while the menu is open, and a swipe to the left closes it.
   useEffect(() => {
     if (!menuOpen || wide) return;
@@ -227,13 +227,14 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
   return (
     <aside style={{ touchAction: 'pan-y', paddingTop: 'calc(env(safe-area-inset-top) + 20px)' }}
       onTouchStart={(e) => { from.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
-      onTouchEnd={(e) => { const f = from.current, t = e.changedTouches[0]; from.current = null; if (f && f.x - t.clientX > 60 && Math.abs(f.y - t.clientY) < 50) setMenuOpen(false); }}
-      className={`fixed inset-y-0 left-0 z-[1060] flex ${mini ? 'w-[72px] px-3' : 'w-[min(288px,86vw)] px-4 lg:w-[248px] lg:px-5'} flex-col overflow-y-auto overflow-x-hidden overscroll-contain bg-[#0F172A] pb-6 text-white transition-[transform,width,visibility] duration-200 no-scrollbar lg:visible lg:translate-x-0 ${menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>
+      onTouchEnd={(e) => { const f = from.current, t = e.changedTouches[0]; from.current = null; if (f && f.x - t.clientX > 60 && Math.abs(f.y - t.clientY) < 50) { if (mini && !wide) setMini(false); else setMenuOpen(false); } }}
+      className={`fixed inset-y-0 left-0 z-[1060] flex ${mini ? 'w-14 px-1.5 lg:w-[72px] lg:px-3' : 'w-[min(288px,86vw)] px-4 lg:w-[248px] lg:px-5'} flex-col overflow-y-auto overflow-x-hidden overscroll-contain bg-[#0F172A] pb-6 text-white transition-[transform,width,visibility] duration-200 no-scrollbar lg:visible lg:translate-x-0 ${menuOpen || mini ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>
       <div className={`flex items-center ${mini ? 'mb-4 flex-col gap-3' : 'mb-7 justify-between pl-2'}`}>
-        {mini ? <LogoMark size={34} title="MboaExpress" /> : <Logo size={34} mode="once" tone="dark" />}
-        <span className="flex items-center">
-          <button onClick={() => setMini(!mini)} aria-expanded={!mini} aria-label={mini ? 'Show the names in the menu' : 'Show icons only'} title={mini ? 'Show the names in the menu' : 'Show icons only'} className="hidden h-11 w-11 lg:flex items-center justify-center rounded-xl text-[#94A3B8] transition hover:bg-white/[0.08] hover:text-white">{mini ? <PanelLeftOpen size={19} strokeWidth={1.8} /> : <PanelLeftClose size={19} strokeWidth={1.8} />}</button>
-          {!mini && <button onClick={() => setMenuOpen(false)} aria-label="Close" className="flex h-11 w-11 rounded-xl text-[#CBD5E1] items-center justify-center lg:hidden"><X size={20} /></button>}
+        {mini ? <LogoMark size={32} title="MboaExpress" /> : <Logo size={34} mode="once" tone="dark" />}
+        <span className={`flex items-center ${mini ? 'flex-col' : ''}`}>
+          <button onClick={() => { if (wide) setMini(!mini); else if (mini) setMenuOpen(true); else { setMini(true); setMenuOpen(false); } }} aria-expanded={!mini} aria-label={mini ? 'Show the names in the menu' : 'Show icons only'} title={mini ? 'Show the names in the menu' : 'Show icons only'} className="flex h-11 w-11 items-center justify-center rounded-xl text-[#94A3B8] transition hover:bg-white/[0.08] hover:text-white">{mini ? <PanelLeftOpen size={19} strokeWidth={1.8} /> : <PanelLeftClose size={19} strokeWidth={1.8} />}</button>
+          {!mini && <button onClick={() => setMenuOpen(false)} aria-label="Close the menu" className="flex h-11 w-11 rounded-xl text-[#CBD5E1] items-center justify-center lg:hidden"><X size={20} /></button>}
+          {mini && <button onClick={() => setMini(false)} aria-label="Hide the menu" title="Hide the menu" className="flex h-11 w-11 items-center justify-center rounded-xl text-[#94A3B8] hover:text-white lg:hidden"><X size={19} /></button>}
         </span>
       </div>
 
@@ -265,7 +266,7 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
         </div>
       </nav>
 
-      <div className="mt-auto space-y-1 pb-20 lg:pb-0">
+      <div className={`mt-auto space-y-1 ${mini ? 'pb-2' : 'pb-20'} lg:pb-0`}>
         {mini ? <div className="mt-3 border-t border-white/10" /> : <p className="px-3 pt-6 text-[12px] font-semibold text-[#94A3B8]">Account</p>}
         <nav className="space-y-1">
           <NavButton item={{ id: 'profile', label: 'Profile', icon: UserRound }} mini={mini} active={activeView === 'profile'} onClick={() => onNavigate('profile')} />

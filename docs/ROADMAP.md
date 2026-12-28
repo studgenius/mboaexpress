@@ -39,7 +39,7 @@ Checks of 27 December: 108 groups of security tests, 218 server tests, about 80 
 | 11 | Free questions to Awa | She answers from the prepared texts only | AI key, with a monthly limit (postponed by choice) | Owner |
 | 12 | Independent security test | Our own tests do not see everything | An outside company before real payments | Budget |
 
-### Decided on 27 December 2026: who ends a trip (first to build)
+### Decided on 27 December 2026: who ends a trip (built on 28 December 2026)
 
 1. Near the destination: nothing changes, the app ends the trip on arrival, or the driver does.
 2. Far from the destination, the driver chooses a reason (passenger's wish, breakdown, blocked road, no network, danger). The passenger is asked "Your driver ended the trip. Is that right?". "No", or no answer: SOS stays on screen for 10 minutes and the team is alerted. This replaces the separate "Are you safe?" question of gap 5.

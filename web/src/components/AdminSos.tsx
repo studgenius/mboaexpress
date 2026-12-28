@@ -1,6 +1,7 @@
 // Team: people asking for help now, who to call, and the police stations of each city.
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, MapPin, Phone, Plus, ShieldCheck, Siren, Trash2 } from 'lucide-react';
+import { AdminTripEnds } from '@/components/AdminTripEnds';
 import { Drawer } from '@/components/Drawer';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
@@ -46,6 +47,7 @@ export function AdminSos() {
   return (
     <>
       <PageHeader title="SOS alerts" subtitle="Call the person first, then the police, then the family." />
+      <AdminTripEnds />
       {error && !post && <p role="alert" className="mb-3 text-sm font-semibold text-[#B91C1C]">{error}</p>}
       {open.length === 0 && <Card className="mb-5"><EmptyState icon={<ShieldCheck size={24} />} title="No open alert" subtitle="This page refreshes by itself." /></Card>}
       <div className="mb-5 grid gap-4 lg:grid-cols-2">{open.map((a) => (

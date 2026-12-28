@@ -17,7 +17,9 @@ import { supabase } from '@/lib/supabase';
 import { plainError } from '@/lib/jobs';
 import { RideTime } from '@/components/RideTime';
 import { useAuth } from '@/lib/auth';
-import { usePayWays } from '@/lib/pay-ways';
+import { payLabel, usePayWays } from '@/lib/pay-ways';
+import { useGetOut, useTripEndInfo } from '@/lib/trip-end';
+import { EndedEarly, GetOut } from '@/components/TripEnd';
 import { connectedMethods, operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
 import { CallButton, ShareTripButton } from '@/components/TripActions';
 import { pollMs } from '@/lib/connectivity';
@@ -184,6 +186,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
     return () => { stop = true; };
   }, [ride?.id, ride?.payment_status, ride?.payment_method]);
 
+  const canGetOut = Boolean(ride && ride.status === 'in_progress' && ride.booking_mode !== 'hourly' && !ride.long_trip && !ride.rider_name && ride.destination_lat != null && !['delivery', 'intercity'].includes(ride.service_type ?? '') && !/^private_driver/.test(ride.service_type ?? ''));
+  const getOut = useGetOut(ride?.id, canGetOut);
+  const endInfo = useTripEndInfo(ride?.id, ride?.status === 'completed');
   // The ways to pay, kept on the phone before arrival.
   usePayWays(ride?.id, Boolean(ride && ride.status === 'in_progress' && ride.payment_status !== 'paid'));
 
@@ -376,7 +381,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <>
                 <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#047857]" role="status" aria-live="polite">
                   {phase === 'completed' ? <CheckCircle2 size={18} /> : unpaid ? <Clock size={18} className="text-[#B45309]" /> : <LogoMark size={24} mode="loop" title="" />}
-                  {unpaid ? <span className="text-[#B45309]">Waiting for your payment</span> : there ? 'You have arrived. Your driver ends the trip.' : over ? 'You have arrived at your destination' : booked ? 'Your driver is booked' : phaseLabels[phase]}{phase === 'searching' && !unpaid && searchSecs > 0 ? ` (${searchSecs}s)` : ''}
+                  {unpaid ? <span className="text-[#B45309]">Waiting for your payment</span> : there ? 'You have arrived. Your driver ends the trip.' : over ? (endInfo ? 'Your trip has ended' : 'You have arrived at your destination') : booked ? 'Your driver is booked' : phaseLabels[phase]}{phase === 'searching' && !unpaid && searchSecs > 0 ? ` (${searchSecs}s)` : ''}
                 </div>
                 {booked ? <p className="text-sm text-[#475569]">We remind you the day before and an hour before. The map and the PIN open when the driver comes.</p> : <LiveLine {...line} />}
                 {phase === 'arriving' && (
@@ -386,6 +391,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                     <WaitClock rideId={ride.id} role="passenger" />
                   </div>
                 )}
+                {canGetOut && !there && <GetOut rideId={ride.id} place={ride.destination.split(',')[0]} fare={ride.fare} driver={ride.driver_name?.split(' ')[0] ?? 'Your driver'} asked={getOut.asked} setAsked={getOut.setAsked} />}
+                {over && endInfo && <EndedEarly info={endInfo} place={ride.destination.split(',')[0]} />}
                 {phase === 'completed' && (
                   <p className="mt-3 text-xs text-[#5B6B82]">{ride.completed_by === 'auto' ? 'Completed automatically when the car reached your destination' : 'Completed by your driver'}{ride.completed_at ? ` at ${new Date(ride.completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}.</p>
                 )}
@@ -446,7 +453,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
               <DriverFace driverId={driverAssigned ? ride.driver_id : null} name={driverAssigned ? driverName : driverInitial} size={64} />
               <div className="flex-1">
                 <p className="text-base font-semibold">{driverName}</p>
-                <p className="mt-0.5 text-xs text-[#5B6B82]">{rideTypeLabel(ride.vehicle_type, ride.service_type)} · <span>{(ride.payment_method ?? '').replace(/ \(.*\)$/, '')}</span></p>
+                <p className="mt-0.5 text-xs text-[#5B6B82]">{rideTypeLabel(ride.vehicle_type, ride.service_type)} · <span>{payLabel(ride.payment_method).replace(/ \(.*\)$/, '')}</span></p>
                 {driverAssigned && driverProfile ? (
                   <div className="mt-1"><RatingLine rating={driverProfile.rating} count={driverProfile.rating_count} trips={driverProfile.total_trips} /></div>
                 ) : (
@@ -472,7 +479,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             <div className="space-y-3 text-sm">
               <RouteStops pickup={ride.pickup} destination={hourly && !over ? 'Driver at your disposal' : ride.destination} className="pb-1" live={phase === 'in_progress' || over ? tripLive : null} />
               <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Fare</span><span className="text-right">{(ride.promo_amount ?? 0) > 0 ? <DealPrice full={tripValue(ride)} off={ride.promo_amount!} /> : <span className="font-semibold">{formatXaf(ride.fare)}</span>}</span></div>
-              <div className="flex items-start justify-between gap-4"><span className="shrink-0 text-[#5B6B82]">Payment</span><span className="flex min-w-0 flex-col items-end gap-1 text-right font-semibold sm:flex-row sm:items-center sm:gap-2"><span>{(ride.payment_method ?? '').replace(/ \(.*\)$/, '')}</span><PaymentStatusChip status={ride.payment_status} /></span></div>
+              <div className="flex items-start justify-between gap-4"><span className="shrink-0 text-[#5B6B82]">Payment</span><span className="flex min-w-0 flex-col items-end gap-1 text-right font-semibold sm:flex-row sm:items-center sm:gap-2"><span>{payLabel(ride.payment_method).replace(/ \(.*\)$/, '')}</span><PaymentStatusChip status={ride.payment_status} /></span></div>
               {Boolean(ride.luggage_count) && <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Luggage</span><span className="font-semibold">{ride.luggage_count} suitcase{ride.luggage_count === 1 ? '' : 's'}</span></div>}
               <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Booked</span><span className="font-semibold">{formatRelative(ride.created_at)}</span></div>
             </div>

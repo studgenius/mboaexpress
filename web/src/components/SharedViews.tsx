@@ -1103,7 +1103,7 @@ function DataSaverSetting() {
     <div className="px-5 py-4 sm:px-6">
       <p className="text-sm font-semibold">Data saver</p>
       <p className="mt-0.5 text-xs text-[#5B6B82]">Fewer refreshes, smaller photos, position shared less often. Automatic turns it on with a weak connection, when your phone asks to save data, or below 20% battery.</p>
-      <div className="mt-3 inline-flex gap-1 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
+      <div className="mt-3 inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-[#F1F5F9] p-1 text-xs font-semibold">
         {([['auto', 'Automatic'], ['on', 'Always on'], ['off', 'Off']] as const).map(([k, l]) => <button key={k} onClick={() => pick(k)} aria-pressed={choice === k} className={`rounded-lg px-3 py-1.5 ${choice === k ? 'bg-white shadow-sm' : 'text-[#5B6B82]'}`}>{l}</button>)}
       </div>
       <p className="mt-3 text-[12px] text-[#5B6B82]">Without connection, the bar at the top shows what still works: emergency calls, SOS by SMS, your trip PIN and delivery codes, booking by SMS or USSD.</p>

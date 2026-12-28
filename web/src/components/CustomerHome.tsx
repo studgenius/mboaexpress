@@ -38,7 +38,7 @@ function ServiceGroup({ title, tabs, openKey, onOpen, onAll }: { title: string; 
       <div className="-mx-1.5 flex justify-around lg:mx-0 lg:justify-start lg:gap-6">
         {tabs.map((t) => (
           <button key={t.key} aria-haspopup={t.offers.length > 1 ? 'dialog' : undefined} onClick={() => onOpen(t)} className="group flex min-w-0 flex-1 flex-col items-center gap-2 px-0.5 text-center outline-none lg:max-w-[104px]">
-            <span className={`relative flex h-[min(66px,17.4vw)] w-[min(66px,17.4vw)] items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] transition duration-200 group-hover:shadow-[0_0_0_1.5px_#C9A227] group-focus-visible:shadow-[0_0_0_2px_#047857] group-active:scale-95 group-active:shadow-[0_0_0_1.5px_#C9A227] ${openKey === t.key ? 'shadow-[0_0_0_1.5px_#C9A227,0_0_0_4px_#fff,0_0_0_4.75px_#E9DDB4]' : 'shadow-[0_0_0_1px_#ECE8DD]'}`}><ServiceArt name={t.art} width={Math.round(t.width * 1.32)} />{t.clock && <span className="absolute -bottom-0.5 -right-0.5 flex h-[23px] w-[23px] items-center justify-center rounded-full bg-white text-[#A8861B] shadow-[0_0_0_1px_#E9DDB4]"><Clock size={14} strokeWidth={2.2} /></span>}</span>
+            <span className={`relative flex h-[min(66px,calc((100vw_-_var(--rail,0px))*0.165))] w-[min(66px,calc((100vw_-_var(--rail,0px))*0.165))] items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] transition duration-200 group-hover:shadow-[0_0_0_1.5px_#C9A227] group-focus-visible:shadow-[0_0_0_2px_#047857] group-active:scale-95 group-active:shadow-[0_0_0_1.5px_#C9A227] ${openKey === t.key ? 'shadow-[0_0_0_1.5px_#C9A227,0_0_0_4px_#fff,0_0_0_4.75px_#E9DDB4]' : 'shadow-[0_0_0_1px_#ECE8DD]'}`}><ServiceArt name={t.art} width={Math.round(t.width * 1.32)} />{t.clock && <span className="absolute -bottom-0.5 -right-0.5 flex h-[23px] w-[23px] items-center justify-center rounded-full bg-white text-[#A8861B] shadow-[0_0_0_1px_#E9DDB4]"><Clock size={14} strokeWidth={2.2} /></span>}</span>
             <span className="text-[12px] font-semibold leading-tight text-[#0F172A]">{t.label}</span>
           </button>
         ))}
@@ -115,11 +115,11 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
             </div>
           </div>
           <div className="relative mt-2.5 flex items-stretch rounded-2xl bg-white p-1 shadow-lg">
-            <button onClick={() => onNavigate('book')} className="flex min-h-[50px] min-w-0 flex-1 items-center gap-3 rounded-xl px-2.5 text-left">
+            <button onClick={() => onNavigate('book')} className="flex min-h-[50px] min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2.5 text-left">
               <Search size={20} strokeWidth={2} className="shrink-0 text-[#047857]" />
-              <span className="min-w-0"><span className="block truncate font-display text-base font-semibold leading-tight text-[#0F172A]">Where are you going?</span><span className="block truncate text-xs text-[#5B6B82]">Address, airport, another city</span></span>
+              <span className="min-w-0"><span className="block truncate font-display text-[min(16px,calc((100vw_-_var(--rail,0px))*0.041))] font-semibold leading-tight text-[#0F172A]">Where are you going?</span><span className="block truncate text-xs text-[#5B6B82]">Address, airport, another city</span></span>
             </button>
-            <button onClick={() => book('schedule')} className="my-1.5 flex shrink-0 items-center gap-1.5 border-l border-[#ECE8DD] px-3.5 text-[13px] font-semibold text-[#065F46]"><CalendarClock size={16} strokeWidth={1.8} className="text-[#A8861B]" /> Later</button>
+            <button onClick={() => book('schedule')} className="my-1.5 flex shrink-0 items-center gap-1.5 border-l border-[#ECE8DD] px-2.5 text-[13px] font-semibold text-[#065F46] sm:px-3.5"><CalendarClock size={16} strokeWidth={1.8} className="text-[#A8861B]" /> Later</button>
           </div>
           {gift && <p className="relative mt-2.5 px-1 text-[13px] text-[#E9D48A]"><b translate="no" className="mr-1.5 font-semibold">−{gift.pct} %</b><span>{discountText(gift.rule)}</span></p>}
           {quick.length > 0 && (

@@ -6,15 +6,15 @@ import { job } from '@/lib/jobs';
 import { formatXaf } from '@/lib/utils';
 import { Card, EmptyState, PageHeader, Spinner, StatCard } from '@/components/ui';
 
-interface Drop { kind: 'given_back' | 'cancelled_before' | 'cancelled_at_pickup' | 'no_show'; reason: string | null; asked: boolean; seen_at_destination: boolean; created_at: string; from: string | null; to: string | null }
-interface Stats { done: number; given_back: number; cancelled_before: number; cancelled_at_pickup: number; no_show: number; seen: number; asked: number; total: number; pct: number }
+interface Drop { kind: 'given_back' | 'cancelled_before' | 'cancelled_at_pickup' | 'no_show' | 'ended_early'; reason: string | null; asked: boolean; seen_at_destination: boolean; created_at: string; from: string | null; to: string | null }
+interface Stats { done: number; given_back: number; cancelled_before: number; cancelled_at_pickup: number; no_show: number; ended_early?: number; seen: number; asked: number; total: number; pct: number }
 interface Watched { driver: string; name: string | null; phone: string | null; level: 'ok' | 'watch' | 'alert'; decision: 'fine' | 'warned' | null; note: string | null; reviewed_at: string | null; stats: Stats; drops: Drop[] }
 interface Debt { driver: string; name: string | null; phone: string | null; owed: number; limit: number; blocked: boolean; oldest: string }
 interface CashRules { enabled: boolean; limit: number; limit_trusted: number; trusted_trips: number; trusted_rating: number; warn_pct: number }
 interface WatchRules { enabled: boolean; days: number; min_trips: number; watch_pct: number; alert_pct: number; signs_watch: number; signs_alert: number }
 interface Data { cash: CashRules; watch: WatchRules; owed_total: number; collected_30: number; debts: Debt[]; drivers: Watched[] }
 
-const KIND: Record<Drop['kind'], string> = { given_back: 'Given back by the driver', cancelled_before: 'Cancelled by the passenger on the way', cancelled_at_pickup: 'Cancelled by the passenger at the pickup', no_show: 'The passenger did not come' };
+const KIND: Record<Drop['kind'], string> = { given_back: 'Given back by the driver', cancelled_before: 'Cancelled by the passenger on the way', cancelled_at_pickup: 'Cancelled by the passenger at the pickup', no_show: 'The passenger did not come', ended_early: 'Ended before the destination' };
 const field = 'w-full min-w-0 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#047857]';
 const lab = 'mb-1 block text-xs font-semibold text-[#5B6B82]';
 const dark = 'min-h-[44px] rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white disabled:opacity-50';
@@ -64,7 +64,7 @@ type Run = (fn: () => Promise<unknown>, ok: string) => Promise<void>;
 function WatchedRow({ x, busy, run, onNavigate }: { x: Watched; busy: boolean; run: Run; onNavigate: (v: string) => void }) {
   const [note, setNote] = useState('');
   const s = x.stats;
-  const facts: [string, number][] = [['Given back by the driver', s.given_back], ['Cancelled on the way', s.cancelled_before], ['Cancelled at the pickup', s.cancelled_at_pickup], ['Passenger did not come (not counted)', s.no_show]];
+  const facts: [string, number][] = [['Given back by the driver', s.given_back], ['Ended before the destination', s.ended_early ?? 0], ['Cancelled on the way', s.cancelled_before], ['Cancelled at the pickup', s.cancelled_at_pickup], ['Passenger did not come (not counted)', s.no_show]];
   return (
     <li className="py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">

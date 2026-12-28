@@ -6,6 +6,8 @@ import { CancelAsk, cancelCall, mustAsk, type CancelCall } from '@/components/Ca
 import { CareCard } from '@/components/Care';
 import { HandOver, ParcelCard, RequestParcel, useParcel } from '@/components/ParcelForm';
 import { DirectToAnswer } from '@/components/PayDriver';
+import { EndedEarly, EndTripSheet, type EndCheck } from '@/components/TripEnd';
+import { useGetOut, useTripEndInfo } from '@/lib/trip-end';
 import { isDirect, payLabel } from '@/lib/pay-ways';
 import { NextBooked } from '@/components/PlannedTrips';
 import { RIDE_CHANGED, isAhead, usePlannedTrips, whenText } from '@/lib/planned';
@@ -706,6 +708,9 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
   const leftText = leg && leg.at < 1 ? `${Math.max(1, Math.round(leg.leftKm / 0.33))} min · ${leg.leftKm < 1 ? `${Math.max(10, Math.round(leg.leftKm * 100) * 10)} m` : `${leg.leftKm.toFixed(1)} km`}` : null;
 
   const [finished, setFinished] = useState<RideRequest | null>(null);
+  const [endAsk, setEndAsk] = useState<EndCheck | null>(null);
+  const getOut = useGetOut(activeRide?.id, activeRide?.status === 'in_progress');
+  const endInfo = useTripEndInfo(finished?.id, Boolean(finished));
   const [cashBusy, setCashBusy] = useState(false);
   const passenger = useTripPassenger(activeRide?.id);
   const [telling, setTelling] = useState(false);
@@ -803,6 +808,14 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
     const early = hourly && course.course ? courseEarly(course.course, Date.now() + course.gap.current) : null;
     if (early != null && !sure) { setAskEarly(early); return; }
     setAskEarly(null);
+    // Far from the destination, or no position: the driver says why, the passenger is asked.
+    if (!sure && !hourly && navigator.onLine) {
+      setBusy(true);
+      const { data: c } = await supabase.rpc('trip_end_check', { p_ride: activeRide.id });
+      setBusy(false);
+      if (c && ['far', 'unseen'].includes((c as EndCheck).state)) { setEndAsk(c as EndCheck); return; }
+    }
+    setEndAsk(null);
     // No network (power cut, dead zone): record the end of the trip with the real
     // time; it is sent when the network returns. Collect cash as usual.
     const offlineEnd = () => {
@@ -816,6 +829,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
       .eq('id', activeRide.id).eq('driver_id', profile.id).select('*').maybeSingle();
     if (doneErr && isNetworkError(doneErr)) { offlineEnd(); return; }
     // The database records the driver's earning (net of commission).
+    if (doneErr && /FAR_FROM/.test(doneErr.message)) { void completeTrip(); return; }
     if (!done) { setPinMsg({ tone: 'error', text: 'This trip could not be completed. Please try again.' }); return; }
     lastRideId.current = null;
     void shared.load();
@@ -892,6 +906,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
             <div className="space-y-4 p-6">
               <RouteStops pickup={finished.pickup} destination={finished.destination} live={{ at: 1, done: true }} />
               <div className="flex items-center justify-between text-sm"><span className="text-[#5B6B82]">Fare</span><span className="font-display text-xl font-bold">{formatXaf(tripValue(finished))}</span></div>
+              {endInfo && <EndedEarly info={endInfo} place={finished.destination.split(',')[0]} />}
               {(finished.promo_amount ?? 0) > 0 && <p className="text-xs text-[#5B6B82]">{`The passenger pays ${formatXaf(finished.fare)}. MboaExpress adds ${formatXaf(finished.promo_amount ?? 0)} to your wallet.`}</p>}
               {finished.payment_status === 'paid' ? (
                 <p className="flex items-center gap-2 rounded-xl bg-[#F0FDF4] p-3 text-sm font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]"><CheckCircle2 size={18} /> {isDirect(finished.payment_method) ? 'Received on your mobile money. Your earning is recorded.' : finishedCash ? 'Paid in cash. Your earning is recorded.' : `Paid with ${finished.payment_method}. Your earning is recorded.`}</p>
@@ -920,6 +935,8 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
             <p className="mt-2 text-sm leading-relaxed text-[#475569]">Is your passenger finished? Ask them to tap “This is my last stop”: you then receive the whole time booked. If you end it yourself, only the time used is counted.</p>
             <p className="mt-3 text-sm font-semibold text-[#92400E]">{`Ended by you now: ${formatXaf(askEarly)}`}</p>
             <div className="mt-4 grid grid-cols-2 gap-2"><button onClick={() => void completeTrip(true)} className="min-h-[50px] rounded-xl border border-[#CBD5E1] px-2 text-sm font-semibold text-[#0F172A]">End it myself</button><button onClick={() => setAskEarly(null)} className="min-h-[50px] rounded-xl bg-[#047857] px-2 text-sm font-semibold text-white">Go on</button></div></div></div>}
+          {endAsk && <EndTripSheet rideId={activeRide.id} place={activeRide.destination.split(',')[0]} check={endAsk} onClose={() => setEndAsk(null)} onArrived={() => void completeTrip(true)} onDone={() => { setEndAsk(null); load(); }} />}
+          {started && getOut.asked && !endAsk && <div role="alert" className="mb-4 rounded-2xl bg-[#0F172A] p-4 text-white"><p className="text-[15px] font-semibold">Your passenger wants to get out here</p><p className="mt-1 text-[13px] text-[#CBD5E1]">Stop where it is safe. You keep the full agreed price.</p><button onClick={() => void completeTrip()} disabled={busy} className="mt-3 min-h-[48px] w-full rounded-xl bg-[#FACC15] text-sm font-semibold text-[#0F172A] disabled:opacity-60">They got out: end the trip</button></div>}
           {hourly && started && <div className="mb-4"><CourseCard rideId={activeRide.id} role="driver" state={course} onEnd={() => void completeTrip()} ending={busy} /></div>}
           <Card className="overflow-hidden">
             <div className="relative isolate h-[280px]">

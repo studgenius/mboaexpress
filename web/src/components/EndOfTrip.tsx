@@ -13,6 +13,8 @@ import { sendTip, TipPicker, type TipChoice, type TipTarget } from '@/components
 import type { RideRequest } from '@/lib/types';
 import { DirectPay } from '@/components/PayDriver';
 import { isDirect, isDown, payLabel, usePayWays } from '@/lib/pay-ways';
+import { EndedEarly } from '@/components/TripEnd';
+import { useTripEndInfo } from '@/lib/trip-end';
 import { RatingSlides } from '@/components/RatingSlides';
 import { average, ORDER_CRITERIA, RIDE_CRITERIA, type Scores } from '@/lib/criteria';
 
@@ -109,6 +111,7 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
   const first = driverName.split(' ')[0];
   const operator = operatorFor(ride.payment_method ?? '');
   const isCash = /cash/i.test(ride.payment_method ?? '');
+  const endInfo = useTripEndInfo(ride.id, true);
   const { ways, reload } = usePayWays(ride.id, step === 'pay' && !paid);
   const down = isDown(ways?.down ?? [], ride.payment_method ?? '');
   // The money is on its way to the driver, or being checked: nothing else to ask.
@@ -144,7 +147,7 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
         <div className="relative bg-gradient-to-br from-[#047857] to-[#065F46] px-6 pb-5 pt-6 text-white">
           <button onClick={onClose} className="absolute right-4 top-4 rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="Close"><X size={16} /></button>
           <CheckCircle2 size={28} className="text-[#FACC15]" />
-          <h2 className="mt-2 font-display text-2xl font-semibold">You have arrived</h2>
+          <h2 className="mt-2 font-display text-2xl font-semibold">{endInfo ? 'Your trip has ended' : 'You have arrived'}</h2>
           <p className="mt-0.5 text-sm text-[#D1FAE5]">{ride.destination.split(',')[0]} · {formatXaf(ride.fare)}</p>
           <div className="mt-4 flex gap-1.5" aria-hidden="true">
             {(['pay', 'review', 'done'] as const).map((s, i) => <span key={s} className={`h-1 flex-1 rounded-full ${i <= ['pay', 'review', 'done'].indexOf(step) ? 'bg-[#FACC15]' : 'bg-white/25'}`} />)}
@@ -155,6 +158,7 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, startA
           {step === 'pay' && (
             <>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#047857]">Payment</p>
+              {endInfo && <EndedEarly info={endInfo} place={ride.destination.split(',')[0]} />}
               {paid ? (
                 <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[#F0FDF4] p-4 ring-1 ring-[#BBF7D0]">
                   <CheckCircle2 size={22} className="shrink-0 text-[#047857]" />

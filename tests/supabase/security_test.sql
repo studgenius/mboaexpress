@@ -3154,7 +3154,7 @@ END $$;
 RESET ROLE;
 -- The AI check: names only, unsure answers do not change anything, the team decides last.
 DO $$ DECLARE j jsonb := vehicle_models_to_check(50); BEGIN
-  IF j::text ~ '(LT|lt) ?12' OR j::text LIKE '%b0200001%' OR j::text NOT LIKE '%toyota hiace%' THEN PERFORM t_fail('AI list wrong ' || j); END IF;
+  IF j::text ~ '(LT|lt) ?12' OR j::text LIKE '%b0200001%' OR j::text NOT LIKE '%toyota hiace%' THEN PERFORM t_fail('AI list wrong ' || j::text); END IF;
   PERFORM vehicle_models_save('[{"key":"car:toyota hiace","seats":8,"bags":9,"confidence":0.9},{"key":"car:toyota yaris","seats":4,"bags":9,"confidence":0.3},{"key":"car:toyota hiace","seats":99,"bags":99,"confidence":1}]');
   IF (SELECT bags || source FROM vehicle_models WHERE key = 'car:toyota hiace') <> '9ai' OR (SELECT bags || source FROM vehicle_models WHERE key = 'car:toyota yaris') <> '2rules' THEN PERFORM t_fail('AI answer saved wrong'); END IF;
 END $$;
@@ -4585,7 +4585,7 @@ DO $$ DECLARE m jsonb; j jsonb; BEGIN
   SELECT x INTO m FROM jsonb_array_elements(admin_market_rules('CI')) x WHERE x ->> 'key' = 'vehicle_limits';
   BEGIN PERFORM admin_set_market_rule((m ->> 'id')::uuid, 'ended'); PERFORM t_fail('rule ended without a reference'); EXCEPTION WHEN raise_exception THEN NULL; END;
   BEGIN PERFORM admin_set_country_service('BB', 'coride', '{"status": "on", "authority": "x", "reference": "y"}'); PERFORM t_fail('private cars in Barbados'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'TAXIS_ONLY%' THEN RAISE; END IF; END;
-  j := app_content('CM') -> 'rules'; IF jsonb_array_length(j) < 3 OR j::text ~ 'S10' THEN PERFORM t_fail('public rules: ' || j); END IF;
+  j := app_content('CM') -> 'rules'; IF jsonb_array_length(j) < 3 OR j::text ~ 'S10' THEN PERFORM t_fail('public rules: ' || j::text); END IF;
 END $$;
 RESET ROLE; SELECT t_as(''); DELETE FROM market_rules WHERE slug = 't';
 
@@ -4887,6 +4887,8 @@ BEGIN
   UPDATE ride_requests SET status = 'arrived' WHERE id = r[1];
   IF NOT (start_trip_with_pin(r[1], pin) ->> 'ok')::boolean THEN PERFORM t_fail('PIN'); END IF;
   IF (SELECT y ->> 'kind' FROM jsonb_array_elements(my_shared_taxi() -> 'stops') y WHERE y ->> 'id' = r[1]::text) <> 'drop' THEN PERFORM t_fail('on board, but still to pick up'); END IF;
+  -- The car is at the first drop-off.
+  UPDATE user_locations l SET latitude = zz.destination_lat, longitude = zz.destination_lng, updated_at = now() FROM ride_requests zz WHERE zz.id = r[1] AND l.user_id = d;
   UPDATE ride_requests SET status = 'completed' WHERE id = r[1];
   IF (SELECT amount FROM driver_earnings WHERE ride_id = r[1]) NOT BETWEEN 600 AND 630 THEN PERFORM t_fail('earned: ' || coalesce((SELECT amount FROM driver_earnings WHERE ride_id = r[1])::text, 'nothing')); END IF;
   IF jsonb_array_length(my_shared_taxi() -> 'collect') <> 1 THEN PERFORM t_fail('cash to collect'); END IF;
@@ -5797,13 +5799,13 @@ BEGIN
   SET LOCAL ROLE authenticated; PERFORM t_as(d::text);
   BEGIN PERFORM rate_later('ride', r); PERFORM t_fail('the driver got the passenger''s rating link'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM t_as(u::text); j := rate_later('ride', r); PERFORM rate_later('ride', r);
-  IF j ->> 'email' <> 'a•••@gmail.com' OR j ? 'token' THEN PERFORM t_fail('rate_later answer ' || j); END IF;
+  IF j ->> 'email' <> 'a•••@gmail.com' OR j ? 'token' THEN PERFORM t_fail('rate_later answer ' || j::text); END IF;
   BEGIN PERFORM 1 FROM rating_links; PERFORM t_fail('rating links readable'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   RESET ROLE; PERFORM t_as('');
   SELECT count(*) INTO n FROM email_outbox WHERE kind = 'rating' AND user_id = u; IF n <> 1 THEN PERFORM t_fail('emails ' || n); END IF;
   SELECT token INTO k FROM rating_links WHERE ride_id = r;
   SELECT x INTO j FROM jsonb_array_elements(email_outbox_take(100)) x WHERE x ->> 'type' = 'rating';
-  IF j ->> 'token' IS DISTINCT FROM k OR j ->> 'to' <> 'aline.rate@gmail.com' THEN PERFORM t_fail('mailer row ' || j); END IF;
+  IF j ->> 'token' IS DISTINCT FROM k OR j ->> 'to' <> 'aline.rate@gmail.com' THEN PERFORM t_fail('mailer row ' || j::text); END IF;
   SET LOCAL ROLE anon;
   IF rating_page('x') IS NOT NULL OR rating_page(k) ->> 'what' <> 'Akwa → Bonanjo' OR rating_page(k)::text LIKE '%' || u || '%' THEN PERFORM t_fail('rating page'); END IF;
   BEGIN PERFORM rate_by_link(k, '{"punctual":4}'); PERFORM t_fail('a point left out'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVALID_RATING%' THEN RAISE; END IF; END;
@@ -5839,7 +5841,7 @@ BEGIN
   BEGIN PERFORM ride_pay_ways(r); PERFORM t_fail('ways to pay shown to somebody else'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   SELECT count(*) INTO n FROM driver_pay_numbers; IF n <> 0 THEN PERFORM t_fail('payment numbers readable by others'); END IF;
   PERFORM t_as(u::text);
-  j := ride_pay_ways(r); IF j #>> '{numbers,0,phone}' <> '237670000001' THEN PERFORM t_fail('number missing ' || j); END IF;
+  j := ride_pay_ways(r); IF j #>> '{numbers,0,phone}' <> '237670000001' THEN PERFORM t_fail('number missing ' || j::text); END IF;
   BEGIN PERFORM paid_driver_direct(r, 'mtn'); PERFORM t_fail('paid before arrival'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'NOT_NOW%' THEN RAISE; END IF; END;
   RESET ROLE; PERFORM t_as(''); UPDATE ride_requests SET status = 'completed', completed_at = now() WHERE id = r;
   IF EXISTS (SELECT 1 FROM cash_dues WHERE job_id = r) THEN PERFORM t_fail('commission noted before the way to pay is known'); END IF;
@@ -5889,6 +5891,84 @@ BEGIN
   RESET ROLE; PERFORM t_as('');
   IF (SELECT forgiven_at FROM cash_dues WHERE job_id = r) IS NULL THEN PERFORM t_fail('commission kept on a trip never paid'); END IF;
   IF NOT EXISTS (SELECT 1 FROM siem_events WHERE event_type = 'payment_anomaly' AND user_id = d AND fingerprint LIKE 'pay-number-%') THEN PERFORM t_fail('shared number not seen'); END IF;
+END $$;
+ROLLBACK;
+\echo '112. Who ends a trip: far from the destination, the question, the price, the team'
+BEGIN;
+DO $$
+DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; j jsonb; w0 int; w1 int; adm uuid; k int;
+BEGIN
+  PERFORM t_as(''); SELECT id INTO adm FROM profiles WHERE role = 'admin' LIMIT 1;
+  FOR k IN 1..6 LOOP
+    RESET ROLE; PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+    UPDATE trip_early_ends SET created_at = created_at - interval '3 hours', answered_at = answered_at - interval '3 hours';
+    UPDATE ride_requests SET status = 'cancelled' WHERE (driver_id = d OR user_id = u) AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+    INSERT INTO ride_requests (user_id, driver_id, pickup, destination, pickup_lat, pickup_lng, destination_lat, destination_lng, status, started_at, vehicle_type, service_type, fare, payment_method, payment_status)
+      VALUES (u, d, 'Akwa, Douala', 'Bonamoussadi, Douala', 4.05, 9.70, 4.09, 9.74, 'in_progress', now() - interval '12 minutes', 'Car', 'standard', 2000, CASE WHEN k = 2 THEN 'MboaExpress Wallet' ELSE 'Cash' END, CASE WHEN k = 2 THEN 'paid' ELSE 'pay_on_arrival' END) RETURNING id INTO r;
+    DELETE FROM user_locations WHERE user_id = d;
+    -- Halfway, except the fifth: no position at all.
+    IF k <> 5 THEN INSERT INTO user_locations (user_id, latitude, longitude) VALUES (d, 4.07, 9.72); END IF;
+    SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated;
+    IF k = 1 THEN
+      PERFORM t_as(o::text);
+      BEGIN PERFORM trip_end_check(r); PERFORM t_fail('trip read by a stranger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      BEGIN PERFORM ask_to_get_out(r); PERFORM t_fail('a stranger stopped the trip'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      PERFORM t_as(u::text);
+      BEGIN PERFORM end_trip_early(r, 'passenger'); PERFORM t_fail('the passenger ended for the driver'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      PERFORM t_as(d::text);
+      BEGIN UPDATE ride_requests SET status = 'completed' WHERE id = r; PERFORM t_fail('ended far away without a reason'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'FAR_FROM%' THEN RAISE; END IF; END;
+      BEGIN PERFORM end_trip_early(r, 'bored'); PERFORM t_fail('invented reason'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'REASON%' THEN RAISE; END IF; END;
+      -- The driver stops: half the way, half the price, and the passenger is asked.
+      j := end_trip_early(r, 'blocked');
+      IF (j ->> 'fare')::int NOT BETWEEN 975 AND 1000 THEN PERFORM t_fail('price of the distance ' || j::text); END IF;
+      IF trip_end_info(r) ? 'answer' OR my_trip_end() IS NOT NULL THEN PERFORM t_fail('the driver sees the passenger side'); END IF;
+      BEGIN PERFORM 1 FROM trip_early_ends; PERFORM t_fail('early ends readable'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      BEGIN PERFORM answer_trip_end(r, true); PERFORM t_fail('the driver answered for the passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      PERFORM t_as(u::text); j := my_trip_end();
+      IF NOT (j ->> 'ask')::boolean OR NOT (j ->> 'sos')::boolean THEN PERFORM t_fail('question or SOS missing ' || j::text); END IF;
+      BEGIN PERFORM admin_trip_ends(); PERFORM t_fail('team list open'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      PERFORM answer_trip_end(r, false);
+      IF NOT (my_trip_end() ->> 'sos')::boolean THEN PERFORM t_fail('SOS gone after no'); END IF;
+      PERFORM t_as(adm::text);
+      IF jsonb_array_length(admin_trip_ends()) <> 1 THEN PERFORM t_fail('the team does not see it'); END IF;
+      PERFORM admin_settle_trip_end(r, true);
+      RESET ROLE; PERFORM t_as('');
+      IF NOT EXISTS (SELECT 1 FROM driver_drops WHERE job_id = r AND kind = 'ended_early' AND asked) THEN PERFORM t_fail('not in the follow-up of drivers'); END IF;
+      IF (SELECT amount + tax_withheld FROM driver_earnings WHERE ride_id = r) > 1000 OR EXISTS (SELECT 1 FROM ride_messages WHERE ride_id = r AND body LIKE '%have arrived%') THEN PERFORM t_fail('earning or message of a full trip'); END IF;
+    ELSIF k = 2 THEN
+      -- Paid in advance: the part not travelled goes back.
+      SELECT wallet_balance INTO w0 FROM profiles WHERE id = u; PERFORM t_as(d::text); j := end_trip_early(r, 'danger');
+      RESET ROLE; PERFORM t_as(''); SELECT wallet_balance INTO w1 FROM profiles WHERE id = u;
+      IF w1 - w0 <> 2000 - (j ->> 'fare')::int OR (SELECT sum(amount) FROM wallet_transactions WHERE ride_id = r AND method = 'Refund') <> w1 - w0 THEN PERFORM t_fail('refund ' || w1 - w0); END IF;
+      -- No answer after three minutes: the team is told once.
+      UPDATE trip_early_ends SET created_at = now() - interval '4 minutes' WHERE ride_id = r;
+      IF trip_end_sweep() <> 1 OR trip_end_sweep() <> 0 THEN PERFORM t_fail('silence'); END IF;
+    ELSIF k = 3 THEN
+      -- The passenger asks: full price, nothing to ask again, nothing against the driver.
+      PERFORM t_as(u::text); PERFORM ask_to_get_out(r); PERFORM t_as(d::text);
+      IF NOT get_out_asked(r) THEN PERFORM t_fail('the driver is not told'); END IF;
+      j := end_trip_early(r, 'breakdown');
+      IF (j ->> 'fare')::int <> 2000 THEN PERFORM t_fail('full price ' || j::text); END IF;
+      PERFORM t_as(u::text); IF my_trip_end() ->> 'ride' = r::text THEN PERFORM t_fail('asked twice'); END IF;
+      RESET ROLE; PERFORM t_as(''); IF EXISTS (SELECT 1 FROM driver_drops WHERE job_id = r) THEN PERFORM t_fail('counted against the driver'); END IF;
+    ELSIF k = 4 THEN
+      -- A breakdown in the first minutes costs nothing.
+      RESET ROLE; PERFORM t_as(''); SET LOCAL session_replication_role = replica; UPDATE ride_requests SET started_at = now() - interval '2 minutes' WHERE id = r; SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated;
+      PERFORM t_as(d::text); PERFORM end_trip_early(r, 'breakdown');
+      RESET ROLE; PERFORM t_as('');
+      IF (SELECT fare || payment_status FROM ride_requests WHERE id = r) <> '0paid' OR EXISTS (SELECT 1 FROM cash_dues WHERE job_id = r) THEN PERFORM t_fail('early breakdown'); END IF;
+    ELSIF k = 5 THEN
+      -- No position: the trip ends, the passenger is asked, and the team hears only a no.
+      PERFORM t_as(d::text); UPDATE ride_requests SET status = 'completed' WHERE id = r;
+      PERFORM t_as(u::text); j := my_trip_end();
+      IF j ->> 'reason' <> 'unseen' OR (j ->> 'sos')::boolean OR trip_end_info(r) IS NOT NULL THEN PERFORM t_fail('unseen end ' || j::text); END IF;
+    ELSE
+      -- Near the destination: nothing changes.
+      RESET ROLE; PERFORM t_as(''); SET LOCAL session_replication_role = replica; UPDATE user_locations SET latitude = 4.0880, longitude = 9.7385 WHERE user_id = d; SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated;
+      PERFORM t_as(d::text); UPDATE ride_requests SET status = 'completed' WHERE id = r;
+      RESET ROLE; PERFORM t_as(''); IF EXISTS (SELECT 1 FROM trip_early_ends WHERE ride_id = r) OR (SELECT fare FROM ride_requests WHERE id = r) <> 2000 THEN PERFORM t_fail('normal end changed'); END IF;
+    END IF;
+  END LOOP;
 END $$;
 ROLLBACK;
 \echo 'ALL SECURITY TESTS PASSED'
