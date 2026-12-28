@@ -1,6 +1,8 @@
 // Old or "lite" browsers (Opera Mini, UC Browser lite, very old Android) cannot run the app:
 // tell people what to do instead of showing a blank page. Kept in plain ES5 on purpose.
 (function () {
+  // The colours of the last visit, before anything is painted; lib/theme.ts checks them right after.
+  try { if (localStorage.getItem('mbx:night') === '1') document.documentElement.className += ' dark'; } catch (e) { /* storage unavailable */ }
   var shown = false;
   function notice() {
     if (shown) return; shown = true;

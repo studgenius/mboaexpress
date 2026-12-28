@@ -71,8 +71,8 @@ export function Logo({ size = 36, mode = 'once', tone = 'dark' }: { size?: numbe
     <span className="inline-flex shrink-0 items-center gap-2.5" role="img" aria-label="MboaExpress" translate="no">
       <LogoMark size={size} mode={mode} title="" />
       <svg viewBox="138 29 424 66" height={height} width={Math.round(height * 424 / 66)} aria-hidden="true">
-        <path d={MBOA} fill={tone === 'dark' ? '#FFFFFF' : '#0F172A'} />
-        <path d={EXPRESS} fill={tone === 'dark' ? '#34D399' : GREEN} />
+        <path d={MBOA} fill={tone === 'dark' ? '#FFFFFF' : 'var(--mbx-ink, #0F172A)'} />
+        <path d={EXPRESS} fill={tone === 'dark' ? '#34D399' : `var(--mbx-green, ${GREEN})`} />
       </svg>
     </span>
   );

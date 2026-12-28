@@ -18,6 +18,8 @@ import { CountryAnswers, CountryChoice } from '@/components/ForYou';
 import { CountryRules, Withdrawal } from '@/components/CountryRules';
 import { MessageCircle, Play, Search } from 'lucide-react';
 import { MfaSettings } from '@/components/Mfa';
+import { useTheme } from '@/lib/theme';
+import { Moon, MoonStar, Sun } from 'lucide-react';
 import { ChangePassword } from '@/components/PasswordReset';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { legalFor } from '@/lib/legal-countries';
@@ -823,6 +825,10 @@ export function SettingsView() {
           </div>
         </Card>
         <Card>
+          {sectionTitle(<Moon size={20} />, 'Colours', 'Light by day, dark by night')}
+          <ThemeSetting />
+        </Card>
+        <Card>
           {sectionTitle(<Globe size={20} />, 'Data and battery', 'For weak networks and power cuts')}
           <DataSaverSetting />
         </Card>
@@ -1098,6 +1104,18 @@ export function AiComplaintRouter() {
         ) : <Card className="p-8"><EmptyState icon={<CheckCircle2 size={24} />} title="Select a complaint" subtitle="Its details and actions appear here." /></Card>}
       </div>
     </>
+  );
+}
+
+function ThemeSetting() {
+  const { choice, pick } = useTheme();
+  return (
+    <div className="px-5 py-4 sm:px-6">
+      <div role="radiogroup" aria-label="Colours" className="grid grid-cols-3 gap-2">
+        {([['auto', 'Automatic', MoonStar], ['light', 'Light', Sun], ['dark', 'Dark', Moon]] as const).map(([k, l, Icon]) => <button key={k} role="radio" aria-checked={choice === k} onClick={() => pick(k)} data-set={choice === k} className="mbx-choice flex min-h-[64px] flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-[13px] font-semibold"><Icon size={19} strokeWidth={1.8} className="text-[#A8861B]" /><span>{l}</span></button>)}
+      </div>
+      <p className="mt-3 text-xs text-[#5B6B82]">Automatic: dark from sunset to sunrise, where you are. Your position is not sent for this.</p>
+    </div>
   );
 }
 

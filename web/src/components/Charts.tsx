@@ -2,9 +2,10 @@
 // One series per chart, one axis, thin marks, recessive grid, hover tooltip.
 import { useMemo, useRef, useState } from 'react';
 
-const INK = '#0F172A';
+// They follow the night colours (index.css).
+const INK = 'var(--mbx-ink, #0F172A)';
 const MUTED = '#94A3B8';
-const GRID = '#EEF2F6';
+const GRID = 'var(--mbx-grid, #EEF2F6)';
 const SERIES = '#047857';
 
 const compact = (v: number) => (Math.abs(v) >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)));

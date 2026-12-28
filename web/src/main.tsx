@@ -4,8 +4,10 @@ import App from './App.tsx';
 import './index.css';
 import { prepareLanguage } from './i18n';
 import { isNative, setupNative } from './lib/native';
+import { startTheme } from './lib/theme';
 
 setupNative();
+startTheme();
 // Safari on iPhone ignores the page setting: two fingers must not enlarge the page there either.
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 

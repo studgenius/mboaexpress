@@ -1,5 +1,6 @@
 // Intercity buses: departures, prices and stations of the companies, and a
 // ride to the station or home on arrival. The ticket is bought from the company.
+import { useTheme } from '@/lib/theme';
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, BusFront, CarFront, ChevronDown, Globe2, Home, Info, MapPin, Phone, WifiOff } from 'lucide-react';
 import { Card, EmptyState, PageHeader, Price, Spinner } from '@/components/ui';
@@ -30,6 +31,7 @@ export function CoachesPage({ onNavigate }: { onNavigate: (v: string) => void })
     const a = company.stations.find((x) => x.id === s.from), b = company.stations.find((x) => x.id === s.to);
     return a && b ? [{ ...s, company, a, b }] : [];
   })), [companies]);
+  const { dark } = useTheme();
   const colors = useMemo(() => companyColors((companies ?? []).map((c) => c.name)), [companies]);
   if (!companies) return <Spinner />;
 
@@ -76,13 +78,13 @@ export function CoachesPage({ onNavigate }: { onNavigate: (v: string) => void })
                 const leave = time ? pickupFor(time, now) : null;
                 return (
                   <li key={id}>
-                    <Card className="relative overflow-hidden" style={{ borderColor: on ? tint.deep : tint.line, backgroundImage: `linear-gradient(90deg, ${tint.pale}, #fff 62%)` }}>
+                    <Card className="relative overflow-hidden" style={{ borderColor: on ? (dark ? tint.line : tint.deep) : dark ? `${tint.line}40` : tint.line, backgroundImage: dark ? `linear-gradient(90deg, ${tint.deep}55, transparent 62%)` : `linear-gradient(90deg, ${tint.pale}, #fff 62%)` }}>
                       <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: tint.deep }} />
                       <button onClick={() => setOpen(on ? null : id)} aria-expanded={on} className="flex w-full items-center gap-2.5 p-4 pl-5 pr-3 text-left">
                         <span className="w-[60px] shrink-0">{time ? <b translate="no" className="block font-display text-xl text-[#0F172A]">{time.slice(11)}</b> : <span className="block text-xs font-semibold leading-tight text-[#5B6B82]">Ask the time</span>}</span>
                         <span aria-hidden translate="no" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white" style={{ background: tint.deep }}>{initials(r.company.name)}</span>
                         <span className="min-w-0 flex-1">
-                          <span translate="no" className="block text-sm font-semibold" style={{ color: tint.deep }}>{r.company.name}</span>
+                          <span translate="no" className="block text-sm font-semibold" style={{ color: dark ? tint.line : tint.deep }}>{r.company.name}</span>
                           <span className="block text-xs text-[#5B6B82]"><span translate="no">{r.class} · {r.a.name}</span></span>
                         </span>
                         <span className="shrink-0 text-right text-sm font-bold text-[#0F172A]">{r.price ? <Price text={formatMoney(r.price, cur)} className="text-sm" /> : <span className="text-xs font-semibold text-[#5B6B82]">Ask the price</span>}</span>

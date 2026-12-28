@@ -6824,5 +6824,10 @@ const fr: Record<string, string> = {
   "Confirm your address first: open the link in the email we sent you.": "Confirmez d’abord votre adresse : ouvrez le lien de l’e-mail que nous vous avons envoyé.",
   "I forgot my password. What do I do?": "J’ai oublié mon mot de passe. Que faire ?",
   "On the sign-in page, tap “Forgot your password?” and write the email of your account. Open the link we send you, on the same phone, and choose a new password. The link works once and for a short time: if it is too old, ask for a new one. Your other phones are then signed out. MboaExpress never asks for your password by phone or by message.": "Sur la page de connexion, touchez « Mot de passe oublié ? » et écrivez l’e-mail de votre compte. Ouvrez le lien que nous vous envoyons, sur le même téléphone, et choisissez un nouveau mot de passe. Le lien sert une seule fois et peu de temps : s’il est trop ancien, demandez-en un nouveau. Vos autres téléphones sont alors déconnectés. MboaExpress ne demande jamais votre mot de passe par téléphone ou par message.",
+  "Colours": "Couleurs",
+  "Light by day, dark by night": "Claires le jour, sombres la nuit",
+  "Light": "Clair",
+  "Dark": "Sombre",
+  "Automatic: dark from sunset to sunrise, where you are. Your position is not sent for this.": "Automatique : sombre du coucher au lever du soleil, là où vous êtes. Votre position n’est pas envoyée pour cela.",
 };
 export default fr;

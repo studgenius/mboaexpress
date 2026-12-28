@@ -148,3 +148,16 @@ input:is([type=date], [type=time], [type=datetime-local])::-webkit-date-and-time
 .mbx-face[inert] { pointer-events: none; }
 .mbx-back { transform: rotateY(180deg); }
 @media (prefers-reduced-motion: reduce) { .mbx-flip-in { transition: none; } }
+
+/* Night (html.dark). The colours of the classes are worked out by dark.js when the app is built;
+   only what no rule can guess is here. */
+html.dark { color-scheme: dark; --mbx-ink: #E9EEF6; --mbx-grid: #26324A; --mbx-green: #34D399; }
+/* The drawings have dark parts: a thin light edge keeps their shape. */
+html.dark .mbx-art { filter: drop-shadow(0 0 .7px rgb(226 232 240 / .75)); }
+/* The knob of a switch stays white. */
+html.dark [role=switch] .bg-white, html.dark .h-5.w-5.rounded-full.bg-white { background-color: #fff; }
+/* The street map, turned dark: water and roads keep their hue. */
+html.dark .mbx-map { background: #1A2333; }
+html.dark .mbx-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55); }
+html.dark :is(img, video) { filter: brightness(.92); }
+html.dark .mbx-map img { filter: none; }

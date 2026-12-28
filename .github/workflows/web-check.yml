@@ -34,6 +34,15 @@ jobs:
       - name: Types and build
         working-directory: web
         run: npx tsc --noEmit -p tsconfig.json && npx vite build
+      - name: The night colours are in the build
+        working-directory: web/dist/assets
+        run: |
+          n="$(cat *.css | grep -o 'html.dark' | wc -l)"; echo "$n night rules"; [ "$n" -gt 300 ] || { echo "::error::The night colours are missing"; exit 1; }
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: styles
+          path: web/dist/assets/*.css
+          retention-days: 7
       - name: Known weaknesses in what customers download
         working-directory: web
         run: npm audit --omit=dev --audit-level=high

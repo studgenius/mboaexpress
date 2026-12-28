@@ -1,5 +1,6 @@
 import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
+import { nightColours } from './dark.js';
 
 // Phones from 2020-2022 (Chrome before 108, Safari before 15.4, Firefox before
 // 101) do not know "dvh", and Safari 14.0 does not know "inset": without these
@@ -15,4 +16,4 @@ const olderPhones = {
   },
 };
 
-export default { plugins: [tailwindcss, autoprefixer, olderPhones] };
+export default { plugins: [tailwindcss, autoprefixer, olderPhones, nightColours] };
