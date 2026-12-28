@@ -376,7 +376,7 @@ function Dashboard() {
         {role === 'admin' && <SosTeamBar onOpen={() => setActiveView('asos')} hidden={view === 'asos'} />}
         <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] grid min-h-[60px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[64px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <button className="shrink-0 rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
+            <button className="shrink-0 rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden" aria-label="Menu" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
             <div className="min-w-0">
               <p className="hidden text-sm font-medium text-[#475569] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
               <h1 className="line-clamp-2 font-display text-base font-semibold leading-tight tracking-tight sm:hidden">{barTitle}</h1>

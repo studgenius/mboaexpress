@@ -2,7 +2,7 @@ import { Logo, LogoMark } from '@/components/Logo';
 import { useParcelSides } from '@/lib/parcel-sides';
 import { APP_VERSION } from '@/lib/version';
 import { Smartphone, MapPinned, LayoutGrid, BusFront, Navigation, LayoutDashboard, Map, Users, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package, Eye, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/roles';
 import { useAuth } from '@/lib/auth';
@@ -173,9 +173,30 @@ const GROUPS: Partial<Record<UserRole, [string, string[]][]>> = {
   ],
 };
 
-export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuOpen, onSignOut, mini, setMini }: { /** Icons only. */ mini: boolean; setMini: (v: boolean) => void; unread?: number; activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
+function useWide() {
+  const [wide, setWide] = useState(() => window.innerWidth >= 1024);
+  useEffect(() => {
+    const look = () => setWide(window.innerWidth >= 1024);
+    look(); window.addEventListener('resize', look);
+    return () => window.removeEventListener('resize', look);
+  }, []);
+  return wide;
+}
+
+export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuOpen, onSignOut, mini: icons, setMini }: { /** Icons only. */ mini: boolean; setMini: (v: boolean) => void; unread?: number; activeView: string; onNavigate: (id: string) => void; menuOpen: boolean; setMenuOpen: (v: boolean) => void; onSignOut: () => void }) {
   const { profile } = useAuth();
   const role = profile?.role ?? 'customer';
+  // Icons only is for large screens: on a phone the menu always shows its names.
+  const wide = useWide();
+  const mini = icons && wide;
+  // The page behind stays still while the menu is open, and a swipe to the left closes it.
+  useEffect(() => {
+    if (!menuOpen || wide) return;
+    const html = document.documentElement, was = html.style.overflow;
+    html.style.overflow = 'hidden';
+    return () => { html.style.overflow = was; };
+  }, [menuOpen, wide]);
+  const from = useRef<{ x: number; y: number } | null>(null);
   const all = getNavItems(role);
   const coaches = (useCoaches(role === 'customer').companies ?? []).length > 0;
   const content = useContent(profile?.id);
@@ -204,12 +225,15 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
   const entry = (item: NavItem) => <NavButton key={item.id} item={item.id === 'messages' && unread > 0 ? { ...item, badge: String(unread) } : item} mini={mini} active={activeView === item.id} onClick={() => onNavigate(item.id)} />;
 
   return (
-    <aside className={`fixed inset-y-0 left-0 z-[1060] flex ${mini ? 'w-[72px] px-3' : 'w-[248px] px-5'} flex-col overflow-y-auto bg-[#0F172A] py-6 text-white transition-[transform,width] duration-200 no-scrollbar lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+    <aside style={{ touchAction: 'pan-y', paddingTop: 'calc(env(safe-area-inset-top) + 20px)' }}
+      onTouchStart={(e) => { from.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
+      onTouchEnd={(e) => { const f = from.current, t = e.changedTouches[0]; from.current = null; if (f && f.x - t.clientX > 60 && Math.abs(f.y - t.clientY) < 50) setMenuOpen(false); }}
+      className={`fixed inset-y-0 left-0 z-[1060] flex ${mini ? 'w-[72px] px-3' : 'w-[min(288px,86vw)] px-4 lg:w-[248px] lg:px-5'} flex-col overflow-y-auto overflow-x-hidden overscroll-contain bg-[#0F172A] pb-6 text-white transition-[transform,width,visibility] duration-200 no-scrollbar lg:visible lg:translate-x-0 ${menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>
       <div className={`flex items-center ${mini ? 'mb-4 flex-col gap-3' : 'mb-7 justify-between pl-2'}`}>
         {mini ? <LogoMark size={34} title="MboaExpress" /> : <Logo size={34} mode="once" tone="dark" />}
         <span className="flex items-center">
-          <button onClick={() => setMini(!mini)} aria-expanded={!mini} aria-label={mini ? 'Show the names in the menu' : 'Show icons only'} title={mini ? 'Show the names in the menu' : 'Show icons only'} className="flex h-11 w-11 items-center justify-center rounded-xl text-[#94A3B8] transition hover:bg-white/[0.08] hover:text-white">{mini ? <PanelLeftOpen size={19} strokeWidth={1.8} /> : <PanelLeftClose size={19} strokeWidth={1.8} />}</button>
-          {!mini && <button onClick={() => setMenuOpen(false)} aria-label="Close" className="flex h-11 w-9 items-center justify-center lg:hidden"><X size={20} /></button>}
+          <button onClick={() => setMini(!mini)} aria-expanded={!mini} aria-label={mini ? 'Show the names in the menu' : 'Show icons only'} title={mini ? 'Show the names in the menu' : 'Show icons only'} className="hidden h-11 w-11 lg:flex items-center justify-center rounded-xl text-[#94A3B8] transition hover:bg-white/[0.08] hover:text-white">{mini ? <PanelLeftOpen size={19} strokeWidth={1.8} /> : <PanelLeftClose size={19} strokeWidth={1.8} />}</button>
+          {!mini && <button onClick={() => setMenuOpen(false)} aria-label="Close" className="flex h-11 w-11 rounded-xl text-[#CBD5E1] items-center justify-center lg:hidden"><X size={20} /></button>}
         </span>
       </div>
 
@@ -260,7 +284,7 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
 function NavButton({ item, active, onClick, mini }: { item: NavItem; active: boolean; onClick: () => void; mini?: boolean }) {
   const Icon = item.icon;
   return (
-    <button onClick={onClick} aria-label={mini ? item.label : undefined} title={mini ? item.label : undefined} aria-current={active ? 'page' : undefined} className={`group relative flex w-full items-center rounded-xl text-sm transition ${mini ? 'min-h-[44px] justify-center' : 'justify-between px-3 py-2.5'} ${active ? 'bg-[#FACC15] font-semibold text-[#0F172A]' : 'text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white'}`}>
+    <button onClick={onClick} aria-label={mini ? item.label : undefined} title={mini ? item.label : undefined} aria-current={active ? 'page' : undefined} className={`group relative flex w-full items-center rounded-xl text-sm transition ${mini ? 'min-h-[44px] justify-center' : 'min-h-[44px] justify-between px-3 py-2 lg:min-h-0 lg:py-2.5'} ${active ? 'bg-[#FACC15] font-semibold text-[#0F172A]' : 'text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white'}`}>
       <span className="flex min-w-0 items-center gap-3 text-left"><Icon size={mini ? 20 : 18} className={`shrink-0 ${active ? '' : 'text-[#94A3B8] transition group-hover:text-white'}`} />{!mini && <span className="truncate">{item.label}</span>}</span>
       {item.badge && (mini ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#EF4444]" /> : <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${active ? 'bg-[#0F172A] text-white' : item.id === 'messages' ? 'bg-[#B91C1C] text-white' : 'bg-white/10 text-[#E2E8F0]'}`}>{item.badge}</span>)}
     </button>
