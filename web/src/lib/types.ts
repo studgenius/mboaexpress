@@ -87,6 +87,7 @@ export interface RideRequest {
   flight_time?: string | null;
   flight_international?: boolean | null;
   luggage_count?: number | null;
+  vehicle_size?: 'car' | 'big' | 'van' | 'minibus' | null;
   deluxe_details?: DeluxeDetails | null;
   arrived_at?: string | null;
   started_at?: string | null;

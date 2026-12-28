@@ -1,9 +1,11 @@
 // The border relay, a service of its own: where from, where to, and one price for both drivers.
 import { useEffect, useState } from 'react';
-import { ArrowRight, ArrowUpDown, ChevronRight, Loader2, Luggage, Users } from 'lucide-react';
-import { Card, NumberStepper } from '@/components/ui';
+import { ArrowRight, ArrowUpDown, ChevronRight, Loader2 } from 'lucide-react';
+import { Card } from '@/components/ui';
 import { ServiceTop } from '@/components/ServiceTop';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
+import { GroupPicker, VehicleAdvice } from '@/components/VehicleAdvice';
+import { useAdvice } from '@/lib/vehicle-size';
 import { RelayOffer } from '@/components/Relay';
 import { setRouteIntent, takeRouteIntent } from '@/components/ServicePicker';
 import { useAuth } from '@/lib/auth';
@@ -19,6 +21,7 @@ export function RelayPage({ onNavigate, relay }: { onNavigate: (v: string) => vo
   const [from, setFrom] = useState(given?.pickup ?? ''), [to, setTo] = useState(given?.destination ?? '');
   const [people, setPeople] = useState(given?.passengers ?? 1), [bags, setBags] = useState(given?.luggage ?? 0);
   const [ends, setEnds] = useState<{ a: LatLng; z: LatLng } | null>(null), [lost, setLost] = useState(false), [none, setNone] = useState(false), [booked, setBooked] = useState(false);
+  const advice = useAdvice(people, bags);
   const home = content?.country.code ?? 'CM';
   useEffect(() => {
     setEnds(null); setLost(false); setNone(false);
@@ -59,13 +62,10 @@ export function RelayPage({ onNavigate, relay }: { onNavigate: (v: string) => vo
             <LocationAutocomplete compact label="Destination" value={to} onChange={setTo} icon="destination" placeholder="Where are you going?" excludeValue={from} />
             <button onMouseDown={(e) => e.preventDefault()} onClick={() => { setFrom(to); setTo(from); }} disabled={!from && !to} aria-label="Swap the two addresses" className="mbx-line absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-[#A8861B] disabled:opacity-50"><ArrowUpDown size={17} /></button>
           </div>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-            <NumberStepper compact inline label="Passengers" value={people} min={1} max={4} onChange={setPeople} icon={<Users size={16} className="text-[#A8861B]" />} />
-            <NumberStepper compact inline label="Suitcases" value={bags} min={0} max={10} onChange={setBags} icon={<Luggage size={16} className="text-[#A8861B]" />} />
-          </div>
+          <div className="mt-3"><GroupPicker people={people} bags={bags} onPeople={setPeople} onBags={setBags}><VehicleAdvice advice={advice} people={people} bags={bags} /></GroupPicker></div>
         </Card>
         {lost && <p role="alert" className="mb-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-3 text-[13px] text-[#854D0E]">We do not find one of these places. Choose it from the list.</p>}
-        {ends && <RelayOffer from={ends.a} to={ends.z} pickup={from} destination={to} passengers={people} luggage={bags} when={given?.at} balance={profile?.wallet_balance ?? 0} onNone={setNone} onBooked={() => { setBooked(true); window.scrollTo({ top: 0 }); }} onTopUp={() => onNavigate('wallet')} />}
+        {ends && <RelayOffer from={ends.a} to={ends.z} pickup={from} destination={to} passengers={people} luggage={bags} ready={Boolean(advice?.ready)} when={given?.at} balance={profile?.wallet_balance ?? 0} onNone={setNone} onBooked={() => { setBooked(true); window.scrollTo({ top: 0 }); }} onTopUp={() => onNavigate('wallet')} />}
         {none && <Card className="mb-3 p-4">
           <p className="text-sm font-semibold text-[#0F172A]">No relay for these two places</p>
           <p className="mt-1 text-[13px] text-[#5B6B82]">The relay links two sides of an open border. For a trip inside one country, an ordinary ride is simpler.</p>

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { CalendarClock, ChevronDown, ChevronRight, Clock, Plane, Route, Sparkles, UserRound } from 'lucide-react';
 import { PlanChoice, type LongPlan } from '@/components/LongTrip';
 import { Price } from '@/components/ui';
+import { SIZES, type VehicleSize } from '@/lib/vehicle-size';
 import { ServiceArt, type ArtName } from '@/components/ServiceArt';
 import { isAbroad, showTripTime, toTripInput, tripTime } from '@/lib/abroad';
 
@@ -63,7 +64,7 @@ interface Props extends FlightProps {
   scheduledTime: string; onChooseTime: () => void;
   /** Back to the normal cars from a transfer. */
   onCar: (kind: 'standard' | 'moto') => void;
-  plan: LongPlan; setPlan: (p: LongPlan) => void; people: number;
+  plan: LongPlan; setPlan: (p: LongPlan) => void; /** The size of vehicle for this group. */ size: VehicleSize;
   intercityKind: IntercityKind; setIntercityKind: (k: IntercityKind) => void;
   info: SpecialInfo | null; quotes: Record<string, SpecialQuote>; loading: boolean; error: string;
   /** Seats offered on this road by car owners; left out where carpooling is closed. */
@@ -120,6 +121,7 @@ export function FlightCard(p: FlightProps & { driveMin: number | null }) {
   );
 }
 
+const AIRPORT_NAME: Record<VehicleSize, string> = { car: 'Airport transfer', big: 'Transfer, large car', van: 'Transfer by van', minibus: 'Transfer by minibus' };
 export function SpecialTripPanel(p: Props) {
   const airport = p.mode === 'airport';
   const ride = (key: string, art: ArtName, width: number, name: string, seats: number, note: string, quote: SpecialQuote | undefined, on: boolean, pick: () => void, why?: string | null) => {
@@ -154,11 +156,11 @@ export function SpecialTripPanel(p: Props) {
       {p.error ? <p role="status" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C]">{p.error}</p> : (
         <div className="space-y-1">
           {airport ? <>
-            {ride('airport', 'plane', 30, 'Airport transfer', 4, `Follows your flight, waits ${p.waitMin} min`, p.quotes.airport ?? p.quotes.intercity, true, () => undefined)}
+            {ride('airport', p.size === 'car' ? 'plane' : SIZES[p.size].art, p.size === 'car' ? 30 : 42, p.size === 'car' ? 'Airport transfer' : AIRPORT_NAME[p.size], p.quotes.airport?.capacity ?? 4, `Follows your flight, waits ${p.waitMin} min`, p.quotes.airport ?? p.quotes.intercity, true, () => undefined)}
             {p.quotes.standard && ride('car', 'taxi', 35, 'Taxi', 4, 'Door to door', p.quotes.standard, false, () => p.onCar('standard'))}
             {p.quotes.moto && ride('moto', 'moto', 25, 'Moto', 1, 'The fastest', p.quotes.moto, false, () => p.onCar('moto'))}
           </> : <>
-            {ride('intercity', 'private', 42, 'Private driver with car', 4, 'Fuel included', p.quotes.intercity, p.intercityKind === 'intercity', () => p.setIntercityKind('intercity'), p.people > 4 ? '4 people at most' : null)}
+            {ride('intercity', SIZES[p.size].art, 42, p.size === 'car' ? 'Private driver with car' : SIZES[p.size].name, p.quotes.intercity?.capacity ?? 4, p.size === 'car' ? 'Fuel included' : 'With its driver, fuel included', p.quotes.intercity, p.intercityKind === 'intercity', () => p.setIntercityKind('intercity'))}
             {ride('own_car', 'steward', 27, 'Private driver', 8, 'Drives your car, fuel paid by you', p.quotes.own_car, p.intercityKind === 'own_car', () => p.setIntercityKind('own_car'))}
             {p.pool && (
               <button type="button" onClick={() => p.setIntercityKind('coride')} aria-pressed={p.intercityKind === 'coride'} className={`flex min-h-[62px] w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition ${p.intercityKind === 'coride' ? 'border-[#C9A227] bg-[#FDFBF4] shadow-[0_4px_14px_rgba(201,162,39,0.14)]' : 'border-transparent hover:bg-[#F8FAFC]'}`}>

@@ -110,13 +110,13 @@ function PayPick({ value, onChange, cash = 'Cash', wallet = 'Wallet' }: { value:
 }
 
 /** On the ordinary booking page: the relay is another service, this is the door to it. */
-export function RelayDoor({ from, to, onGo }: { from: LatLng; to: LatLng; onGo: () => void }) {
+export function RelayDoor({ from, to, passengers, luggage, onGo }: { from: LatLng; to: LatLng; passengers: number; luggage: number; onGo: () => void }) {
   const [q, setQ] = useState<RelayQuote | null>(null);
   useEffect(() => {
     let live = true;
-    void supabase.rpc('relay_quote', { p_from_lat: from.lat, p_from_lng: from.lng, p_to_lat: to.lat, p_to_lng: to.lng }).then(({ data }) => { if (live) setQ(data as RelayQuote | null); });
+    void supabase.rpc('relay_quote_for', { p_from_lat: from.lat, p_from_lng: from.lng, p_to_lat: to.lat, p_to_lng: to.lng, p_passengers: passengers, p_luggage: luggage }).then(({ data }) => { if (live) setQ(data as RelayQuote | null); });
     return () => { live = false; };
-  }, [from.lat, from.lng, to.lat, to.lng]);
+  }, [from.lat, from.lng, to.lat, to.lng, passengers, luggage]);
   if (!q) return null;
   return (
     <button onClick={onGo} className="mb-3 flex min-h-[72px] w-full items-center gap-3 rounded-2xl border border-[#E9DDB4] bg-[#FDFBF4] px-4 py-3 text-left">
@@ -128,13 +128,13 @@ export function RelayDoor({ from, to, onGo }: { from: LatLng; to: LatLng; onGo: 
 }
 
 /** One price for the two halves, on the page of the border relay. */
-export function RelayOffer({ from, to, pickup, destination, passengers, luggage, when, balance, onNone, onBooked, onTopUp }: { from: LatLng; to: LatLng; pickup: string; destination: string; passengers: number; luggage: number; when?: string; balance: number; onNone: (none: boolean) => void; onBooked: () => void; onTopUp: () => void }) {
+export function RelayOffer({ from, to, pickup, destination, passengers, luggage, ready, when, balance, onNone, onBooked, onTopUp }: { from: LatLng; to: LatLng; pickup: string; destination: string; passengers: number; luggage: number; /** Vehicles of this size work with us. */ ready: boolean; when?: string; balance: number; onNone: (none: boolean) => void; onBooked: () => void; onTopUp: () => void }) {
   const [q, setQ] = useState<RelayQuote | null>(null), [at, setAt] = useState(when ?? ''), [pay, setPay] = useState<'Cash' | 'MboaExpress Wallet'>('Cash'), [papers, setPapers] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   useEffect(() => {
     let live = true;
-    void supabase.rpc('relay_quote', { p_from_lat: from.lat, p_from_lng: from.lng, p_to_lat: to.lat, p_to_lng: to.lng }).then(({ data }) => { if (!live) return; const x = data as RelayQuote | null; setQ(x); onNone(!x); if (x) setAt((v) => v || toTripInput(new Date(Date.now() + (x.state === 'test' ? 45 : 24 * 60) * 60_000))); });
+    void supabase.rpc('relay_quote_for', { p_from_lat: from.lat, p_from_lng: from.lng, p_to_lat: to.lat, p_to_lng: to.lng, p_passengers: passengers, p_luggage: luggage }).then(({ data }) => { if (!live) return; const x = data as RelayQuote | null; setQ(x); onNone(!x); if (x) setAt((v) => v || toTripInput(new Date(Date.now() + (x.state === 'test' ? 45 : 24 * 60) * 60_000))); });
     return () => { live = false; };
-  }, [from.lat, from.lng, to.lat, to.lng, onNone]);
+  }, [from.lat, from.lng, to.lat, to.lng, passengers, luggage, onNone]);
   if (!q) return null;
   const now = pay === 'Cash' ? q.two.fare : q.total, low = balance < now, leave = tripIso(at);
   const mins = (n: number) => (n >= 60 ? `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, '0')}` : `${n} min`);
@@ -168,7 +168,7 @@ export function RelayOffer({ from, to, pickup, destination, passengers, luggage,
         <p className="mt-3 text-xs text-[#5B6B82]">{`The border decides who crosses, not us. If you are refused, the second half is paid back, less ${formatXaf(q.travel)} when the driver is already there, and driver 1 can take you back for ${formatXaf(q.back)}.`}</p>
         {error && <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2.5 text-[13px] text-[#B91C1C]">{error}</p>}
         {low ? <button onClick={onTopUp} className={`${main} mt-4`}><span>Add money to your wallet</span> · <span translate="no">{formatXaf(now - balance)}</span></button>
-          : <button onClick={() => void book()} disabled={busy || !papers || !leave} className={`${main} mt-4 flex items-center justify-center gap-2`}>{busy ? <Loader2 size={18} className="animate-spin" /> : <><span>Ask two drivers</span> <ArrowRight size={17} /></>}</button>}
+          : <button onClick={() => void book()} disabled={busy || !papers || !leave || !ready} className={`${main} mt-4 flex items-center justify-center gap-2`}>{busy ? <Loader2 size={18} className="animate-spin" /> : <><span>Ask two drivers</span> <ArrowRight size={17} /></>}</button>}
         {!papers && !low && <p className="mt-2 text-center text-xs text-[#5B6B82]">{translate('Tick the box about the papers first.')}</p>}
       </div>
     </div>

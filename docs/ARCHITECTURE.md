@@ -953,3 +953,10 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - **One name per service:** `lib/page-name.ts` lets the booking page name itself in the top bar.
 - **Guided visits:** `visit_agencies`, `visits`, `visit_departures`, `visit_bookings`, `visit_cars`, closed to the API and used only through functions. Nothing is sold unless the agency's licence, its insurance and the service `visits` are valid that day (`visit_sellable`). Largest group (`visit_largest`): seats of the cars free that day, less one car in reserve, less what other visits still need, less the guide, never above `guide_max`. `visit_sweep` (every ten minutes) confirms or refunds 24 hours before. Drivers are paid by `visit_pay_car`, tax withheld; the share of the agency (90 % less the cars) is paid by the team outside the app.
 - The sample agency (`demo`) sells only where `demo_wallet_topups` is true: the test project.
+
+## The right vehicle for the group
+
+- One rule on the server, `size_for(people, suitcases)`: the smallest size that carries both. Settings in `app_settings.vehicle_sizes` (seats, suitcases, supplement in %), changed by the team in Prices (`AdminVehicleSizes.tsx`). Start values: car 4/2/0 %, large car 4/4/25 %, van 6/7/60 %, minibus 12/10/110 %. The supplements are ours to test, not a market survey.
+- Prices with suitcases: `quote_trip_for`, `quote_long_trip_for`, `relay_quote_for`; by the hour in `guard_client_fare`. A yellow taxi stays a car; a bigger group gets a private vehicle. A moto or a shared taxi never takes a suitcase.
+- `ride_quotes.size/bags` and `ride_requests.vehicle_size` (trigger `ride_size`): suitcases of the quote go with the trip from the start, and a trip cannot outgrow its price (`NEW_PRICE`). Who is asked: `vehicle_fits`, with the real room of each vehicle.
+- `vehicle_advice` tells the page the size, and whether such a vehicle works with us; if not, two cars. Page side: `lib/vehicle-size.ts`, `components/VehicleAdvice.tsx` (`GroupPicker`, `VehicleAdvice`, `SecondCarCard`). Deluxe keeps its own classes; a driver for the passenger's own car has no size.

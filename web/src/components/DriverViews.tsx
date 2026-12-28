@@ -1,3 +1,4 @@
+import { SIZES } from '@/lib/vehicle-size';
 import { translate } from '@/i18n';
 import { CourseCard, nextStop, useCourse } from '@/components/CourseCard';
 import { courseEarly, courseTotal } from '@/lib/course';
@@ -290,6 +291,7 @@ function RequestRow({ req, busyWith, onBusy, onOpenJob, onAccept }: { req: RideR
                 {req.booking_mode === 'hourly' && <span className="rounded-full border border-[#C9A227] px-2 py-0.5 text-[#7A5F0B]">{`Hired for ${req.approved_hours ?? req.requested_hours ?? 1} h`}</span>}
                 {req.flight_number && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#0F172A]">✈ {req.flight_number}</span>}
                 {(req.passenger_count ?? 1) > 1 && <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{`${req.passenger_count} passengers`}</span>}
+                {req.vehicle_size && req.vehicle_size !== 'car' && <span className="rounded-full bg-[#FDFBF4] px-2 py-0.5 text-[#7A5F0B] ring-1 ring-[#E9DDB4]">{SIZES[req.vehicle_size].name}</span>}
                 {req.luggage_count ? <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">{req.luggage_count} bag{req.luggage_count > 1 ? 's' : ''}</span> : null}
                 {req.scheduled_time && <span className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[#B45309]">{new Date(req.scheduled_time).toLocaleString([], { timeZone: 'Africa/Douala', weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
               </p>

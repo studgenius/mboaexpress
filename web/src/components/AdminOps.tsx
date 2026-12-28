@@ -13,6 +13,7 @@ import { BarChart, DonutChart, LineChart } from '@/components/Charts';
 import type { Promotion, ServiceConfig } from '@/lib/types';
 import { copyText } from '@/lib/clipboard';
 import { AdminSharedTaxi } from '@/components/AdminSharedTaxi';
+import { AdminVehicleSizes } from '@/components/AdminVehicleSizes';
 import { AdminPricingRules } from '@/components/AdminPricingRules';
 
 const field = 'w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm outline-none focus:border-[#047857] focus:bg-white';
@@ -73,6 +74,7 @@ export function AdminPricing() {
       {msg && <p role="status" className={`mb-4 flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${msg.tone === 'error' ? 'bg-[#FEF2F2] text-[#B91C1C]' : 'bg-[#ECFDF5] text-[#047857]'}`}>{msg.tone === 'error' ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}{msg.text}</p>}
 
       <AdminPricingRules />
+      <AdminVehicleSizes />
       <AdminSharedTaxi />
       <div className="mb-5 grid gap-4 lg:grid-cols-[1fr_1fr_2fr]">
         <Card className="p-5"><p className="text-xs text-[#5B6B82]">Active services</p><p className="mt-1 font-display text-3xl font-bold">{active.length}<span className="text-base font-normal text-[#5B6B82]"> / {configs.length}</span></p></Card>

@@ -16,6 +16,7 @@ import { DirectToAnswer } from '@/components/PayDriver';
 import { useWorkMode } from '@/lib/mode';
 import { ModeTag } from '@/components/Mode';
 import { RelayCard } from '@/components/Relay';
+import { SecondCarCard } from '@/components/VehicleAdvice';
 import { useRelay } from '@/lib/relay';
 import { TripEndAsk } from '@/components/TripEnd';
 import { useTripEnd } from '@/lib/trip-end';
@@ -469,6 +470,7 @@ function Dashboard() {
             <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-semibold text-[#B45309]">{locationProblem}</p>
           )}
           {relay.relay && (role === 'customer' ? ['home', 'journey', 'relay'] : ['home', 'navigation']).includes(view) && <RelayCard relay={relay.relay} reload={relay.reload} offline={relay.offline} />}
+          {role === 'customer' && (view === 'home' || view === 'journey') && <SecondCarCard onNavigate={setActiveView} />}
           <PageTitle.Provider value={barTitle}><PageBoundary key={view}><Suspense fallback={<Spinner />}>{renderView()}</Suspense></PageBoundary></PageTitle.Provider>
         </div>
       </main>

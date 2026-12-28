@@ -801,7 +801,7 @@ DO $$ DECLARE q record; ap airports; rid uuid; r ride_requests; BEGIN
   EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'MOTO_NOT_ALLOWED%' THEN RAISE; END IF; END;
 
   -- Intercity Douala -> Yaoundé needs a time and an intercity quote.
-  SELECT * INTO q FROM quote_trip('CM', 4.0511, 9.7043, 3.8480, 11.5021, 2) WHERE service_type = 'intercity';
+  SELECT * INTO q FROM quote_trip_for('CM', 4.0511, 9.7043, 3.8480, 11.5021, 2, 3) WHERE service_type = 'intercity';
   BEGIN
     PERFORM book_special_trip(q.quote_id, 'intercity', 'Akwa, Douala', 'Bastos, Yaoundé', 4.0511, 9.7043, 3.8480, 11.5021, 'Cash', 2);
     PERFORM t_fail('intercity without a time accepted');
@@ -4935,7 +4935,7 @@ BEGIN
   SELECT total INTO host FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 2, 'stay', 2, true) WHERE service_type = 'intercity';
   SELECT total INTO mine FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 2, 'stay', 2) WHERE service_type = 'own_car';
   IF NOT (one < same AND same < host AND host < stay AND mine < stay) THEN PERFORM t_fail(format('prices %s %s %s %s %s', one, same, host, stay, mine)); END IF;
-  IF (SELECT count(*) FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 6)) <> 1 THEN PERFORM t_fail('six people: only in their own car'); END IF;
+  IF (SELECT count(*) FROM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 6)) <> 2 THEN PERFORM t_fail('six people: a van, or their own car'); END IF;
   BEGIN PERFORM quote_long_trip('CM', 4.0511, 9.7043, 4.03, 9.695, 1); PERFORM t_fail('inside one town'); EXCEPTION WHEN raise_exception THEN NULL; END;
   BEGIN PERFORM quote_long_trip('CM', 4.0511, 9.7043, 9.30, 13.39, 1, 'same_day'); PERFORM t_fail('Garoua and back in a day'); EXCEPTION WHEN raise_exception THEN GET STACKED DIAGNOSTICS e = MESSAGE_TEXT; IF e NOT LIKE 'TOO_FAR_FOR_ONE_DAY%' THEN PERFORM t_fail(e); END IF; END;
   BEGIN PERFORM quote_long_trip('CM', 4.0511, 9.7043, 2.9406, 9.9102, 1, 'stay', 40); PERFORM t_fail('forty nights'); EXCEPTION WHEN raise_exception THEN NULL; END;
@@ -6103,6 +6103,61 @@ BEGIN
   j := relay_roads();
   IF jsonb_array_length(j) <> 1 OR j -> 0 ->> 'id' <> 'kye-ossi-bitam' OR j -> 0 ->> 'state' <> 'test' THEN PERFORM t_fail('road missing: ' || j::text); END IF;
   IF j::text ILIKE '%driver%' OR j::text ILIKE '%partner%' THEN PERFORM t_fail('too much told'); END IF;
+END $$;
+ROLLBACK;
+
+\echo '115. the right vehicle: people and suitcases decide the size, the size decides the fare'
+BEGIN;
+DO $$
+DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9720004-0000-0000-0000-000000000001'; adm uuid; k record; q record; car int; tx int; x uuid; r ride_requests%ROWTYPE; j jsonb; n int; a jsonb; h int;
+BEGIN
+  SELECT id INTO adm FROM profiles WHERE role = 'admin' LIMIT 1;
+  SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET status = 'cancelled' WHERE user_id = u AND status NOT IN ('completed', 'cancelled'); UPDATE ride_requests SET payment_status = 'paid' WHERE user_id = u AND status = 'completed';
+  UPDATE profiles SET country_code = 'CM' WHERE id = u;
+  SET LOCAL session_replication_role = origin;
+  FOR k IN SELECT * FROM (VALUES (1,0,'car'),(1,1,'car'),(1,2,'car'),(1,3,'big'),(4,2,'car'),(4,4,'big'),(1,5,'van'),(2,6,'van'),(5,0,'van'),(6,7,'van'),(7,0,'minibus'),(1,8,'minibus'),(8,10,'minibus')) v(p, b, s) LOOP
+    IF size_for(k.p, k.b) IS DISTINCT FROM k.s THEN PERFORM t_fail(format('%s people %s bags: %s', k.p, k.b, size_for(k.p, k.b))); END IF;
+  END LOOP;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  SELECT total INTO car FROM quote_trip_for('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1, 0) WHERE service_type = 'private_driver';
+  SELECT total INTO tx FROM quote_trip('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1) WHERE service_type = 'private_driver';
+  IF car <> tx THEN PERFORM t_fail('a light trip changed price'); END IF;
+  -- One suitcase: same price, no moto, no shared taxi.
+  IF EXISTS (SELECT 1 FROM quote_trip_for('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1, 1) WHERE service_type IN ('moto', 'coride')) THEN PERFORM t_fail('a suitcase on a moto'); END IF;
+  -- Four suitcases: a large boot, not a taxi.
+  SELECT * INTO q FROM quote_trip_for('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1, 4) WHERE service_type = 'private_driver';
+  IF q.total <= car OR abs(q.total - car * 1.25) > 50 THEN PERFORM t_fail(format('large boot %s for %s', q.total, car)); END IF;
+  IF EXISTS (SELECT 1 FROM quote_trip_for('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1, 4) WHERE service_type = 'standard') THEN PERFORM t_fail('a taxi for four suitcases'); END IF;
+  x := book_ride_from_quote(q.quote_id, 'Akwa', 'Bonamoussadi', 'Cash', 1);
+  SELECT * INTO r FROM ride_requests WHERE id = x;
+  IF r.luggage_count <> 4 OR r.vehicle_size <> 'big' OR r.fare <> q.total THEN PERFORM t_fail('booked ' || to_jsonb(r)::text); END IF;
+  -- The size is ours: not written from the phone, and not outgrown after the price.
+  BEGIN UPDATE ride_requests SET vehicle_size = 'car' WHERE id = x; PERFORM t_fail('size written by the passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN UPDATE ride_requests SET luggage_count = 7 WHERE id = x; PERFORM t_fail('more suitcases at the same price'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'NEW_PRICE' THEN RAISE; END IF; END;
+  SELECT * INTO q FROM quote_trip_for('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1, 0) WHERE service_type = 'standard';
+  x := book_ride_from_quote(q.quote_id, 'Akwa', 'Bonamoussadi', 'Cash', 1);
+  BEGIN UPDATE ride_requests SET luggage_count = 5 WHERE id = x; PERFORM t_fail('five suitcases at the price of none'); EXCEPTION WHEN raise_exception THEN IF SQLERRM !~ 'NEW_PRICE' THEN RAISE; END IF; END;
+  -- By the hour: our rate for the size, whatever the phone sends.
+  INSERT INTO ride_requests (pickup, destination, vehicle_type, payment_method, fare, status, user_id, service_type, booking_mode, requested_hours, passenger_count, luggage_count, driver_service_option, private_driver_scope) VALUES ('Akwa', 'x', 'Car', 'Cash', 1, 'searching', u, 'private_driver_city', 'hourly', 1, 6, 0, 'driver_and_vehicle', 'city') RETURNING id INTO x;
+  SELECT * INTO r FROM ride_requests WHERE id = x; SELECT hourly_rate_car INTO h FROM countries WHERE code = 'CM';
+  IF r.vehicle_size <> 'van' OR abs(r.hourly_rate - h * 1.6) > 50 OR r.fare <> r.hourly_rate THEN PERFORM t_fail(format('van by the hour %s %s', r.hourly_rate, r.fare)); END IF;
+  -- Another city.
+  SELECT total INTO car FROM quote_long_trip_for('CM', 4.0511, 9.7043, 2.9406, 9.9102, 2, 1) WHERE service_type = 'intercity';
+  SELECT * INTO q FROM quote_long_trip_for('CM', 4.0511, 9.7043, 2.9406, 9.9102, 6, 6) WHERE service_type = 'intercity';
+  IF q.capacity <> 6 OR abs(q.total - car * 1.6) > 150 THEN PERFORM t_fail(format('van to Kribi %s for %s', q.total, car)); END IF;
+  BEGIN PERFORM quote_trip_for('CM', 4.0511, 9.7043, 4.0889, 9.7400, 1, 11); PERFORM t_fail('eleven suitcases'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  BEGIN PERFORM quote_trip_for('CM', 4.0511, 9.7043, 4.0889, 9.7400, 9, 0); PERFORM t_fail('nine people'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  j := vehicle_advice(1, 0); IF j ->> 'size' <> 'car' OR NOT (j ->> 'moto')::boolean THEN PERFORM t_fail('advice ' || j::text); END IF;
+  IF (vehicle_advice(1, 1) ->> 'moto')::boolean THEN PERFORM t_fail('moto advised with a suitcase'); END IF;
+  -- The settings belong to the team, and stay in order.
+  BEGIN PERFORM admin_vehicle_sizes(); PERFORM t_fail('sizes read by a passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM admin_set_vehicle_sizes('{}'); PERFORM t_fail('sizes set by a passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(adm::text); a := '{"car":{"seats":4,"bags":2,"pct":0},"big":{"seats":4,"bags":5,"pct":30},"van":{"seats":6,"bags":7,"pct":70},"minibus":{"seats":12,"bags":10,"pct":120}}';
+  PERFORM admin_set_vehicle_sizes(a); IF size_fare(1000, 'big') <> 1300 THEN PERFORM t_fail('new supplement not used'); END IF;
+  BEGIN PERFORM admin_set_vehicle_sizes(jsonb_set(a, '{van,pct}', '10')); PERFORM t_fail('a van cheaper than a car'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  RESET ROLE; PERFORM t_as('');
+  IF has_function_privilege('anon', 'public.vehicle_advice(int,int)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.ask_for(int,int)', 'EXECUTE') THEN PERFORM t_fail('open functions'); END IF;
 END $$;
 ROLLBACK;
 

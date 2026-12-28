@@ -43,27 +43,6 @@ export function MyVehicleSpace() {
   );
 }
 
-/** Booking page: tells the passenger, before paying, whether one car is enough. */
-export function GroupFit({ luggage, passengers }: { luggage: number; passengers: number }) {
-  const [r, setR] = useState<{ fits: boolean; online: boolean; max_bags: number } | null>(null);
-  useEffect(() => {
-    setR(null);
-    if (luggage < 1) return;
-    let live = true;
-    const t = window.setTimeout(() => { supabase.rpc('cars_for_group', { p_luggage: luggage, p_passengers: passengers }).then(({ data }) => { if (live) setR(data as typeof r); }); }, 350);
-    return () => { live = false; window.clearTimeout(t); };
-  }, [luggage, passengers]);
-  if (luggage < 1 || !r) return null;
-  if (!r.fits) return (
-    <p role="status" className="flex items-start gap-2 rounded-xl bg-[#FFFBEB] p-3 text-xs text-[#92400E] ring-1 ring-[#FDE68A]"><Info size={15} className="mt-0.5 shrink-0" />
-      <span><strong>One car is not enough</strong> for {bagsText(luggage)} and {paxText(passengers)}. The largest takes {bagsText(r.max_bags)}. Book two cars and share the luggage.</span></p>
-  );
-  return (
-    <p role="status" className="flex items-start gap-2 rounded-xl bg-[#ECFDF5] p-3 text-xs text-[#065F46]"><CheckCircle2 size={15} className="mt-0.5 shrink-0" />
-      <span>We only ask drivers with room for {bagsText(luggage)}.{r.online ? '' : ' None is online right now: booking ahead helps.'}</span></p>
-  );
-}
-
 const SOURCE = { rules: { t: 'To check', c: 'bg-[#FFFBEB] text-[#B45309]' }, ai: { t: 'AI estimate', c: 'bg-[#ECFDF5] text-[#047857]' }, team: { t: 'Checked', c: 'bg-[#ECFDF5] text-[#047857]' } } as const;
 
 /** Admin › Drivers: what each registered model carries. */

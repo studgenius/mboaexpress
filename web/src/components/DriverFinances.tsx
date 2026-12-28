@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Calculator, Copy, Download, FileSpreadsheet, FileText, Landmark, Loader2, Mail, MessageCircle, Receipt, Save, ShieldCheck, TrendingUp, Wallet } from 'lucide-react';
 import { CancelMoney } from '@/components/CancelFee';
 import { supabase } from '@/lib/supabase';
+import { SIZES, type VehicleSize } from '@/lib/vehicle-size';
 import { useAuth } from '@/lib/auth';
 import { formatXaf } from '@/lib/utils';
 import { PageHeader, Card, EmptyState, Spinner, StatCard, Price } from '@/components/ui';
@@ -209,6 +210,8 @@ const RATE_NAME: Record<string, string> = { moto: 'Moto', standard: 'Taxi', deli
 /** Prices, commission and tax of today, with what is left on a 5 km trip. */
 function RatesCard() {
   const [rates, setRates] = useState<Rate[]>([]);
+  const [sizes, setSizes] = useState<{ size: VehicleSize; seats: number; bags: number; pct: number }[]>([]);
+  useEffect(() => { void supabase.rpc('vehicle_sizes').then(({ data }) => setSizes((data as typeof sizes) ?? [])); }, []);
   useEffect(() => { void supabase.rpc('driver_rates').then(({ data }) => setRates((data as Rate[]) ?? [])); }, []);
   if (!rates.length) return null;
   return (
@@ -231,6 +234,11 @@ function RatesCard() {
           );
         })}
       </div>
+      {sizes.some((x) => x.pct > 0) && <div className="mt-4 rounded-xl border border-[#E9DDB4] bg-[#FDFBF4] p-3.5">
+        <p className="text-sm font-semibold text-[#0F172A]">Bigger vehicles earn more</p>
+        <ul className="mt-1.5 divide-y divide-[#F1EEE5] text-[13px] text-[#475569]">{sizes.filter((x) => x.pct > 0).map((x) => <li key={x.size} className="flex min-h-[36px] items-center justify-between gap-3"><span><b className="font-semibold text-[#0F172A]">{SIZES[x.size].name}</b> · <span>{`up to ${x.seats} people, ${x.bags} suitcases`}</span></span><b translate="no" className="shrink-0 font-semibold text-[#047857]">+{x.pct} %</b></li>)}</ul>
+        <p className="mt-1.5 text-xs text-[#5B6B82]">Added to the fare when the group needs this size. Commission and tax keep the same percentage, on the whole fare.</p>
+      </div>}
     </Card>
   );
 }
