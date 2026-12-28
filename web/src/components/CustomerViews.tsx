@@ -69,7 +69,7 @@ type Category = 'daily' | 'hourly' | 'travel_delivery';
 const CARD = 'Bank card (Visa, Mastercard)';
 /** The trip being prepared, for the one who swipes back to this page. */
 const DRAFT = 'mbx:draft';
-type Draft = { pickup?: string; destination?: string; at?: string };
+type Draft = { pickup?: string; destination?: string; at?: string; passengers?: number; luggage?: number };
 const keepDraft = (d: Draft) => { try { sessionStorage.setItem(DRAFT, JSON.stringify(d)); } catch { /* storage unavailable */ } };
 const readDraft = (): Draft | null => { try { return JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Draft | null; } catch { return null; } };
 const RIDE_NAME: Record<EligibleRide['id'], string> = { moto: 'Moto', standard: 'Taxi', coride: 'Shared taxi', private_driver: 'Private car' };
@@ -592,7 +592,8 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
     const route = takeRouteIntent() ?? (cameBack() ? readDraft() : null);
     if (route?.pickup) setPickup(route.pickup);
     if (route?.destination) setDestination(route.destination);
-    if (route && 'passengers' in route) { if (route.passengers) setPassengers(route.passengers); if (route.luggage) setLuggage(route.luggage); }
+    if (route?.passengers) setPassengers(route.passengers);
+    if (route?.luggage) setLuggage(route.luggage);
     const intent = takeBookIntent();
     if (!intent && route?.at) { setScheduled(true); setScheduledTime(route.at); }
     if (!intent) return;
