@@ -18,6 +18,7 @@ import { CountryAnswers, CountryChoice } from '@/components/ForYou';
 import { CountryRules, Withdrawal } from '@/components/CountryRules';
 import { MessageCircle, Play, Search } from 'lucide-react';
 import { MfaSettings } from '@/components/Mfa';
+import { ChangePassword } from '@/components/PasswordReset';
 import { LegalModal, type LegalDoc } from '@/components/Legal';
 import { legalFor } from '@/lib/legal-countries';
 import { ModeSwitch, ModeTag } from '@/components/Mode';
@@ -827,6 +828,7 @@ export function SettingsView() {
         </Card>
         <Card>
           {sectionTitle(<ShieldCheck size={20} />, 'Sign-in security', 'Two-step verification with an authenticator app')}
+          <ChangePassword />
           <MfaSettings />
         </Card>
         <Card>

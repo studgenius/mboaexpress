@@ -4,6 +4,9 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { CountryProvider, useCountry } from '@/lib/country-config';
 import { Sidebar, canOpen, pageTitle } from '@/components/Sidebar';
 import Login from '@/components/Login';
+import { NewPassword } from '@/components/PasswordReset';
+import { chosen as passwordChosen, mustChoose } from '@/lib/recovery';
+import { supabase } from '@/lib/supabase';
 import { WeatherTrafficChip } from '@/components/WeatherTrafficChip';
 import { AdminSetUp, MfaChallenge, useAdminSetUp, useMfaGate } from '@/components/Mfa';
 import { ConsentGate, LegalPage, PhoneGate } from '@/components/Legal';
@@ -499,12 +502,18 @@ function AppInner() {
   const mfa = useMfaGate();
   const [mfaPassed, setMfaPassed] = useState(false);
   const adminSetUp = useAdminSetUp();
+  const [newPassword, setNewPassword] = useState(mustChoose);
+  useEffect(() => { const { data } = supabase.auth.onAuthStateChange((e) => { if (e === 'PASSWORD_RECOVERY') setNewPassword(true); if (e === 'SIGNED_OUT') setNewPassword(false); }); return () => data.subscription.unsubscribe(); }, []);
   useEffect(() => { if (!user) setMfaPassed(false); }, [user]);
+  // Signed in no more: the ordinary sign-in is enough again.
+  useEffect(() => { if (!loading && !user) { passwordChosen(); setNewPassword(false); } }, [loading, user]);
   if (loading || (user && mfa === 'checking')) return <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]"><Spinner /></div>;
   if (deviceBlocked && !user) return <><DeviceBlocked /><AwaHelp visitor /></>;
   if (!user) return <><Login /><AwaHelp visitor /></>;
   // The password was right; accounts with two-step verification enter the code.
   if (mfa === 'challenge' && !mfaPassed) return <><MfaChallenge onDone={() => setMfaPassed(true)} /><AwaHelp visitor /></>;
+  // The link of a lost password opens this page only, after the second step when there is one.
+  if (newPassword) return <NewPassword onDone={() => setNewPassword(false)} />;
   if (adminSetUp) return <AdminSetUp />;
   return <><Dashboard /><PhoneGate /><ConsentGate />{chosenType() && <Suspense fallback={null}><PendingAccountType /></Suspense>}</>;
 }

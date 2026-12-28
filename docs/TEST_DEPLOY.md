@@ -306,3 +306,11 @@ Supabase › URL Configuration must already list the Vercel link (section 2).
 
 Apple needs the Apple Developer Program ($99/year) and Facebook a Meta
 business app: add them later the same way (`apple`, `facebook`).
+
+## Forgotten password
+
+The sign-in page sends the link (`components/PasswordReset.tsx`, `lib/recovery.ts`). Three settings in Supabase:
+
+1. **Authentication › URL Configuration**: Site URL = the address of the site, also listed in Redirect URLs.
+2. **Authentication › Emails › SMTP Settings**: a mail service of our own. Without it Supabase sends 2 emails an hour, and only to members of the project's organisation: sign-up confirmations have the same limit.
+3. **Authentication › Emails › Templates › Reset password**: the French text, once the mail service is on. Keep `{{ .ConfirmationURL }}`.

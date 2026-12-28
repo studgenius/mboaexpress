@@ -1,3 +1,4 @@
+import '@/lib/recovery'; // first: reads the link of a lost password before it is cleaned
 import { createClient } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;

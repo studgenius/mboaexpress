@@ -10,6 +10,8 @@ import { say } from '@/lib/place';
 import type { UserRole } from '@/lib/types';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { supabase } from '@/lib/supabase';
+import { ForgotPassword } from '@/components/PasswordReset';
+import { linkExpired } from '@/lib/recovery';
 import { isAbroad, pendingPayLink } from '@/lib/abroad';
 
 // Administrator accounts are granted by an existing admin, never chosen at
@@ -33,6 +35,7 @@ export default function Login() {
   // Someone who opened a payment link is usually new here.
   const [mode, setMode] = useState<'signin' | 'signup'>(pendingPayLink() ? 'signup' : 'signin');
   const [step, setStep] = useState<'who' | 'form' | 'mail'>(pendingPayLink() ? 'form' : 'who');
+  const [forgot, setForgot] = useState(linkExpired);
   const [resent, setResent] = useState(false);
   const [role, setRole] = useState<UserRole>('customer');
   const [email, setEmail] = useState('');
@@ -53,7 +56,7 @@ export default function Login() {
     });
   }, []);
 
-  const switchMode = (m: 'signin' | 'signup') => { setMode(m); setStep('who'); setError(''); };
+  const switchMode = (m: 'signin' | 'signup') => { setMode(m); setStep('who'); setError(''); setForgot(false); };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,8 +146,8 @@ export default function Login() {
         <div className="w-full max-w-[440px]">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
-              <h2 className="font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">{mode === 'signin' ? 'Welcome back' : step === 'who' ? 'What would you like to do?' : step === 'mail' ? 'Check your email' : 'Create your account'}</h2>
-              <p className="mt-1.5 text-sm text-[#5B6B82]">{mode === 'signin' ? 'Sign in to book or drive.' : step === 'who' ? 'Step 1 of 2' : step === 'mail' ? 'One last step.' : 'Step 2 of 2, less than a minute'}</p>
+              <h2 className="font-display text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">{forgot ? 'Forgot your password?' : mode === 'signin' ? 'Welcome back' : step === 'who' ? 'What would you like to do?' : step === 'mail' ? 'Check your email' : 'Create your account'}</h2>
+              <p className="mt-1.5 text-sm text-[#5B6B82]">{forgot ? 'It happens. Two minutes and you are back.' : mode === 'signin' ? 'Sign in to book or drive.' : step === 'who' ? 'Step 1 of 2' : step === 'mail' ? 'One last step.' : 'Step 2 of 2, less than a minute'}</p>
             </div>
             {countries.length > 1 && (
               <div className="relative shrink-0">
@@ -164,13 +167,14 @@ export default function Login() {
             )}
           </div>
 
-          <div role="tablist" className="mb-5 grid grid-cols-2 rounded-2xl bg-[#E2E8F0]/70 p-1">
+          {forgot && <ForgotPassword email={email} expired={linkExpired} onBack={(e) => { setEmail(e); setForgot(false); setMode('signin'); setError(''); }} />}
+          {!forgot && <div role="tablist" className="mb-5 grid grid-cols-2 rounded-2xl bg-[#E2E8F0]/70 p-1">
             {(['signin', 'signup'] as const).map((m) => (
               <button key={m} role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`rounded-xl py-2.5 text-sm font-semibold transition ${mode === m ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#5B6B82] hover:text-[#0F172A]'}`}>
                 {m === 'signin' ? 'Sign in' : 'Create account'}
               </button>
             ))}
-          </div>
+          </div>}
 
           {mode === 'signup' && step === 'who' && (
             <div className="space-y-2.5">
@@ -194,7 +198,7 @@ export default function Login() {
               {error && <p role="alert" className="mt-3 text-xs font-semibold text-[#B91C1C]">{error}</p>}
             </div>
           )}
-          {(mode === 'signin' || step === 'form') && <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-card sm:p-7">
+          {!forgot && (mode === 'signin' || step === 'form') && <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-card sm:p-7">
             {mode === 'signup' && <button type="button" onClick={() => setStep('who')} className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-[#5B6B82]"><ArrowLeft size={14} /> Back</button>}
             <form onSubmit={submit} className="space-y-4">
               {mode === 'signup' && chosen && (
@@ -227,6 +231,8 @@ export default function Login() {
                   </button>
                 }
               />
+
+              {mode === 'signin' && <div className="!-mt-1 -mb-2 flex justify-end"><button type="button" onClick={() => { setForgot(true); setError(''); }} className="min-h-[44px] px-1 text-[13px] font-semibold text-[#047857] underline-offset-2 hover:underline">Forgot your password?</button></div>}
 
               {mode === 'signup' && (
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-[#F8FAFC] p-3 text-xs leading-relaxed text-[#475569]">

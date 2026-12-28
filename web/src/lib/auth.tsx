@@ -6,6 +6,7 @@ import type { Profile, UserRole } from './types';
 import { clearOfflineData } from '@/lib/offline';
 import { registerDevice } from '@/lib/device';
 import { disablePush } from '@/lib/push';
+import { chosen } from '@/lib/recovery';
 
 /** Bump when the terms or privacy notice change; users are asked again. */
 // Bumped when the terms or privacy notice change: everyone accepts the new version once.
@@ -77,8 +78,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, profile]);
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error?.message ?? null };
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (!error) return { error: null };
+    return { error: error.code === 'invalid_credentials' || /invalid login/i.test(error.message) ? 'Wrong email or password.' : error.code === 'email_not_confirmed' || /not confirmed/i.test(error.message) ? 'Confirm your address first: open the link in the email we sent you.' : /rate limit|too many/i.test(error.message) ? 'Too many attempts. Wait a few minutes and try again.' : error.message };
   };
 
   const signUp = async (email: string, password: string, fullName: string, phone: string, role: UserRole, country?: string) => {
@@ -136,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     // Erase what was kept on this phone for offline use (trip PIN, codes, contacts).
-    clearOfflineData();
+    clearOfflineData(); chosen();
     // No more notifications for this account on this phone (at most 3 s, also offline).
     await Promise.race([disablePush(), new Promise((r) => window.setTimeout(r, 3000))]);
     await supabase.auth.signOut();
