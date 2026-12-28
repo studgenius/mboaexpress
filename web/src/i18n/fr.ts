@@ -6790,5 +6790,6 @@ const fr: Record<string, string> = {
   "One suitcase more": "Une valise de plus",
   "Car 1 of 2: you book the second one right after": "Voiture 1 sur 2 : vous réservez la deuxième juste après",
   "Undo": "Annuler",
+  "How do you pay driver 1?": "Comment payez-vous le chauffeur 1 ?",
 };
 export default fr;

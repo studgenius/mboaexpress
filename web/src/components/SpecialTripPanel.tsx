@@ -1,6 +1,7 @@
 // What an airport trip or a trip to another city adds under the route: the flight, the
 // departure time, and the cars with their fixed price. The booking page recognises the
 // trip from the addresses and owns the state; this component only draws it.
+import { DateBox } from '@/components/DateBox';
 import { useState } from 'react';
 import { CalendarClock, ChevronDown, ChevronRight, Clock, Plane, Route, Sparkles, UserRound } from 'lucide-react';
 import { PlanChoice, type LongPlan } from '@/components/LongTrip';
@@ -98,9 +99,7 @@ export function FlightCard(p: FlightProps & { driveMin: number | null }) {
               <input value={p.flightNumber} onChange={(e) => p.setFlightNumber?.(e.target.value)} placeholder="e.g. AF 946" autoCapitalize="characters" className={`${field} ${flight === '' ? 'border-[#FCA5A5]' : ''}`} />
               {flight === '' && <span className="mt-1 block text-[12px] text-[#B91C1C]">Use the airline code and number, e.g. AF946 or QC101.</span>}
             </label>}
-            <label className="block min-w-0"><span className={label}>{p.direction === 'pickup' ? 'Landing time' : 'Departure time'}</span>
-              <input type="datetime-local" value={p.flightTime} onChange={(e) => p.setFlightTime(e.target.value)} min={toLocalInput(new Date())} className={field} />
-            </label>
+            <DateBox label={p.direction === 'pickup' ? 'Landing time' : 'Departure time'} value={p.flightTime} min={toLocalInput(new Date())} onChange={p.setFlightTime} />
           </div>
           <div className="flex rounded-xl bg-white p-1 ring-1 ring-[#ECE8DD]">
             <button type="button" aria-pressed={p.international} onClick={() => p.setInternational(true)} className={half(p.international)}>International</button>

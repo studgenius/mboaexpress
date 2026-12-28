@@ -1,6 +1,7 @@
 // MboaExpress Deluxe: join (wallet payment), membership card, and booking of
 // chauffeured luxury rides. Deluxe prices and bookings exist only for members
 // (enforced by the database: quote_rides, book_deluxe_trip).
+import { DateBox } from '@/components/DateBox';
 import { workMode } from '@/lib/mode';
 import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Briefcase, CalendarDays, Check, Clock, Crown, Droplets, Gem, Loader2, MapPin, Plane, Plus, Route, Smartphone, Sparkles, Trash2, Umbrella, Users, Wifi, Baby, Volume1 } from 'lucide-react';
@@ -294,12 +295,7 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
           ))}
           {stops.length < 3 && <button type="button" onClick={() => setStops((l) => [...l, ''])} className="flex items-center gap-1.5 text-xs font-semibold text-[#047857] hover:underline"><Plus size={14} /> Add a stop ({formatXaf(stopFee)} each)</button>}
           <LocationAutocomplete label="DESTINATION" value={destination} onChange={setDestination} icon="destination" placeholder="Where to?" />
-          <label className="block"><span className={label}>Pickup date and time</span>
-            <span className="relative block"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6B82]" />
-              <input type="datetime-local" value={when} min={toLocalInput(earliest)} onChange={(e) => setWhen(e.target.value)} className={`${field} pl-9`} />
-            </span>
-            {tooSoon && <span className="mt-1 block text-[12px] text-[#B91C1C]">Book at least {leadMinutes} minutes ahead.</span>}
-          </label>
+          <DateBox label="Pickup date and time" value={when} min={toLocalInput(earliest)} onChange={setWhen} />
           <div className="grid gap-3 sm:grid-cols-2">
             <NumberStepper inline label="People" icon={<Users size={16} />} value={passengers} min={1} max={6} onChange={setPassengers} />
             <NumberStepper inline label="Suitcases" icon={<Briefcase size={16} />} value={luggage} min={0} max={6} onChange={setLuggage} unit={(n) => (n === 0 ? 'None' : String(n))} />

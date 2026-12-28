@@ -104,6 +104,9 @@ button[aria-busy=true]:disabled, button[data-done]:disabled { opacity: 1; cursor
 @media (prefers-reduced-motion: no-preference) { button:not(:disabled):active { scale: .985; } }
 .mbx-line { background: #fff; box-shadow: inset 0 0 0 1px #DCD6C6; }
 @media (hover: hover) { .mbx-line:not(:disabled):hover { background: #FDFBF4; box-shadow: inset 0 0 0 1px #C9A227; } }
+/* iPhones give date fields a width and a height of their own: they follow the box here. */
+input:is([type=date], [type=time], [type=datetime-local]) { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 44px; }
+input:is([type=date], [type=time], [type=datetime-local])::-webkit-date-and-time-value { text-align: left; }
 /* Choices already made: ivory with a fine gold line */
 .mbx-choice { background: #fff; box-shadow: inset 0 0 0 1px #E6E1D3; color: #0F172A; }
 .mbx-choice[data-set=true] { background: #FDFBF4; box-shadow: inset 0 0 0 1px #C9A227; }

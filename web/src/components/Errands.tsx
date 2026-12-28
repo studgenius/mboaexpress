@@ -1,6 +1,7 @@
 // Errands for customers: market baskets (photos and prices approved before
 // buying), gas and water, errands paid for someone else, and moving priced
 // from a video. Also the recipient's public page (/?errand=<token>).
+import { DateBox } from '@/components/DateBox';
 import { readOffline, saveOffline, type OfflineCode } from '@/lib/offline';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -383,7 +384,7 @@ function NewErrand({ kind, catalogId, onNavigate, onPlaced }: { kind: NewKind; c
           {kind !== 'moving' && <LocationAutocomplete label="Deliver to" value={address} onChange={setAddress} placeholder="Neighbourhood or landmark" />}
           <input value={addressNote} onChange={(e) => setAddressNote(e.target.value)} placeholder="Directions (gate colour, floor, next to…)" className={`${field} mt-2`} />
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label><span className={label}>When (optional)</span><input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={field} /></label>
+            <DateBox label="When (optional)" value={when} onChange={setWhen} />
             <label><span className={label}>Note for the driver</span><input value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === 'market' ? 'e.g. ripe plantains' : kind === 'moving' ? 'e.g. narrow stairs, piano' : 'e.g. call at the gate'} className={field} /></label>
           </div>
         </Card>

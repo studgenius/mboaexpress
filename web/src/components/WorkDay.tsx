@@ -1,4 +1,5 @@
 // "My work day": the meetings, when to leave for each, and one tap to have the car there.
+import { DateBox } from '@/components/DateBox';
 import { useState } from 'react';
 import { CalendarClock, Check, ChevronRight, Clock, Plus, Trash2 } from 'lucide-react';
 import { Sheet } from '@/components/BookingSheets';
@@ -76,7 +77,7 @@ export function WorkDay({ userId, start, country, onNavigate }: { userId?: strin
         <Sheet title="Add a meeting" onClose={() => setAdding(false)} action="Add" ready={ready} onAction={done}>
           <div className="space-y-3">
             <LocationAutocomplete label="Where?" value={place} onChange={setPlace} placeholder="Company, hotel, ministry, address" />
-            <label className="block text-[12px] font-semibold text-[#475569]"><span>What time does it start?</span><input type="datetime-local" value={at} min={now} onChange={(e) => setAt(e.target.value)} className={field} /></label>
+            <DateBox label="What time does it start?" value={at} min={now} onChange={setAt} />
             <label className="block text-[12px] font-semibold text-[#475569]"><span>With whom? (optional)</span><input value={what} onChange={(e) => setWhat(e.target.value.slice(0, 40))} className={field} /></label>
             <p className="text-xs text-[#5B6B82]">Your meetings stay on this phone. We do not see them.</p>
           </div>

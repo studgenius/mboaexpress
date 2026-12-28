@@ -1,4 +1,5 @@
 // The journey thread: driver 1, the border, driver 2, on one line of beads, and one button at a time.
+import { DateBox } from '@/components/DateBox';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, ChevronDown, Footprints, Loader2, WifiOff } from 'lucide-react';
 import { Card, Price } from '@/components/ui';
@@ -106,7 +107,7 @@ export function RelayCard({ relay: r, reload, offline }: { relay: Relay; reload:
 }
 
 function PayPick({ value, onChange, cash = 'Cash', wallet = 'Wallet' }: { value: 'Cash' | 'MboaExpress Wallet'; onChange: (v: 'Cash' | 'MboaExpress Wallet') => void; cash?: string; wallet?: string }) {
-  return <div role="radiogroup" aria-label="How do you pay?" className="grid grid-cols-2 gap-1 rounded-2xl border border-[#ECE8DD] bg-white p-1">{([['Cash', cash], ['MboaExpress Wallet', wallet]] as const).map(([v, name]) => <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={`min-h-[44px] rounded-xl px-2 text-[13px] font-semibold ${value === v ? 'bg-[#065F46] text-white' : 'text-[#475569]'}`}>{name}</button>)}</div>;
+  return <div role="radiogroup" aria-label="How do you pay?" className="grid grid-cols-2 gap-2">{([['Cash', cash], ['MboaExpress Wallet', wallet]] as const).map(([v, name]) => <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} data-set={value === v} className="mbx-choice flex min-h-[48px] items-center gap-2.5 rounded-2xl px-3.5 text-left text-[14px] font-semibold"><span aria-hidden className={`h-2 w-2 shrink-0 rotate-45 rounded-[2px] ${value === v ? 'bg-[#C9A227]' : 'bg-[#E6E1D3]'}`} /><span className="min-w-0">{name}</span></button>)}</div>;
 }
 
 /** On the ordinary booking page: the relay is another service, this is the door to it. */
@@ -155,9 +156,9 @@ export function RelayOffer({ from, to, pickup, destination, passengers, luggage,
           <Point bead="done" last><p translate="no" className="truncate text-sm font-semibold text-[#0F172A]">{short(destination)}</p></Point>
         </ol>
         <p className="mt-4 flex items-baseline justify-between border-t border-[#F1EEE5] pt-3"><span className="text-sm font-semibold text-[#0F172A]">Total</span><span translate="no" className="font-display text-xl font-bold text-[#0F172A]">{formatXaf(q.total)}</span></p>
-        <label className="mt-3 block text-[12px] font-semibold text-[#475569]"><span>When do you leave?</span><input type="datetime-local" value={at} min={toTripInput(new Date())} onChange={(e) => setAt(e.target.value)} className="mt-1 min-h-[50px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-base outline-none focus:border-[#047857]" /></label>
-        <p className="mb-1 mt-3 text-[12px] font-semibold text-[#475569]">First half</p>
-        <PayPick value={pay} onChange={setPay} cash="Cash to driver 1" />
+        <DateBox label="When do you leave?" value={at} min={toTripInput(new Date())} onChange={setAt} className="mt-3" />
+        <p className="mb-1 mt-3 text-[12px] font-semibold text-[#475569]">How do you pay driver 1?</p>
+        <PayPick value={pay} onChange={setPay} />
         <p className="mt-2 text-xs text-[#5B6B82]">{`The second half is paid from your wallet now: ${formatXaf(q.two.fare)}. It comes back if nobody accepts.`}</p>
         <div className="mt-3 rounded-xl bg-[#FBF9F2] p-3">
           <p className="text-[13px] font-semibold text-[#0F172A]">Papers, for each person</p>
