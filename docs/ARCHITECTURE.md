@@ -960,3 +960,8 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - Prices with suitcases: `quote_trip_for`, `quote_long_trip_for`, `relay_quote_for`; by the hour in `guard_client_fare`. A yellow taxi stays a car; a bigger group gets a private vehicle. A moto or a shared taxi never takes a suitcase.
 - `ride_quotes.size/bags` and `ride_requests.vehicle_size` (trigger `ride_size`): suitcases of the quote go with the trip from the start, and a trip cannot outgrow its price (`NEW_PRICE`). Who is asked: `vehicle_fits`, with the real room of each vehicle.
 - `vehicle_advice` tells the page the size, and whether such a vehicle works with us; if not, two cars. Page side: `lib/vehicle-size.ts`, `components/VehicleAdvice.tsx` (`GroupPicker`, `VehicleAdvice`, `SecondCarCard`). Deluxe keeps its own classes; a driver for the passenger's own car has no size.
+
+## Night colours
+
+- `lib/theme.ts`: Automatic (default), Light or Dark, in Settings. Automatic follows the sun where the phone is: its position when already allowed (kept on the phone, rounded to 0.5 degree, never asked nor sent for this), else a town of its time zone. Checked each minute; printing stays light.
+- `web/dark.js` works out the night twin of every colour rule at build time; `night-check.mjs` checks the result in CI. New screens need nothing special: use the usual classes. A colour written in `style` or in a drawing is not seen by it: use `var(--mbx-ink)`, `var(--mbx-grid)` or `useTheme()`.
