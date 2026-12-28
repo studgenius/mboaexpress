@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { pollMs } from '@/lib/connectivity';
+import type { Bead } from '@/components/Thread';
 import { RIDE_CHANGED } from '@/lib/planned';
 
 export type RelayStep = 'seeking' | 'ready' | 'to_border' | 'at_post' | 'crossing' | 'riding' | 'refused';
@@ -17,7 +18,6 @@ export interface RelayLeg { km: number; min: number; fare: number; service: stri
 export interface RelayQuote { crossing: string; direction: 'out' | 'in'; state: 'test' | 'open'; post: string; far_name: string; far_town: string; near_place: string; far_place: string; one: RelayLeg; two: RelayLeg; total: number; cross_min: number; papers: string[]; advisory: string | null; back: number; travel: number; stay_min: number }
 
 /** The four points of the thread. 'now' is where the trip stands. */
-export type Bead = 'done' | 'now' | 'next';
 const AT: Record<RelayStep, [Bead, Bead, Bead, Bead]> = {
   seeking: ['next', 'next', 'next', 'next'], ready: ['now', 'next', 'next', 'next'], to_border: ['done', 'now', 'next', 'next'], at_post: ['done', 'now', 'next', 'next'],
   crossing: ['done', 'done', 'now', 'next'], riding: ['done', 'done', 'done', 'now'], refused: ['done', 'now', 'next', 'next'],

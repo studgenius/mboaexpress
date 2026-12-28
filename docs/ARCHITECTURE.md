@@ -849,6 +849,12 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - It changes what is shown, never what is allowed: the server rules are the same. A trip is a work trip through `set_trip_purpose`.
 - My work day (`lib/work-day.ts`, `lib/day-plan.ts`): meetings in the phone's storage only, one list per account.
 
+## The journey thread, the same on every booking
+
+- `Thread.tsx` (`Point`, `BeadMark`): green diamond done, gold now, empty to come. Used by `RouteStops`, `LiveLine`, `OrderTracker`, `TripDetail` and the border relay. Pickup is green and destination gold everywhere, map included.
+- `TripTools.tsx`: "Remind me to leave" (a calendar file with an alarm, `lib/calendar.ts`: works without network or notifications; hidden in the Android app for now) and "Share". On booked trips, carpool seats, guided visits, work meetings and border trips.
+- Booking page: three wishes (cheapest, fastest, comfort) pick a ride in one tap.
+
 ## Border relay (prototype)
 
 - One booking (`relay_book`), two ordinary trips tied by `border_relays`: `leg1` to the post, `leg2` from the other side. Everything a trip has (PIN, SOS, receipt, commission) works for each half. The tax of Cameroon is held only for drivers of Cameroon.

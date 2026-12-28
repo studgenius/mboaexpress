@@ -109,7 +109,7 @@ export function CourierAlerts({ onOpen }: { onOpen: (view: string) => void }) {
         </div>
         <ul className="mt-3 space-y-2 text-sm text-[#0F172A]">
           {from && <li className={row}>{ride ? <MapPin size={16} className="shrink-0 text-[#047857]" /> : <Store size={16} className="shrink-0 text-[#047857]" />}<span className="min-w-0 truncate"><strong>{from}</strong>{away != null ? ` · ${(away / 1000).toFixed(1)} km from you` : ''}</span></li>}
-          <li className={row}><MapPin size={16} className="shrink-0 text-[#F97316]" /><span className="min-w-0 truncate"><strong>{to}</strong>{trip != null ? ` · ${trip} km trip` : ''}</span></li>
+          <li className={row}><MapPin size={16} className="shrink-0 text-[#A8861B]" /><span className="min-w-0 truncate"><strong>{to}</strong>{trip != null ? ` · ${trip} km trip` : ''}</span></li>
           {o && <li className={`${row} text-xs text-[#475569]`}><Bike size={15} className="shrink-0" /> {KIND_LABEL[o.kind]}{o.goods ? ` · you advance about ${xaf(o.goods)}, paid back at delivery` : ''}</li>}
           {ride && <li className={`${row} text-xs text-[#475569]`}><CarFront size={15} className="shrink-0" /> {rideTypeLabel(j!.service, j!.service)} · {paxText(j!.passengers ?? 1)}</li>}
           {ride && Boolean(j!.luggage) && <li className={`${row} text-xs font-semibold text-[#0F172A]`}><Briefcase size={15} className="shrink-0" /> {bagsText(j!.luggage!)} for the boot</li>}

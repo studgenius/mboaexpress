@@ -5,6 +5,7 @@ import { Sheet } from '@/components/BookingSheets';
 import { LocationAutocomplete } from '@/components/LocationAutocomplete';
 import { setBookIntent, setRouteIntent } from '@/components/ServicePicker';
 import { showTripTime, toTripInput, tripTime } from '@/lib/abroad';
+import { TripTools } from '@/components/TripTools';
 import { usePlannedTrips, whenText } from '@/lib/planned';
 import { useWorkDay, type Step } from '@/lib/work-day';
 import { translate } from '@/i18n';
@@ -64,6 +65,7 @@ export function WorkDay({ userId, start, country, onNavigate }: { userId?: strin
                   <p className="mt-2.5 font-semibold text-[#0F172A]">Running late? Tell them</p>
                   <div className="mt-1.5 flex gap-2">{[10, 20, 30].map((n) => <button key={n} onClick={() => void tellLate(s, n)} translate="no" className="min-h-[44px] flex-1 rounded-xl border border-[#E6E1D3] bg-white text-[13px] font-semibold text-[#0F172A]">+{n} min</button>)}
                     <button onClick={() => remove(s.id)} aria-label="Remove this meeting" className="flex min-h-[44px] w-11 items-center justify-center rounded-xl border border-[#E6E1D3] bg-white text-[#B91C1C]"><Trash2 size={16} /></button></div>
+                  <TripTools className="mt-1" trip={{ id: s.id, at: tripTime(s.leave)?.toISOString() ?? s.leave, from: s.from ?? s.place, to: s.from ? s.place : undefined, before: 10, who: s.what || null }} />
                 </div>}
               </li>); })}
           </ul>

@@ -82,7 +82,7 @@ export function LocationAutocomplete({
       {compact ? null : icon === 'pickup' ? (
         <Navigation size={16} className="absolute left-3 top-[33px] text-[#047857]" />
       ) : (
-        <MapPin size={16} className="absolute left-3 top-[33px] text-[#F97316]" />
+        <MapPin size={16} className="absolute left-3 top-[33px] text-[#A8861B]" />
       )}
       <input
         value={value}

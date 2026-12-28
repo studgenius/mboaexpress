@@ -80,7 +80,7 @@ export function BookingMap({ pickup, destination, stage, distanceKm, durationMin
           <div className="mt-1 flex flex-col items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-full bg-[#047857] ring-2 ring-[#D1FAE5]" />
             <span className="h-4 w-px bg-[#CBD5E1]" />
-            <MapPin size={12} className="text-[#F97316]" />
+            <MapPin size={12} className="text-[#A8861B]" />
           </div>
           <div className="min-w-0 flex-1 space-y-1.5">
             <p className="truncate text-xs font-semibold text-[#0F172A]">{pickup.trim() || 'Choose your pickup'}</p>

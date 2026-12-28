@@ -105,8 +105,8 @@ export function OrderTracker({ info: t, lang = 'en' }: { info: TrackInfo; lang?:
             const state = i === at ? (fr ? 'en cours' : 'current') : i < at ? (fr ? 'fait' : 'done') : (fr ? 'à venir' : 'to come');
             return (
               <li key={s} aria-current={i === at ? 'step' : undefined} className={`flex items-center ${i > 0 ? 'flex-1' : ''}`}>
-                {i > 0 && <span className={`h-0.5 flex-1 ${i <= at ? 'bg-[#10B981]' : 'bg-[#E2E8F0]'}`} />}
-                <span className={`flex shrink-0 items-center justify-center rounded-full ${i === at ? 'h-11 w-11 bg-[#047857] text-white' : i < at ? 'h-8 w-8 bg-[#D1FAE5] text-[#047857]' : 'h-8 w-8 border border-[#E2E8F0] text-[#5B6B82]'}`}><Icon size={i === at ? 20 : 15} aria-hidden /></span>
+                {i > 0 && <span className={`h-0.5 flex-1 ${i <= at ? 'bg-[#047857]' : 'bg-[#E6E1D3]'}`} />}
+                <span className={`mx-1 flex shrink-0 rotate-45 items-center justify-center ${i === at ? 'h-9 w-9 rounded-[11px] bg-[#C9A227] text-white shadow-[0_0_0_4px_#F7EFD3]' : i < at ? 'h-6 w-6 rounded-[7px] bg-[#047857] text-white' : 'h-6 w-6 rounded-[7px] border-2 border-[#D9D2BF] bg-white text-[#5B6B82]'}`}><Icon size={i === at ? 18 : 12} aria-hidden className="-rotate-45" /></span>
                 <span className="sr-only">{LABEL[lang][s]} ({state})</span>
               </li>
             );

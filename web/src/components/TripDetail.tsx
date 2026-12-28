@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { formatXaf, rideTypeLabel, tripValue } from '@/lib/utils';
 import { haversineKm } from '@/lib/geo';
 import { Drawer, DetailRow } from '@/components/Drawer';
+import { Point } from '@/components/Thread';
 import { RouteStops } from '@/components/RouteStops';
 import { printDriverReceipt, printPassengerReceipt } from '@/lib/receipt';
 import { breakdownLines, printTripReceipt, type TripReceipt } from '@/lib/finance';
@@ -140,13 +141,12 @@ export function TripDetail({ ride, mode, onClose, archived, onArchive, onBookAga
 
         <div>
           <p className="text-[12px] font-bold uppercase tracking-wider text-[#5B6B82]">Journey</p>
-          <ol className="mt-2 space-y-2.5">
-            {steps.map((s) => (
-              <li key={s.label} className="flex items-start gap-3 text-sm">
-                {s.bad ? <XCircle size={18} className="mt-px shrink-0 text-[#DC2626]" /> : s.done ? <CheckCircle2 size={18} className="mt-px shrink-0 text-[#047857]" /> : <Circle size={18} className="mt-px shrink-0 text-[#CBD5E1]" />}
-                <span className={`flex-1 ${s.done ? 'text-[#0F172A]' : 'text-[#5B6B82]'}`}>{s.label}</span>
-                {s.at && <span className="text-[12px] text-[#5B6B82]">{when(s.at)}</span>}
-              </li>
+          <ol className="mt-3">
+            {steps.map((s, i) => (
+              <Point key={s.label} bead={s.done && !s.bad ? 'done' : 'next'} last={i === steps.length - 1} still>
+                <span className="flex items-start gap-3 text-sm"><span className={`flex-1 ${s.bad ? 'font-semibold text-[#B91C1C]' : s.done ? 'text-[#0F172A]' : 'text-[#5B6B82]'}`}>{s.label}</span>
+                  {s.at && <span className="text-[12px] text-[#5B6B82]">{when(s.at)}</span>}</span>
+              </Point>
             ))}
           </ol>
         </div>

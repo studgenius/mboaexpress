@@ -1,5 +1,5 @@
 // The way from one place to the next, as it is really driven: the green dot moves towards the
-// orange one, and turns into a tick on arrival.
+// gold one, and turns into a tick on arrival.
 import { Check } from 'lucide-react';
 
 export interface Live { /** 0 at the start, 1 on arrival. */ at: number; /** The trip is over. */ done?: boolean; /** Under way: the dot breathes. */ moving?: boolean; /** "12 min · 3.2 km" */ left?: string | null }
@@ -20,8 +20,8 @@ export function LiveLine({ from, to, live, middle }: { from: string; to: string;
       <div className="relative mx-2 h-6">
         <span className="absolute inset-x-0 top-[11px] h-[3px] rounded-full bg-[#E9E4D6]" />
         <span data-done={live.done || undefined} className="mbx-move absolute left-0 top-[11px] h-[3px] rounded-full bg-[#047857]" style={{ width: pct(live) }} />
-        <span className="absolute left-0 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#047857]/50" />
-        <span className={`absolute left-full top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4 ${live.done ? 'bg-[#047857] ring-[#D1FAE5]' : 'bg-[#F97316] ring-[#FEF3C7]'}`} />
+        <span className="absolute left-0 top-1/2 h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[3px] bg-[#047857]" />
+        <span className={`absolute left-full top-1/2 h-[13px] w-[13px] -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[4px] ${live.done ? 'bg-[#047857]' : 'bg-[#C9A227] shadow-[0_0_0_3px_#F7EFD3]'}`} />
         <LiveDot live={live} className="top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: pct(live) }} />
       </div>
       <div className="mt-1 flex justify-between gap-3 text-[12px] text-[#5B6B82]"><span>{from}</span>{middle && <span className="font-semibold text-[#047857]">{middle}</span>}<span className={live.done ? 'font-semibold text-[#047857]' : ''}>{to}</span></div>

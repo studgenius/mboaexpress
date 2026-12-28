@@ -72,7 +72,7 @@ interface LiveMapProps {
 
 const stopIcon = (n: number, on: boolean) => L.divIcon({
   className: 'mbx-stop',
-  html: `<span style="display:flex;align-items:center;justify-content:center;width:${on ? 26 : 18}px;height:${on ? 26 : 18}px;margin:${on ? 5 : 9}px;border-radius:99px;border:3px solid ${on ? '#F97316' : '#1D4ED8'};background:#fff;color:#0F172A;font:700 ${on ? 11 : 9}px/1 system-ui;box-shadow:0 1px 4px rgba(15,23,42,.35)">${n}</span>`,
+  html: `<span style="display:flex;align-items:center;justify-content:center;width:${on ? 26 : 18}px;height:${on ? 26 : 18}px;margin:${on ? 5 : 9}px;border-radius:99px;border:3px solid ${on ? '#A8861B' : '#1D4ED8'};background:#fff;color:#0F172A;font:700 ${on ? 11 : 9}px/1 system-ui;box-shadow:0 1px 4px rgba(15,23,42,.35)">${n}</span>`,
   iconSize: [36, 36],
   iconAnchor: [18, 18],
 });
@@ -113,7 +113,7 @@ export function LiveMap({ pickup, destination, vehicles = [], radarKm = null, ro
       L.polyline(line, { color: '#047857', weight: 4, opacity: 0.95, lineCap: 'round', dashArray: '1 8' }).addTo(g);
     }
     if (a) L.marker([a.lat, a.lng], { icon: pinIcon('#047857', 'A'), keyboard: false }).addTo(g);
-    if (b) L.marker([b.lat, b.lng], { icon: pinIcon('#F97316', 'B'), keyboard: false }).addTo(g);
+    if (b) L.marker([b.lat, b.lng], { icon: pinIcon('#A8861B', 'B'), keyboard: false }).addTo(g);
     m.invalidateSize({ pan: false }); // the page may have just shown the map
     if (radarKm && a) return; // the radar chooses the view
     if (road) return; // the driver does

@@ -21,6 +21,7 @@ import { payLabel, usePayWays } from '@/lib/pay-ways';
 import { useGetOut, useTripEndInfo } from '@/lib/trip-end';
 import { EndedEarly, GetOut } from '@/components/TripEnd';
 import { connectedMethods, operatorFor, startMobilePayment, waitForPayment } from '@/lib/payments';
+import { TripTools } from '@/components/TripTools';
 import { CallButton, ShareTripButton } from '@/components/TripActions';
 import { pollMs } from '@/lib/connectivity';
 import { MessageModal } from '@/components/MessageThread';
@@ -362,8 +363,8 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
             )}
             {!driverVehicle && (
               <div className="absolute bottom-3 left-3 z-[500] flex gap-3 rounded-xl bg-white/95 px-3 py-2 text-[11px] font-medium text-[#475569] shadow-card backdrop-blur">
-                <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#047857]" /> Pickup</span>
-                <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#F97316]" /> Destination</span>
+                <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rotate-45 rounded-[3px] bg-[#047857]" /> Pickup</span>
+                <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rotate-45 rounded-[3px] bg-[#A8861B]" /> Destination</span>
               </div>
             )}
           </div>
@@ -398,6 +399,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
                 )}
               </>
             )}
+            {plannedAt && !unpaid && (early || booked) && <TripTools className="mt-2" trip={{ id: ride.id, at: plannedAt, from: ride.pickup, to: hourly ? undefined : ride.destination, who: driverAssigned ? [driverName, driverProfile?.vehicle_plate].filter(Boolean).join(' · ') : null }} />}
             {(phase === 'searching' || phase === 'accepted' || phase === 'arriving') && (
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                 {noDriver && (

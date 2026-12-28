@@ -1,6 +1,6 @@
 // The journey thread: driver 1, the border, driver 2, on one line of beads, and one button at a time.
-import { useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowRight, ChevronDown, Footprints, Loader2, Share2, WifiOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, ArrowRight, ChevronDown, Footprints, Loader2, WifiOff } from 'lucide-react';
 import { Card, Price } from '@/components/ui';
 import { DriverFace } from '@/components/DriverFace';
 import { Sheet } from '@/components/BookingSheets';
@@ -9,7 +9,9 @@ import { job } from '@/lib/jobs';
 import { showTripTime, toTripInput, tripIso } from '@/lib/abroad';
 import { RIDE_CHANGED } from '@/lib/planned';
 import { formatXaf } from '@/lib/utils';
-import { beads, type Bead, type Relay, type RelayDriver, type RelayQuote, type RelayWord } from '@/lib/relay';
+import { Point } from '@/components/Thread';
+import { TripTools } from '@/components/TripTools';
+import { beads, type Relay, type RelayDriver, type RelayQuote, type RelayWord } from '@/lib/relay';
 import type { LatLng } from '@/lib/geo';
 import { translate } from '@/i18n';
 
@@ -19,19 +21,6 @@ const main = 'min-h-[50px] w-full rounded-2xl bg-[#047857] px-4 text-[15px] font
 const quiet = 'min-h-[44px] w-full rounded-2xl border border-[#E6E1D3] bg-white px-4 text-[13px] font-semibold text-[#334155] disabled:opacity-50';
 const TestTag = () => <span className="shrink-0 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">Test</span>;
 
-/** One bead: green when done, gold and alive now, empty when still to come. */
-function Point({ bead, last = false, foot = false, children }: { bead: Bead; last?: boolean; foot?: boolean; children: ReactNode }) {
-  return (
-    <li className="relative flex gap-3.5 pb-5 last:pb-0">
-      {!last && <span aria-hidden="true" className={`absolute bottom-[-4px] left-[10px] top-[20px] w-[2px] ${foot ? 'bg-[repeating-linear-gradient(to_bottom,#C9A227_0_4px,transparent_4px_9px)]' : bead === 'done' ? 'bg-[#047857]' : 'bg-[#E6E1D3]'}`} />}
-      <span aria-hidden="true" className="relative mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center">
-        {bead === 'now' && <span className="absolute inset-0 rounded-full bg-[#C9A227]/25 motion-safe:animate-ping" />}
-        <span className={`relative h-[14px] w-[14px] rotate-45 rounded-[4px] ${bead === 'done' ? 'bg-[#047857]' : bead === 'now' ? 'bg-[#C9A227] shadow-[0_0_0_3px_#F7EFD3]' : 'border-2 border-[#D9D2BF] bg-white'}`} />
-      </span>
-      <div className="min-w-0 flex-1">{children}</div>
-    </li>
-  );
-}
 const Who = ({ d, wait }: { d: RelayDriver | null; wait: string }) => d
   ? <span className="mt-1.5 flex items-center gap-2.5"><DriverFace driverId={d.id} name={d.name} size={34} /><span className="min-w-0 text-[13px]"><span translate="no" className="font-semibold text-[#0F172A]">{d.name}</span>{d.plate && <span translate="no" className="ml-2 rounded-md border border-[#E6E1D3] px-1.5 py-0.5 text-[12px] font-semibold text-[#334155]">{d.plate}</span>}</span></span>
   : <span className="mt-1 flex items-center gap-1.5 text-[13px] text-[#7A5F0B]"><Loader2 size={13} className="shrink-0 animate-spin" /> <span>{wait}</span></span>;
@@ -65,12 +54,7 @@ export function RelayCard({ relay: r, reload, offline }: { relay: Relay; reload:
     setBusy(true); setError('');
     try { await job(fn, { p_relay: r.id, ...args }); setStop(false); window.dispatchEvent(new Event(RIDE_CHANGED)); await reload(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
-  const share = async () => {
-    const line = (d: RelayDriver | null) => (d ? `${d.name}${d.plate ? ` (${d.plate})` : ''}` : '—');
-    const text = `${short(r.from)} → ${short(r.to)}, ${showTripTime(r.leave)}\n1. ${line(r.one)} → ${short(r.post1)}\n2. ${line(r.two)} → ${short(r.to)}`;
-    try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; }
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-  };
+  const line = (d: RelayDriver | null) => (d ? `${d.name}${d.plate ? ` (${d.plate})` : ''}` : '—');
   const note = r.notes.length ? r.notes[r.notes.length - 1] : null;
   const talk = !['refused', 'riding', 'seeking'].includes(r.step) && !(r.step === 'ready' && new Date(r.leave).getTime() > Date.now() + 3 * 3600_000);
   return (
@@ -103,9 +87,9 @@ export function RelayCard({ relay: r, reload, offline }: { relay: Relay; reload:
             {talk && <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Tell the two others">{SAY[r.me].map((w) => <button key={w} onClick={() => void run('relay_say', { p_what: w })()} disabled={busy} className="min-h-[44px] shrink-0 rounded-full border border-[#E6E1D3] bg-white px-4 text-[13px] font-semibold text-[#334155]">{WORDS[w]}</button>)}</div>}
             {mine && ['at_post', 'crossing'].includes(r.step) && <button onClick={() => setStop(true)} className={quiet}>I cannot go on</button>}
           </div>
-          {mine && r.step !== 'refused' && <div className="mt-3 flex items-center justify-between border-t border-[#F1EEE5] pt-1">
-            <button onClick={() => setPapers(!papers)} aria-expanded={papers} className="flex min-h-[44px] items-center gap-1 text-[13px] font-semibold text-[#047857]"><span>Papers</span> <ChevronDown size={15} className={papers ? 'rotate-180' : ''} /></button>
-            <button onClick={() => void share()} className="flex min-h-[44px] items-center gap-1.5 text-[13px] font-semibold text-[#047857]"><Share2 size={15} /> <span>Share</span></button></div>}
+          {mine && r.step !== 'refused' && <div className="mt-3 border-t border-[#F1EEE5] pt-1">
+            <button onClick={() => setPapers(!papers)} aria-expanded={papers} className="flex min-h-[44px] items-center gap-1 text-[13px] font-semibold text-[#047857]"><span>Papers</span> <ChevronDown size={15} className={papers ? 'rotate-180' : ''} /></button></div>}
+          {mine && r.step !== 'refused' && <TripTools trip={{ id: r.id, at: r.leave, from: r.from, to: r.to, minutes: 360, who: `1. ${line(r.one)} → ${short(r.post1)}\n2. ${line(r.two)} → ${short(r.to)}` }} />}
           {papers && <ul className="list-disc pb-1 pl-5 text-[13px] text-[#475569]">{r.papers.map((p) => <li key={p}>{p}</li>)}</ul>}
         </div>
       </Card>

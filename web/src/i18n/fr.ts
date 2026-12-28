@@ -6709,5 +6709,18 @@ const fr: Record<string, string> = {
   "Our cars do not cross borders. Where the relay is open, you book once and pay one price: driver 1 takes you to the border post, you cross on foot with your papers, and driver 2 waits on the other side with a new PIN. Elsewhere, you can book the ride to the post. If the border refuses you, the second half is paid back, less the travel of a driver who is already there, and driver 1 can take you back.": "Nos voitures ne traversent pas les frontières. Là où le relais est ouvert, vous réservez une fois et payez un seul prix : le chauffeur 1 vous conduit au poste frontière, vous traversez à pied avec vos papiers, et le chauffeur 2 vous attend de l’autre côté avec un nouveau code PIN. Ailleurs, vous pouvez réserver la course jusqu’au poste. En cas de refus à la frontière, la deuxième partie est remboursée, moins le déplacement du chauffeur déjà sur place, et le chauffeur 1 peut vous ramener.",
   "How does a border trip work for a driver?": "Comment se passe une course frontière pour un chauffeur ?",
   "You drive only on your side of the border. The driver on the other side must accept before anyone leaves. Both of you see the same line: who is where, and the ready-made messages (late, control, at the meeting point). Driver 2 is told when to come, and waiting is counted only after the crossing. Driver 1 stays near for one hour in case the passenger is refused; the way back is paid. Each one is paid for his own half.": "Vous conduisez seulement de votre côté de la frontière. Le chauffeur de l’autre côté doit accepter avant tout départ. Vous voyez tous les deux la même ligne : qui est où, et les messages tout prêts (retard, contrôle, au point de rencontre). Le chauffeur 2 est prévenu de l’heure, et l’attente ne compte qu’après le passage. Le chauffeur 1 reste près pendant une heure au cas où le passager serait refusé ; le retour est payé. Chacun est payé pour sa partie.",
+  "Remind me to leave": "Me rappeler l’heure",
+  "Open it to save it": "Ouvrez-le pour l’enregistrer",
+  "What matters most?": "Qu’est-ce qui compte le plus ?",
+  "Cheapest": "Moins cher",
+  "Fastest": "Plus rapide",
+  "Comfort": "Confort",
+  "Summary page": "Page du résumé",
+  "Share link": "Partager le lien",
+  "Email it to me": "Me l’envoyer par email",
+  "Market basket · {0}": "Panier du marché · {0}",
+  "Gas and water · {0}": "Gaz et eau · {0}",
+  "Moving · {0}": "Déménagement · {0}",
+  "Shop order · {0}": "Commande en boutique · {0}",
 };
 export default fr;

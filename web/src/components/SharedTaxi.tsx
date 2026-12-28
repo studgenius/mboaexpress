@@ -88,7 +88,7 @@ export function SharedRunCard({ run, reload, chosen, onStop }: { run: SharedRun;
           <ol>{run.stops.map((x, i) => (
             <li key={`${x.id}${x.kind}`}>
               <button onClick={() => onStop(x.id)} aria-current={chosen === x.id ? 'true' : undefined} className={`flex min-h-[50px] w-full items-center gap-3 rounded-xl px-1.5 text-left ${chosen === x.id ? 'bg-[#FDFBF4] shadow-[0_0_0_1px_#E9DDB4]' : ''}`}>
-                <span translate="no" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${x.kind === 'pickup' ? 'bg-[#047857] text-white' : 'bg-[#F97316] text-white'}`}>{i + 1}</span>
+                <span translate="no" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${x.kind === 'pickup' ? 'bg-[#047857] text-white' : 'bg-[#A8861B] text-white'}`}>{i + 1}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[#0F172A]"><span>{x.kind === 'pickup' ? 'Pick up' : 'Drop off'}</span> <span translate="no">{x.name}{x.people > 1 ? ` +${x.people - 1}` : ''}</span></span><span translate="no" className="block truncate text-xs text-[#5B6B82]">{x.place}</span></span>
                 <span className={`shrink-0 text-xs font-semibold ${x.late ? 'text-[#B45309]' : 'text-[#475569]'}`}>{inMinutes(x.eta)}</span>
               </button>

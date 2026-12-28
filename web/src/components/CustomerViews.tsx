@@ -970,7 +970,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
             )}
             {cityPage && <CityRoute from={fromCity} to={toCity} cities={cities} onFrom={(c) => { setPickup(c); setLandmark(''); setPickupNote(''); }} onTo={setDestination} onFlip={() => { setPickup(toCity); setDestination(fromCity); setLandmark(''); setPickupNote(''); }} />}
             <div ref={routeBox} onBlur={() => { if (tripCoords) foldSoon(); }} className={`relative rounded-2xl border border-[#94A3B8] pl-10 ${isHourly ? 'pr-1' : 'pr-12'} focus-within:border-[#047857] ${cityPage ? 'hidden' : folded ? 'hidden xl:block' : ''}`}>
-              <span className="absolute left-4 top-[18px] h-2.5 w-2.5 rounded-full bg-[#047857]" />{!isHourly && <><span className="absolute left-[20.5px] top-[31px] h-[31px] w-px bg-[#94A3B8]" /><span className="absolute left-4 top-[65px] h-2.5 w-2.5 rounded-[2px] bg-[#F97316]" /></>}
+              <span className="absolute left-4 top-[18px] h-2.5 w-2.5 rotate-45 rounded-[3px] bg-[#047857]" />{!isHourly && <><span className="absolute left-[20.5px] top-[31px] h-[31px] w-px bg-gradient-to-b from-[#047857] to-[#C9A227]" /><span className="absolute left-4 top-[65px] h-2.5 w-2.5 rotate-45 rounded-[3px] bg-[#C9A227]" /></>}
               <LocationAutocomplete compact onActive={() => setLine('pickup')} label="Pickup" value={pickup} onChange={setPickup} icon="pickup" placeholder={detecting ? 'Finding where you are…' : 'Pickup: district, landmark'} far={farOpen && !isDelivery} showGeolocate onGeolocate={() => detectLocation()} detecting={detecting} excludeValue={destination} />
               {!isHourly && <>
               <div className="border-t border-[#E2E8F0]" />
@@ -1003,6 +1003,16 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 {!gift && codeOff > 0 && !border && <DealBanner points={pointsOn} code={promo?.code} rule={null} pct={null} off={codeOff} />}
                 <div className="space-y-1">
                 {purpose.business && deluxeRow}
+                {!border && !asked && (() => {
+                  // Three plain wishes instead of a page of settings: one tap picks the ride.
+                  const can = eligibleRides.filter((r) => quotes[r.serviceType] && !((r.id === 'moto' || r.id === 'coride') && luggage > 0));
+                  if (can.length < 3) return null;
+                  const pay = (r: EligibleRide) => quotes[r.serviceType]!.total - offOf(quotes[r.serviceType]!);
+                  const cheap = can.reduce((a, r) => (pay(r) < pay(a) ? r : a));
+                  const fast = can.find((r) => r.id === 'moto') ?? can.find((r) => r.id !== 'coride')!;
+                  const calm = can.find((r) => r.id === 'private_driver') ?? can.find((r) => r.id === 'standard')!;
+                  return <div role="group" aria-label="What matters most?" className="mb-2 grid grid-cols-3 gap-1.5">{([['Cheapest', cheap], ['Fastest', fast], ['Comfort', calm]] as const).filter(([, r]) => r).map(([name, r]) => <button key={name} type="button" onClick={() => { setNamed(true); selectRide(r); }} aria-pressed={selectedRideId === r.id} data-set={selectedRideId === r.id} className="mbx-choice min-h-[44px] rounded-full px-2 text-[13px] font-semibold">{name}</button>)}</div>;
+                })()}
                 {!border && eligibleRides.map((option, n) => {
                   const active = selectedRideId === option.id;
                   const q = quotes[option.serviceType];

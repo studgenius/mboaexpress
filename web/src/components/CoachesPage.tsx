@@ -93,7 +93,7 @@ export function CoachesPage({ onNavigate }: { onNavigate: (v: string) => void })
                           <ol className="space-y-3 text-sm">
                             {([[r.a, time], [r.b, arrival]] as const).map(([s, t], i) => (
                               <li key={s.id} className="flex items-start gap-2.5">
-                                <MapPin size={16} className={`mt-0.5 shrink-0 ${i ? 'text-[#F97316]' : 'text-[#047857]'}`} />
+                                <MapPin size={16} className={`mt-0.5 shrink-0 ${i ? 'text-[#A8861B]' : 'text-[#047857]'}`} />
                                 <span className="min-w-0"><b translate="no" className="font-semibold">{s.name}, {s.city}</b>{s.hint && <span translate="no" className="block text-xs text-[#5B6B82]">{s.hint}</span>}
                                   {i === 1 && r.duration_min && <span className="block text-xs text-[#5B6B82]">{t ? `Arrival around ${t.slice(11)}, after about ${hours(r.duration_min)}` : `About ${hours(r.duration_min)} of road`}</span>}</span>
                               </li>

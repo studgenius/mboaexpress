@@ -42,7 +42,7 @@ export function CityPickup({ city, to, value, onChange }: { city: string; to: st
       <div className="relative rounded-xl border border-[#CBD5E1] bg-white pl-9 focus-within:border-[#047857]"><span className="absolute left-3.5 top-[18px] h-2.5 w-2.5 rounded-full bg-[#047857]" />
         <LocationAutocomplete compact label="Meeting place" value={known ? value : ''} onChange={(v) => onChange(v || city)} icon="pickup" placeholder="District, street or landmark" />
       </div>
-      <p className="mt-2 flex items-start gap-1.5 text-xs text-[#475569]"><MapPin size={14} className="mt-px shrink-0 text-[#F97316]" /><span>{`Drop-off anywhere in ${to}, at the same price. You agree on the exact place with the driver in the app.`}</span></p>
+      <p className="mt-2 flex items-start gap-1.5 text-xs text-[#475569]"><MapPin size={14} className="mt-px shrink-0 text-[#A8861B]" /><span>{`Drop-off anywhere in ${to}, at the same price. You agree on the exact place with the driver in the app.`}</span></p>
     </div>
   );
 }
@@ -70,7 +70,7 @@ export function DropPlace({ rideId, role, trip, destination, onChanged, bare = f
   };
   const ask = edit || !place;
   const body = <>
-      <p className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><MapPin size={17} className="text-[#F97316]" /> <span>{`Drop-off in ${trip.to_city}`}</span></p>
+      <p className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]"><MapPin size={17} className="text-[#A8861B]" /> <span>{`Drop-off in ${trip.to_city}`}</span></p>
       {place && !ask && <p translate="no" className="mt-1.5 text-[15px] font-semibold text-[#0F172A]">{place}</p>}
       <p className="mt-0.5 text-xs text-[#5B6B82]">{!t.drop_place ? 'Anywhere in the city, at the same price. Write the place, the other person confirms it.' : t.drop_ok ? 'Agreed by both. The price does not change.' : mine ? 'Waiting for the other person to confirm.' : role === 'driver' ? 'Your passenger proposes this place.' : 'Your driver proposes this place.'}</p>
       {t.drop_place && !t.drop_ok && !mine && !edit && (

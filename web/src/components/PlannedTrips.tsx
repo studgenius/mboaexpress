@@ -5,6 +5,7 @@ import { Card, Price } from '@/components/ui';
 import { DriverFace } from '@/components/DriverFace';
 import { RouteLine } from '@/components/RouteStops';
 import { ServiceArt } from '@/components/ServiceArt';
+import { TripTools } from '@/components/TripTools';
 import { DropPlace } from '@/components/CityRoute';
 import { formatXaf } from '@/lib/utils';
 import { whenText, type Planned } from '@/lib/planned';
@@ -33,6 +34,7 @@ export function PlannedTrips({ list, onOpen, title = 'Coming up' }: { list: Plan
                   : <><span className="min-w-0 flex-1 text-[13px] text-[#475569]">Confirmed as soon as a driver accepts. Until then you can change the day and the time.</span><span className="shrink-0 rounded-full border border-[#C9A227] px-2.5 py-1 text-[11px] font-semibold text-[#7A5F0B]">Waiting</span></>}
               </span>
             </button>
+            <TripTools className="border-t border-[#F1EEE5] px-4" trip={{ id: p.id, at: p.at, from: p.pickup, to: p.destination, who: p.driver ? `${p.driver.name}${p.driver.plate ? ` · ${p.driver.plate}` : ''}` : null }} />
             {p.city?.to_city && p.status === 'accepted' && <DropPlace bare rideId={p.id} role={p.mine ? 'driver' : 'passenger'} trip={p.city} destination={p.destination} />}
           </Card>
         ))}

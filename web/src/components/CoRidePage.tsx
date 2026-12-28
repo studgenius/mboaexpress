@@ -122,7 +122,7 @@ export function CoRidePage({ onNavigate }: { onNavigate: (v: string) => void }) 
                 <div className="border-t border-[#F1EEE5] p-4">
                   <ul className="space-y-2 text-[13px] text-[#475569]">
                     <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-[#047857]" /><span><span>Meeting point:</span> <b translate="no" className="text-[#0F172A]">{r.pickup}</b></span></li>
-                    <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-[#F97316]" /><span><span>Drop-off point:</span> <b translate="no" className="text-[#0F172A]">{r.destination}</b></span></li>
+                    <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-[#A8861B]" /><span><span>Drop-off point:</span> <b translate="no" className="text-[#0F172A]">{r.destination}</b></span></li>
                     {r.vehicle_info && <li className="flex items-start gap-2"><Car size={15} className="mt-0.5 shrink-0 text-[#0F172A]" /><span translate="no">{r.vehicle_info}</span></li>}
                   </ul>
                   <p className="mb-1.5 mt-4 text-[12px] font-semibold text-[#475569]">How will you pay the driver on the day?</p>

@@ -1,4 +1,5 @@
 // The seats a passenger booked on shared trips, with the way to give them back.
+import { TripTools } from '@/components/TripTools';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
@@ -53,6 +54,7 @@ export function CoRideSeats({ refresh, onChange }: { refresh: number; onChange: 
             </div>
             {people[b.id]?.phone && <a href={`tel:${people[b.id].phone!.replace(/[^\d+]/g, '')}`} className="mbx-line flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-[#047857]"><Phone size={14} /> <span>Call the driver</span></a>}
             <button onClick={() => cancel(b.id)} disabled={busy === b.id} className="min-h-[44px] rounded-xl border border-[#E2E8F0] px-4 text-xs font-semibold text-[#B91C1C] disabled:opacity-50">Give back</button>
+            <TripTools className="w-full" trip={{ id: b.id, at: b.corides!.departure_time, from: b.corides!.pickup, to: b.corides!.destination, who: [b.corides!.owner_name, people[b.id]?.plate].filter(Boolean).join(' · ') }} />
           </div>
         ))}
       </div>
