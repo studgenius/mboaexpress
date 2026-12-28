@@ -9,6 +9,7 @@ import { PageHeader, Card, EmptyState, Spinner, Price } from '@/components/ui';
 import { Hero } from '@/components/Hero';
 import { language } from '@/i18n';
 import type { WalletTransaction } from '@/lib/types';
+import { useWorkMode } from '@/lib/mode';
 import { GiftCard, GiftToOpen } from '@/components/Gifts';
 import { EuropeNotice } from '@/components/EuropePayments';
 import { useCreditClosed } from '@/lib/europe';
@@ -101,11 +102,12 @@ const WHY: [string, string][] = [
 /** What the wallet is for, in four lines, and what it is not. */
 function WalletWhy({ europe }: { europe: boolean }) {
   const [open, setOpen] = useState(false);
+  const [work] = useWorkMode();
   return (
     <Card className="p-0">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left"><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">What is the wallet for?</span><span className="block text-xs text-[#5B6B82]">Money set aside for MboaExpress. Optional.</span></span><ChevronDown size={18} className={`shrink-0 text-[#A8861B] transition ${open ? 'rotate-180' : ''}`} /></button>
       {open && <div className="space-y-2.5 border-t border-[#F1EEE5] px-4 py-3.5">
-        {WHY.slice(0, europe ? 3 : 4).map(([t, d]) => <p key={t} className="text-[13px] leading-snug text-[#475569]"><b className="font-semibold text-[#0F172A]">{t}.</b> <span>{d}</span></p>)}
+        {WHY.filter((_, i) => i < (europe ? 3 : 4) && (!work || i < 2)).map(([t, d]) => <p key={t} className="text-[13px] leading-snug text-[#475569]"><b className="font-semibold text-[#0F172A]">{t}.</b> <span>{d}</span></p>)}
         <p className="border-t border-[#F1EEE5] pt-2.5 text-xs text-[#5B6B82]">It is not a bank account: the money is used in MboaExpress and is not taken out in cash. You can always pay with cash or Mobile Money instead.</p>
       </div>}
     </Card>
@@ -115,6 +117,7 @@ function WalletWhy({ europe }: { europe: boolean }) {
 const QUICK_AMOUNTS = [1000, 2000, 5000, 10000, 25000];
 
 export function WalletCenter() {
+  const [work] = useWorkMode();
   const { profile, refreshProfile } = useAuth();
   const { country, formatCurrency } = useCountry();
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
@@ -204,7 +207,7 @@ export function WalletCenter() {
         </div>
 
         <div>
-          {europe ? <EuropeNotice region={europe} /> : <GiftCard onDone={() => { refreshProfile(); loadTransactions(); }} />}
+          {europe ? <EuropeNotice region={europe} /> : !work && <GiftCard onDone={() => { refreshProfile(); loadTransactions(); }} />}
         </div>
       </div>
 

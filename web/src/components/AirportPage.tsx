@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { useAirports } from '@/lib/airports';
 import { airportLabel } from '@/lib/trip-shape';
 import { language } from '@/i18n';
+import { useWorkMode } from '@/lib/mode';
 import { useContent } from '@/lib/place';
 import { inDiaspora } from '@/lib/abroad';
 import { setBookIntent, setRouteIntent } from '@/components/ServicePicker';
@@ -40,7 +41,9 @@ export function AirportPage({ onNavigate }: { onNavigate: (v: string) => void })
   const [ticks, tick] = useTicks();
   const fr = language() === 'fr';
   const airport = airports.find((a) => a.iata_code === code) ?? airports[0];
-  const wait = STEPS[way];
+  const [work] = useWorkMode();
+  // Pro: the office and the client instead of the family; no shopping stop.
+  const wait = !work ? STEPS[way] : STEPS[way].filter((s) => s.icon !== Store).map((s) => (s.icon === HeartHandshake ? { ...s, title: way === 'in' ? 'Your office knows' : 'Your office follows', text: way === 'in' ? 'One tap tells your office or your client that you have landed, with a link to follow the road.' : 'Share the trip in one tap: your office sees that you have arrived, without calling.' } : s));
   const book = () => {
     const label = airport ? airportLabel(airport.city, fr) : undefined;
     setBookIntent('ride'); setRouteIntent(way === 'in' ? { pickup: label } : { destination: label }); onNavigate('book');

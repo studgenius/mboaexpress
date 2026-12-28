@@ -843,6 +843,12 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - City rides booked with a quote only: not airport, intercity, Deluxe, deliveries, WhatsApp or SMS.
 - `moto_zones`: circles with optional hours, edited in Admin, Rules. `moto_closed(lat, lng, at)` looks 30 minutes ahead. Enforced for quotes, bookings, small deliveries, WhatsApp/SMS prices, couriers and parcels. Only the start and the end are checked, not the route in between.
 
+## Pro mode
+
+- `lib/mode.ts` keeps the choice on the phone (`mbx:mode`); `useWorkMode` for screens, `workMode()` elsewhere. Pages read it to hide family and household services: home, services, both menus, booking sheets, history, airport, wallet, help topics (`WORK_TOPICS`), Awa's suggestions.
+- It changes what is shown, never what is allowed: the server rules are the same. A trip is a work trip through `set_trip_purpose`.
+- My work day (`lib/work-day.ts`, `lib/day-plan.ts`): meetings in the phone's storage only, one list per account.
+
 ## Who ends a trip
 
 - `trip_end_state(ride)`: `near` (within 500 m, setting `early_radius_m`), `far`, `unseen` (no position for 3 minutes) or `exempt` (by the hour, parcels, another city, a driver for the day).

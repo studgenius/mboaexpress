@@ -1,8 +1,9 @@
 // Bottom tab bar for phones: the 4 places each role uses most, one thumb away,
 // and "More" for the full menu. Hidden from large screens (the sidebar shows).
-import { CalendarClock, LayoutGrid, LayoutDashboard, Map, ShoppingBasket, Wallet, Menu, Navigation, TrendingUp, Store, LifeBuoy, Shield, Route, AlertCircle } from 'lucide-react';
+import { ReceiptText, CalendarClock, LayoutGrid, LayoutDashboard, Map, ShoppingBasket, Wallet, Menu, Navigation, TrendingUp, Store, LifeBuoy, Shield, Route, AlertCircle } from 'lucide-react';
 import type { UserRole } from '@/lib/types';
 import { useContent } from '@/lib/place';
+import { useWorkMode } from '@/lib/mode';
 import { viewOpen } from '@/components/ForYou';
 
 type Tab = { id: string; label: string; icon: typeof Map };
@@ -32,12 +33,20 @@ const TABS: Partial<Record<UserRole, Tab[]>> = {
   ],
 };
 
+const WORK_TABS: Tab[] = [
+  { id: 'home', label: 'Home', icon: LayoutDashboard },
+  { id: 'services', label: 'Services', icon: LayoutGrid },
+  { id: 'journey', label: 'Trips', icon: CalendarClock },
+  { id: 'history', label: 'Receipts', icon: ReceiptText },
+];
+
 /** Views that have their own bottom action bar on phones. */
 export const VIEWS_WITH_OWN_BAR = ['book', 'send'];
 
 export function MobileTabBar({ unread = 0, role, view, onNavigate, onMore }: { unread?: number; role: UserRole; view: string; onNavigate: (id: string) => void; onMore: () => void }) {
   const c = useContent();
-  const tabs = (TABS[role] ?? [{ id: 'home', label: 'Home', icon: LayoutDashboard } as Tab]).filter((t) => viewOpen(c, t.id));
+  const [work] = useWorkMode();
+  const tabs = (work && role === 'customer' ? WORK_TABS : TABS[role] ?? [{ id: 'home', label: 'Home', icon: LayoutDashboard } as Tab]).filter((t) => viewOpen(c, t.id));
   if (VIEWS_WITH_OWN_BAR.includes(view)) return null;
   return (
     <nav aria-label="Main" className="fixed bottom-0 left-[var(--rail,0px)] right-0 z-[1040] border-t border-[#ECE8DD] bg-white/95 backdrop-blur-md safe-bottom lg:hidden">

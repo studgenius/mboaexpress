@@ -1,12 +1,13 @@
 import { Logo, LogoMark } from '@/components/Logo';
 import { useParcelSides } from '@/lib/parcel-sides';
 import { APP_VERSION } from '@/lib/version';
-import { Smartphone, MapPinned, LayoutGrid, BusFront, Navigation, LayoutDashboard, Map, Users, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package, Eye, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
+import { Plane, Smartphone, MapPinned, LayoutGrid, BusFront, Navigation, LayoutDashboard, Map, Users, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package, Eye, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/roles';
 import { useAuth } from '@/lib/auth';
 import { useBusAccess } from '@/lib/bus';
+import { useWorkMode } from '@/lib/mode';
 import { useCoaches } from '@/lib/coaches';
 import { useContent } from '@/lib/place';
 import { viewOpen } from '@/components/ForYou';
@@ -22,7 +23,32 @@ export interface NavItem {
 
 // Each role sees only its own pages. Profile and Settings are shown for
 // everyone in the Account section at the bottom of the sidebar.
-export function getNavItems(role: UserRole): { primary: NavItem[]; secondary: NavItem[] } {
+export function getNavItems(role: UserRole, work = false): { primary: NavItem[]; secondary: NavItem[] } {
+  if (role === 'customer' && work) {
+    // Pro: the work trips, the company and the money. Household and family pages stay in Everyday.
+    return {
+      primary: [
+        { id: 'home', label: 'Home', icon: LayoutDashboard },
+        { id: 'services', label: 'Services', icon: LayoutGrid },
+        { id: 'book', label: 'Book a ride', icon: Map },
+        { id: 'journey', label: 'Scheduled trips', icon: CalendarClock },
+        { id: 'airport', label: 'Airport', icon: Plane },
+        { id: 'deluxe', label: 'Deluxe', icon: Crown },
+        { id: 'send', label: 'Send documents', icon: Package },
+        { id: 'company', label: 'Company account', icon: Building2 },
+        { id: 'history', label: 'Trips and receipts', icon: Clock3 },
+        { id: 'wallet', label: 'Wallet', icon: Wallet },
+        { id: 'messages', label: 'Messages', icon: MessageSquare },
+        { id: 'channels', label: 'WhatsApp / SMS', icon: MessageSquare },
+      ],
+      secondary: [
+        { id: 'borders', label: 'Neighbouring countries', icon: Globe2 },
+        { id: 'safety', label: 'Safety', icon: ShieldCheck },
+        { id: 'support', label: 'Help & support', icon: LifeBuoy },
+        { id: 'complaints', label: 'Complaints', icon: AlertCircle },
+      ],
+    };
+  }
   if (role === 'customer') {
     return {
       primary: [
@@ -173,6 +199,12 @@ const GROUPS: Partial<Record<UserRole, [string, string[]][]>> = {
   ],
 };
 
+const WORK_GROUPS: [string, string[]][] = [
+  ['Work trips', ['book', 'journey', 'airport', 'deluxe']],
+  ['My company', ['send', 'company', 'history', 'wallet']],
+  ['Messages', ['messages', 'channels']],
+];
+
 function useWide() {
   const [wide, setWide] = useState(() => window.innerWidth >= 1024);
   useEffect(() => {
@@ -197,14 +229,17 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
     return () => { html.style.overflow = was; };
   }, [menuOpen, wide]);
   const from = useRef<{ x: number; y: number } | null>(null);
-  const all = getNavItems(role);
+  const [work, setWork] = useWorkMode();
+  const pro = work && role === 'customer';
+  const all = getNavItems(role, pro);
   const coaches = (useCoaches(role === 'customer').companies ?? []).length > 0;
   const content = useContent(profile?.id);
   const parcels = useParcelSides(role === 'customer' ? profile?.id : undefined);
   const nav = { primary: all.primary.filter((i) => (i.id !== 'coaches' || coaches) && (i.id !== 'parcels' || parcels.show) && viewOpen(content, i.id)), secondary: all.secondary.filter((i) => viewOpen(content, i.id)) };
   const { secondary } = nav;
   // Buses only where there are lines, and for the drivers who run one.
-  const buses = useBusAccess(role, profile?.id) && viewOpen(content, 'buses');
+  const lines = useBusAccess(role, profile?.id);
+  const buses = lines && !pro && viewOpen(content, 'buses');
   const primary = !buses ? nav.primary : role === 'driver' ? [nav.primary[0], { id: 'mybus', label: 'My bus line', icon: BusFront }, ...nav.primary.slice(1)] : [...nav.primary.slice(0, 2), { id: 'buses', label: 'Buses', icon: BusFront }, ...nav.primary.slice(2)];
   const roleLabel = ROLE_LABEL[role] ?? 'Passenger';
   const [moreOpen, setMoreOpen] = useState(false);
@@ -218,7 +253,7 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
   const activeInSecondary = secondary.some((i) => i.id === activeView);
   const showSecondary = moreOpen || activeInSecondary;
 
-  const groups = (GROUPS[role] ?? []).map(([name, ids]) => [name, ids.map((id) => primary.find((i) => i.id === id)).filter((i): i is NavItem => Boolean(i))] as const).filter(([, items]) => items.length > 0);
+  const groups = (pro ? WORK_GROUPS : GROUPS[role] ?? []).map(([name, ids]) => [name, ids.map((id) => primary.find((i) => i.id === id)).filter((i): i is NavItem => Boolean(i))] as const).filter(([, items]) => items.length > 0);
   const grouped = groups.flatMap(([, items]) => items.map((i) => i.id));
   const loose = primary.filter((i) => !grouped.includes(i.id));
   const label = 'px-3 text-[12px] font-semibold text-[#94A3B8]';
@@ -246,6 +281,7 @@ export function Sidebar({ unread = 0, activeView, onNavigate, menuOpen, setMenuO
           <p className="truncate text-sm font-semibold">{profile?.full_name ?? 'User'}</p>
           <p className="text-[11px] text-[#CBD5E1]">{roleLabel}</p>
         </div>}
+        {!mini && role === 'customer' && <button role="switch" aria-checked={pro} aria-label="Pro mode" onClick={() => { setWork(!pro); onNavigate('home'); }} className={`ml-auto min-h-[44px] shrink-0 rounded-full px-3.5 text-[12px] font-semibold ${pro ? 'bg-[#E9D48A] text-[#0F172A]' : 'border border-white/20 text-[#CBD5E1]'}`}>Pro</button>}
       </div>
 
       {!groups.length && !mini && <p className={label}>Menu</p>}

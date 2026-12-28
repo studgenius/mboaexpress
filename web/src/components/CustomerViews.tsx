@@ -1,8 +1,8 @@
 import { PointsSwitch } from '@/components/Points';
 import { usePoints } from '@/lib/points';
-import { setWorkMode, workMode } from '@/lib/mode';
+import { setWorkMode, useWorkMode, workMode } from '@/lib/mode';
 import { Fragment, useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Bike, CarFront, Lock, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Package, UserRound, Briefcase, ChevronRight, MapPin, Repeat, ArrowUpDown, ArrowRight, Shield, Sparkles, TrendingUp, Check, X, ChevronDown, Archive, Download, Store } from 'lucide-react';
+import { VolumeX, Bike, CarFront, Lock, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Package, UserRound, Briefcase, ChevronRight, MapPin, Repeat, ArrowUpDown, ArrowRight, Shield, Sparkles, TrendingUp, Check, X, ChevronDown, Archive, Download, Store } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { LogoMark } from '@/components/Logo';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
@@ -120,6 +120,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const [pickup, setPickup] = useState('');
   const [landmark, setLandmark] = useState('');
   const [pickupNote, setPickupNote] = useState('');
+  // A call to make on the way: the driver reads it in their own language.
+  const [quiet, setQuiet] = useState(false);
+  const noteOut = [pickupNote.trim(), quiet && purpose.business ? 'Quiet trip please: I have a call.' : ''].filter(Boolean).join(' · ') || null;
   const [showLandmark, setShowLandmark] = useState(false);
   const [destination, setDestination] = useState('');
   // The money a relative sent is in the wallet; from abroad, a card works.
@@ -335,7 +338,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
           passengers, motoPeople,
           isIntercity: routeInfo?.isIntercity ?? false,
           fares: { baseMoto: country.base_fare_moto, perKmMoto: country.per_km_moto, baseCar: country.base_fare_car, perKmCar: country.per_km_car, basePrivate: country.base_fare_private_driver, perKmPrivate: country.per_km_private_driver },
-        }).filter((r) => serviceOpen(content, r.id === 'moto' ? 'moto' : r.id === 'coride' ? 'coride' : 'ride') && !(r.id === 'coride' && scheduledTime) && !(rider.care && (r.id === 'moto' || r.id === 'coride'))).sort((a, b) => (purpose.business && !asked ? WORK_ORDER.indexOf(a.id) - WORK_ORDER.indexOf(b.id) : 0) || Number(b.id === wanted) - Number(a.id === wanted) || Number(b.id === 'standard') - Number(a.id === 'standard'))
+        }).filter((r) => serviceOpen(content, r.id === 'moto' ? 'moto' : r.id === 'coride' ? 'coride' : 'ride') && !(r.id === 'coride' && scheduledTime) && !(rider.care && (r.id === 'moto' || r.id === 'coride')) && !(purpose.business && r.id === 'coride')).sort((a, b) => (purpose.business && !asked ? WORK_ORDER.indexOf(a.id) - WORK_ORDER.indexOf(b.id) : 0) || Number(b.id === wanted) - Number(a.id === wanted) || Number(b.id === 'standard') - Number(a.id === 'standard'))
       : []),
     [isDaily, pickup, destination, routeInfo, passengers, motoPeople, country, content, wanted, scheduledTime, rider.care, purpose.business, asked],
   );
@@ -648,7 +651,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       const { data, error } = specialMode === 'intercity' ? await supabase.rpc('book_long_trip', {
         p_quote_id: specialQuote.quote_id, p_pickup: pickup, p_destination: destination,
         p_pickup_lat: specialCoords.pickup.lat, p_pickup_lng: specialCoords.pickup.lng, p_dest_lat: specialCoords.destination.lat, p_dest_lng: specialCoords.destination.lng,
-        p_payment_method: payment, p_passengers: passengers, p_scheduled_time: tripIso(scheduledTime), p_luggage: luggage, p_pickup_note: pickupNote.trim() || null,
+        p_payment_method: payment, p_passengers: passengers, p_scheduled_time: tripIso(scheduledTime), p_luggage: luggage, p_pickup_note: noteOut,
       }) : await supabase.rpc('book_special_trip', {
         p_quote_id: specialQuote.quote_id,
         p_kind: specialMode,
@@ -664,7 +667,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         p_flight_number: specialMode === 'airport' ? flightClean : null,
         p_flight_time: specialMode === 'airport' ? tripIso(flightTime) : null,
         p_flight_international: specialMode === 'airport' ? flightInternational : null,
-        p_pickup_note: pickupNote.trim() || null,
+        p_pickup_note: noteOut,
       });
       if (error) {
         const m = error.message || '';
@@ -697,7 +700,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
         p_passenger_count: passengers,
         p_scheduled_time: tripIso(scheduledTime),
         p_pickup_landmark: landmark.trim() || null,
-        p_pickup_note: pickupNote.trim() || null,
+        p_pickup_note: noteOut,
         p_cash_change_for: isCash && cashChangeFor ? parseInt(cashChangeFor, 10) : null,
         p_driver_service_option: selectedRideId === 'private_driver' ? 'driver_and_vehicle' : null,
         p_private_driver_scope: selectedRideId === 'private_driver' ? privateScope : null,
@@ -741,7 +744,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       ...(isHourly && pickupCoords ? { pickup_lat: pickupCoords.lat, pickup_lng: pickupCoords.lng } : {}),
       ...(isDelivery && tripCoords ? { pickup_lat: tripCoords.pickup.lat, pickup_lng: tripCoords.pickup.lng, destination_lat: tripCoords.destination.lat, destination_lng: tripCoords.destination.lng } : {}),
       delivery_vehicle: isDelivery ? deliveryVehicle : null, moto_pro: isMotoPro, private_driver_scope: isHourly && hired === 'private' ? 'city' : null,
-      pickup_landmark: landmark.trim() || null, pickup_note: pickupNote.trim() || null,
+      pickup_landmark: landmark.trim() || null, pickup_note: noteOut,
       luggage_count: isHourly ? luggage : 0,
       cash_change_for: isCash && cashChangeFor ? parseInt(cashChangeFor, 10) : null,
     }).select('id').maybeSingle();
@@ -859,6 +862,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       {!isDelivery && !cityPage && <button onClick={() => setSheet('when')} data-set={Boolean(scheduledTime)} className={pill}><Clock size={16} /> {scheduledTime ? <span translate="no">{showTripTime(tripTime(scheduledTime) ?? new Date())}</span> : <span>Leave now</span>} <ChevronDown size={15} /></button>}
       {!isDelivery && <button onClick={() => setSheet('rider')} data-set={rider.on || Boolean(rider.care)} className={pill}><UserRound size={16} /> {rider.on ? <span translate="no" className="max-w-[110px] truncate">{rider.name.trim().split(' ')[0]}</span> : rider.care === 'senior' ? <span>Older person</span> : <span>For me</span>} <ChevronDown size={15} /></button>}
       <button onClick={() => setSheet('purpose')} data-set={purpose.business} className={pill}>{purpose.business ? <Briefcase size={16} /> : null}{purpose.business ? 'For work' : 'Personal'} <ChevronDown size={15} /></button>
+      {purpose.business && !isDelivery && <button aria-pressed={quiet} onClick={() => setQuiet(!quiet)} data-set={quiet} className={pill}><VolumeX size={16} /> <span>Quiet trip</span></button>}
     </div>
   );
   const payPill = (
@@ -1138,7 +1142,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       <div className="h-32 xl:hidden" />
       {(sheet === 'when' || sheet === 'later') && <WhenSheet value={scheduledTime} later={sheet === 'later'} abroad={abroad} onClose={() => setSheet(null)} onDone={(at) => { setScheduled(Boolean(at)); setScheduledTime(at); setSheet(null); }} />}
       {sheet === 'deluxe' && <DeluxeJoinSheet membership={deluxe} onClose={() => setSheet(null)} onJoined={openDeluxe} onTopUp={() => { keepRoute(); onNavigate('wallet'); }} />}
-      {sheet === 'rider' && <RiderSheet rider={rider} me={profile?.full_name ?? ''} known={loved} onClose={() => setSheet(null)} onDone={(r) => { setRider(r); setSheet(null); }} />}
+      {sheet === 'rider' && <RiderSheet work={purpose.business} rider={rider} me={profile?.full_name ?? ''} known={loved} onClose={() => setSheet(null)} onDone={(r) => { setRider(r); setSheet(null); }} />}
       {sheet === 'purpose' && <PurposeSheet onCompany={() => { keepRoute(); onNavigate('company'); }} value={purpose} onClose={() => setSheet(null)} onDone={(p) => {
         setSheet(null); setPurpose(p);
         // For work, the private car comes first and is chosen; the taxi for a personal trip.
@@ -1330,6 +1334,9 @@ export function TripHistory({ onNavigate }: { onNavigate?: (view: string) => voi
   const [tab, setTab] = useState<'recent' | 'archive'>('recent');
   const [open, setOpen] = useState<RideRequest | null>(null);
   const [query, setQuery] = useState('');
+  const [pro] = useWorkMode();
+  const [every, setEvery] = useState(false);
+  const onlyWork = pro && !every;
   const ARCHIVE_DAYS = 180;
 
   useEffect(() => {
@@ -1348,9 +1355,10 @@ export function TripHistory({ onNavigate }: { onNavigate?: (view: string) => voi
 
   const old = (t: RideRequest) => Date.now() - new Date(t.created_at).getTime() > ARCHIVE_DAYS * 86400_000;
   const isArchived = (t: RideRequest) => archivedIds.has(t.id) || (old(t) && ['completed', 'cancelled'].includes(t.status));
-  const list = trips.filter((t) => (tab === 'archive' ? isArchived(t) : !isArchived(t)))
+  const list = trips.filter((t) => !onlyWork || t.id in work).filter((t) => (tab === 'archive' ? isArchived(t) : !isArchived(t)))
     .filter((t) => !query || `${t.pickup} ${t.destination} ${t.driver_name ?? ''}`.toLowerCase().includes(query.toLowerCase()));
-  const spent = trips.filter((t) => t.status === 'completed').reduce((s, t) => s + t.fare, 0);
+  const counted = trips.filter((t) => !onlyWork || t.id in work);
+  const spent = counted.filter((t) => t.status === 'completed').reduce((s, t) => s + t.fare, 0);
 
   const setArchive = async (t: RideRequest, archive: boolean) => {
     if (!user) return;
@@ -1371,13 +1379,14 @@ export function TripHistory({ onNavigate }: { onNavigate?: (view: string) => voi
 
   return (
     <>
-      <PageHeader title="Trip history" subtitle="Every trip with its full detail and receipt. Older trips move to Archives." action={
+      <PageHeader title={pro ? 'Trips and receipts' : 'Trip history'} subtitle={pro ? 'Your work trips, each with its receipt, and one file for your accounts.' : 'Every trip with its full detail and receipt. Older trips move to Archives.'} action={
         <button onClick={exportCsv} disabled={list.length === 0} className="flex w-fit items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-50"><Download size={14} /> Export (CSV)</button>
       } />
+      {pro && <div role="radiogroup" aria-label="Which trips?" className="mb-3 grid grid-cols-2 gap-1 rounded-2xl border border-[#ECE8DD] bg-white p-1">{([[false, 'Work trips'], [true, 'All my trips']] as const).map(([v, name]) => <button key={name} role="radio" aria-checked={every === v} onClick={() => setEvery(v)} className={`min-h-[44px] rounded-xl text-[13px] font-semibold ${every === v ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{name}</button>)}</div>}
       <div className="mb-4 grid grid-cols-3 gap-3">
-        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">Trips</p><p className="mt-1 font-display text-xl font-bold">{trips.filter((t) => t.status === 'completed').length}</p></Card>
+        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">Trips</p><p className="mt-1 font-display text-xl font-bold">{counted.filter((t) => t.status === 'completed').length}</p></Card>
         <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">Spent</p><p className="mt-1 font-display text-xl font-bold">{formatCurrency(spent)}</p></Card>
-        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">In archives</p><p className="mt-1 font-display text-xl font-bold">{trips.filter(isArchived).length}</p></Card>
+        <Card className="p-4"><p className="text-[12px] text-[#5B6B82]">In archives</p><p className="mt-1 font-display text-xl font-bold">{counted.filter(isArchived).length}</p></Card>
       </div>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex rounded-xl border border-[#E2E8F0] bg-white p-1">
@@ -1396,7 +1405,7 @@ export function TripHistory({ onNavigate }: { onNavigate?: (view: string) => voi
       )}
       <Card>
         {loading ? <Spinner /> : list.length === 0 ? (
-          <EmptyState icon={tab === 'archive' ? <Archive size={24} /> : <Clock3 size={24} />} title={tab === 'archive' ? 'Archives are empty' : 'No trips yet'} subtitle={tab === 'archive' ? 'Archived and older trips are kept here.' : 'Your rides appear here with their receipt.'} />
+          <EmptyState icon={tab === 'archive' ? <Archive size={24} /> : <Clock3 size={24} />} title={tab === 'archive' ? 'Archives are empty' : onlyWork ? 'No work trip yet' : 'No trips yet'} subtitle={tab === 'archive' ? 'Archived and older trips are kept here.' : 'Your rides appear here with their receipt.'} />
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
             {list.map((trip) => (

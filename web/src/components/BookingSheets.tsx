@@ -93,7 +93,7 @@ export function WhenSheet({ value, later, only = false, abroad, onClose, onDone 
 
 const field = 'min-h-[50px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-base outline-none focus:border-[#047857]';
 
-export function RiderSheet({ rider, me, known, onClose, onDone }: { rider: Rider; me: string; known: { name: string; phone: string }[]; onClose: () => void; onDone: (r: Rider) => void }) {
+export function RiderSheet({ work = false, rider, me, known, onClose, onDone }: { /** Pro: a client or a colleague, no family options. */ work?: boolean; rider: Rider; me: string; known: { name: string; phone: string }[]; onClose: () => void; onDone: (r: Rider) => void }) {
   const isKnown = known.some((k) => k.phone === rider.phone);
   const [pick, setPick] = useState<string>(!rider.on ? (rider.care ? 'new' : 'me') : isKnown ? rider.phone : 'new');
   const [name, setName] = useState(rider.on && !isKnown ? rider.name : '');
@@ -107,7 +107,7 @@ export function RiderSheet({ rider, me, known, onClose, onDone }: { rider: Rider
       <div role="radiogroup" aria-label="Who is travelling?">
         <Choice icon={<UserRound size={20} />} label="Me" sub={me} on={pick === 'me'} onPick={() => choose('me')} />
         {known.map((x) => <Choice key={x.phone} own icon={<span translate="no" className="text-base font-bold">{x.name.slice(0, 1).toUpperCase()}</span>} label={x.name} sub={x.phone} on={pick === x.phone} onPick={() => choose(x.phone)} />)}
-        <Choice icon={<UserPlus size={20} />} label="Someone else" sub="Family or a friend, near or far" on={pick === 'new'} onPick={() => choose('new')} />
+        <Choice icon={<UserPlus size={20} />} label="Someone else" sub={work ? 'A client, a visitor or a colleague' : 'Family or a friend, near or far'} on={pick === 'new'} onPick={() => choose('new')} />
       </div>
       {pick === 'new' && (
         <div className="space-y-2.5 pt-1">
@@ -115,7 +115,7 @@ export function RiderSheet({ rider, me, known, onClose, onDone }: { rider: Rider
           <input value={phone} onChange={(e) => setPhone(e.target.value.slice(0, 20))} placeholder="Their phone: 6XX XX XX XX" aria-label="Their phone" inputMode="tel" autoComplete="off" className={field} />
         </div>
       )}
-      <CareChoice kind={care.care} needs={care.needs} guardian={care.guardian} teenPossible={pick !== 'me'} onChange={setCare} />
+      {!work && <CareChoice kind={care.care} needs={care.needs} guardian={care.guardian} teenPossible={pick !== 'me'} onChange={setCare} />}
       {pick !== 'me' && <p className="pt-2.5 text-xs text-[#475569]">Tell them you are sharing their number. They receive the driver, the plate and the PIN by SMS. You follow the trip here, wherever you are.</p>}
     </Sheet>
   );

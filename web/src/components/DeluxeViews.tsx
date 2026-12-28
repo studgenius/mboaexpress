@@ -1,6 +1,7 @@
 // MboaExpress Deluxe: join (wallet payment), membership card, and booking of
 // chauffeured luxury rides. Deluxe prices and bookings exist only for members
 // (enforced by the database: quote_rides, book_deluxe_trip).
+import { workMode } from '@/lib/mode';
 import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Briefcase, CalendarDays, Check, Clock, Crown, Droplets, Gem, Loader2, MapPin, Plane, Plus, Route, Smartphone, Sparkles, Trash2, Umbrella, Users, Wifi, Baby, Volume1 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -333,7 +334,7 @@ function DeluxeBooking({ stopFee, leadMinutes, onDone }: { stopFee: number; lead
             </label>
           )}
           <div className="flex flex-wrap gap-2">
-            {AMENITIES.map(({ id, label: l, icon: Icon }) => {
+            {AMENITIES.filter((a) => a.id !== 'child_seat' || !workMode()).map(({ id, label: l, icon: Icon }) => {
               const on = amenities.includes(id);
               return (
                 <button key={id} type="button" aria-pressed={on} onClick={() => toggle(id)} className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition ${on ? 'border-[#047857] bg-[#ECFDF5] text-[#047857]' : 'border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]'}`}>

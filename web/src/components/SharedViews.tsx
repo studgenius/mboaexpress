@@ -9,7 +9,8 @@ import { SurveyCard } from '@/components/Feedback';
 import { Awa } from '@/components/Awa';
 import { GuideChoice } from '@/components/GuideChoice';
 import { useGuide } from '@/lib/guide';
-import { PARCEL_FAQS, TOPICS, faqsFor } from '@/lib/faqs';
+import { workMode } from '@/lib/mode';
+import { PARCEL_FAQS, TOPICS, WORK_TOPICS, faqsFor } from '@/lib/faqs';
 import { openAsk } from '@/lib/ask';
 import { isTourRole, openTour } from '@/lib/tour';
 import { currentPlace, say, fillAnswer, helpNumber, useContent } from '@/lib/place';
@@ -191,7 +192,7 @@ export function SafetyCenter({ onNavigate }: { onNavigate: (v: string) => void }
 
   const isDriver = profile?.role === 'driver';
   const customerTools = [
-    { key: 'share', icon: <Navigation size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Share my trip', text: 'Send your live trip to family or friends from the page of your trip.', action: 'Open my trips', go: () => onNavigate('journey') },
+    { key: 'share', icon: <Navigation size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Share my trip', text: workMode() ? 'Send your live trip to your office or your client from the page of your trip.' : 'Send your live trip to family or friends from the page of your trip.', action: 'Open my trips', go: () => onNavigate('journey') },
     { key: 'circle', icon: <Users size={22} />, tint: 'bg-[#ECFDF5] text-[#047857]', title: 'Ubuntu Circle', text: circleCount > 0 ? `${circleCount} trusted contact${circleCount === 1 ? '' : 's'} looking out for you.` : 'Add trusted people to contact first if you need help.', action: 'Manage my circle', go: () => onNavigate('circle') },
     { key: 'call', icon: <Phone size={22} />, tint: 'bg-[#FFFBEB] text-[#B45309]', title: 'Call driver', text: 'Reach your driver from the page of your trip, once a driver accepts.', action: 'Open my trips', go: () => onNavigate('journey') },
   ];
@@ -309,7 +310,7 @@ function FaqTopics({ list }: { list: { q: string; a: string }[] }) {
     <div>
       <label className="mbx-line mx-5 mb-4 flex min-h-[48px] items-center gap-3 rounded-2xl px-4 focus-within:!shadow-[inset_0_0_0_1.5px_#047857] sm:mx-6"><Search size={18} className="shrink-0 text-[#047857]" /><input value={q} onChange={(e) => setQ(e.target.value.slice(0, 40))} aria-label="Find an answer" placeholder="PIN, gas, cancel, parcel…" className="mbx-bare min-h-[46px] min-w-0 flex-1 bg-transparent text-base outline-none" /></label>
       {words.length > 0 ? (found.length ? <FaqList key={q} list={found} firstOpen={found.length === 1} /> : <p className="px-5 pb-5 text-sm text-[#5B6B82] sm:px-6">No answer with this word. Ask Awa, just below.</p>) : (
-        <div className="divide-y divide-[#F1EEE5] border-t border-[#F1EEE5]">{TOPICS.map(([title, qs]) => { const mine = qs.map((x) => list.find((f) => f.q === x)).filter((f): f is { q: string; a: string } => Boolean(f)); if (!mine.length) return null; const on = open === title; return (
+        <div className="divide-y divide-[#F1EEE5] border-t border-[#F1EEE5]">{(workMode() ? WORK_TOPICS : TOPICS).map(([title, qs]) => { const mine = qs.map((x) => list.find((f) => f.q === x)).filter((f): f is { q: string; a: string } => Boolean(f)); if (!mine.length) return null; const on = open === title; return (
           <section key={title}><button onClick={() => setOpen(on ? null : title)} aria-expanded={on} className={`flex min-h-[54px] w-full items-center justify-between gap-3 px-5 text-left sm:px-6 ${on ? 'bg-[#FDFBF4]' : ''}`}><span className="font-display text-[15px] font-semibold text-[#0F172A]">{title}</span><span className="flex items-center gap-2 text-xs text-[#5B6B82]"><span translate="no">{mine.length}</span><ChevronRight size={16} className={`text-[#A8861B] transition-transform ${on ? 'rotate-90' : ''}`} /></span></button>
             {on && <FaqList list={mine} />}</section>); })}</div>
       )}
@@ -342,7 +343,7 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
   const isDriver = profile?.role === 'driver';
   const isBusiness = profile?.role === 'partner';
   const faqs = faqsFor(profile?.role, c);
-  const parcels = c?.country.services.parcels !== false;
+  const parcels = c?.country.services.parcels !== false && !workMode();
   const emergency = c ? contactsFor(c.country.code, c.country.emergency, c.country.name) : contactsFor(country.code, country.emergency, country.name);
   const parcelRef = useRef<HTMLDivElement | null>(null);
   const sides = useParcelSides(profile?.role === 'customer' ? profile.id : undefined);

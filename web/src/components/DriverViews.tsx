@@ -1,3 +1,4 @@
+import { translate } from '@/i18n';
 import { CourseCard, nextStop, useCourse } from '@/components/CourseCard';
 import { courseEarly, courseTotal } from '@/lib/course';
 import { airportWay, NameBoard } from '@/components/AirportMoment';
@@ -296,7 +297,7 @@ function RequestRow({ req, busyWith, onBusy, onOpenJob, onAccept }: { req: RideR
             {req.service_type === 'delivery' && <RequestParcel rideId={req.id} />}
             <LongTripTags trip={req.long_trip} ownCar={req.service_type === 'own_car'} />
             {req.deluxe_details && <div className="mt-1.5"><DeluxeDetails details={req.deluxe_details} /></div>}
-            {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[12px] font-medium text-[#047857]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ')}</span></p>}
+            {(req.pickup_landmark || req.pickup_note) && <p className="mt-1 flex items-start gap-1 text-[12px] font-medium text-[#047857]"><MapPin size={12} className="mt-0.5 shrink-0" /><span>{[req.pickup_landmark, req.pickup_note].filter(Boolean).join(' · ').split(' · ').map((x) => translate(x)).join(' · ')}</span></p>}
           </div>
         </div>
         <div className="flex shrink-0 items-center justify-between gap-3">
@@ -961,7 +962,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                   <span>✈ Flight {activeRide.flight_number} · status and when to be there</span><span>Open</span>
                 </button>
               )}
-              {!started && (activeRide.pickup_landmark || activeRide.pickup_note) && <p className="mt-3 flex items-start gap-2 rounded-xl bg-[#FDFBF4] p-3 text-[13px] text-[#334155]"><MapPin size={15} className="mt-0.5 shrink-0 text-[#A8861B]" /><span translate="no">{[activeRide.pickup_landmark, activeRide.pickup_note].filter(Boolean).join(' · ')}</span></p>}
+              {!started && (activeRide.pickup_landmark || activeRide.pickup_note) && <p className="mt-3 flex items-start gap-2 rounded-xl bg-[#FDFBF4] p-3 text-[13px] text-[#334155]"><MapPin size={15} className="mt-0.5 shrink-0 text-[#A8861B]" /><span translate="no">{[activeRide.pickup_landmark, activeRide.pickup_note].filter(Boolean).join(' · ').split(' · ').map((x) => translate(x)).join(' · ')}</span></p>}
               <div className="mt-3 empty:hidden"><CareCard rideId={activeRide.id} status={activeRide.status} driver /></div>
               {parcel && <div className="mt-3"><ParcelCard rideId={activeRide.id} status={activeRide.status} /></div>}
               {activeRide.service_type === 'own_car' && !started && <OwnerCarCheck rideId={activeRide.id} status={activeRide.status} />}

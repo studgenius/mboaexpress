@@ -13,6 +13,7 @@ import { ConnectivityBanner } from '@/components/ConnectivityBanner';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { NewVersion } from '@/components/NewVersion';
 import { DirectToAnswer } from '@/components/PayDriver';
+import { useWorkMode } from '@/lib/mode';
 import { TripEndAsk } from '@/components/TripEnd';
 import { useTripEnd } from '@/lib/trip-end';
 import { pendingPayLink } from '@/lib/abroad';
@@ -225,6 +226,7 @@ function Dashboard() {
   }, [setActiveView]);
   const goBack = pages.back;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [work] = useWorkMode();
   // Android's back button: close the menu, then the page before.
   useEffect(() => {
     const onBack = (e: Event) => { if (menuOpen) { e.preventDefault(); setMenuOpen(false); } else if (activeView !== 'home') { e.preventDefault(); goBack(); } };
@@ -292,7 +294,7 @@ function Dashboard() {
 
   // A role can only open its own pages; anything else shows its home page.
   const view = canOpen(role, activeView) ? activeView : 'home';
-  const barTitle = view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : (view === 'journey' && liveTrip) || (view === 'navigation' && onTrip) ? 'Your trip' : (view === 'book' && pageName) || pageTitle(role, view);
+  const barTitle = view === 'home' ? (role === 'customer' ? 'Home' : role === 'driver' ? 'Requests' : role === 'partner' ? 'My business' : 'Dashboard') : (view === 'journey' && liveTrip) || (view === 'navigation' && onTrip) ? 'Your trip' : (view === 'book' && pageName) || (work && role === 'customer' && view === 'history' ? 'Trips and receipts' : pageTitle(role, view));
   const renderView = () => {
     // Closed in this country: said clearly, whatever link led here.
     if (content && !viewOpen(content, view)) return <ServiceClosed c={content} onNavigate={setActiveView} />;

@@ -2,14 +2,15 @@
 // besides rides: market, shops, parcels, buses, a car by the hour. Taxi, moto, private
 // driver, airport and other cities are not here: they appear with their price once the
 // two addresses are known. Options open in a sheet.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NearbyShops } from '@/components/NearbyShops';
 import { Discover } from '@/components/Discover';
+import { WorkDay } from '@/components/WorkDay';
 import { FinePlaces } from '@/components/FinePlaces';
 import { Building2, CalendarClock, ChevronRight, Clock, Home, Briefcase, MapPin, MessageCircle, Package, Search } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { isAbroad } from '@/lib/abroad';
-import { useWorkMode } from '@/lib/mode';
+import { modeChosen, useWorkMode } from '@/lib/mode';
 import { useParcelSides } from '@/lib/parcel-sides';
 import { useBusiness } from '@/lib/business';
 import { serviceOpen, useContent } from '@/lib/place';
@@ -34,7 +35,7 @@ function ServiceGroup({ title, tabs, openKey, onOpen, onAll }: { title: string; 
   if (tabs.length === 0) return null;
   return (
     <section aria-label={title} className="mb-5">
-      <h2 className="mb-1.5 flex items-center gap-3 px-1 font-display text-[15px] font-semibold text-[#0F172A]"><span>{title}</span><span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-[#E9DDB4] to-transparent" /><button onClick={onAll} className="-my-1 flex min-h-[44px] items-center gap-0.5 font-sans text-[13px] font-semibold text-[#047857]"><span>See all</span><ChevronRight size={15} /></button></h2>
+      <h2 className="mb-1.5 flex items-center gap-3 px-1 font-display text-[15px] font-semibold text-[#0F172A]"><span>{title}</span><span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-[#E9DDB4] to-transparent" /><button onClick={onAll} className="-my-1 flex min-h-[44px] shrink-0 items-center gap-0.5 whitespace-nowrap font-sans text-[13px] font-semibold text-[#047857]"><span>See all</span><ChevronRight size={15} /></button></h2>
       <div className="-mx-1.5 flex justify-around lg:mx-0 lg:justify-start lg:gap-6">
         {tabs.map((t) => (
           <button key={t.key} aria-haspopup={t.offers.length > 1 ? 'dialog' : undefined} onClick={() => onOpen(t)} className="group flex min-w-0 flex-1 flex-col items-center gap-2 px-0.5 text-center outline-none lg:max-w-[104px]">
@@ -59,6 +60,8 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
   const [work, setWork] = useWorkMode();
   const { business: company } = useBusiness();
   const [shown, setShown] = useState<Tab | null>(null);
+  // Someone who belongs to a company account starts in Pro, until they choose otherwise.
+  useEffect(() => { if (company?.account.status === 'active' && !modeChosen()) setWork(true); }, [company, setWork]);
   const first = profile?.full_name?.split(' ')[0] ?? '';
   const open = (s: Parameters<typeof serviceOpen>[1]) => serviceOpen(content, s);
   const canBook = viewOpen(content, 'book');
@@ -91,7 +94,14 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
     open('ride') && { key: 'w-hour', art: 'private', width: 34, label: 'By the hour', clock: true, offers: [{ key: 'hour', label: 'By the hour', sub: '', go: () => book('hourly') }] },
     open('intercity') && { key: 'w-city', art: 'road', width: 30, label: 'Other cities', offers: [{ key: 'city', label: 'Other cities', sub: '', go: () => book('intercity') }] },
   ] as (Tab | false)[]).filter((t): t is Tab => Boolean(t));
-  const tabs = all.filter((t) => t.offers.length > 0);
+  // Around the work: what an office sends, moves or books for others. Nothing for the home.
+  const officeTabs = ([
+    open('delivery') && { key: 'o-send', art: 'parcel', width: 23, label: 'Documents', offers: [{ key: 'send', label: 'Documents', sub: '', go: () => onNavigate('send') }] },
+    open('ride') && { key: 'o-guest', art: 'chat', width: 25, label: 'Client or colleague', offers: [{ key: 'guest', label: 'Client or colleague', sub: '', go: () => book('family') }] },
+    open('errands') && { key: 'o-moving', art: 'truck', width: 34, label: 'Office move', offers: [{ key: 'moving', label: 'Office move', sub: '', go: () => onNavigate('moving') }] },
+    { key: 'o-receipts', art: 'office', width: 25, label: 'Receipts', offers: [{ key: 'receipts', label: 'Receipts', sub: '', go: () => onNavigate('history') }] },
+  ] as (Tab | false)[]).filter((t): t is Tab => Boolean(t));
+  const tabs = work ? officeTabs : all.filter((t) => t.offers.length > 0);
   // One option only: no question, straight there.
   const pick = (t: Tab) => { if (t.offers.length === 1) t.offers[0].go(); else setShown(t); };
   const known = new Set(places.map((p) => p.address));
@@ -141,19 +151,20 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
         </button>
       )}
       {work && canBook && <>
+        {open('ride') && <WorkDay userId={profile?.id} start={places.find((p) => p.type === 'work')?.address ?? places.find((p) => p.type === 'home')?.address ?? null} country={content?.country.code ?? 'CM'} onNavigate={onNavigate} />}
         <ServiceGroup title="For your work trips" tabs={workTabs} onOpen={pick} onAll={() => onNavigate('services')} />
-        <button onClick={() => onNavigate('company')} className="mb-3.5 flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[#ECE8DD] bg-white px-4 py-2.5 text-left">
+      </>}
+      <ServiceGroup title={work ? 'For your office' : 'Our services'} tabs={tabs} openKey={shown?.key} onOpen={pick} onAll={() => onNavigate('services')} />
+      {work && (<button onClick={() => onNavigate('company')} className="mb-5 flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[#ECE8DD] bg-white px-4 py-2.5 text-left">
           <Building2 size={19} strokeWidth={1.8} className="shrink-0 text-[#A8861B]" />
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">{company?.account.status === 'active' ? <span translate="no">{company.account.name}</span> : 'Company account'}</span><span className="block text-xs text-[#5B6B82]">The company’s name on each receipt, and the list of trips each month</span></span>
           <ChevronRight size={18} className="shrink-0 text-[#5B6B82]" />
-        </button>
-        {open('ride') && content && <FinePlaces country={content.country.code} city={profile?.city ?? ''} onNavigate={onNavigate} />}
-      </>}
-      <ServiceGroup title={work ? 'Also' : 'Our services'} tabs={tabs} openKey={shown?.key} onOpen={pick} onAll={() => onNavigate('services')} />
+        </button>)}
+      {work && open('ride') && content && <FinePlaces country={content.country.code} city={profile?.city ?? ''} onNavigate={onNavigate} />}
       {shown && <OfferSheet tab={shown} onClose={() => setShown(null)} />}
 
-      {open('shops') && <NearbyShops onNavigate={onNavigate} />}
-      <Discover userId={profile?.id} onNavigate={onNavigate} />
+      {!work && open('shops') && <NearbyShops onNavigate={onNavigate} />}
+      {!work && <Discover userId={profile?.id} onNavigate={onNavigate} />}
       {!work && <ForYou onNavigate={onNavigate} />}
 
       {viewOpen(content, 'channels') && (

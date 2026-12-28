@@ -8,6 +8,7 @@ import { chooseGuide, NAME, useGuide } from '@/lib/guide';
 import { writtenIn } from '@/lib/spoken-language';
 import { emergencyLine, fillAnswer, useContent } from '@/lib/place';
 import { useAuth } from '@/lib/auth';
+import { workMode } from '@/lib/mode';
 import { faqsFor, PARCEL_FAQS, type Faq } from '@/lib/faqs';
 import { byInterest, closest, isUrgent } from '@/lib/ask';
 import { CONTACT_EMAIL } from '@/lib/contact';
@@ -15,6 +16,7 @@ import { Awa } from '@/components/Awa';
 
 interface Turn { from: 'me' | 'bot'; text: string; urgent?: boolean; handoff?: boolean; /** Already in the language of the question. */ lang?: Lang | 'any' }
 const SUGGESTIONS: Record<string, string[]> = {
+  work: ['Can my company use MboaExpress for work trips?', 'How do I plan my work day?', 'Where are my receipts?'],
   driver: ['How does commission work?', 'Why did my trip complete on its own?', 'A passenger did not pay'],
   partner: ['How do orders work?', 'When and how am I paid?', 'Can I close the shop for a while?'],
   admin: ['How do I approve a driver?', 'Where do I change the fares?', 'Where do I answer complaints?'],
@@ -103,7 +105,7 @@ function Chat({ userId, name, role }: { userId?: string; name?: string; role?: s
         <div className="flex items-end gap-2">{face}<div translate="no" className="max-w-[80%] rounded-2xl rounded-bl-md bg-[#F1F5F9] px-3 py-2 text-sm text-[#334155]">{hello}</div></div>
         {turns.length === 0 && (
           <div className="flex flex-wrap gap-2 pl-10">
-            {(SUGGESTIONS[role ?? 'customer'] ?? SUGGESTIONS.customer).map((s) => <button key={s} onClick={() => ask(translate(s))} className="min-h-[44px] rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-left text-[13px] font-semibold text-[#065F46] hover:bg-[#D1FAE5]">{s}</button>)}
+            {(SUGGESTIONS[(role ?? 'customer') === 'customer' && workMode() ? 'work' : role ?? 'customer'] ?? SUGGESTIONS.customer).map((s) => <button key={s} onClick={() => ask(translate(s))} className="min-h-[44px] rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2 text-left text-[13px] font-semibold text-[#065F46] hover:bg-[#D1FAE5]">{s}</button>)}
           </div>
         )}
         {turns.map((m, i) => (

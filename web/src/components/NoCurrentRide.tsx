@@ -8,6 +8,7 @@ import { formatXaf, formatRelative, rideTypeLabel } from '@/lib/utils';
 import { Card, PageHeader } from '@/components/ui';
 import { RouteLine } from '@/components/RouteStops';
 import { PlannedTrips } from '@/components/PlannedTrips';
+import { workMode } from '@/lib/mode';
 import type { Planned } from '@/lib/planned';
 import { ActionButton } from '@/components/ActionButton';
 import { setBookIntent, setRouteIntent, type ServiceKey } from '@/components/ServicePicker';
@@ -110,7 +111,7 @@ export function NoCurrentRide({ planned, onOpen, onNavigate }: { planned: Planne
                   <button onClick={() => onNavigate('circle')} className="font-semibold text-[#047857] underline">{circle ? 'Manage' : 'Set up'}</button></span>
               </li>
               <li className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#10B981]" /><span>Check the plate, then say your 4-digit PIN to the driver, face to face. Never write it to a driver.</span></li>
-              <li className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#10B981]" /><span>Share your trip live with family from the trip page.</span></li>
+              <li className="flex items-start gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#10B981]" /><span>{workMode() ? 'Share your trip live with your office or your client from the trip page.' : 'Share your trip live with family from the trip page.'}</span></li>
             </ul>
             <button onClick={() => onNavigate('safety')} className="mt-4 w-full rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]">Safety center</button>
           </Card>

@@ -1,5 +1,6 @@
 // Right after the account is created: what is needed for this kind of account,
 // in order, each paper sent from here. Stops and resumes at any time.
+import { workMode } from '@/lib/mode';
 import { useCreditClosed } from '@/lib/europe';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Camera, Check, ChevronRight, Clock, FileText, Gift, IdCard, Loader2, Map as MapIcon, ShieldCheck, Upload, Wallet, LayoutGrid } from 'lucide-react';
@@ -201,7 +202,7 @@ export function StartGuide({ onNavigate }: { onNavigate: (v: string) => void }) 
           ['services', LayoutGrid, 'See all the services', 'Market, gas, meals, parcels, moving, other cities.'],
           ['wallet', Gift, 'Send credit to a loved one', 'They use it for rides, errands and shops.'],
           ['safety', ShieldCheck, 'Choose your trusted contacts', 'They can follow your trips and are told if you press SOS.'],
-        ] as const).filter(([view]) => view !== 'wallet' || !europe).map(([view, Icon, title, sub]) => (
+        ] as const).filter(([view, , title]) => (view !== 'wallet' || !europe) && !(workMode() && title === 'Send credit to a loved one')).map(([view, Icon, title, sub]) => (
           <button key={title} onClick={() => onNavigate(view)} className="flex w-full items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-card hover:bg-[#F8FAFC]">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]"><Icon size={20} /></span>
             <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-[#5B6B82]">{sub}</span></span>

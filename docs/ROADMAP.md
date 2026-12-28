@@ -49,6 +49,13 @@ Checks of 27 December: 108 groups of security tests, 218 server tests, about 80 
 
 Not concerned: taxi en course (its own rule), parcels (code of the recipient), another city (agreed drop-off).
 
+### Pro account (built on 28 December 2026)
+
+- Pro is chosen on the home page or in the menu, and is the default for people of an active company account. Every page then keeps to work: private car, Deluxe, airport, by the hour, other cities, documents, a car for a client, office move, receipts, company account. Family, household, carpool, visits and points stay in Everyday.
+- My work day: meetings kept on the phone, time to leave with traffic and a margin, one-tap booking, one car by the hour for several meetings, a "running late" message.
+- Quiet trip: the driver reads that the passenger has a call.
+- Next: monthly invoice instead of paying each trip (needs the registered company and the accountant), several managers for one company, spending limits per person.
+
 ### Order of work proposed
 
 1. **January:** answers of the ministries; SMS; "Are you safe?" and the second person on call; tests on real phones with 5 drivers and 20 passengers.
