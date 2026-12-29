@@ -1,4 +1,6 @@
-import { CourseCard, nextStop, useCourse } from '@/components/CourseCard';
+import { CourseCard, useCourse } from '@/components/CourseCard';
+import { TripStopsCard } from '@/components/TripStopsCard';
+import { pointOf, stopsAhead, useTripStops, wholeWay } from '@/lib/stops';
 import { Siren } from 'lucide-react';
 import { openSos } from '@/lib/sos';
 import { AirportMoment } from '@/components/AirportMoment';
@@ -139,6 +141,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const planned = usePlannedTrips(user?.id);
   const hourly = ride?.booking_mode === 'hourly';
   const course = useCourse(ride?.id, hourly && !['searching', 'cancelled', 'expired'].includes(ride?.status ?? ''));
+  const stops = useTripStops(ride?.id, !hourly && Boolean(ride?.driver_id) && !['searching', 'cancelled', 'expired'].includes(ride?.status ?? ''));
   const [focus, setFocus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -203,7 +206,13 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   // The assigned driver's real position, while the trip is under way.
   const trackDriver = Boolean(ride?.driver_id) && !['searching', 'completed', 'cancelled'].includes(ride?.status ?? '') && !(ride?.status === 'accepted' && isAhead(ride.scheduled_time));
   const driverVehicle = useAssignedDriver(ride?.id, trackDriver);
-  const street = useTripRoad(ride?.id, trackDriver ? ride?.status : undefined, driverVehicle);
+  // The stops still to be made; the one being driven to is the goal of the road and of the line.
+  const ahead = stopsAhead(hourly ? course.course?.stops : stops.state?.stops);
+  const stopNow = ahead[0] ?? null;
+  const goal = stopNow ? pointOf(stopNow) : null;
+  const made = (hourly ? course.course?.stops : stops.state?.stops)?.filter((s) => s.done).length ?? 0;
+  const part = goal ? stopNow!.id : made ? 'end' : '';
+  const street = useTripRoad(ride?.id, trackDriver ? ride?.status : undefined, driverVehicle, part);
   // The radar turns while drivers are really being asked: not before the payment, nor for a trip much later.
   const scanning = Boolean(ride && ride.status === 'searching' && !ride.driver_id && !(['pending', 'failed'].includes(ride.payment_status ?? '') && /card/i.test(ride.payment_method ?? '')) && !(ride.scheduled_time && new Date(ride.scheduled_time).getTime() - Date.now() > 90 * 60_000));
   const search = useRideSearch(ride?.id, scanning);
@@ -212,7 +221,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
 
   const leg = useLegProgress(ride?.id, ride?.status === 'in_progress' ? 'trip' : ride?.status === 'accepted' ? 'approach' : null, driverVehicle, street,
     ride?.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null,
-    ride?.status === 'in_progress' ? (ride.destination_lat != null && ride.destination_lng != null ? { lat: ride.destination_lat, lng: ride.destination_lng } : null) : ride?.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null);
+    ride?.status === 'in_progress' ? goal ?? (ride.destination_lat != null && ride.destination_lng != null ? { lat: ride.destination_lat, lng: ride.destination_lng } : null) : ride?.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null, part);
 
   // The end of the trip (payment, rating, tip) opens by itself on every page: see EndOfTrip.tsx.
   const finished = ride?.status === 'completed' ? ride.id : null;
@@ -306,24 +315,30 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const driverInitial = ride.driver_name?.charAt(0).toUpperCase() ?? '?';
   const driverAssigned = Boolean(ride.driver_id) && ride.status !== 'searching';
   const pickupPoint = ride.pickup_lat != null && ride.pickup_lng != null ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null;
-  const stopNow = hourly ? nextStop(course.course) : null;
-  const destPoint = stopNow?.lat != null && stopNow.lng != null ? { lat: stopNow.lat, lng: stopNow.lng } : ride.destination_lat != null && ride.destination_lng != null ? { lat: ride.destination_lat, lng: ride.destination_lng } : null;
+  const destPoint = ride.destination_lat != null && ride.destination_lng != null ? { lat: ride.destination_lat, lng: ride.destination_lng } : null;
   const approachKm = driverVehicle && pickupPoint ? haversineKm(driverVehicle, pickupPoint) : null;
-  const remainKm = driverVehicle && destPoint ? haversineKm(driverVehicle, destPoint) : null;
+  const legEnd = goal ?? destPoint;
+  const remainKm = driverVehicle && legEnd ? haversineKm(driverVehicle, legEnd) : null;
   const roadKm = (km: number) => leg?.leftKm ?? km * 1.35;
   const etaMin = (km: number) => Math.max(1, Math.round(roadKm(km) / 0.33));
+  // With stops: when each part is done, and the time at each stop.
+  const whole = remainKm == null ? null : wholeWay(roadKm(remainKm), ahead, destPoint, stops.state?.wait_min);
+  const clockIn = (min: number) => new Date(Date.now() + min * 60_000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const driverEtaText = phase === 'in_progress'
-    ? (remainKm == null ? null : `~${etaMin(remainKm)} min to destination · arrive about ${new Date(Date.now() + etaMin(remainKm) * 60_000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${roadKm(remainKm).toFixed(1)} km`)
+    ? (remainKm == null || !whole ? null : stopNow ? (stopNow.there ? (destPoint ? `At the stop · arrive about ${clockIn(whole.minutes)}` : 'At the stop') : destPoint ? `Next stop ~${etaMin(remainKm)} min · arrive about ${clockIn(whole.minutes)}` : `Next stop ~${etaMin(remainKm)} min · ${roadKm(remainKm).toFixed(1)} km`) : `~${etaMin(remainKm)} min to destination · arrive about ${new Date(Date.now() + etaMin(remainKm) * 60_000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${roadKm(remainKm).toFixed(1)} km`)
     : phase === 'arriving' ? 'Your driver is here'
     : approachKm == null ? null : `Driver ~${etaMin(approachKm)} min away · ${roadKm(approachKm).toFixed(1)} km`;
   const over = phase === 'completed';
-  const there = phase === 'in_progress' && (leg?.at ?? 0) >= 1;
+  const there = phase === 'in_progress' && !stopNow && (leg?.at ?? 0) >= 1;
   const leftText = leg && leg.at < 1 ? `${etaMin(leg.leftKm)} min · ${leg.leftKm < 1 ? `${Math.max(10, Math.round(leg.leftKm * 100) * 10)} m` : `${leg.leftKm.toFixed(1)} km`}` : null;
   // Before the PIN the driver comes to the pickup; after it, the passenger goes to the destination.
   const tripLive: Live = { at: phase === 'in_progress' ? leg?.at ?? 0 : 0, done: over, moving: phase === 'in_progress', left: phase === 'in_progress' ? leftText : null };
   const line = phase === 'accepted' || phase === 'arriving'
     ? { from: 'Your driver', to: 'Pickup', live: { at: phase === 'arriving' ? 1 : leg?.at ?? 0, moving: true } as Live, middle: phase === 'arriving' ? undefined : leftText ?? undefined }
-    : { from: 'Pickup', to: 'Destination', live: phase === 'searching' ? { at: 0 } as Live : tripLive, middle: tripLive.left ?? undefined };
+    : { from: made ? 'Last stop' : 'Pickup', to: stopNow ? 'Next stop' : 'Destination', live: phase === 'searching' ? { at: 0 } as Live : tripLive, middle: tripLive.left ?? undefined };
+  // The driver's question comes before the map: it waits for an answer.
+  const asking = Boolean(stops.state?.stops.some((x) => x.asked));
+  const stopsCard = !hourly && driverAssigned && !booked && phase !== 'completed' ? <TripStopsCard rideId={ride.id} role="passenger" stops={stops} onChanged={() => { void refreshProfile(); void supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle().then(({ data }) => { if (data) setRide(data as RideRequest); }); }} /> : null;
   const noDriver = !early && !unpaid && phase === 'searching' && searchSecs >= NO_DRIVER_SECS;
 
   return (
@@ -332,12 +347,14 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
       {focus && <button onClick={() => { setFocus(null); setRide(null); setLiveTrip(false); }} className="-mt-2 mb-2 flex min-h-[44px] items-center gap-1 text-[13px] font-semibold text-[#047857]"><ChevronLeft size={16} /> <span>All my trips</span></button>}
       {['searching', 'accepted'].includes(ride.status) && <PushSwitch quiet why="We tell you when a driver accepts and when they are at your door, even with the app closed." />}
       {unpaid && <PayAnotherWay ride={ride} balance={profile?.wallet_balance ?? 0} onChange={async () => { const { data } = await supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle(); if (data) setRide(data as RideRequest); setKeepLookingKey((k) => k + 1); void refreshProfile(); }} />}
+      {asking && <div className="mb-4">{stopsCard}</div>}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card className="overflow-hidden">
           <div className="relative isolate h-[400px] overflow-hidden">
             <LiveMap
               pickup={phase === 'in_progress' && driverVehicle ? null : pickupPoint}
               destination={driverVehicle && phase !== 'in_progress' ? null : destPoint}
+              via={phase === 'in_progress' || !driverVehicle ? ahead.map(pointOf).filter((p): p is NonNullable<typeof p> => Boolean(p)) : []}
               road={street}
               vehicles={driverVehicle ? [driverVehicle] : scanning ? around : []}
               radarKm={scanning ? search?.km ?? 3 : null}
@@ -426,6 +443,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
 
         <div className="space-y-4">
           {hourly && driverAssigned && phase !== 'completed' && <CourseCard rideId={ride.id} role="passenger" state={course} />}
+          {!asking && stopsCard}
           <CareCard rideId={ride.id} status={ride.status} />
           <AirportMoment ride={ride} phase={phase} name={(ride.rider_name || profile?.full_name || '').split(' ')[0]} />
           {ride.service_type === 'delivery' && phase !== 'completed' && <ParcelCard rideId={ride.id} status={ride.status} sender />}
@@ -479,7 +497,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
           </Card>
           <Card className="p-5">
             <div className="space-y-3 text-sm">
-              <RouteStops pickup={ride.pickup} destination={hourly && !over ? 'Driver at your disposal' : ride.destination} className="pb-1" live={phase === 'in_progress' || over ? tripLive : null} />
+              <RouteStops pickup={ride.pickup} destination={hourly && !over ? 'Driver at your disposal' : ride.destination} className="pb-1" via={hourly ? [] : (stops.state?.stops ?? []).filter((x) => !x.asked)} live={phase === 'in_progress' || over ? tripLive : null} />
               <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Fare</span><span className="text-right">{(ride.promo_amount ?? 0) > 0 ? <DealPrice full={tripValue(ride)} off={ride.promo_amount!} /> : <span className="font-semibold">{formatXaf(ride.fare)}</span>}</span></div>
               <div className="flex items-start justify-between gap-4"><span className="shrink-0 text-[#5B6B82]">Payment</span><span className="flex min-w-0 flex-col items-end gap-1 text-right font-semibold sm:flex-row sm:items-center sm:gap-2"><span>{payLabel(ride.payment_method).replace(/ \(.*\)$/, '')}</span><PaymentStatusChip status={ride.payment_status} /></span></div>
               {Boolean(ride.luggage_count) && <div className="flex items-center justify-between"><span className="text-[#5B6B82]">Luggage</span><span className="font-semibold">{ride.luggage_count} suitcase{ride.luggage_count === 1 ? '' : 's'}</span></div>}

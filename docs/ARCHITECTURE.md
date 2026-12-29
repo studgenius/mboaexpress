@@ -965,3 +965,17 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 
 - `lib/theme.ts`: Automatic (default), Light or Dark, in Settings. Automatic follows the sun where the phone is: its position when already allowed (kept on the phone, rounded to 0.5 degree, never asked nor sent for this), else a town of its time zone. Checked each minute; printing stays light.
 - `web/dark.js` works out the night twin of every colour rule at build time; `night-check.mjs` checks the result in CI. New screens need nothing special: use the usual classes. A colour written in `style` or in a drawing is not seen by it: use `var(--mbx-ink)`, `var(--mbx-grid)` or `useTheme()`.
+
+## Stops on the way (ordinary trips)
+
+`20270303090000_stops_on_the_way.sql`, `TripStopsCard.tsx`, `lib/stops.ts`. Up to three stops from the moment a driver
+accepts until the end (taxi, moto, private car, airport, one way to another city; not shared taxis, parcels, relays, return trips).
+
+- **Price**: the detour and five minutes there, at the kilometre and minute rates of the trip and with the vehicle size
+  (`stop_price`, settings `stops`). Commission and tax follow, since they are counted on the final fare.
+- **Who decides**: the passenger sees the price, then adds. What the driver writes is a question (`state = 'ask'`, ten
+  minutes) and changes nothing until the passenger says yes. A trip already paid is completed from the wallet, or the stop is refused.
+- **Order**: placed where the detour is the shortest. By the hour, stops keep the order in which they were added and cost nothing more.
+- **Live**: the position marks a stop as reached, then made (`stop_geofence`). The street route, the thread, the arrival time
+  and the shared link (`shared_trip.stops`) go to the next stop. The trip does not end by itself while a stop is to be made.
+- A stop never reached is taken off the price at the end, and refunded if it was paid.

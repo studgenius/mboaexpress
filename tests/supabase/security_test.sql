@@ -6159,6 +6159,83 @@ BEGIN
   RESET ROLE; PERFORM t_as('');
   IF has_function_privilege('anon', 'public.vehicle_advice(int,int)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.ask_for(int,int)', 'EXECUTE') THEN PERFORM t_fail('open functions'); END IF;
 END $$;
+
+\echo '116. Stops on the way: the driver asks, the passenger decides, price and road follow'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; w uuid; s jsonb; p jsonb; st uuid; q ride_requests; bal int; f int; tok text;
+BEGIN
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET status = 'cancelled' WHERE (user_id = u OR driver_id = d) AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+  DELETE FROM user_locations WHERE user_id = d;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, pickup_lat, pickup_lng, destination_lat, destination_lng, status, vehicle_type, fare, payment_method, payment_status, service_type) VALUES (u, d, 'Akwa, Douala', 'Bonamoussadi, Douala', 4.0511, 9.7043, 4.0889, 9.7400, 'accepted', 'Car', 2000, 'Cash', 'pay_on_arrival', 'standard') RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin;
+  -- The driver writes what they are told: a question, not a price.
+  SET LOCAL ROLE authenticated; PERFORM t_as(d::text);
+  s := trip_stop_add(r, 'Marché <Deïdo>, Douala', 4.0650, 9.7300);
+  IF s::text LIKE '%<%' OR NOT (s #>> '{stops,0,asked}')::boolean OR (s ->> 'fare')::int <> 2000 THEN PERFORM t_fail('asked ' || s::text); END IF;
+  st := (s #>> '{stops,0,id}')::uuid; f := (s #>> '{stops,0,extra}')::int;
+  IF f < 100 OR f > 1500 THEN PERFORM t_fail('price of a stop ' || f); END IF;
+  BEGIN PERFORM trip_stop_act(st, 'yes'); PERFORM t_fail('the driver says yes for the passenger'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM trip_stop_add(r, 'Bali, Douala', 4.04, 9.69); PERFORM t_fail('two questions at once'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'STOP_ASKED%' THEN RAISE; END IF; END;
+  PERFORM t_as(o::text);
+  IF trip_stops(r) IS NOT NULL THEN PERFORM t_fail('a stranger reads the stops'); END IF;
+  BEGIN PERFORM trip_stop_act(st, 'no'); PERFORM t_fail('a stranger answers'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM trip_stop_price(r, 4.04, 9.69); PERFORM t_fail('a stranger asks the price'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(u::text);
+  s := trip_stop_act(st, 'yes'); IF (s ->> 'fare')::int <> 2000 + f OR (s #>> '{stops,0,asked}')::boolean THEN PERFORM t_fail('accepted ' || s::text); END IF;
+  BEGIN PERFORM trip_stop_act(st, 'yes'); PERFORM t_fail('accepted twice'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- No answer in ten minutes: the question is gone, nothing is paid.
+  PERFORM t_as(d::text); s := trip_stop_add(r, 'Akwa Nord, Douala', 4.0800, 9.7350); st := (SELECT (x ->> 'id')::uuid FROM jsonb_array_elements(s -> 'stops') x WHERE (x ->> 'asked')::boolean);
+  RESET ROLE; UPDATE ride_stops SET created_at = now() - interval '11 minutes' WHERE id = st; SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  s := trip_stop_act(st, 'yes'); IF (s ->> 'fare')::int <> 2000 + f THEN PERFORM t_fail('an old question paid'); END IF;
+  RESET ROLE; PERFORM t_as('');
+END $$;
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; w uuid; s jsonb; p jsonb; st uuid; s2 uuid; bal int; f int; x int; tok text; c jsonb;
+BEGIN
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET status = 'cancelled' WHERE (user_id = u OR driver_id = d) AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+  DELETE FROM user_locations WHERE user_id = d;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, pickup_lat, pickup_lng, destination_lat, destination_lng, status, vehicle_type, fare, payment_method, payment_status, service_type, started_at) VALUES (u, d, 'Akwa, Douala', 'Bonamoussadi, Douala', 4.0511, 9.7043, 4.0889, 9.7400, 'in_progress', 'Car', 2000, 'MboaExpress Wallet', 'paid', 'standard', now() - interval '3 minutes') RETURNING id INTO r;
+  UPDATE profiles SET wallet_balance = 50 WHERE id = u;
+  SET LOCAL session_replication_role = origin;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  p := trip_stop_price(r, 4.0650, 9.7300); f := (p ->> 'extra')::int;
+  IF (p ->> 'total')::int <> 2000 + f OR p ? 'seq' THEN PERFORM t_fail('price ' || p::text); END IF;
+  BEGIN PERFORM trip_stop_add(r, 'Deïdo, Douala', 4.0650, 9.7300); PERFORM t_fail('a stop without having seen its price'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'STOP_PRICE%' THEN RAISE; END IF; END;
+  BEGIN PERFORM trip_stop_add(r, 'Deïdo, Douala', 4.0650, 9.7300, f); PERFORM t_fail('a paid trip made longer for nothing'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'STOP_BALANCE%' THEN RAISE; END IF; END;
+  IF (SELECT fare FROM ride_requests WHERE id = r) <> 2000 THEN PERFORM t_fail('price moved without the money'); END IF;
+  BEGIN PERFORM trip_stop_price(r, 3.85, 11.5); PERFORM t_fail('stop in another city'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'STOP_FAR%' THEN RAISE; END IF; END;
+  RESET ROLE; PERFORM t_as(''); UPDATE profiles SET wallet_balance = 5000 WHERE id = u; SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  s := trip_stop_add(r, 'Deïdo, Douala', 4.0650, 9.7300, f); st := (s #>> '{stops,0,id}')::uuid;
+  -- On the way to the first one: it comes before it, whatever the order they were added.
+  p := trip_stop_price(r, 4.0560, 9.7130); x := (p ->> 'extra')::int; s := trip_stop_add(r, 'Bonanjo, Douala', 4.0560, 9.7130, x); s2 := (s #>> '{stops,0,id}')::uuid;
+  IF s2 = st THEN PERFORM t_fail('order of the stops ' || s::text); END IF;
+  IF (SELECT wallet_balance FROM profiles WHERE id = u) <> 5000 - f - x THEN PERFORM t_fail('stops not paid'); END IF;
+  -- The road goes to the next stop, from where the car is.
+  c := trip_route_context(r); IF (c ->> 'ask')::boolean AND round((c #>> '{to,0}')::numeric, 3) <> 4.056 THEN PERFORM t_fail('road ' || c::text); END IF;
+  -- Taken back: the money too, once.
+  s := trip_stop_act(st, 'remove'); s := trip_stop_act(s2, 'remove'); 
+  IF (SELECT wallet_balance FROM profiles WHERE id = u) <> 5000 OR (s ->> 'fare')::int <> 2000 THEN PERFORM t_fail('stop taken back ' || s::text); END IF;
+  s := trip_stop_add(r, 'Deïdo, Douala', 4.0650, 9.7300, f); st := (s #>> '{stops,0,id}')::uuid;
+  s := trip_stop_add(r, 'Akwa Nord, Douala', 4.0800, 9.7350, 9000); s2 := (s #>> '{stops,1,id}')::uuid; x := (s #>> '{stops,1,extra}')::int;
+  tok := create_trip_share(r)::text; 
+  RESET ROLE; PERFORM t_as('');
+  -- The position tells it: there, then gone. Passing by the destination is not the end.
+  INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES (d, 4.0889, 9.7400, now());
+  IF (SELECT status FROM ride_requests WHERE id = r) <> 'in_progress' THEN PERFORM t_fail('ended with a stop to make'); END IF;
+  UPDATE user_locations SET latitude = 4.0650, longitude = 9.7300, updated_at = now() WHERE user_id = d;
+  IF (SELECT arrived_at IS NULL OR done_at IS NOT NULL FROM ride_stops WHERE id = st) THEN PERFORM t_fail('arrival at the stop'); END IF;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  BEGIN PERFORM trip_stop_act(st, 'remove'); PERFORM t_fail('a stop reached, then not paid'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE; PERFORM t_as('');
+  UPDATE user_locations SET latitude = 4.0700, longitude = 9.7320, updated_at = now() WHERE user_id = d;
+  IF (SELECT done_at IS NULL FROM ride_stops WHERE id = st) THEN PERFORM t_fail('left the stop'); END IF;
+  -- The second one is never made: not paid.
+  bal := (SELECT wallet_balance FROM profiles WHERE id = u);
+  UPDATE ride_requests SET status = 'completed' WHERE id = r;
+  IF (SELECT fare FROM ride_requests WHERE id = r) <> 2000 + f OR (SELECT wallet_balance FROM profiles WHERE id = u) <> bal + x THEN PERFORM t_fail('a stop not made was paid'); END IF;
+  IF NOT coalesce((SELECT amount FROM driver_earnings WHERE ride_id = r) BETWEEN (2000 + f) * 0.85 AND (2000 + f) * 0.95, false) THEN PERFORM t_fail('driver earning on the new price'); END IF;
+  IF has_function_privilege('anon', 'public.trip_stop_add(uuid,text,float8,float8,int)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.stop_agree(ride_requests,int,text)', 'EXECUTE') OR has_table_privilege('anon', 'ride_stops', 'INSERT') THEN PERFORM t_fail('open functions'); END IF;
+END $$;
 ROLLBACK;
 
 \echo 'ALL SECURITY TESTS PASSED'

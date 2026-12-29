@@ -54,6 +54,8 @@ function arc(a: LatLng, b: LatLng): L.LatLngExpression[] {
 interface LiveMapProps {
   pickup?: LatLng | null;
   destination?: LatLng | null;
+  /** Stops still to be made, in order: numbered, with the way from one to the next. */
+  via?: LatLng[];
   vehicles?: MapVehicle[];
   /** Radius in km of the radar turning around the pickup, while drivers are looked for. */
   radarKm?: number | null;
@@ -77,7 +79,7 @@ const stopIcon = (n: number, on: boolean) => L.divIcon({
   iconAnchor: [18, 18],
 });
 
-export function LiveMap({ pickup, destination, vehicles = [], radarKm = null, road = null, etaMin = null, stops, chosenStop = null, onStop, onPick, className = '' }: LiveMapProps) {
+export function LiveMap({ pickup, destination, via, vehicles = [], radarKm = null, road = null, etaMin = null, stops, chosenStop = null, onStop, onPick, className = '' }: LiveMapProps) {
   const el = useRef<HTMLDivElement | null>(null);
   const map = useRef<L.Map | null>(null);
   const layers = useRef<{ route: L.LayerGroup; vehicles: L.LayerGroup } | null>(null);
@@ -98,6 +100,7 @@ export function LiveMap({ pickup, destination, vehicles = [], radarKm = null, ro
     return () => { ro.disconnect(); m.remove(); map.current = null; layers.current = null; };
   }, []);
 
+  const viaKey = (via ?? []).map((v) => `${v.lat},${v.lng}`).join('|');
   // Pickup, destination and route; keep everything in view.
   const pLat = pickup?.lat, pLng = pickup?.lng, dLat = destination?.lat, dLng = destination?.lng;
   useEffect(() => {
@@ -107,7 +110,7 @@ export function LiveMap({ pickup, destination, vehicles = [], radarKm = null, ro
     g.clearLayers();
     const a = pLat != null && pLng != null ? { lat: pLat, lng: pLng } : null;
     const b = dLat != null && dLng != null ? { lat: dLat, lng: dLng } : null;
-    if (a && b && !road) {
+    if (a && b && !road && !viaKey) {
       const line = arc(a, b);
       L.polyline(line, { color: '#0F172A', weight: 7, opacity: 0.12, lineCap: 'round' }).addTo(g);
       L.polyline(line, { color: '#047857', weight: 4, opacity: 0.95, lineCap: 'round', dashArray: '1 8' }).addTo(g);
@@ -120,7 +123,20 @@ export function LiveMap({ pickup, destination, vehicles = [], radarKm = null, ro
     if (a && b) m.fitBounds(L.latLngBounds([[a.lat, a.lng], [b.lat, b.lng]]), { padding: [60, 60], maxZoom: 16 });
     else if (a) m.setView([a.lat, a.lng], 15);
     else if (b) m.setView([b.lat, b.lng], 15);
-  }, [pLat, pLng, dLat, dLng, radarKm, Boolean(road)]);
+  }, [pLat, pLng, dLat, dLng, radarKm, Boolean(road), Boolean(viaKey)]);
+
+  // Stops on the way. The street route goes to the first; the rest is drawn thinner until the car gets there.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !viaKey) return;
+    const g = L.layerGroup().addTo(m);
+    const pts = viaKey.split('|').map((x) => x.split(',').map(Number) as [number, number]);
+    const rest = [...(!road && pLat != null && pLng != null ? [[pLat, pLng] as [number, number]] : []), ...pts, ...(dLat != null && dLng != null ? [[dLat, dLng] as [number, number]] : [])];
+    if (rest.length > 1) L.polyline(rest, { color: '#A8861B', weight: 3, opacity: 0.85, lineCap: 'round', dashArray: '2 8' }).addTo(g);
+    pts.forEach((p, i) => L.marker(p, { icon: pinIcon('#7A5F0B', String(i + 1)), keyboard: false, interactive: false, zIndexOffset: 200 }).addTo(g));
+    if (!road && !radarKm && rest.length > 1) m.fitBounds(L.latLngBounds(rest), { padding: [60, 60], maxZoom: 16 });
+    return () => { g.remove(); };
+  }, [viaKey, pLat, pLng, dLat, dLng, radarKm, Boolean(road)]);
 
   // The radar: a circle of the true size on the ground, drawn again when the zoom changes.
   useEffect(() => {

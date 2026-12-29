@@ -1,6 +1,8 @@
 import { SIZES } from '@/lib/vehicle-size';
 import { translate } from '@/i18n';
-import { CourseCard, nextStop, useCourse } from '@/components/CourseCard';
+import { CourseCard, useCourse } from '@/components/CourseCard';
+import { TripStopsCard } from '@/components/TripStopsCard';
+import { pointOf, stopsAhead, useTripStops, wholeWay } from '@/lib/stops';
 import { courseEarly, courseTotal } from '@/lib/course';
 import { airportWay, NameBoard } from '@/components/AirportMoment';
 import { RatingParts } from '@/components/Rating';
@@ -703,11 +705,19 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
   const booked = planned.list.filter((x) => x.mine && x.id !== activeRide?.id);
   const mine = useAssignedDriver(activeRide?.id, Boolean(activeRide) && !later);
   const here: MapVehicle | null = simulated ? { ...simulated, kind: /moto/i.test(profile?.vehicle_type ?? '') ? 'moto' : 'car', assigned: true } : mine;
-  const street = useTripRoad(activeRide?.id, later ? undefined : activeRide?.status, here);
+  const hourly = activeRide?.booking_mode === 'hourly';
+  const course = useCourse(activeRide?.id, hourly);
+  const stops = useTripStops(activeRide?.id, Boolean(activeRide) && !hourly);
+  const list = hourly ? course.course?.stops : stops.state?.stops;
+  const ahead = stopsAhead(list);
+  const stopNow = ahead[0] ?? null;
+  const goal = pointOf(stopNow);
+  const part = goal ? stopNow!.id : list?.some((s) => s.done) ? 'end' : '';
+  const street = useTripRoad(activeRide?.id, later ? undefined : activeRide?.status, here, part);
   const legNow = activeRide?.status === 'in_progress' ? 'trip' : activeRide?.status === 'accepted' && !later ? 'approach' : null;
   const fromAt = activeRide?.pickup_lat != null && activeRide.pickup_lng != null ? { lat: activeRide.pickup_lat, lng: activeRide.pickup_lng } : null;
   const toAt = activeRide?.destination_lat != null && activeRide.destination_lng != null ? { lat: activeRide.destination_lat, lng: activeRide.destination_lng } : null;
-  const leg = useLegProgress(activeRide?.id, legNow, here, street, fromAt, legNow === 'trip' ? toAt : fromAt);
+  const leg = useLegProgress(activeRide?.id, legNow, here, street, fromAt, legNow === 'trip' ? goal ?? toAt : fromAt, part);
   const leftText = leg && leg.at < 1 ? `${Math.max(1, Math.round(leg.leftKm / 0.33))} min · ${leg.leftKm < 1 ? `${Math.max(10, Math.round(leg.leftKm * 100) * 10)} m` : `${leg.leftKm.toFixed(1)} km`}` : null;
 
   const [finished, setFinished] = useState<RideRequest | null>(null);
@@ -775,18 +785,17 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
     setShowFlight(true);
   }, [flightRideId]);
 
-  const hourly = activeRide?.booking_mode === 'hourly';
-  const course = useCourse(activeRide?.id, hourly);
   const [askEarly, setAskEarly] = useState<number | null>(null);
   // The SOS button of the top bar comes and goes with the trip, at once.
   useEffect(() => { window.dispatchEvent(new Event(RIDE_CHANGED)); }, [activeRide?.id, activeRide?.status]);
   if (loading) return <Spinner />;
 
   const started = activeRide?.status === 'in_progress';
-  const stopNow = hourly ? nextStop(course.course) : null;
   const pickupPoint = activeRide?.pickup_lat != null && activeRide?.pickup_lng != null ? { lat: activeRide.pickup_lat, lng: activeRide.pickup_lng } : null;
-  const destPoint = stopNow?.lat != null && stopNow.lng != null ? { lat: stopNow.lat, lng: stopNow.lng } : activeRide?.destination_lat != null && activeRide?.destination_lng != null ? { lat: activeRide.destination_lat, lng: activeRide.destination_lng } : null;
+  const endPoint = activeRide?.destination_lat != null && activeRide?.destination_lng != null ? { lat: activeRide.destination_lat, lng: activeRide.destination_lng } : null;
+  const destPoint = goal ?? endPoint;
   const target = started ? destPoint : pickupPoint;
+  const whole = started && stopNow && endPoint && leg ? wholeWay(leg.leftKm, ahead, endPoint, stops.state?.wait_min) : null;
   const mapsUrl = activeRide
     ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target ? `${target.lat},${target.lng}` : (started ? activeRide.destination : activeRide.pickup))}`
     : '#';
@@ -941,9 +950,11 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
           {endAsk && <EndTripSheet rideId={activeRide.id} place={activeRide.destination.split(',')[0]} check={endAsk} onClose={() => setEndAsk(null)} onArrived={() => void completeTrip(true)} onDone={() => { setEndAsk(null); load(); }} />}
           {started && getOut.asked && !endAsk && <div role="alert" className="mb-4 rounded-2xl bg-[#0F172A] p-4 text-white"><p className="text-[15px] font-semibold">Your passenger wants to get out here</p><p className="mt-1 text-[13px] text-[#CBD5E1]">Stop where it is safe. You keep the full agreed price.</p><button onClick={() => void completeTrip()} disabled={busy} className="mt-3 min-h-[48px] w-full rounded-xl bg-[#FACC15] text-sm font-semibold text-[#0F172A] disabled:opacity-60">They got out: end the trip</button></div>}
           {hourly && started && <div className="mb-4"><CourseCard rideId={activeRide.id} role="driver" state={course} onEnd={() => void completeTrip()} ending={busy} /></div>}
+          {!hourly && !later && stops.state && (stops.state.can_add || stops.state.stops.length > 0) && <div className="mb-4"><TripStopsCard rideId={activeRide.id} role="driver" stops={stops} onChanged={load} />
+            {started && stopNow && ((stopNow as { there?: boolean }).there || !here || (leg?.leftKm ?? 0) < 0.5) && <button onClick={() => void job('trip_stop_act', { p_stop: stopNow.id, p_action: 'done' }).then(() => stops.load())} className="mt-2 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#E6E1D3] bg-white text-sm font-semibold text-[#0F172A]"><CheckCircle2 size={16} className="text-[#047857]" /> <span>Stop made, continue</span></button>}</div>}
           <Card className="overflow-hidden">
             <div className="relative isolate h-[280px]">
-              <LiveMap pickup={started && here ? null : pickupPoint} destination={!started && here ? null : destPoint} road={street} vehicles={here ? [here] : []} />
+              <LiveMap pickup={started && here ? null : pickupPoint} destination={!started && here ? null : endPoint} via={started || !here ? ahead.map(pointOf).filter((p): p is NonNullable<typeof p> => Boolean(p)) : []} road={street} vehicles={here ? [here] : []} />
               {TEST_DRIVE_AVAILABLE && (
                 <button onClick={() => setTestDrive((v) => !v)} className="absolute bottom-3 left-3 z-[500] rounded-full bg-[#0F172A]/90 px-3 py-1.5 text-[12px] font-semibold text-white shadow-card">
                   Test drive: {testDrive ? 'on' : 'off'}
@@ -955,7 +966,8 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
             </div>
             <div className="p-5">
               {legNow === 'approach' && leg && <div className="mb-4"><LiveLine from="You" to="Pickup" live={{ at: leg.at, moving: true }} middle={leftText ?? undefined} /></div>}
-              {hourly ? <p translate="no" className="text-sm font-semibold text-[#0F172A]">{activeRide.pickup}</p> : <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} live={started ? { at: leg?.at ?? 0, moving: true, left: leftText ?? (leg ? 'You are at the destination' : null) } : null} />}
+              {hourly ? <p translate="no" className="text-sm font-semibold text-[#0F172A]">{activeRide.pickup}</p> : <RouteStops pickup={activeRide.pickup} destination={activeRide.destination} via={(stops.state?.stops ?? []).filter((x) => !x.asked)} live={started ? { at: leg?.at ?? 0, moving: true, left: leftText ?? (leg ? (stopNow ? 'You are at the stop' : 'You are at the destination') : null) } : null} />}
+              {whole && <p className="mt-2 text-[13px] font-semibold text-[#0F172A]">{`Destination about ${new Date(Date.now() + whole.minutes * 60_000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${whole.km.toFixed(1)} km with the stops`}</p>}
               {passenger?.name && <p className="mt-3 text-sm font-semibold text-[#0F172A]">Passenger: {passenger.name}{passenger.rating != null ? ` · ${passenger.rating} ★` : ''}{passenger.for_someone && <span className="block text-xs font-normal text-[#5B6B82]">Booked by {passenger.booked_by}. Call button: {passenger.name}.</span>}</p>}
               <p className="mt-3 text-[12px] text-[#5B6B82]">{rideTypeLabel(activeRide.vehicle_type, activeRide.service_type)} · {payLabel(activeRide.payment_method)} · {formatXaf(activeRide.fare)}{activeRide.luggage_count ? ` · ${activeRide.luggage_count} bag${activeRide.luggage_count > 1 ? 's' : ''}` : ''}</p>
               {airportWay(activeRide) === 'in' && !started && passenger?.name && <NameBoard name={passenger.name.split(' ')[0]} flight={activeRide.flight_number} />}
@@ -976,8 +988,8 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
                 {(() => {
                   const st = activeRide.service_type ?? 'standard';
                   const vehicle: VehicleClass = st.startsWith('moto') || activeRide.vehicle_type === 'Moto' ? 'moto' : st.includes('shared') || st === 'coride' ? 'shared' : 'car';
-                  if (!pickupPoint || !destPoint) return null;
-                  const insights = buildJourneyInsights({ ...estimateTrip(pickupPoint, destPoint), vehicle });
+                  if (!pickupPoint || !(endPoint ?? destPoint)) return null;
+                  const insights = buildJourneyInsights({ ...estimateTrip(pickupPoint, (endPoint ?? destPoint)!), vehicle });
                   return <JourneyInsightsPanel insights={insights} audience="driver" />;
                 })()}
               </div>
@@ -1018,7 +1030,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               <BookingProof rideId={activeRide.id} />
               <div className={`mt-3 grid gap-3 ${started && !parcel ? 'grid-cols-2' : ''}`}>
                 <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-2xl mbx-line min-h-[48px] px-3 text-sm font-semibold text-[#047857]">
-                  <Navigation size={16} /> {started ? 'Directions to drop-off' : 'Directions to pickup'}
+                  <Navigation size={16} /> {started ? (stopNow ? 'Directions to the stop' : 'Directions to drop-off') : 'Directions to pickup'}
                 </a>
                 {started && !parcel && <ActionButton onClick={() => void completeTrip()} icon={<CheckCircle2 size={16} />} className="!px-3">Complete trip</ActionButton>}
               </div>
