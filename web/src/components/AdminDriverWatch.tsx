@@ -2,6 +2,7 @@
 // on cash trips. The figures only point; a person calls the driver and decides.
 import { useCallback, useEffect, useState } from 'react';
 import { Banknote, Eye, Phone } from 'lucide-react';
+import { VehiclesToCheck } from '@/components/RideVote';
 import { job } from '@/lib/jobs';
 import { formatXaf } from '@/lib/utils';
 import { Card, EmptyState, PageHeader, Spinner, StatCard } from '@/components/ui';
@@ -53,6 +54,7 @@ export function AdminDriverWatch({ onNavigate }: { onNavigate: (v: string) => vo
           <p className="font-semibold">Commission owed on cash trips</p>
           {d.debts.length === 0 ? <p className="mt-3 text-sm text-[#5B6B82]">Nobody owes anything.</p> : <ul className="mt-2 divide-y divide-[#F1F5F9]">{d.debts.map((x) => <DebtRow key={x.driver} x={x} busy={busy} run={run} />)}</ul>}
         </Card>
+        <VehiclesToCheck />
         <Rules key={JSON.stringify([d.cash, d.watch])} cash={d.cash} watch={d.watch} busy={busy} run={run} />
       </div>
     </>

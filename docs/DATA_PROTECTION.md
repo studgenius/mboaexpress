@@ -61,4 +61,5 @@ Per ride: fare, tax and state, seen by the driver and the team. The monthly list
 - **Ride for a relative** (`ride_private`): the name, the phone and the note for the driver are kept apart until a driver accepts. Drivers who only look at open requests never see them. Erased when the request is cancelled.
 - **SOS**: position followed until the person says they are safe, the team closes the alert, or 12 hours pass; details hidden from the team's list once closed. A police station is told only with a written agreement.
 - **People hailed in the street** (`taxi_street_riders`): a place and a number of people, no name or phone; deleted when they get out, two hours later at most when the driver opens the page again.
+- **Votes during a ride** (`ride_votes`): three thumbs and an optional comment, read by the team only; the driver sees shares over several trips. Deleted after one year.
 - **Stops of a trip** (`ride_stops`; also shown on the link the passenger shares): forgotten after 90 days, like the positions of the trip; included in the export of a person's data.

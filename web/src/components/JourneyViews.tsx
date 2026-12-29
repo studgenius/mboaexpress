@@ -1,4 +1,7 @@
 import { CourseCard, useCourse } from '@/components/CourseCard';
+import { PlateHead } from '@/components/VehicleLook';
+import { RideVoteCard } from '@/components/RideVote';
+import { useTripVehicle } from '@/lib/vehicle-look';
 import { TripStopsCard } from '@/components/TripStopsCard';
 import { pointOf, stopsAhead, useTripStops, wholeWay } from '@/lib/stops';
 import { Siren } from 'lucide-react';
@@ -143,6 +146,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const course = useCourse(ride?.id, hourly && !['searching', 'cancelled', 'expired'].includes(ride?.status ?? ''));
   const stops = useTripStops(ride?.id, !hourly && Boolean(ride?.driver_id) && !['searching', 'cancelled', 'expired'].includes(ride?.status ?? ''));
   const seat = useSharedRide(ride?.id, ride?.status, ride?.service_type === 'coride' && Boolean(ride?.driver_id));
+  const look = useTripVehicle(ride?.id, ride?.driver_id);
   const [focus, setFocus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -339,6 +343,41 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const line = phase === 'accepted' || phase === 'arriving'
     ? { from: 'Your driver', to: 'Pickup', live: { at: phase === 'arriving' ? 1 : leg?.at ?? 0, moving: true } as Live, middle: phase === 'arriving' ? undefined : leftText ?? undefined }
     : { from: made ? 'Last stop' : 'Pickup', to: stopNow ? 'Next stop' : 'Destination', live: phase === 'searching' ? { at: 0 } as Live : tripLive, middle: tripLive.left ?? undefined };
+  const driverCard = (
+      <Card className="p-5">
+        {driverAssigned && look ? (<>
+          <PlateHead driverId={ride.driver_id} name={driverName} look={look} fallbackType={ride.vehicle_type} />
+          {driverProfile && <div className="mt-1.5 flex justify-center"><RatingLine rating={driverProfile.rating} count={driverProfile.rating_count} trips={driverProfile.total_trips} /></div>}
+          <p className="mt-1 text-center text-xs text-[#5B6B82]">{rideTypeLabel(ride.vehicle_type, ride.service_type)} · <span>{payLabel(ride.payment_method).replace(/ \(.*\)$/, '')}</span></p>
+        </>) : (
+        <div className="flex items-center gap-4">
+          <DriverFace driverId={driverAssigned ? ride.driver_id : null} name={driverAssigned ? driverName : driverInitial} size={64} />
+          <div className="flex-1">
+            <p className="text-base font-semibold">{driverName}</p>
+            <p className="mt-0.5 text-xs text-[#5B6B82]">{rideTypeLabel(ride.vehicle_type, ride.service_type)} · <span>{payLabel(ride.payment_method).replace(/ \(.*\)$/, '')}</span></p>
+            {driverAssigned && driverProfile ? (
+              <div className="mt-1"><RatingLine rating={driverProfile.rating} count={driverProfile.rating_count} trips={driverProfile.total_trips} /></div>
+            ) : (
+              <div className="mt-1 flex items-center gap-1 text-xs text-[#5B6B82]"><Lock size={11} /> Contact unlocked once a driver accepts</div>
+            )}
+          </div>
+        </div>
+        )}
+        {driverAssigned && Object.keys(driverProfile?.rating_parts ?? {}).length > 0 && <div className="mt-3.5"><RatingParts parts={driverProfile?.rating_parts} /></div>}
+        {driverAssigned && driverProfile && !look && (
+          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#F8FAFC] p-3 text-xs">
+            <div><span className="block text-[11px] font-semibold uppercase tracking-wider text-[#5B6B82]">Vehicle</span><span className="mt-0.5 block font-semibold text-[#334155]">{driverProfile.vehicle_type ?? ride.vehicle_type}</span></div>
+            <div><span className="block text-[11px] font-semibold uppercase tracking-wider text-[#5B6B82]">Plate</span><span className="mt-0.5 block font-semibold text-[#334155]">{driverProfile.vehicle_plate ?? '—'}</span></div>
+            <div><span className="block text-[11px] font-semibold uppercase tracking-wider text-[#5B6B82]">Status</span><span className="mt-0.5 block font-semibold text-[#047857]">{driverProfile.is_online ? 'Online' : 'Offline'}</span></div>
+          </div>
+        )}
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <CallButton rideId={ride.id} disabled={!driverAssigned} />
+          <button onClick={() => setShowMessages(true)} disabled={!driverAssigned} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-40"><MessageSquare size={14} /> Message</button>
+          <ShareTripButton rideId={ride.id} disabled={!driverAssigned || phase === 'completed'} info={{ driverName: ride.driver_name, vehicle: driverProfile?.deluxe_vehicle ?? driverProfile?.vehicle_type, plate: driverProfile?.vehicle_plate, pickup: ride.pickup, destination: ride.destination }} />
+        </div>
+      </Card>
+  );
   // The driver's question comes before the map: it waits for an answer.
   const asking = Boolean(stops.state?.stops.some((x) => x.asked));
   const stopsCard = !hourly && driverAssigned && !booked && phase !== 'completed' ? <TripStopsCard rideId={ride.id} role="passenger" stops={stops} onChanged={() => { void refreshProfile(); void supabase.from('ride_requests').select('*').eq('id', ride.id).maybeSingle().then(({ data }) => { if (data) setRide(data as RideRequest); }); }} /> : null;
@@ -445,7 +484,10 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
         </Card>
 
         <div className="space-y-4">
+          {/* Before the start, the plate comes first: it is what one checks in the street. */}
+          {phase !== 'in_progress' && driverAssigned ? driverCard : null}
           {hourly && driverAssigned && phase !== 'completed' && <CourseCard rideId={ride.id} role="passenger" state={course} />}
+          {phase === 'in_progress' && !asking && <RideVoteCard key={ride.id} rideId={ride.id} />}
           {!asking && stopsCard}
           <CareCard rideId={ride.id} status={ride.status} />
           <AirportMoment ride={ride} phase={phase} name={(ride.rider_name || profile?.full_name || '').split(' ')[0]} />
@@ -471,33 +513,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
           {ride.long_trip?.to_city && driverAssigned && phase !== 'completed' && <DropPlace rideId={ride.id} role="passenger" trip={ride.long_trip} destination={ride.destination} />}
           {ride.long_trip && driverAssigned && phase !== 'completed' && <StayCard rideId={ride.id} role="passenger" status={ride.status} />}
           {ride.service_type === 'coride' && driverAssigned && phase !== 'completed' && <SharedRideCard r={seat} />}
-          <Card className="p-5">
-            <div className="flex items-center gap-4">
-              <DriverFace driverId={driverAssigned ? ride.driver_id : null} name={driverAssigned ? driverName : driverInitial} size={64} />
-              <div className="flex-1">
-                <p className="text-base font-semibold">{driverName}</p>
-                <p className="mt-0.5 text-xs text-[#5B6B82]">{rideTypeLabel(ride.vehicle_type, ride.service_type)} · <span>{payLabel(ride.payment_method).replace(/ \(.*\)$/, '')}</span></p>
-                {driverAssigned && driverProfile ? (
-                  <div className="mt-1"><RatingLine rating={driverProfile.rating} count={driverProfile.rating_count} trips={driverProfile.total_trips} /></div>
-                ) : (
-                  <div className="mt-1 flex items-center gap-1 text-xs text-[#5B6B82]"><Lock size={11} /> Contact unlocked once a driver accepts</div>
-                )}
-              </div>
-            </div>
-            {driverAssigned && Object.keys(driverProfile?.rating_parts ?? {}).length > 0 && <div className="mt-3.5"><RatingParts parts={driverProfile?.rating_parts} /></div>}
-            {driverAssigned && driverProfile && (
-              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#F8FAFC] p-3 text-xs">
-                <div><span className="block text-[11px] font-semibold uppercase tracking-wider text-[#5B6B82]">Vehicle</span><span className="mt-0.5 block font-semibold text-[#334155]">{driverProfile.vehicle_type ?? ride.vehicle_type}</span></div>
-                <div><span className="block text-[11px] font-semibold uppercase tracking-wider text-[#5B6B82]">Plate</span><span className="mt-0.5 block font-semibold text-[#334155]">{driverProfile.vehicle_plate ?? '—'}</span></div>
-                <div><span className="block text-[11px] font-semibold uppercase tracking-wider text-[#5B6B82]">Status</span><span className="mt-0.5 block font-semibold text-[#047857]">{driverProfile.is_online ? 'Online' : 'Offline'}</span></div>
-              </div>
-            )}
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <CallButton rideId={ride.id} disabled={!driverAssigned} />
-              <button onClick={() => setShowMessages(true)} disabled={!driverAssigned} className="flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] py-2.5 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-40"><MessageSquare size={14} /> Message</button>
-              <ShareTripButton rideId={ride.id} disabled={!driverAssigned || phase === 'completed'} info={{ driverName: ride.driver_name, vehicle: driverProfile?.deluxe_vehicle ?? driverProfile?.vehicle_type, plate: driverProfile?.vehicle_plate, pickup: ride.pickup, destination: ride.destination }} />
-            </div>
-          </Card>
+          {phase === 'in_progress' || !driverAssigned ? driverCard : null}
           <Card className="p-5">
             <div className="space-y-3 text-sm">
               <RouteStops pickup={ride.pickup} destination={hourly && !over ? 'Driver at your disposal' : ride.destination} className="pb-1" via={hourly ? [] : (stops.state?.stops ?? []).filter((x) => !x.asked)} live={phase === 'in_progress' || over ? tripLive : null} />
@@ -522,7 +538,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
       {others.length > 0 && <div className="mt-5"><PlannedTrips list={others} onOpen={(id) => { setFocus(id); window.scrollTo({ top: 0 }); }} /></div>}
 
       {showFinish && (
-        <FinishTripModal ride={ride} driverName={driverName} onClose={dismiss} onBookAgain={() => { dismiss(); onNavigate?.('book'); }} />
+        <FinishTripModal ride={ride} driverName={driverName} onClose={dismiss} onDeluxe={() => { dismiss(); onNavigate?.('deluxe'); }} onBookAgain={() => { dismiss(); onNavigate?.('book'); }} />
       )}
 
       {showMessages && ride && (

@@ -6289,6 +6289,55 @@ BEGIN
   RESET ROLE; PERFORM t_as('');
   IF has_table_privilege('authenticated', 'taxi_street_riders', 'SELECT') OR has_function_privilege('anon', 'public.taxi_street_add(text,float8,float8,int,boolean,boolean,boolean)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.street_out(uuid)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
 END $$;
+
+\echo '118. The car in the street, votes the driver cannot trace, the Deluxe price'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; x uuid; j jsonb; i int; who uuid[]; 
+BEGIN
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET status = 'cancelled' WHERE (user_id = u OR driver_id = d) AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+  DELETE FROM ride_votes; DELETE FROM provider_vehicles WHERE provider_id = d; DELETE FROM premium_memberships WHERE user_id = u;
+  UPDATE profiles SET role = 'driver', provider_status = 'approved', vehicle_type = 'Car', vehicle_plate = 'LT 118 XY', deluxe_vehicle = NULL WHERE id = d;
+  INSERT INTO vehicle_models (key, kind, label, seats, bags) VALUES ('car:t118', 'car', 't118', 4, 2) ON CONFLICT DO NOTHING;
+  INSERT INTO vehicle_space (driver_id, model_key) VALUES (d, 'car:t118') ON CONFLICT (driver_id) DO UPDATE SET color = NULL, color_plate = NULL;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, pickup_lat, pickup_lng, destination_lat, destination_lng, status, vehicle_type, fare, payment_method, payment_status, service_type, started_at) VALUES (u, d, 'Akwa, Douala', 'Bonamoussadi, Douala', 4.0511, 9.7043, 4.0889, 9.7400, 'in_progress', 'Car', 2000, 'Cash', 'pay_on_arrival', 'private_driver', now()) RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated;
+  -- The colour goes with the plate.
+  PERFORM t_as(d::text); BEGIN PERFORM set_my_vehicle_color('purple'); PERFORM t_fail('any colour'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'COLOR%' THEN RAISE; END IF; END;
+  PERFORM set_my_vehicle_color('blue');
+  PERFORM t_as(u::text); IF trip_vehicle(r) ->> 'color' <> 'blue' OR trip_vehicle(r) ->> 'plate' <> 'LT 118 XY' THEN PERFORM t_fail('car ' || trip_vehicle(r)::text); END IF;
+  BEGIN PERFORM set_my_vehicle_color('red'); PERFORM t_fail('a passenger paints the car'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM t_as(o::text); IF trip_vehicle(r) IS NOT NULL THEN PERFORM t_fail('a stranger sees the car'); END IF;
+  RESET ROLE; UPDATE profiles SET vehicle_plate = 'LT 119 XY' WHERE id = d; SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  IF trip_vehicle(r) ->> 'color' IS NOT NULL THEN PERFORM t_fail('colour of the former car'); END IF;
+  -- Not asked at the start; asked later; once.
+  IF (trip_vote_state(r) ->> 'ask')::boolean THEN PERFORM t_fail('asked too early'); END IF;
+  RESET ROLE; PERFORM t_as(''); SET LOCAL session_replication_role = replica; UPDATE ride_requests SET started_at = now() - interval '20 minutes' WHERE id = r; SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated;
+  PERFORM t_as(o::text); BEGIN PERFORM trip_vote(r, true); PERFORM t_fail('a stranger votes'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(d::text); BEGIN PERFORM trip_vote(r, true); PERFORM t_fail('the driver votes'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(u::text); IF NOT (trip_vote_state(r) ->> 'ask')::boolean THEN PERFORM t_fail('not asked'); END IF;
+  BEGIN PERFORM trip_vote(r); PERFORM t_fail('empty vote'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'VOTE_EMPTY%' THEN RAISE; END IF; END;
+  PERFORM trip_vote(r, false, true, NULL, 'Dirty <b>seat'); PERFORM trip_vote(r, true, true, true);
+  IF (trip_vote_state(r) ->> 'ask')::boolean THEN PERFORM t_fail('asked twice'); END IF;
+  IF deluxe_same_trip(r) IS NOT NULL THEN PERFORM t_fail('Deluxe shown during a ride'); END IF;
+  BEGIN PERFORM admin_ride_votes(); PERFORM t_fail('a passenger reads the votes'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE; PERFORM t_as('');
+  IF (SELECT clean OR note LIKE '%<%' FROM ride_votes WHERE ride_id = r) THEN PERFORM t_fail('vote changed'); END IF;
+  -- The driver: nothing for four votes, nothing for one person alone, nothing of today, nothing one by one.
+  SET LOCAL session_replication_role = replica; UPDATE ride_votes SET created_at = now() - interval '3 days';
+  FOR i IN 1..3 LOOP INSERT INTO ride_votes (ride_id, user_id, driver_id, clean, created_at) VALUES (gen_random_uuid(), CASE i WHEN 1 THEN o ELSE d END, d, true, now() - interval '2 days'); END LOOP;
+  PERFORM t_as(d::text); IF (my_ride_votes() ->> 'count')::int <> 0 THEN PERFORM t_fail('shown from four votes'); END IF;
+  INSERT INTO ride_votes (ride_id, user_id, driver_id, clean, created_at) VALUES (gen_random_uuid(), u, d, true, now() - interval '30 hours'); j := my_ride_votes();
+  IF (j ->> 'count')::int <> 5 OR (j ->> 'clean')::int <> 80 OR j::text ~ 'seat' THEN PERFORM t_fail('five votes ' || j::text); END IF;
+  INSERT INTO ride_votes (ride_id, user_id, driver_id, clean, created_at) VALUES (gen_random_uuid(), u, d, false, now() - interval '29 hours'); IF my_ride_votes() <> j THEN PERFORM t_fail('one vote can be traced'); END IF;
+  UPDATE ride_votes SET user_id = u; IF (my_ride_votes() ->> 'count')::int <> 0 THEN PERFORM t_fail('one person alone'); END IF;
+  -- The Deluxe price: the tariff, for a finished trip of that kind, not for members.
+  UPDATE profiles SET deluxe_approved = true WHERE id = d; UPDATE ride_requests SET status = 'completed', completed_at = now() WHERE id = r; PERFORM t_as(u::text); j := deluxe_same_trip(r);
+  IF j IS NULL OR (j ->> 'price')::int < 20000 THEN PERFORM t_fail('Deluxe price ' || coalesce(j::text, 'none')); END IF;
+  PERFORM t_as(o::text); IF deluxe_same_trip(r) IS NOT NULL THEN PERFORM t_fail('Deluxe price of a stranger'); END IF;
+  UPDATE ride_requests SET service_type = 'standard' WHERE id = r; PERFORM t_as(u::text); IF deluxe_same_trip(r) IS NOT NULL THEN PERFORM t_fail('Deluxe after a taxi'); END IF;
+  SET LOCAL session_replication_role = origin; PERFORM t_as('');
+  IF has_table_privilege('authenticated', 'ride_votes', 'SELECT') OR has_function_privilege('authenticated', 'public.vehicle_look(uuid)', 'EXECUTE') OR has_function_privilege('anon', 'public.trip_vote(uuid,boolean,boolean,boolean,text)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
+END $$;
 ROLLBACK;
 
 \echo 'ALL SECURITY TESTS PASSED'

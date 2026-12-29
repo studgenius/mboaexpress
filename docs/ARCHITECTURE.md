@@ -991,3 +991,14 @@ accepts until the end (taxi, moto, private car, airport, one way to another city
 - **App passengers on board** see the new time, the number of stops before theirs and the way to the next stop
   (`shared_taxi_ride.via`, about 100 m precise, no name or address). `trip_route_context` follows the first stop of the run.
 - The place is deleted when they get out: a tap, or the position (a minute there, then gone).
+
+## The car in the street, quick votes, Deluxe line
+
+`20270305090000_car_and_quick_votes.sql`.
+
+- **Plate first** (`VehicleLook.tsx`, `trip_vehicle`): plate, model and colour of the car that carries this plate. The colour comes from the
+  papers, or from the driver (`set_my_vehicle_color`) until the team has checked it. Unknown colour: no drawing, since a wrong one misleads.
+- **Votes during the ride** (`RideVote.tsx`, `ride_votes`): asked once, after about 40% of the time planned. The driver sees shares only
+  (`my_ride_votes`): a day later, five by five, from three people at least. Words go to the team (`admin_ride_votes`). No effect on the rating. Kept one year.
+- **Deluxe** (`DeluxeSameTrip.tsx`, `deluxe_same_trip`): after a well rated private car, airport or intercity trip, the true price of the same way,
+  once in two weeks at most. Deluxe gives no discount on ordinary trips, so no saving is ever shown.
