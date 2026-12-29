@@ -8,7 +8,7 @@
 import { payLabel } from '@/lib/pay-ways';
 import { formatMoney } from '@/lib/money';
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Clock, Copy, ExternalLink, Loader2, Mail, Printer, Share2, XCircle, ShoppingBasket, CarFront, Check } from 'lucide-react';
+import { CheckCircle2, Clock, Copy, ReceiptText, Loader2, Mail, Printer, Share2, XCircle, ShoppingBasket, CarFront, Check } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Logo, LogoMark } from '@/components/Logo';
 import { LiveMap } from '@/components/LiveMap';
@@ -214,7 +214,7 @@ function ErrandSummary({ s }: { s: Summary }) {
 // ---------------------------------------------------------------------------
 export function SummaryActions({ kind, id, className = '' }: { kind: SummaryKind; id: string; className?: string }) {
   const [link, setLink] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'' | 'link' | 'mail'>('');
+  const [busy, setBusy] = useState<'' | 'link' | 'share' | 'mail'>('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const getLink = async () => {
     if (link) return link;
@@ -229,7 +229,7 @@ export function SummaryActions({ kind, id, className = '' }: { kind: SummaryKind
     try { const l = await getLink(); if (tab) tab.location.href = l; else window.location.assign(l); } catch (e) { tab?.close(); setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { setBusy(''); }
   };
   const share = async () => {
-    setBusy('link'); setMsg(null);
+    setBusy('share'); setMsg(null);
     try {
       const l = await getLink();
       const how = await shareOrCopy({ title: kind === 'trip' ? 'MboaExpress trip summary' : 'MboaExpress order summary', url: l });
@@ -242,13 +242,15 @@ export function SummaryActions({ kind, id, className = '' }: { kind: SummaryKind
     try { const r = await emailSummary(kind, id); setMsg({ ok: true, text: r.sent ? `Sent to ${r.email}.` : `On its way to ${r.email}.` }); }
     catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { setBusy(''); }
   };
-  const btn = 'flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white py-2.5 text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC] disabled:opacity-50';
+  const act = (Icon: typeof Mail, label: string, said: string, on: () => void, spin: boolean) => (
+    <button type="button" onClick={on} disabled={!!busy} aria-label={said} className="flex min-h-[64px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 text-[13px] font-semibold text-[#334155] transition active:bg-[#F6F3EA] disabled:opacity-60">
+      {spin ? <Loader2 size={19} className="animate-spin text-[#A8861B]" /> : <Icon size={19} strokeWidth={1.7} className="text-[#A8861B]" />}<span>{label}</span></button>);
   return (
     <div className={className}>
-      <div className="grid grid-cols-3 gap-2">
-        <button onClick={open} disabled={!!busy} className={btn}>{busy === 'link' ? <Loader2 size={14} className="animate-spin" /> : <ExternalLink size={14} />} Summary page</button>
-        <button onClick={share} disabled={!!busy} className={btn}>{typeof navigator !== 'undefined' && 'share' in navigator ? <Share2 size={14} /> : <Copy size={14} />} Share link</button>
-        <button onClick={mail} disabled={!!busy} className={btn}>{busy === 'mail' ? <Loader2 size={14} className="animate-spin" /> : <Mail size={14} />} Email it to me</button>
+      <div className="flex divide-x divide-[#ECE8DD] overflow-hidden rounded-2xl border border-[#E6E1D3] bg-gradient-to-b from-white to-[#FBF9F2]">
+        {act(ReceiptText, 'Summary', 'Summary page', () => void open(), busy === 'link')}
+        {act(typeof navigator !== 'undefined' && 'share' in navigator ? Share2 : Copy, 'Share', 'Share link', () => void share(), busy === 'share')}
+        {act(Mail, 'By email', 'Email it to me', () => void mail(), busy === 'mail')}
       </div>
       {msg && <p role="status" className={`mt-2 text-xs ${msg.ok ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{msg.ok && <Check size={12} className="mr-1 inline" />}{msg.text}</p>}
     </div>

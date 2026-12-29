@@ -1,6 +1,7 @@
 // Errands for customers: market baskets (photos and prices approved before
 // buying), gas and water, errands paid for someone else, and moving priced
 // from a video. Also the recipient's public page (/?errand=<token>).
+import { translate } from '@/i18n';
 import { DateBox } from '@/components/DateBox';
 import { readOffline, saveOffline, type OfflineCode } from '@/lib/offline';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -482,7 +483,7 @@ export function ErrandDetail({ id, onClose }: { id: string; onClose: () => void 
   const origin = e.market_lat != null && e.market_lng != null ? { lat: e.market_lat, lng: e.market_lng } : null;
 
   return (
-    <Drawer open onClose={onClose} wide title={`${KIND_LABEL[e.kind]} · ${e.code}`} subtitle={STATUS_LABEL[e.status]}
+    <Drawer open onClose={onClose} wide title={KIND_LABEL[e.kind]} subtitle={`${translate(STATUS_LABEL[e.status])} · ${e.code}`}
       footer={e.status === 'awaiting_approval' ? (
         <button disabled={busy} onClick={() => act(() => rpc('approve_errand', { p_errand: e.id }))} className={`${primary} w-full`}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Approve {xaf(basketTotal + e.delivery_fee + e.service_fee)}
@@ -585,7 +586,7 @@ function BasketLine({ item: i, canDecline, onDecline }: { item: ErrandItem; canD
         <p className={`truncate text-sm font-semibold ${state}`}>{i.qty !== 1 || i.unit ? `${i.qty} ${i.unit} ` : ''}{i.name}</p>
         {i.substitution && <p className="truncate text-xs text-[#B45309]">Replaced by: {i.substitution}</p>}
         <p className="text-[12px] text-[#5B6B82]">
-          {i.status === 'pending' ? `Estimate ${xaf(i.est_price)}` : i.status === 'unavailable' ? 'Not available' : i.status === 'declined' ? 'Removed by you' : `${xaf(i.actual_price)}${i.ref_price ? ` · usual ${xaf(i.ref_price)}` : ''}`}
+          {i.status === 'pending' ? `Estimate ${xaf(i.est_price)}` : i.status === 'unavailable' ? 'Not available' : i.status === 'declined' ? 'Removed by you' : <><span translate="no">{xaf(i.actual_price)}</span>{i.ref_price && i.ref_price !== i.actual_price ? <> · <span>{`usually ${xaf(i.ref_price)}`}</span></> : null}</>}
         </p>
         {i.price_flag && <p className="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-[#B45309]"><AlertTriangle size={11} /> Above the usual price</p>}
       </div>

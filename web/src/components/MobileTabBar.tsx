@@ -26,10 +26,10 @@ const TABS: Partial<Record<UserRole, Tab[]>> = {
     { id: 'support', label: 'Help', icon: LifeBuoy },
   ],
   admin: [
-    { id: 'home', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'home', label: 'Home', icon: LayoutDashboard },
     { id: 'siem', label: 'Security', icon: Shield },
     { id: 'atrips', label: 'Trips', icon: Route },
-    { id: 'acomplaints', label: 'Complaints', icon: AlertCircle },
+    { id: 'acomplaints', label: 'Claims', icon: AlertCircle },
   ],
 };
 
@@ -48,30 +48,34 @@ export function MobileTabBar({ unread = 0, role, view, onNavigate, onMore }: { u
   const [work] = useWorkMode();
   const tabs = (work && role === 'customer' ? WORK_TABS : TABS[role] ?? [{ id: 'home', label: 'Home', icon: LayoutDashboard } as Tab]).filter((t) => viewOpen(c, t.id));
   if (VIEWS_WITH_OWN_BAR.includes(view)) return null;
+  const at = tabs.findIndex((t) => t.id === view), share = 100 / (tabs.length + 1);
+  const cell = 'relative z-10 flex h-[54px] w-full min-w-0 flex-col items-center justify-center gap-[3px] rounded-full text-[clamp(10px,2.95vw,11.5px)] font-semibold leading-none tracking-tight transition-colors duration-200';
   return (
-    <nav aria-label="Main" className="fixed bottom-0 left-[var(--rail,0px)] right-0 z-[1040] border-t border-[#ECE8DD] bg-white/95 backdrop-blur-md safe-bottom lg:hidden">
-      <ul className="mx-auto flex max-w-lg items-stretch justify-around">
-        {tabs.map((t) => {
-          const active = view === t.id;
-          const Icon = t.icon;
-          return (
-            <li key={t.id} className="flex-1">
-              <button onClick={() => onNavigate(t.id)} aria-current={active ? 'page' : undefined}
-                className={`relative flex h-[58px] w-full flex-col items-center justify-center gap-0.5 text-[12px] font-semibold transition ${active ? 'text-[#047857]' : 'text-[#5B6B82]'}`}>
-                <span aria-hidden="true" className={`absolute top-0 h-[2px] w-7 rounded-full bg-[#C9A227] transition duration-300 ${active ? 'opacity-100' : 'scale-x-0 opacity-0'}`} />
-                <span className="flex h-7 w-12 items-center justify-center"><Icon size={20} /></span>
-                {t.label}
-              </button>
-            </li>
-          );
-        })}
-        <li className="flex-1">
-          <button onClick={onMore} className="flex h-[58px] w-full flex-col items-center justify-center gap-0.5 text-[12px] font-semibold text-[#5B6B82]">
-            <span className="relative flex h-7 w-12 items-center justify-center rounded-full"><Menu size={20} />{unread > 0 && <span className="absolute right-2 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F97316] px-1 text-[11px] font-bold text-white">{unread}</span>}</span>
-            More
-          </button>
-        </li>
-      </ul>
+    // A floating pill: the page goes on behind it, to the edge of the screen.
+    <nav aria-label="Main" className="pointer-events-none fixed inset-x-0 bottom-0 z-[1040] px-3 lg:hidden print:hidden" style={{ paddingBottom: 'max(10px, calc(env(safe-area-inset-bottom) - 8px))' }}>
+      <div className="mbx-pill pointer-events-auto relative mx-auto max-w-md rounded-full border border-[#E6E1D3] p-1 backdrop-blur-xl backdrop-saturate-150">
+        <span aria-hidden="true" className={`absolute inset-y-1 left-1 right-1 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${at < 0 ? 'opacity-0' : ''}`} style={{ transform: `translateX(${Math.max(at, 0) * share}%)` }}><span className="block h-full rounded-full bg-gradient-to-b from-[#FBF9F2] to-[#F1EEE5] shadow-[inset_0_0_0_1px_#E9DDB4]" style={{ width: `${share}%` }} /></span>
+        <ul className="relative flex items-stretch">
+          {tabs.map((t) => {
+            const active = view === t.id, Icon = t.icon;
+            return (
+              <li key={t.id} className="min-w-0 flex-1 basis-0">
+                <button onClick={() => onNavigate(t.id)} aria-current={active ? 'page' : undefined} className={`${cell} ${active ? 'text-[#047857]' : 'text-[#5B6B82]'}`}>
+                  <Icon size={21} strokeWidth={active ? 2.2 : 1.8} /><span className="max-w-full truncate py-px">{t.label}</span>
+                </button>
+              </li>
+            );
+          })}
+          <li className="min-w-0 flex-1 basis-0">
+            <button onClick={onMore} aria-haspopup="dialog" className={`${cell} text-[#5B6B82]`}>
+              <span className="relative"><Menu size={21} strokeWidth={1.8} />{unread > 0 && <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#B91C1C] px-1 text-[11px] font-bold leading-none text-white">{unread}</span>}</span><span className="max-w-full truncate py-px">More</span>
+            </button>
+          </li>
+        </ul>
+      </div>
     </nav>
   );
 }
+
+/** The pages of the bar: anywhere else on a phone, the header shows a way back. */
+export const isTab = (role: UserRole, work: boolean, view: string) => (work && role === 'customer' ? WORK_TABS : TABS[role] ?? []).some((t) => t.id === view) || view === 'home';

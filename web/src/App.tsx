@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useRef, type ComponentType } from 'react';
-import { Menu, Bell, ChevronDown, LogOut, UserRound, Settings, X } from 'lucide-react';
+import { Bell, ChevronLeft, ChevronDown, LogOut, UserRound, Settings, X } from 'lucide-react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { CountryProvider, useCountry } from '@/lib/country-config';
 import { Sidebar, canOpen, pageTitle } from '@/components/Sidebar';
@@ -38,7 +38,7 @@ import { BackgroundLocationNotice } from '@/components/BackgroundLocationNotice'
 import { NATIVE_BACK } from '@/lib/native';
 import { MessageAlert } from '@/components/MessageAlert';
 import { useUnreadMessages } from '@/lib/messages';
-import { MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
+import { isTab, MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
 import { AwaHelp } from '@/components/AwaHelp';
 import { openAsk } from '@/lib/ask';
 import { usePageName } from '@/lib/page-name';
@@ -223,7 +223,8 @@ function Dashboard() {
   const [mini, setMini] = useState(() => { try { return localStorage.getItem('mbx:menu') === 'icons'; } catch { return false; } });
   const keepMini = (v: boolean) => { setMini(v); try { localStorage.setItem('mbx:menu', v ? 'icons' : 'names'); } catch { /* storage unavailable */ } };
   // The strip of icons takes its own room on a phone: the page and the bars at the bottom start beside it.
-  useEffect(() => { document.documentElement.style.setProperty('--rail', mini ? '56px' : '0px'); }, [mini]);
+  // The strip of icons is for large screens. On a phone the page keeps the whole width.
+  useEffect(() => { document.documentElement.style.setProperty('--rail', '0px'); }, []);
   const [firstView] = useState(() => new URLSearchParams(window.location.search).get('open') ?? 'home');
   const pages = useViewHistory(firstView);
   const { view: activeView, go: setActiveView } = pages;
@@ -392,12 +393,13 @@ function Dashboard() {
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
       <Sidebar mini={mini} setMini={keepMini} unread={unreadMessages} activeView={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); }} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onSignOut={signOut} />
       {menuOpen && <div className="fixed inset-0 z-[1055] bg-black/40 lg:hidden" onClick={() => setMenuOpen(false)} />}
-      <main className={`transition-[margin] duration-200 ${mini ? 'ml-14 lg:ml-[72px]' : 'lg:ml-[248px]'}`}>
+      <main className={`transition-[margin] duration-200 ${mini ? 'lg:ml-[72px]' : 'lg:ml-[248px]'}`}>
         <ConnectivityBanner />
         {role === 'admin' && <SosTeamBar onOpen={() => setActiveView('asos')} hidden={view === 'asos'} />}
         <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] grid min-h-[60px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[64px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <button className={`shrink-0 rounded-lg p-2 hover:bg-[#F1F5F9] lg:hidden ${mini ? 'hidden' : ''}`} aria-label="Menu" onClick={() => keepMini(true)}><Menu size={21} /></button>
+            {/* The menu opens from "More" only; a page that is not in the bar shows the way back. */}
+            {!isTab(role, work, view) && <button className="-ml-2 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#334155] lg:hidden" aria-label="Back" onClick={goBack}><ChevronLeft size={24} strokeWidth={1.9} /></button>}
             <div className="min-w-0">
               <p className="hidden text-sm font-medium text-[#475569] sm:block">{new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
               <h1 className="line-clamp-2 font-display text-base font-semibold leading-tight tracking-tight sm:hidden">{barTitle}</h1>

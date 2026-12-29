@@ -31,7 +31,7 @@ export function CoursePopup({ rideId, role, course: c, now, busy, onAct, onEnd }
   if (c.status !== 'in_progress' || c.closed_at || live.over <= 0) return null;
   const time = hms(live.over), added = live.total - c.base_fare;
   if (!open) return (
-    <button onClick={() => setOpen(true)} aria-label="Extra time: open the timer" className="fixed left-4 z-[1040] flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#0F172A] py-2 pl-3.5 pr-4 text-white shadow-[0_6px_20px_rgba(15,23,42,0.35)] lg:bottom-6 lg:left-[272px]" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 78px)' }}>
+    <button onClick={() => setOpen(true)} aria-label="Extra time: open the timer" className="fixed left-4 z-[1040] flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#0F172A] py-2 pl-3.5 pr-4 text-white shadow-[0_6px_20px_rgba(15,23,42,0.35)] lg:bottom-6 lg:left-[272px]" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 88px)' }}>
       <Timer size={18} className="text-[#FACC15]" /><span translate="no" className="text-sm font-semibold tabular-nums text-[#FACC15]">+{time}</span><RisingPrice value={live.total} className="text-sm font-bold" />
     </button>
   );

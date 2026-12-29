@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { useCountry } from '@/lib/country-config';
 import { PageHeader, Card, EmptyState, Spinner, Price } from '@/components/ui';
 import { Hero } from '@/components/Hero';
-import { language } from '@/i18n';
+import { language, translate } from '@/i18n';
 import type { WalletTransaction } from '@/lib/types';
 import { useWorkMode } from '@/lib/mode';
 import { GiftCard, GiftToOpen } from '@/components/Gifts';
@@ -105,7 +105,7 @@ function WalletWhy({ europe }: { europe: boolean }) {
   const [work] = useWorkMode();
   return (
     <Card className="p-0">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left"><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">What is the wallet for?</span><span className="block text-xs text-[#5B6B82]">Money set aside for MboaExpress. Optional.</span></span><ChevronDown size={18} className={`shrink-0 text-[#A8861B] transition ${open ? 'rotate-180' : ''}`} /></button>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 text-left"><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#0F172A]">What is the wallet for?</span><span className="block text-xs text-[#5B6B82]">Money set aside for MboaExpress. Optional.</span></span><ChevronDown size={18} className={`shrink-0 text-[#A8861B] transition ${open ? 'rotate-180' : ''}`} /></button>
       {open && <div className="space-y-2.5 border-t border-[#F1EEE5] px-4 py-3.5">
         {WHY.filter((_, i) => i < (europe ? 3 : 4) && (!work || i < 2)).map(([t, d]) => <p key={t} className="text-[13px] leading-snug text-[#475569]"><b className="font-semibold text-[#0F172A]">{t}.</b> <span>{d}</span></p>)}
         <p className="border-t border-[#F1EEE5] pt-2.5 text-xs text-[#5B6B82]">It is not a bank account: the money is used in MboaExpress and is not taken out in cash. You can always pay with cash or Mobile Money instead.</p>
@@ -115,6 +115,14 @@ function WalletWhy({ europe }: { europe: boolean }) {
 }
 
 const QUICK_AMOUNTS = [1000, 2000, 5000, 10000, 25000];
+
+/** What the server wrote in English: the reason translated, the place or the name as it is. */
+function said(text: string) {
+  const m = /^(Tip for|Tip from|Gift from|Gift to|Ride paid for|Change from your trip with|Payout to) (.+)$/.exec(text) ?? /^([^:]{3,60}): (.+)$/.exec(text);
+  if (!m) return translate(text);
+  const why = translate(m[1]);
+  return text.startsWith(`${m[1]}:`) ? `${why}${language() === 'fr' ? ' ' : ''}: ${translate(m[2])}` : `${why} ${m[2]}`;
+}
 
 export function WalletCenter() {
   const [work] = useWorkMode();
@@ -189,7 +197,7 @@ export function WalletCenter() {
                         {credit ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-[#0F172A]">{t.description ?? (credit ? 'Top-up' : 'Payment')}</p>
+                        <p className="line-clamp-2 text-sm font-medium leading-snug text-[#0F172A]">{t.description ? said(t.description) : credit ? 'Top-up' : 'Payment'}</p>
                         <p className="text-[12px] text-[#5B6B82]">{new Date(t.created_at).toLocaleDateString(language() === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
                       </div>
                       <Price text={`${credit ? '+' : '−'}${formatCurrency(t.amount)}`} light className={`shrink-0 text-[13px] ${credit ? 'text-[#047857]' : 'text-[#0F172A]'}`} />

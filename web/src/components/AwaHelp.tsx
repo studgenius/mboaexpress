@@ -46,7 +46,7 @@ export function AwaHelp({ visitor = false, above = 'nothing' }: { visitor?: bool
     return () => { window.removeEventListener('scroll', on); window.clearTimeout(t); };
   }, []);
 
-  const bottom = above === 'tabs' ? 'bottom-[calc(70px+env(safe-area-inset-bottom))] lg:bottom-6' : above === 'bar' ? 'bottom-[calc(92px+env(safe-area-inset-bottom))] xl:bottom-6' : 'bottom-[calc(16px+env(safe-area-inset-bottom))] lg:bottom-6';
+  const bottom = above === 'tabs' ? 'bottom-[calc(86px+env(safe-area-inset-bottom))] lg:bottom-6' : above === 'bar' ? 'bottom-[calc(92px+env(safe-area-inset-bottom))] xl:bottom-6' : 'bottom-[calc(16px+env(safe-area-inset-bottom))] lg:bottom-6';
   return (
     <>
       <button ref={button} onClick={show} aria-label={guide === 'bato' ? 'Ask Bato a question' : 'Ask Awa a question'} aria-expanded={open}
