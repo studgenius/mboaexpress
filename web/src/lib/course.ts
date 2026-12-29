@@ -1,5 +1,5 @@
 // "Taxi en course": the same sum as the server (course_minutes, course_sum), second by second.
-export interface CourseStop { id: string; label: string; lat: number | null; lng: number | null; done: boolean }
+export interface CourseStop { id: string; label: string; lat: number | null; lng: number | null; done: boolean; /** The car is there. */ there?: boolean }
 export interface Course {
   status: string; now: string; started_at: string | null; hours: number; base_fare: number; hour_rate: number; /** The total goes up by this: 25 francs. */ step: number; minutes: number; until: string | null; total: number;
   going_on: boolean; last: boolean; driver_stops: boolean; paid: boolean; closed_at: string | null; wallet_short: boolean; next_at?: string | null; stops: CourseStop[];
