@@ -6236,6 +6236,59 @@ BEGIN
   IF NOT coalesce((SELECT amount FROM driver_earnings WHERE ride_id = r) BETWEEN (2000 + f) * 0.85 AND (2000 + f) * 0.95, false) THEN PERFORM t_fail('driver earning on the new price'); END IF;
   IF has_function_privilege('anon', 'public.trip_stop_add(uuid,text,float8,float8,int)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.stop_agree(ride_requests,int,text)', 'EXECUTE') OR has_table_privilege('anon', 'ride_stops', 'INSERT') THEN PERFORM t_fail('open functions'); END IF;
 END $$;
+
+\echo '117. From the street: yellow taxis only, a place, a stop, and the app passengers see their new time'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; run uuid; j jsonb; w jsonb; a jsonb; st uuid; before numeric; n int; day int := seat_price();
+BEGIN
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET status = 'cancelled' WHERE (user_id = u OR driver_id = d) AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+  UPDATE taxi_runs SET closed_at = now() WHERE driver_id = d AND closed_at IS NULL; DELETE FROM taxi_street_riders;
+  UPDATE profiles SET role = 'driver', provider_status = 'approved', vehicle_type = 'Car', deluxe_approved = false WHERE id = d;
+  DELETE FROM user_locations WHERE user_id = d; INSERT INTO user_locations (user_id, latitude, longitude, updated_at) VALUES (d, 4.0511, 9.7043, now());
+  UPDATE country_services SET status = 'on' WHERE country_code = 'CM' AND service = 'coride'; SET LOCAL session_replication_role = origin;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  BEGIN PERFORM taxi_street_add('Deïdo, Douala', 4.0650, 9.7200); PERFORM t_fail('a passenger plays the driver'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(d::text);
+  -- Looking at the price writes nothing.
+  w := taxi_street_add('Bonamoussadi, Douala', 4.0889, 9.7400, 1, false, false, true);
+  IF (w ->> 'fare')::int <> day * 2 OR (my_shared_taxi() ->> 'street')::int <> 0 THEN PERFORM t_fail('price from the street ' || w::text); END IF;
+  -- Alone in the taxi: the tariff of the taxi, and the stops in the order asked.
+  w := taxi_street_add('Bonamoussadi, Douala', 4.0889, 9.7400, 1, true); j := my_shared_taxi();
+  IF (j ->> 'free')::int <> 0 OR (j #>> '{stops,0,fare}')::int <> (w ->> 'fare')::int OR (w ->> 'fare')::int < 700 THEN PERFORM t_fail('whole taxi ' || j::text); END IF;
+  st := (j #>> '{stops,0,id}')::uuid;
+  PERFORM taxi_street_via(st, 'Deïdo <b>, Douala', 4.0650, 9.7200); PERFORM taxi_street_via(st, 'Akwa Nord, Douala', 4.0600, 9.7150); j := my_shared_taxi();
+  IF jsonb_array_length(j -> 'stops') <> 3 OR j #>> '{stops,0,place}' NOT LIKE 'Deïdo%' OR j::text LIKE '%<b%' OR j #>> '{stops,2,kind}' <> 'drop' OR (j #>> '{stops,2,fare}')::int <= (w ->> 'fare')::int THEN PERFORM t_fail('stops asked ' || j::text); END IF;
+  BEGIN PERFORM taxi_street_add('Bali, Douala', 4.0450, 9.6950); PERFORM t_fail('a second person in a hired taxi'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'WHOLE%' THEN RAISE; END IF; END;
+  PERFORM taxi_street_act(st, 'via_done'); IF jsonb_array_length(my_shared_taxi() -> 'stops') <> 2 THEN PERFORM t_fail('stop made'); END IF;
+  PERFORM taxi_street_act(st, 'out'); PERFORM taxi_street_act(st, 'out'); j := my_shared_taxi();
+  IF (j ->> 'free')::int <> 4 OR (j ->> 'street')::int <> 0 THEN PERFORM t_fail('out ' || j::text); END IF;
+  -- With somebody of the app on board: their time moves, and they are never made late.
+  RESET ROLE; PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  SELECT id INTO run FROM taxi_runs WHERE driver_id = d AND closed_at IS NULL;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, pickup_lat, pickup_lng, destination_lat, destination_lng, status, vehicle_type, fare, payment_method, payment_status, service_type, started_at) VALUES (u, d, 'Akwa, Douala', 'Bonamoussadi, Douala', 4.0511, 9.7043, 4.0889, 9.7400, 'in_progress', 'Car', 700, 'Cash', 'pay_on_arrival', 'coride', now()) RETURNING id INTO r;
+  INSERT INTO taxi_seats (ride_id, run_id, direct_min, due_at) VALUES (r, run, 21, now() + interval '32 minutes');
+  SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated; PERFORM t_as(u::text); before := (shared_taxi_ride(r) ->> 'drop_min')::numeric;
+  PERFORM t_as(d::text); PERFORM taxi_street(1); PERFORM taxi_street_add('Deïdo, Douala', 4.0680, 9.7230, 1, false, true); j := my_shared_taxi();
+  IF (j ->> 'street')::int <> 1 OR (j ->> 'unplaced')::int <> 0 OR (j ->> 'free')::int <> 2 THEN PERFORM t_fail('counted, then placed ' || j::text); END IF;
+  SELECT (x ->> 'id')::uuid INTO st FROM jsonb_array_elements(j -> 'stops') x WHERE (x ->> 'street')::boolean;
+  BEGIN PERFORM taxi_street_add('Aéroport, Douala', 4.0061, 9.7195); PERFORM t_fail('the street makes the app passenger late'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'DETOUR%' THEN RAISE; END IF; END;
+  IF (my_shared_taxi() ->> 'street')::int <> 1 THEN PERFORM t_fail('refused but counted'); END IF;
+  PERFORM t_as(u::text); a := shared_taxi_ride(r);
+  IF (a ->> 'drop_min')::numeric <= before OR (a ->> 'stops_before')::int <> 1 OR jsonb_array_length(a -> 'via') <> 1 OR a::text ~ 'Deïdo' OR a::text LIKE '%' || st || '%' THEN PERFORM t_fail(format('new time for the app passenger %s: %s', before, a)); END IF;
+  BEGIN PERFORM taxi_street_act(st, 'out'); PERFORM t_fail('a passenger puts somebody out'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE; PERFORM t_as('');
+  -- Passing by is not getting out; a minute there, then gone, is.
+  UPDATE user_locations SET latitude = 4.0680, longitude = 9.7230, updated_at = now() WHERE user_id = d; UPDATE user_locations SET latitude = 4.0710, longitude = 9.7260 WHERE user_id = d;
+  IF NOT EXISTS (SELECT 1 FROM taxi_street_riders WHERE id = st) THEN PERFORM t_fail('out while driving past'); END IF;
+  UPDATE user_locations SET latitude = 4.0680, longitude = 9.7230 WHERE user_id = d; UPDATE taxi_street_riders SET there_at = now() - interval '2 minutes' WHERE id = st; UPDATE user_locations SET latitude = 4.0710, longitude = 9.7260 WHERE user_id = d;
+  IF EXISTS (SELECT 1 FROM taxi_street_riders WHERE id = st) OR (SELECT street FROM taxi_runs WHERE id = run) <> 0 THEN PERFORM t_fail('place kept after getting out'); END IF;
+  -- A private car does not pick people up in the street.
+  SET LOCAL session_replication_role = replica; UPDATE profiles SET deluxe_approved = true WHERE id = d; SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated; PERFORM t_as(d::text);
+  BEGIN PERFORM taxi_street_add('Bali, Douala', 4.0450, 9.6950); PERFORM t_fail('a private car in the street'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM taxi_street(1); PERFORM t_fail('a private car counts the street'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE; PERFORM t_as('');
+  IF has_table_privilege('authenticated', 'taxi_street_riders', 'SELECT') OR has_function_privilege('anon', 'public.taxi_street_add(text,float8,float8,int,boolean,boolean,boolean)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.street_out(uuid)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
+END $$;
 ROLLBACK;
 
 \echo 'ALL SECURITY TESTS PASSED'

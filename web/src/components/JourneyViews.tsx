@@ -10,7 +10,7 @@ import { CareCard } from '@/components/Care';
 import { DealPrice } from '@/components/Deal';
 import { StayCard } from '@/components/LongTrip';
 import { DropPlace } from '@/components/CityRoute';
-import { SharedRideCard } from '@/components/SharedTaxi';
+import { SharedRideCard, useSharedRide } from '@/components/SharedTaxi';
 import { useState, useEffect, useRef } from 'react';
 import { Bike, CarFront, ShieldCheck, Banknote, Wallet, Star, CheckCircle2, MessageSquare, Users, Clock, Plus, AlertCircle, Send, Lock, Ban, RefreshCw, CreditCard, ChevronLeft } from 'lucide-react';
 import { PushSwitch } from '@/components/CourierAlerts';
@@ -142,6 +142,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const hourly = ride?.booking_mode === 'hourly';
   const course = useCourse(ride?.id, hourly && !['searching', 'cancelled', 'expired'].includes(ride?.status ?? ''));
   const stops = useTripStops(ride?.id, !hourly && Boolean(ride?.driver_id) && !['searching', 'cancelled', 'expired'].includes(ride?.status ?? ''));
+  const seat = useSharedRide(ride?.id, ride?.status, ride?.service_type === 'coride' && Boolean(ride?.driver_id));
   const [focus, setFocus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -207,7 +208,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   const trackDriver = Boolean(ride?.driver_id) && !['searching', 'completed', 'cancelled'].includes(ride?.status ?? '') && !(ride?.status === 'accepted' && isAhead(ride.scheduled_time));
   const driverVehicle = useAssignedDriver(ride?.id, trackDriver);
   // The stops still to be made; the one being driven to is the goal of the road and of the line.
-  const ahead = stopsAhead(hourly ? course.course?.stops : stops.state?.stops);
+  const ahead: { id: string; label: string; lat: number | null; lng: number | null; done: boolean; there?: boolean }[] = seat?.via ? seat.via.map((x) => ({ ...x, label: '', done: false })) : stopsAhead(hourly ? course.course?.stops : stops.state?.stops);
   const stopNow = ahead[0] ?? null;
   const goal = stopNow ? pointOf(stopNow) : null;
   const made = (hourly ? course.course?.stops : stops.state?.stops)?.filter((s) => s.done).length ?? 0;
@@ -324,7 +325,9 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
   // With stops: when each part is done, and the time at each stop.
   const whole = remainKm == null ? null : wholeWay(roadKm(remainKm), ahead, destPoint, stops.state?.wait_min);
   const clockIn = (min: number) => new Date(Date.now() + min * 60_000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const driverEtaText = phase === 'in_progress'
+  // A shared taxi: the server knows the other stops.
+  const seatMin = seat?.status === 'in_progress' && phase === 'in_progress' ? seat.drop_min : null;
+  const driverEtaText = seatMin != null ? `~${Math.max(1, seatMin)} min · arrive about ${clockIn(seatMin)}` : phase === 'in_progress'
     ? (remainKm == null || !whole ? null : stopNow ? (stopNow.there ? (destPoint ? `At the stop · arrive about ${clockIn(whole.minutes)}` : 'At the stop') : destPoint ? `Next stop ~${etaMin(remainKm)} min · arrive about ${clockIn(whole.minutes)}` : `Next stop ~${etaMin(remainKm)} min · ${roadKm(remainKm).toFixed(1)} km`) : `~${etaMin(remainKm)} min to destination · arrive about ${new Date(Date.now() + etaMin(remainKm) * 60_000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${roadKm(remainKm).toFixed(1)} km`)
     : phase === 'arriving' ? 'Your driver is here'
     : approachKm == null ? null : `Driver ~${etaMin(approachKm)} min away · ${roadKm(approachKm).toFixed(1)} km`;
@@ -467,7 +470,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
           )}
           {ride.long_trip?.to_city && driverAssigned && phase !== 'completed' && <DropPlace rideId={ride.id} role="passenger" trip={ride.long_trip} destination={ride.destination} />}
           {ride.long_trip && driverAssigned && phase !== 'completed' && <StayCard rideId={ride.id} role="passenger" status={ride.status} />}
-          {ride.service_type === 'coride' && driverAssigned && phase !== 'completed' && <SharedRideCard rideId={ride.id} status={ride.status} />}
+          {ride.service_type === 'coride' && driverAssigned && phase !== 'completed' && <SharedRideCard r={seat} />}
           <Card className="p-5">
             <div className="flex items-center gap-4">
               <DriverFace driverId={driverAssigned ? ride.driver_id : null} name={driverAssigned ? driverName : driverInitial} size={64} />

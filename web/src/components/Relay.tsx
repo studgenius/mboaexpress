@@ -156,6 +156,7 @@ export function RelayOffer({ from, to, pickup, destination, passengers, luggage,
           <Point bead="done" last><p translate="no" className="truncate text-sm font-semibold text-[#0F172A]">{short(destination)}</p></Point>
         </ol>
         <p className="mt-4 flex items-baseline justify-between border-t border-[#F1EEE5] pt-3"><span className="text-sm font-semibold text-[#0F172A]">Total</span><span translate="no" className="font-display text-xl font-bold text-[#0F172A]">{formatXaf(q.total)}</span></p>
+        <p className="mt-0.5 text-right text-xs text-[#5B6B82]">{passengers > 1 ? `For the whole vehicle, that is ${formatXaf(Math.ceil(q.total / passengers))} each for ${passengers}` : 'For the whole vehicle, not per person'}</p>
         <DateBox label="When do you leave?" value={at} min={toTripInput(new Date())} onChange={setAt} className="mt-3" />
         <p className="mb-1 mt-3 text-[12px] font-semibold text-[#475569]">How do you pay driver 1?</p>
         <PayPick value={pay} onChange={setPay} />

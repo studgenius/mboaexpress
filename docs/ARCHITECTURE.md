@@ -937,7 +937,7 @@ Migration `20261228090000_rules_tax_borders.sql`, explained in `REGULATION.md`. 
 - **Points** (`app_settings.points`, `lib/points.ts`): 2 points for 100 FCFA paid, 1 point = 1 FCFA, from 100 points, up to 50 % of a trip and 1,000 points, ended after 6 months without a trip. They use the promotion machinery (`auto_rule = 'points'`), so the driver is paid in full, receipts and finances agree, and a cancelled trip gives them back. They are not added to a discount, and are outside the monthly budget of the discounts. On in the test project only. Drivers have no points: their reward is the commission of their tier; `my_loyalty` says what it saved.
 - **Work mode** (`lib/mode.ts`): kept on the phone; private car, Deluxe, airport and by the hour come first on the home page, Services and the booking page.
 - **Parcels from abroad** (`lib/parcel-sides.ts`, `inDiaspora`): sending is shown to phones set far from Africa and the Caribbean (clock only, no position), or to somebody who already sent one. The recipient sees the page once a parcel is registered, with the code from that day: `parcel_code_ready` creates it, `parcel_issue_code` keeps it, and it changes only after a wrong try or a courier who gives up. Push messages never contain the code. **Before opening: check phone numbers by SMS**, because a parcel joins an account by its phone number.
-- **Street passengers of a shared taxi**: a number only (`taxi_street`), no person, no commission, forgotten after two hours.
+- **Street passengers of a yellow taxi**: a number (`taxi_street`) or a place and a number (`taxi_street_riders`), no person, no commission, forgotten when they get out or after two hours.
 - **Menu**: icons only or with names (`mbx:menu`); the version is in `lib/version.ts` and `web/package.json`, checked by a test.
 
 ## Near you, places and festivities, the airport (`20270211090000_near_you_and_places.sql`)
@@ -979,3 +979,15 @@ accepts until the end (taxi, moto, private car, airport, one way to another city
 - **Live**: the position marks a stop as reached, then made (`stop_geofence`). The street route, the thread, the arrival time
   and the shared link (`shared_trip.stops`) go to the next stop. The trip does not end by itself while a stop is to be made.
 - A stop never reached is taken off the price at the end, and refunded if it was paid.
+
+## Hailed in the street (yellow taxis)
+
+`20270304090000_street_riders.sql`, `StreetPassenger.tsx`, `SharedTaxi.tsx`. A driver whose car is not a private car
+(`yellow_taxi_only`: `deluxe_approved` is false) writes where somebody without the app gets out.
+
+- **One seat**: a fare per person and part of the way (`street_way`), placed in the shared run by `taxi_items`. A place that makes
+  someone already on board late is refused. **Whole taxi**: only when it is empty, at the taxi tariff, stops in the order asked.
+- **Stops on the way** (`taxi_street_via`): one at a time in a shared taxi, five for a whole taxi. The fare is a suggestion, paid in cash.
+- **App passengers on board** see the new time, the number of stops before theirs and the way to the next stop
+  (`shared_taxi_ride.via`, about 100 m precise, no name or address). `trip_route_context` follows the first stop of the run.
+- The place is deleted when they get out: a tap, or the position (a minute there, then gone).

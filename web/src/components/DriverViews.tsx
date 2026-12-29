@@ -733,7 +733,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
   // Shared taxi: the stop being served; the first of the list unless another was tapped.
   const [stop, setStop] = useState<string | null>(() => { try { const v = sessionStorage.getItem('mbx:stop'); sessionStorage.removeItem('mbx:stop'); return v; } catch { return null; } });
   const shared = useSharedRun(/car/i.test(profile?.vehicle_type ?? ''));
-  const firstStop = shared.run?.stops[0]?.id ?? null;
+  const firstStop = shared.run?.stops.find((x) => !x.street)?.id ?? null;
 
   const load = useCallback(() => {
     if (!profile) return;
@@ -906,7 +906,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
   return (
     <>
       {(activeRide || finished) && <PageHeader title="Current trip" subtitle={started ? 'Drive your passenger to the drop-off.' : 'Go to the pickup, check the passenger, then start with their PIN.'} />}
-      {shared.run && (activeRide?.service_type === 'coride' || (!activeRide && (shared.run.running || shared.run.collect.length > 0))) && <div className="mx-auto max-w-lg"><SharedRunCard run={shared.run} reload={shared.load} chosen={activeRide?.id} onStop={(id) => { setPin(''); setPinMsg(null); setStop(id); }} /></div>}
+      {shared.run && (activeRide?.service_type === 'coride' || (!activeRide && (shared.run.running || shared.run.collect.length > 0))) && <div className="mx-auto max-w-lg"><SharedRunCard map={!activeRide} run={shared.run} reload={shared.load} chosen={activeRide?.id} onStop={(id) => { setPin(''); setPinMsg(null); setStop(id); }} /></div>}
       {!activeRide && finished ? (
         <div className="mx-auto max-w-lg">
           <Card className="overflow-hidden">
