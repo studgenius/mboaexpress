@@ -6338,6 +6338,63 @@ BEGIN
   SET LOCAL session_replication_role = origin; PERFORM t_as('');
   IF has_table_privilege('authenticated', 'ride_votes', 'SELECT') OR has_function_privilege('authenticated', 'public.vehicle_look(uuid)', 'EXECUTE') OR has_function_privilege('anon', 'public.trip_vote(uuid,boolean,boolean,boolean,text)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
 END $$;
+
+\echo '119. Mboa Club: paid once, credit once, under the limit, taken back with a refund'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; j jsonb; bal int; e timestamptz; n int; adm uuid; f jsonb;
+BEGIN
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET status = 'cancelled' WHERE (user_id = u OR driver_id = d) AND status IN ('searching', 'accepted', 'arrived', 'in_progress');
+  UPDATE ride_requests SET payment_status = 'paid' WHERE user_id = u AND payment_status = 'pay_on_arrival';
+  DELETE FROM premium_memberships WHERE user_id = u; DELETE FROM club_memberships WHERE user_id = u; UPDATE profiles SET wallet_balance = 1400, role = 'customer' WHERE id = u;
+  UPDATE app_settings SET value = '{"enabled": true, "price": 1500, "pct": 5, "airport_pct": 5, "cap": 4000, "deluxe_pct": 5, "deluxe_airport_pct": 10, "deluxe_cap": 10000}' WHERE key = 'club';
+  SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  BEGIN PERFORM join_club(1500); PERFORM t_fail('joined without the money'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CLUB_BALANCE%' THEN RAISE; END IF; END;
+  BEGIN PERFORM join_club(1); PERFORM t_fail('own price'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CLUB_PRICE%' THEN RAISE; END IF; END;
+  RESET ROLE; PERFORM t_as('');
+  -- Not a member: nothing comes back, and the true figure is shown.
+  SET LOCAL session_replication_role = replica; UPDATE profiles SET wallet_balance = 5000 WHERE id = u;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, vehicle_type, fare, payment_method, payment_status, service_type, started_at) VALUES (u, d, 'Akwa, Douala', 'Deïdo, Douala', 'in_progress', 'Car', 2000, 'Cash', 'pay_on_arrival', 'standard', now()) RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin;
+  UPDATE ride_requests SET status = 'completed', payment_status = 'paid' WHERE id = r;
+  IF EXISTS (SELECT 1 FROM wallet_transactions WHERE reference = 'CLUB-' || r) THEN PERFORM t_fail('credit without membership'); END IF;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text); j := trip_club(r); IF (j ->> 'would')::int <> 100 OR (j ->> 'from')::int <> 30000 THEN PERFORM t_fail('would have ' || j::text); END IF;
+  PERFORM t_as(o::text); IF trip_club(r) IS NOT NULL THEN PERFORM t_fail('trip of somebody else'); END IF;
+  PERFORM t_as(u::text); j := join_club(1500); IF j ->> 'plan' <> 'club' OR (SELECT wallet_balance FROM profiles WHERE id = u) <> 3500 THEN PERFORM t_fail('join ' || j::text); END IF;
+  PERFORM join_club(1500); BEGIN PERFORM join_club(1500); PERFORM t_fail('months stored up'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CLUB_ENOUGH%' THEN RAISE; END IF; END;
+  RESET ROLE; PERFORM t_as('');
+  -- Finished but not paid: nothing. Paid: once. The driver's share does not move.
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, vehicle_type, fare, payment_method, payment_status, service_type, started_at) VALUES (u, d, 'Akwa, Douala', 'Deïdo, Douala', 'in_progress', 'Car', 2050, 'Cash', 'pay_on_arrival', 'standard', now()) RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin; UPDATE ride_requests SET status = 'completed' WHERE id = r;
+  IF EXISTS (SELECT 1 FROM wallet_transactions WHERE reference = 'CLUB-' || r) THEN PERFORM t_fail('credit before payment'); END IF;
+  UPDATE ride_requests SET payment_status = 'paid' WHERE id = r; UPDATE ride_requests SET payment_status = 'pay_on_arrival' WHERE id = r; UPDATE ride_requests SET payment_status = 'paid' WHERE id = r;
+  IF (SELECT sum(amount) FROM wallet_transactions WHERE reference = 'CLUB-' || r) IS DISTINCT FROM 102 OR (SELECT wallet_balance FROM profiles WHERE id = u) <> 2102 THEN PERFORM t_fail('credit once'); END IF;
+  IF NOT (SELECT amount BETWEEN 2050 * 0.85 AND 2050 * 0.95 FROM driver_earnings WHERE ride_id = r) THEN PERFORM t_fail('driver share moved'); END IF;
+  UPDATE ride_requests SET payment_status = 'refunded' WHERE id = r; IF (SELECT wallet_balance FROM profiles WHERE id = u) <> 2000 THEN PERFORM t_fail('refund keeps the credit'); END IF;
+  -- The limit, over 30 days; not on a trip already reduced, another city, or a company's trip.
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, vehicle_type, fare, payment_method, payment_status, service_type, promo_amount) VALUES (u, d, 'Akwa, Douala', 'Deïdo, Douala', 'completed', 'Car', 2000, 'Cash', 'pay_on_arrival', 'standard', 200), (u, d, 'Douala', 'Kribi', 'completed', 'Car', 30000, 'Cash', 'pay_on_arrival', 'intercity', 0);
+  SET LOCAL session_replication_role = origin; UPDATE ride_requests SET payment_status = 'paid' WHERE user_id = u AND payment_status = 'pay_on_arrival' AND status = 'completed';
+  IF (SELECT wallet_balance FROM profiles WHERE id = u) <> 2000 THEN PERFORM t_fail('credit on a trip that has none'); END IF;
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, vehicle_type, fare, payment_method, payment_status, service_type) VALUES (u, d, 'Akwa, Douala', 'Deïdo, Douala', 'completed', 'Car', 90000, 'Cash', 'pay_on_arrival', 'standard'), (u, d, 'Akwa, Douala', 'Deïdo, Douala', 'completed', 'Car', 9000, 'Cash', 'pay_on_arrival', 'standard');
+  SET LOCAL session_replication_role = origin; UPDATE ride_requests SET payment_status = 'paid' WHERE user_id = u AND payment_status = 'pay_on_arrival' AND status = 'completed';
+  IF club_back(u) <> 4000 THEN PERFORM t_fail('limit ' || club_back(u)); END IF;
+  -- Deluxe: its own share, and the Club days wait.
+  SELECT expires_at INTO e FROM club_memberships WHERE user_id = u; UPDATE profiles SET wallet_balance = 20000 WHERE id = u;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text); PERFORM enroll_premium('monthly'); j := club_state();
+  IF j ->> 'plan' <> 'deluxe' OR (j ->> 'left')::int <> 6000 OR NOT (j ->> 'waiting')::boolean THEN PERFORM t_fail('deluxe ' || j::text); END IF;
+  BEGIN PERFORM join_club(1500); PERFORM t_fail('paid twice for the same'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'CLUB_INCLUDED%' THEN RAISE; END IF; END;
+  BEGIN PERFORM admin_set_club('{}'); PERFORM t_fail('a passenger sets the prices'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE; PERFORM t_as(''); IF (SELECT expires_at FROM club_memberships WHERE user_id = u) <> e + interval '1 month' OR club_share(5000, 'airport', 'deluxe') <> 500 THEN PERFORM t_fail('club days lost'); END IF;
+  SELECT id INTO adm FROM profiles WHERE role = 'admin' LIMIT 1;
+  IF adm IS NOT NULL THEN
+    PERFORM t_as(adm::text); f := (admin_finance(30) #> '{costs,club_credit}'); IF f::text::int < 4000 OR (admin_finance(30) #>> '{income,club}')::int < 3000 THEN PERFORM t_fail('finance page'); END IF;
+    BEGIN PERFORM admin_set_club((admin_club() - 'stats') || '{"pct": 40}'); PERFORM t_fail('more than the commission'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'OUT_OF%' THEN RAISE; END IF; END;
+    IF (admin_set_club((admin_club() - 'stats') || '{"price": 2000}') ->> 'price')::int <> 2000 THEN PERFORM t_fail('price not saved'); END IF; PERFORM t_as('');
+  END IF;
+  IF has_table_privilege('authenticated', 'club_memberships', 'SELECT') OR has_function_privilege('anon', 'public.join_club(int)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.club_would(uuid)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
+END $$;
 ROLLBACK;
 
 \echo 'ALL SECURITY TESTS PASSED'

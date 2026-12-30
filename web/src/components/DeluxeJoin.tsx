@@ -37,7 +37,7 @@ export function DeluxeJoinSheet({ membership, onClose, onJoined, onTopUp }: { me
     <Sheet title="Deluxe is for members" onClose={onClose}>
       <p className="flex items-start gap-3 pt-2 text-sm text-[#334155]"><Crown size={20} strokeWidth={1.8} className="mt-0.5 shrink-0 text-[#A8861B]" /> <span>{old ? 'Your membership has ended. Renew it to book a Deluxe car.' : 'Join to book a luxury car with a chauffeur.'}</span></p>
       <ul className="mt-3 space-y-1.5 text-sm text-[#0F172A]">
-        {['Sedan, SUV or van, inspected', 'Professional chauffeur, booked ahead', 'Welcome with your name at the airport'].map((b) => <li key={b} className="flex items-center gap-2.5"><Check size={16} className="shrink-0 text-[#047857]" /> <span>{b}</span></li>)}
+        {['Sedan, SUV or van, inspected', 'Professional chauffeur, booked ahead', 'Welcome with your name at the airport', 'Part of your ordinary rides back in your wallet'].map((b) => <li key={b} className="flex items-center gap-2.5"><Check size={16} className="shrink-0 text-[#047857]" /> <span>{b}</span></li>)}
       </ul>
       <div role="radiogroup" aria-label="Choose your plan" className="mt-4 grid grid-cols-2 gap-2">
         {(['monthly', 'yearly'] as const).map((p) => (

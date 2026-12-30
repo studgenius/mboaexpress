@@ -6,14 +6,14 @@ import { supabase } from '@/lib/supabase';
 import { formatXaf } from '@/lib/utils';
 
 const KEY = 'mbx:deluxe-shown';
-export function DeluxeSameTrip({ rideId, onOpen }: { rideId: string; onOpen: () => void }) {
+export function DeluxeSameTrip({ rideId, onOpen, onNone }: { rideId: string; onOpen: () => void; /** Nothing to say here. */ onNone: () => void }) {
   const [d, setD] = useState<{ price: number; month: number } | null>(null);
   useEffect(() => {
-    try { if (Date.now() - Number(localStorage.getItem(KEY) ?? 0) < 14 * 86400_000) return; } catch { return; }
+    try { if (Date.now() - Number(localStorage.getItem(KEY) ?? 0) < 14 * 86400_000) { onNone(); return; } } catch { onNone(); return; }
     let live = true;
-    void supabase.rpc('deluxe_same_trip', { p_ride: rideId }).then(({ data }) => { if (live && data) { setD(data as { price: number; month: number }); try { localStorage.setItem(KEY, String(Date.now())); } catch { /* storage unavailable */ } } });
+    void supabase.rpc('deluxe_same_trip', { p_ride: rideId }).then(({ data }) => { if (live && !data) onNone(); if (live && data) { setD(data as { price: number; month: number }); try { localStorage.setItem(KEY, String(Date.now())); } catch { /* storage unavailable */ } } });
     return () => { live = false; };
-  }, [rideId]);
+  }, [rideId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return null;
   return (
     <button onClick={onOpen} className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-[#E9DDB4] bg-[#FDFBF4] px-4 py-3 text-left">

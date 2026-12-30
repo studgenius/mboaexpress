@@ -1001,4 +1001,16 @@ accepts until the end (taxi, moto, private car, airport, one way to another city
 - **Votes during the ride** (`RideVote.tsx`, `ride_votes`): asked once, after about 40% of the time planned. The driver sees shares only
   (`my_ride_votes`): a day later, five by five, from three people at least. Words go to the team (`admin_ride_votes`). No effect on the rating. Kept one year.
 - **Deluxe** (`DeluxeSameTrip.tsx`, `deluxe_same_trip`): after a well rated private car, airport or intercity trip, the true price of the same way,
-  once in two weeks at most. Deluxe gives no discount on ordinary trips, so no saving is ever shown.
+  once in two weeks at most.
+
+## Mboa Club
+
+`20270306090000_mboa_club.sql`, `ClubPage.tsx`, `TripEndLine.tsx`, `AdminClub.tsx`. Settings `club` (admin, Pricing). A prepaid month
+(`join_club`), never renewed by itself. A share of each ordinary ride returns to the wallet once it is finished **and** paid (`club_on_ride`, once per
+trip, limit over 30 days). The fare, the driver's share, the commission and the tax do not move: the credit is our cost
+(Finance: income `club`, money out `club_credit`).
+
+- Rides: moto, taxi (shared and by the hour too), private car, airport. Not: a fare already reduced, another city, borders, deliveries, company trips.
+- Deluxe includes it with its own shares; Club days already paid wait until Deluxe ends.
+- The share cannot be set above our normal commission. With a driver on a pass (5%), it can take all the commission of that ride.
+- A refund takes the credit back. The app shows people what their own rides would have returned, and says when it is not worth it.

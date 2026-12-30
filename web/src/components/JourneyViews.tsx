@@ -538,7 +538,7 @@ export function ActiveJourney({ onNavigate }: { onNavigate?: (view: string) => v
       {others.length > 0 && <div className="mt-5"><PlannedTrips list={others} onOpen={(id) => { setFocus(id); window.scrollTo({ top: 0 }); }} /></div>}
 
       {showFinish && (
-        <FinishTripModal ride={ride} driverName={driverName} onClose={dismiss} onDeluxe={() => { dismiss(); onNavigate?.('deluxe'); }} onBookAgain={() => { dismiss(); onNavigate?.('book'); }} />
+        <FinishTripModal ride={ride} driverName={driverName} onClose={dismiss} onOffer={(v) => { dismiss(); onNavigate?.(v); }} onBookAgain={() => { dismiss(); onNavigate?.('book'); }} />
       )}
 
       {showMessages && ride && (

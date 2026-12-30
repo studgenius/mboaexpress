@@ -65,6 +65,7 @@ const BENEFITS = [
   'Quiet, private cabin; water and chargers on request',
   'Meet & greet with your name at the airport',
   'Up to 3 extra stops on the way',
+  'Part of your ordinary rides and airport trips back in your wallet',
 ];
 
 const toLocalInput = (d: Date) => toTripInput(d); // a clock in Cameroon

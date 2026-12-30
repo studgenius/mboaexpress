@@ -1,7 +1,7 @@
 import { Logo, LogoMark } from '@/components/Logo';
 import { useParcelSides } from '@/lib/parcel-sides';
 import { APP_VERSION } from '@/lib/version';
-import { Plane, Smartphone, MapPinned, LayoutGrid, BusFront, Navigation, LayoutDashboard, Map, Users, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package, Eye, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
+import { Plane, Smartphone, MapPinned, LayoutGrid, BusFront, Navigation, LayoutDashboard, Map, Users, CarFront, Wallet, TrendingUp, Plus, ShieldCheck, MessageSquare, X, Clock3, Star, LogOut, Route, Tag, Clock, AlertCircle, BarChart3, Shield, Cpu, Building2, Briefcase, Award, ChevronDown, LifeBuoy, UserRound, Settings, FileCheck, Megaphone, Crown, BadgePercent, Coins, ClipboardList, Globe2, Siren, Banknote, Landmark, ShoppingBasket, Store, CalendarClock, Package, Eye, PanelLeftClose, PanelLeftOpen, Sparkles, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/roles';
@@ -68,6 +68,7 @@ export function getNavItems(role: UserRole, work = false): { primary: NavItem[];
         { id: 'journey', label: 'Scheduled trips', icon: CalendarClock },
         { id: 'history', label: 'Trip history', icon: Clock3 },
         { id: 'wallet', label: 'Wallet', icon: Wallet },
+        { id: 'club', label: 'Mboa Club', icon: Undo2 },
         { id: 'promotions', label: 'Points and offers', icon: Sparkles },
       ],
       secondary: [
@@ -191,7 +192,7 @@ const GROUPS: Partial<Record<UserRole, [string, string[]][]>> = {
   customer: [
     ['Travel', ['book', 'journey', 'coride', 'coaches', 'buses', 'borders', 'deluxe', 'history']],
     ['Send and buy', ['shops', 'errands', 'parcels']],
-    ['My account', ['wallet', 'promotions', 'messages', 'channels']],
+    ['My account', ['wallet', 'club', 'promotions', 'messages', 'channels']],
   ],
   driver: [
     ['Work', ['navigation', 'mybus', 'derrands', 'shifts', 'dvisits', 'messages', 'dhistory']],

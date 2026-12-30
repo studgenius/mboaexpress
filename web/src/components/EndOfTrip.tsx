@@ -15,7 +15,7 @@ import { DirectPay } from '@/components/PayDriver';
 import { isDirect, isDown, payLabel, usePayWays } from '@/lib/pay-ways';
 import { EndedEarly } from '@/components/TripEnd';
 import { useTripEndInfo } from '@/lib/trip-end';
-import { DeluxeSameTrip } from '@/components/DeluxeSameTrip';
+import { TripEndLine } from '@/components/TripEndLine';
 import { RatingSlides } from '@/components/RatingSlides';
 import { average, ORDER_CRITERIA, RIDE_CRITERIA, type Scores } from '@/lib/criteria';
 
@@ -101,7 +101,7 @@ export function FeedbackForm({ rideId, errandId, driverName, onSent, onLater }: 
 
 /** End of trip: pay (if still due), then rate. Follows the ride live, so a cash
  *  confirmation by the driver or a mobile-money success shows at once. */
-export function FinishTripModal({ ride, driverName, onClose, onBookAgain, onDeluxe, startAt = 'pay' }: { ride: RideRequest; driverName: string; onClose: () => void; onBookAgain: () => void; onDeluxe?: () => void; startAt?: 'pay' | 'review' }) {
+export function FinishTripModal({ ride, driverName, onClose, onBookAgain, onOffer, startAt = 'pay' }: { ride: RideRequest; driverName: string; onClose: () => void; onBookAgain: () => void; onOffer?: (view: 'deluxe' | 'club') => void; startAt?: 'pay' | 'review' }) {
   const { user, profile, refreshProfile } = useAuth();
   const [step, setStep] = useState<'pay' | 'review' | 'done'>(ride.payment_status === 'paid' ? 'review' : startAt);
   const [paid, setPaid] = useState(ride.payment_status === 'paid');
@@ -202,7 +202,7 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, onDelu
             <div className="text-center">
               <p className="font-display text-xl font-semibold">Thank you!</p>
               <p className="mt-1 text-sm text-[#5B6B82]">Your review helps keep MboaExpress safe and reliable.</p>
-              {happy && onDeluxe && <DeluxeSameTrip rideId={ride.id} onOpen={onDeluxe} />}
+              <TripEndLine rideId={ride.id} happy={happy} onOpen={onOffer} />
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button onClick={onClose} className="rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#475569]">Close</button>
                 <button onClick={onBookAgain} className="rounded-xl bg-[#047857] py-3 text-sm font-semibold text-white">Book another ride</button>
@@ -233,7 +233,7 @@ function ErrandFeedbackModal({ id, driverName, code, onClose }: { id: string; dr
 type Pending = { kind: 'ride'; ride: RideRequest } | { kind: 'errand'; id: string; code: string; driver: string };
 
 /** Watches for a trip or errand that has just ended. `hold`: the person is busy on this page. */
-export function FeedbackPrompt({ userId, hold, onBookAgain, onDeluxe }: { userId: string; hold: boolean; onBookAgain: () => void; onDeluxe: () => void }) {
+export function FeedbackPrompt({ userId, hold, onBookAgain, onOffer }: { userId: string; hold: boolean; onBookAgain: () => void; onOffer: (view: 'deluxe' | 'club') => void }) {
   const [p, setP] = useState<Pending | null>(null);
   const open = useRef<string | null>(null);
   const seen = useRef<string | null>(null);
@@ -267,6 +267,6 @@ export function FeedbackPrompt({ userId, hold, onBookAgain, onDeluxe }: { userId
   const id = p.kind === 'ride' ? p.ride.id : p.id;
   const close = () => { if (!snoozed(id)) tell(id, 'later'); open.current = null; setP(null); window.dispatchEvent(new CustomEvent(FEEDBACK_DONE, { detail: id })); };
   return p.kind === 'ride'
-    ? <FinishTripModal ride={p.ride} driverName={p.ride.driver_name ?? 'your driver'} onClose={close} onDeluxe={() => { close(); onDeluxe(); }} onBookAgain={() => { close(); onBookAgain(); }} />
+    ? <FinishTripModal ride={p.ride} driverName={p.ride.driver_name ?? 'your driver'} onClose={close} onOffer={(v) => { close(); onOffer(v); }} onBookAgain={() => { close(); onBookAgain(); }} />
     : <ErrandFeedbackModal id={p.id} code={p.code} driverName={p.driver} onClose={close} />;
 }

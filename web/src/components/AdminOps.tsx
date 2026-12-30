@@ -13,6 +13,7 @@ import { BarChart, DonutChart, LineChart } from '@/components/Charts';
 import type { Promotion, ServiceConfig } from '@/lib/types';
 import { copyText } from '@/lib/clipboard';
 import { AdminSharedTaxi } from '@/components/AdminSharedTaxi';
+import { AdminClub } from '@/components/AdminClub';
 import { AdminVehicleSizes } from '@/components/AdminVehicleSizes';
 import { AdminPricingRules } from '@/components/AdminPricingRules';
 
@@ -75,6 +76,7 @@ export function AdminPricing() {
 
       <AdminPricingRules />
       <AdminVehicleSizes />
+      <AdminClub />
       <AdminSharedTaxi />
       <div className="mb-5 grid gap-4 lg:grid-cols-[1fr_1fr_2fr]">
         <Card className="p-5"><p className="text-xs text-[#5B6B82]">Active services</p><p className="mt-1 font-display text-3xl font-bold">{active.length}<span className="text-base font-normal text-[#5B6B82]"> / {configs.length}</span></p></Card>
@@ -288,12 +290,12 @@ export function AdminPromotions() {
 // ===========================================================================
 interface Finance {
   days: number;
-  income: { trips: number; errands: number; shops: number; passes: number; deluxe: number; total: number };
+  income: { trips: number; errands: number; shops: number; passes: number; deluxe: number; club?: number; total: number };
   flows: { drivers: number; couriers: number; shops: number; goods: number; mboaexpress: number };
   lines: { rides: number; errands: number; shop_orders: number; rides_count: number; errands_count: number; shop_orders_count: number };
   payments: Record<string, number>;
   tips: { rides_wallet: number; rides_cash: number; errands_wallet: number; errands_cash: number; count: number };
-  costs: { driver_payouts: number; partner_payouts: number; refunds: number; discounts: number };
+  costs: { driver_payouts: number; partner_payouts: number; refunds: number; discounts: number; club_credit?: number };
   held: { customer_wallets: number; driver_wallets: number; partner_balances: number; gifts_waiting: number };
   topups: Record<string, number>;
 }
@@ -317,7 +319,7 @@ function FinancePanel({ days }: { days: number }) {
   const held = f.held.customer_wallets + f.held.driver_wallets + f.held.partner_balances + f.held.gifts_waiting;
   const tipsTotal = f.tips.rides_wallet + f.tips.rides_cash + f.tips.errands_wallet + f.tips.errands_cash;
   const kpis: [string, string, string][] = [
-    ['MboaExpress income', `${money(f.income.total)} ${currency().symbol}`, 'commissions, fees, passes, Deluxe'],
+    ['MboaExpress income', `${money(f.income.total)} ${currency().symbol}`, 'commissions, fees, passes, memberships'],
     ['Take rate', `${takeRate}%`, `of ${money(spend)} ${currency().symbol} customer spending`],
     ['Paid out', `${money(paidOut)} ${currency().symbol}`, 'to drivers and partners'],
     ['Held for others', `${money(held)} ${currency().symbol}`, 'wallets, partner balances, gifts: not revenue'],
@@ -340,6 +342,7 @@ function FinancePanel({ days }: { days: number }) {
           { key: 'shops', label: 'Shop commission', value: f.income.shops },
           { key: 'passes', label: 'Driver passes', value: f.income.passes },
           { key: 'deluxe', label: 'Deluxe memberships', value: f.income.deluxe },
+          { key: 'club', label: 'Mboa Club memberships', value: f.income.club ?? 0 },
         ]} />)}
         {ring('Where customers’ money goes', 'Split of what was paid for delivered trips and orders', <DonutChart label="Where customers' money goes" centerLabel="split" format={money} slices={[
           { key: 'drivers', label: 'Drivers (trips)', value: f.flows.drivers },
@@ -361,11 +364,12 @@ function FinancePanel({ days }: { days: number }) {
           { key: 'ew', label: 'Errands · wallet', value: f.tips.errands_wallet },
           { key: 'ec', label: 'Errands · cash', value: f.tips.errands_cash },
         ]} />)}
-        {ring('Money out', 'Payouts sent, refunds and discounts', <DonutChart label="Money out" centerLabel="out" format={money} slices={[
+        {ring('Money out', 'Payouts sent, refunds, discounts and club credit', <DonutChart label="Money out" centerLabel="out" format={money} slices={[
           { key: 'dp', label: 'Driver payouts', value: f.costs.driver_payouts },
           { key: 'pp', label: 'Partner payouts', value: f.costs.partner_payouts },
           { key: 'rf', label: 'Refunds to customers', value: f.costs.refunds },
           { key: 'dc', label: 'Promotions and discounts', value: f.costs.discounts },
+          { key: 'cc', label: 'Club credit to members', value: f.costs.club_credit ?? 0 },
         ]} />)}
       </div>
       <div className="mt-5 grid gap-5 md:grid-cols-2">

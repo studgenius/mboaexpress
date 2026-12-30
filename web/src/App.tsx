@@ -77,6 +77,7 @@ const files = {
   ChannelBooking: () => import('@/components/ChannelBooking'),
   CustomerViews: () => import('@/components/CustomerViews'),
   CustomerHome: () => import('@/components/CustomerHome'),
+  ClubPage: () => import('@/components/ClubPage'),
   DeluxeViews: () => import('@/components/DeluxeViews'),
   DriverFinances: () => import('@/components/DriverFinances'),
   DriverMoney: () => import('@/components/DriverMoney'),
@@ -159,6 +160,7 @@ const AdminComplaints = page(files.AdminViews, 'AdminComplaints');
 const AdminVerification = page(files.AdminViews, 'AdminVerification');
 const AdminPromotions = page(files.AdminViews, 'AdminPromotions');
 const AdminAnalytics = page(files.AdminViews, 'AdminAnalytics');
+const ClubPage = page(files.ClubPage, 'ClubPage');
 const DeluxePage = page(files.DeluxeViews, 'DeluxePage');
 const AdminSurveys = page(files.Feedback, 'AdminSurveys');
 const AdminCountries = page(files.AdminCountries, 'AdminCountries');
@@ -333,6 +335,7 @@ function Dashboard() {
       case 'borders': return <BordersPage onNavigate={setActiveView} />;
       case 'coride': return <FindCoRides onNavigate={setActiveView} />;
       case 'send': return <SendInCity onNavigate={setActiveView} />;
+      case 'club': return <ClubPage onNavigate={setActiveView} />;
       case 'deluxe': return <DeluxePage onNavigate={setActiveView} />;
       case 'errands': return <CustomerErrands onNavigate={setActiveView} />;
       case 'market': case 'essentials': case 'moving': return <ErrandPage key={view} kind={view} onNavigate={setActiveView} />;
@@ -480,7 +483,7 @@ function Dashboard() {
         </div>
       </main>
       {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}
-      {role === 'customer' && !payFor && <Suspense fallback={null}><FeedbackPrompt userId={profile.id} hold={['book', 'send', 'market', 'essentials', 'moving', 'safety'].includes(view)} onDeluxe={() => { setActiveView('deluxe'); window.scrollTo({ top: 0 }); }} onBookAgain={() => { setActiveView('book'); window.scrollTo({ top: 0 }); }} /></Suspense>}
+      {role === 'customer' && !payFor && <Suspense fallback={null}><FeedbackPrompt userId={profile.id} hold={['book', 'send', 'market', 'essentials', 'moving', 'safety'].includes(view)} onOffer={(v: string) => { setActiveView(v); window.scrollTo({ top: 0 }); }} onBookAgain={() => { setActiveView('book'); window.scrollTo({ top: 0 }); }} /></Suspense>}
       {role === 'driver' && <BackgroundLocationNotice online={Boolean(profile.is_online) || onTheBus} />}
       {isTourRole(role) && !payFor && <Suspense fallback={null}><Guide userId={profile.id} role={role} name={profile.full_name?.split(' ')[0] ?? ''} cfa={isCfa()} place={content?.country} quiet={!['home', 'start'].includes(view) || Boolean(profile.is_online) || menuOpen} onHelp={openAsk} /></Suspense>}
       {role === 'customer' && !payFor && <PinPopup />}
