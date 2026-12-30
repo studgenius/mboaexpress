@@ -425,7 +425,7 @@ function Dashboard() {
           {showSos ? <SosPill /> : <span />}
           <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
             {/* On a phone she stays up here, so that she covers no price and no button. */}
-            {role === 'admin' && <AdminFind onGo={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />}
+            {role === 'admin' && <AdminFind onGo={(v: string) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />}
             <AwaBarButton />
             {/* Notifications */}
             <div ref={notifRef} className="relative">
