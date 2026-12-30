@@ -78,7 +78,7 @@ export function DriverIdle({ onNavigate }: { onNavigate?: (v: string) => void })
 
           <div className="grid grid-cols-3 gap-3">
             {[{ label: 'Trips today', value: String(today.trips), icon: <Route size={16} /> }, { label: 'Earned today', value: formatXaf(today.earned), icon: <TrendingUp size={16} /> }, { label: 'Tips today', value: formatXaf(today.tips), icon: <Coins size={16} /> }].map((t) => (
-              <Card key={t.label} className="p-4"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] text-[#A8861B] shadow-[0_0_0_1px_#ECE8DD]">{t.icon}</span><p className="mt-2 text-[12px] text-[#5B6B82]">{t.label}</p><p className="truncate font-display text-base font-bold">{t.value}</p></Card>
+              <Card key={t.label} className="p-3 sm:p-4"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-b from-white to-[#F6F3EA] text-[#A8861B] shadow-[0_0_0_1px_#ECE8DD]">{t.icon}</span><p className="mt-2 text-[12px] text-[#5B6B82]">{t.label}</p><p translate="no" className="whitespace-nowrap font-display text-[min(16px,calc((100vw_-_var(--rail,0px))*0.038))] font-bold tabular-nums">{t.value}</p></Card>
             ))}
           </div>
 

@@ -18,7 +18,7 @@ const DATA_AUTHORITY: Office = {
 
 const BUSINESS_OFFICES: Office[] = [
   { name: 'Direction Générale des Impôts (DGI), Ministry of Finance', role: 'Taxpayer number (NIU), tax declarations and payments, certificates. Online services, NIU registration included.', web: 'https://www.impots.cm' },
-  { name: 'Greffe du tribunal (RCCM) and CFCE', role: 'Trade and personal property credit register (RCCM): registering the business, changes and certified copies. The Centre de Formalités de Création d’Entreprises (CFCE) handles start-up formalities.' },
+  { name: 'Greffe du tribunal (RCCM), CFCE', role: 'Trade and personal property credit register (RCCM): registering the business, changes and certified copies. The Centre de Formalités de Création d’Entreprises (CFCE) handles start-up formalities.' },
   { name: 'Chambre de Commerce, d’Industrie, des Mines et de l’Artisanat (CCIMA)', role: 'Represents businesses before the public authorities; information, training and business mediation. Head office: Bonanjo, Douala.', web: 'https://www.ccima.cm' },
   { name: 'Ministère du Commerce (MINCOMMERCE), regional delegation', role: 'Trade rules, price display, consumer protection and fraud control.' },
   { name: 'Your commune (Communauté urbaine de Douala and arrondissement councils)', role: 'Local operating permits, signs and hygiene inspections of premises; for a bar, ask here and at the préfecture about the drinks licence.' },

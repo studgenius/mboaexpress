@@ -150,7 +150,7 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, onOffe
           <button onClick={onClose} className="absolute right-4 top-4 rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="Close"><X size={16} /></button>
           <CheckCircle2 size={28} className="text-[#FACC15]" />
           <h2 className="mt-2 font-display text-2xl font-semibold">{endInfo ? 'Your trip has ended' : 'You have arrived'}</h2>
-          <p className="mt-0.5 text-sm text-[#D1FAE5]">{ride.destination.split(',')[0]} · {formatXaf(ride.fare)}</p>
+          <p className="mt-0.5 text-sm text-[#D1FAE5]">{ride.destination.split(',')[0]} · {ride.fare === 0 && (ride.promo_amount ?? 0) > 0 ? <span>Free ride</span> : formatXaf(ride.fare)}</p>
           <div className="mt-4 flex gap-1.5" aria-hidden="true">
             {(['pay', 'review', 'done'] as const).map((s, i) => <span key={s} className={`h-1 flex-1 rounded-full ${i <= ['pay', 'review', 'done'].indexOf(step) ? 'bg-[#FACC15]' : 'bg-white/25'}`} />)}
           </div>

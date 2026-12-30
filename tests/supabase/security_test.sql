@@ -6457,6 +6457,19 @@ BEGIN
   IF adm IS NOT NULL THEN PERFORM t_as(adm::text); BEGIN PERFORM admin_set_birthday('{"pct": 95}'); PERFORM t_fail('out of range'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'OUT_OF%' THEN RAISE; END IF; END; IF (admin_set_birthday('{"max": 1500}') ->> 'max')::int <> 1500 THEN PERFORM t_fail('not saved'); END IF; PERFORM t_as(''); END IF;
   IF has_table_privilege('authenticated', 'birthdays', 'SELECT') OR has_function_privilege('authenticated', 'public.birthday_pct(uuid)', 'EXECUTE') OR has_function_privilege('anon', 'public.set_birthday(int,int)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
 END $$;
+
+\echo '121. My data: the copy holds what I gave, never what the team wrote; a closed account keeps no phone link'
+DO $$ DECLARE d uuid := 'b9720004-0000-0000-0000-000000000001'; j jsonb;
+BEGIN
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  DELETE FROM push_subscriptions WHERE user_id = d; DELETE FROM driver_payouts WHERE driver_id = d;
+  INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (d, 'https://push.example/' || d, 'k', 'a');
+  INSERT INTO driver_payouts (driver_id, amount, operator, phone, status, admin_note) VALUES (d, 5000, 'mtn', '+237670000001', 'requested', 'team only');
+  SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated; PERFORM t_as(d::text); j := export_my_data();
+  IF jsonb_array_length(j -> 'payouts') <> 1 OR j ->> 'payouts' LIKE '%team only%' OR NOT j ?& ARRAY['deluxe', 'messages_sent', 'training', 'survey_answers', 'vehicle_photos'] THEN PERFORM t_fail('copy of my data'); END IF;
+  RESET ROLE; PERFORM t_as(''); PERFORM anonymize_user(d);
+  IF EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = d) OR EXISTS (SELECT 1 FROM driver_payouts WHERE driver_id = d AND phone <> 'deleted') THEN PERFORM t_fail('left after closing'); END IF;
+END $$;
 ROLLBACK;
 
 \echo 'ALL SECURITY TESTS PASSED'

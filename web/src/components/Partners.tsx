@@ -189,7 +189,7 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
         {steps.map(([StepIcon, t, d], i) => (
           <li key={t} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${i === 0 ? 'border-[#A7F3D0] bg-[#ECFDF5]' : 'border-[#E2E8F0] bg-white'}`}>
             <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${i === 0 ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}><StepIcon size={17} /></span>
-            <span className="min-w-0"><span className="block text-sm font-semibold text-[#0F172A]">{i + 1}. {t}</span><span className="block truncate text-[12px] text-[#5B6B82]">{d}</span></span>
+            <span className="min-w-0"><span className="block text-sm font-semibold text-[#0F172A]">{i + 1}. {t}</span><span className="block text-[12px] text-[#5B6B82]">{d}</span></span>
           </li>
         ))}
       </ol>

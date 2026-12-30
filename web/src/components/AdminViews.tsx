@@ -33,10 +33,10 @@ export function AdminHome() {
       n(supabase.from('vendors').select('id', head).eq('status', 'active')),
       supabase.from('ride_requests').select('id, driver_id, vehicle_type').in('status', ['accepted', 'arrived', 'in_progress']).limit(200),
       // Fares of completed trips (the last 5,000; Analytics has the full picture by period).
-      supabase.from('ride_requests').select('fare').eq('status', 'completed').order('created_at', { ascending: false }).limit(5000),
+      supabase.from('ride_requests').select('fare, promo_amount').eq('status', 'completed').order('created_at', { ascending: false }).limit(5000),
     ]).then(async ([tripsRes, trips, drivers, online, passengers, businesses, complaints, errands, shops, activeRes, faresRes]) => {
       const active = (activeRes.data as { id: string; driver_id: string | null; vehicle_type: string }[]) ?? [];
-      const revenue = ((faresRes.data as { fare: number }[]) ?? []).reduce((s, t) => s + (t.fare ?? 0), 0);
+      const revenue = ((faresRes.data as { fare: number; promo_amount: number | null }[]) ?? []).reduce((s, t) => s + (t.fare ?? 0) + (t.promo_amount ?? 0), 0);
       setRecentTrips((tripsRes.data as RideRequest[]) ?? []);
       setStats({ trips, drivers, online, passengers, businesses, revenue, activeRides: active.length, complaints, errands, shops });
       const ids = active.map((a) => a.driver_id).filter(Boolean) as string[];

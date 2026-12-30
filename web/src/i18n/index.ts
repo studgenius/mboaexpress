@@ -46,6 +46,9 @@ function addEntries(entries: Record<string, string>): void {
   patterns.sort((a, b) => b.re.source.length - a.re.source.length);
 }
 
+/** French typography: "?", "!", ":" and the figures never start a line alone. */
+const tight = (s: string) => s.replace(/(\S) (?=[?!:;»%])/g, '$1\u00a0').replace(/« /g, '«\u00a0').replace(/(\d) (?=\d{3}(?!\d)|FCFA|km\b|min\b|h\b)/g, '$1\u00a0');
+
 function lookup(text: string): string | null {
   const hit = dict!.get(text);
   if (hit !== undefined) return hit;
@@ -68,7 +71,7 @@ export function translate(text: string): string {
   const known = cache.get(text);
   if (known !== undefined) return known;
   const core = clean(text), found = core ? lookup(core) : null;
-  const out = localiseMoney(found === null ? text : `${/^\s/.test(text) ? ' ' : ''}${found}${/\s$/.test(text) ? ' ' : ''}`);
+  const out = found === null ? localiseMoney(text) : `${/^\s/.test(text) ? ' ' : ''}${tight(localiseMoney(found))}${/\s$/.test(text) ? ' ' : ''}`;
   if (cache.size > 6000) cache.clear();
   cache.set(text, out);
   return out;

@@ -782,7 +782,7 @@ export function SettingsView() {
     { key: 'safety_alerts', label: 'Safety alerts', desc: 'SOS and safety notifications' },
     { key: 'security_alerts', label: 'Security alerts', desc: 'Sign-ins and suspicious activity' },
     { key: 'account_updates', label: 'Account updates', desc: 'Changes to your account' },
-    { key: 'promotions', label: 'Promotions', desc: 'Discounts and referral rewards' },
+    { key: 'promotions', label: 'Promotions', desc: 'Discounts and birthday gift' },
   ];
 
   const sectionTitle = (icon: React.ReactNode, title: string, sub: string) => (

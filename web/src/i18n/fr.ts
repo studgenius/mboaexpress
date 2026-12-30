@@ -7078,5 +7078,15 @@ const fr: Record<string, string> = {
   "What do I get for my birthday?": "Qu’est-ce que je reçois pour mon anniversaire ?",
   "One ride by moto or taxi, on the day or in the week after. From 3 rides paid: half price, up to 1,000 FCFA. From 10 rides in a year, or after a month in Mboa Club or Deluxe: a free ride, up to 2,000 FCFA. Give the day and the month in Points and offers, at least 30 days before. We never ask the year. You can keep the gift for a longer trip, and your driver earns the full fare.": "Une course en moto ou en taxi, le jour même ou dans la semaine qui suit. Dès 3 courses payées : moitié prix, jusqu’à 1 000 FCFA. Dès 10 courses dans l’année, ou après un mois de Mboa Club ou de Deluxe : une course offerte, jusqu’à 2 000 FCFA. Donnez le jour et le mois dans Points et offres, au moins 30 jours avant. Nous ne demandons jamais l’année. Vous pouvez garder le cadeau pour un trajet plus long, et votre chauffeur gagne le prix entier.",
   "Free ride": "Course offerte",
+  "{0} / 5 over {1} reviews": "{0} / 5 sur {1} avis",
+  "{0} trip cancelled by you this month: accept only trips you can reach.": "{0} course annulée par vous ce mois-ci : n’acceptez que celles que vous pouvez atteindre.",
+  "{0} trips cancelled by you this month: accept only trips you can reach.": "{0} courses annulées par vous ce mois-ci : n’acceptez que celles que vous pouvez atteindre.",
+  "Driver for your car": "Chauffeur pour votre voiture",
+  "Passenger privacy": "Vie privée des passagers",
+  "You gave the trip back: {0}": "Vous avez rendu la course : {0}",
+  "The passenger cancelled: {0}": "Le passager a annulé : {0}",
+  "Discounts and birthday gift": "Réductions et cadeau d’anniversaire",
+  "· paid": "· payée",
+  "never": "jamais",
 };
 export default fr;
