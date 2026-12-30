@@ -923,7 +923,7 @@ export function DriverNavigation({ onNavigate }: { onNavigate?: (view: string) =
               {endInfo && <EndedEarly info={endInfo} place={finished.destination.split(',')[0]} />}
               {(finished.promo_amount ?? 0) > 0 && <p className="text-xs text-[#5B6B82]">{`The passenger pays ${formatXaf(finished.fare)}. MboaExpress adds ${formatXaf(finished.promo_amount ?? 0)} to your wallet.`}</p>}
               {finished.payment_status === 'paid' ? (
-                <p className="flex items-center gap-2 rounded-xl bg-[#F0FDF4] p-3 text-sm font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]"><CheckCircle2 size={18} /> {isDirect(finished.payment_method) ? 'Received on your mobile money. Your earning is recorded.' : finishedCash ? 'Paid in cash. Your earning is recorded.' : `Paid with ${finished.payment_method}. Your earning is recorded.`}</p>
+                <p className="flex items-center gap-2 rounded-xl bg-[#F0FDF4] p-3 text-sm font-semibold text-[#065F46] ring-1 ring-[#BBF7D0]"><CheckCircle2 size={18} /> {finished.fare === 0 ? 'Nothing to collect: MboaExpress pays you this ride.' : isDirect(finished.payment_method) ? 'Received on your mobile money. Your earning is recorded.' : finishedCash ? 'Paid in cash. Your earning is recorded.' : `Paid with ${finished.payment_method}. Your earning is recorded.`}</p>
               ) : isDirect(finished.payment_method) ? <DirectToAnswer userId={profile?.id ?? ''} /> : finishedCash ? (
                 <div className="rounded-xl bg-[#FFFBEB] p-4 ring-1 ring-[#FDE68A]">
                   <p className="text-sm font-semibold text-[#0F172A]">{`Collect ${formatXaf(finished.fare)} in cash from the passenger.`}</p>

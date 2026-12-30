@@ -1014,3 +1014,11 @@ trip, limit over 30 days). The fare, the driver's share, the commission and the 
 - Deluxe includes it with its own shares; Club days already paid wait until Deluxe ends.
 - The share cannot be set above our normal commission. With a driver on a pass (5%), it can take all the commission of that ride.
 - A refund takes the credit back. The app shows people what their own rides would have returned, and says when it is not worth it.
+
+## Birthday gift
+
+`20270307090000_birthday_gift.sql`, `Birthday.tsx`, `AdminBirthday.tsx`. Settings `birthday` (admin, Promotions), with their own switch and monthly limit
+(`birthday_spent`, apart from `discounts_spent`). `birthday_off` works out the gift; `auto_discount` compares it with the other discounts, never adds them.
+Moto and taxi, once in 300 days per person and per phone. A free ride (fare 0) is always booked as "Cash": nothing to pay, settled when it ends, and the
+driver gets the whole price in the wallet, as with any discount on a cash trip. `promotion_uses.once`: codes and the first trip once per person; points, quiet
+hours and the other automatic discounts can come back.

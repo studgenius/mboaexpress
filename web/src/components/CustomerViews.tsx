@@ -2,7 +2,7 @@ import { PointsSwitch } from '@/components/Points';
 import { usePoints } from '@/lib/points';
 import { setWorkMode, useWorkMode, workMode } from '@/lib/mode';
 import { Fragment, useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { VolumeX, Bike, CarFront, Lock, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Package, UserRound, Briefcase, ChevronRight, MapPin, Repeat, ArrowUpDown, ArrowRight, Shield, Sparkles, TrendingUp, Check, X, ChevronDown, Archive, Download, Store } from 'lucide-react';
+import { Gift, VolumeX, Bike, CarFront, Lock, Smartphone, ShieldCheck, Map, Search, Clock3, Users, CheckCircle2, Route, Clock, Package, UserRound, Briefcase, ChevronRight, MapPin, Repeat, ArrowUpDown, ArrowRight, Shield, Sparkles, TrendingUp, Check, X, ChevronDown, Archive, Download, Store } from 'lucide-react';
 import { buildJourneyInsights, type VehicleClass } from '@/lib/predictions';
 import { LogoMark } from '@/components/Logo';
 import { JourneyInsightsPanel } from '@/components/JourneyInsights';
@@ -551,6 +551,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const autoOff = !codeOff && isDaily ? selectedQuote?.discount ?? 0 : 0;
   const promoOff = codeOff || autoOff;
   const gift = Object.values(quotes).find((q) => q.discount > 0);
+  const keepGift = async () => { const { error } = await supabase.rpc('keep_birthday_gift', { p_keep: true }); if (!error) await fetchQuotes(); };
   /** What comes off this price: the code on the vehicle chosen, else the discount of the app. */
   const offOf = (q: Quote) => (codeOff && q.quote_id === promoQuote ? codeOff : q.discount);
   // Some districts are closed to motorcycle taxis: say so instead of hiding the choice.
@@ -793,7 +794,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   // ride is marked paid by the server once the provider confirms. Returns
   // false only when the user must act (e.g. a wrong phone number).
   const payRideByMobileMoney = async (rideId: string): Promise<boolean> => {
-    const operator = isHourly ? null : operatorFor(payment);
+    const operator = isHourly || freeRide ? null : operatorFor(payment);
     if (!operator) { setStatus(scheduledTime ? 'Ride request sent! It is confirmed as soon as a driver accepts.' : 'Ride request sent! Finding your driver...'); return true; }
     try {
       const started = await startMobilePayment({ purpose: 'ride', operator, phone: profile?.phone ?? '', ride_id: rideId });
@@ -822,7 +823,9 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
   const isCash = /cash/i.test(payment);
   const isWallet = /wallet/i.test(payment);
   const walletBalance = profile?.wallet_balance ?? 0;
-  const walletShort = isWallet && walletBalance < fare;
+  /** The birthday gift covers everything: no way to pay to choose. */
+  const freeRide = isDaily && fare === 0 && promoOff > 0;
+  const walletShort = isWallet && !freeRide && walletBalance < fare;
 
   const flightClean = cleanFlightNumber(flightNumber);
   const routeReady = Boolean(pickup.trim() && (destination.trim() || destinationDisabled));
@@ -881,7 +884,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
       {purpose.business && !isDelivery && <button aria-pressed={quiet} onClick={() => setQuiet(!quiet)} data-set={quiet} className={pill}><VolumeX size={16} /> <span>Quiet trip</span></button>}
     </div>
   );
-  const payPill = (
+  const payPill = freeRide ? <span className="flex min-h-[48px] shrink-0 items-center gap-2 rounded-2xl bg-[#FDFBF4] px-3.5 text-[13px] font-semibold text-[#7A5F0B] ring-1 ring-[#E9DDB4]"><Gift size={16} strokeWidth={1.8} /> <span>Free ride</span></span> : (
     <button onClick={() => setShowPayment(true)} disabled={working} aria-label="Payment method" className="flex min-h-[48px] min-w-0 shrink-0 items-center gap-2 rounded-2xl mbx-line px-3 text-[13px] font-semibold text-[#0F172A]">
       <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${paymentDotColor(payment)}`} /><span className="max-w-[92px] truncate">{isWallet ? 'Wallet' : payment === CARD ? 'Card' : payment}</span><ChevronDown size={15} className="shrink-0 text-[#5B6B82]" />
     </button>
@@ -1002,7 +1005,7 @@ export function BookRide({ onNavigate }: { onNavigate: (view: string) => void })
                 {fit}
                 {air?.direction === 'dropoff' && !border && <FlightCard direction="dropoff" airportName={`${air.airport.name} · ${air.airport.iata_code}`} flightTime={flightTime} setFlightTime={setFlightTime} international={flightInternational} setInternational={setFlightInternational}
                   setScheduledTime={(at) => { setScheduledTime(at); setScheduled(Boolean(at)); }} driveMin={routeInfo?.estimatedDurationMin ?? null} />}
-                {gift && !border && <DealBanner points={pointsOn} code={codeOff ? promo?.code : undefined} rule={gift.discount_rule} pct={gift.discount_pct} off={promoOff || gift.discount} capped={!codeOff && gift.discount_pct !== null && (selectedQuote?.discount ? selectedQuote : gift).discount < (selectedQuote?.discount ? selectedQuote : gift).total * gift.discount_pct / 100 - 50} />}
+                {gift && !border && <DealBanner onKeep={!codeOff && gift.discount_rule === 'birthday' ? () => void keepGift() : undefined} points={pointsOn} code={codeOff ? promo?.code : undefined} rule={gift.discount_rule} pct={gift.discount_pct} off={promoOff || gift.discount} capped={!codeOff && gift.discount_pct !== null && (selectedQuote?.discount ? selectedQuote : gift).discount < (selectedQuote?.discount ? selectedQuote : gift).total * gift.discount_pct / 100 - 50} />}
                 {!gift && codeOff > 0 && !border && <DealBanner points={pointsOn} code={promo?.code} rule={null} pct={null} off={codeOff} />}
                 <div className="space-y-1">
                 {purpose.business && deluxeRow}

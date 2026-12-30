@@ -349,7 +349,7 @@ function Dashboard() {
       case 'wallet': return role === 'driver' ? <DriverWallet /> : <WalletCenter />;
       case 'circle': return <UbuntuCircle />;
       case 'history': return <TripHistory onNavigate={setActiveView} />;
-      case 'promotions': return <Promotions />;
+      case 'promotions': return <Promotions onNavigate={setActiveView} />;
       case 'requests': return <DriverHome onNavigate={setActiveView} />;
       case 'navigation': return <DriverNavigation onNavigate={setActiveView} />;
       case 'earnings': return <DriverEarnings />;

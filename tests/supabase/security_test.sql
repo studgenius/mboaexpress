@@ -6395,6 +6395,68 @@ BEGIN
   END IF;
   IF has_table_privilege('authenticated', 'club_memberships', 'SELECT') OR has_function_privilege('anon', 'public.join_club(int)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.club_would(uuid)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
 END $$;
+
+\echo '120. Birthday gift: own date, once a year, own limit, free ride paid to the driver, points used twice'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; r uuid; r2 uuid; q uuid; j jsonb; a record; today date := (now() AT TIME ZONE 'Africa/Douala')::date; bal int; adm uuid; i int;
+BEGIN
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  UPDATE ride_requests SET status = 'cancelled' WHERE user_id = u OR (driver_id = d AND status IN ('searching', 'accepted', 'arrived', 'in_progress'));
+  DELETE FROM club_memberships WHERE user_id = u; DELETE FROM premium_memberships WHERE user_id = u; DELETE FROM promotion_uses; DELETE FROM user_devices WHERE user_id IN (u, o); UPDATE profiles SET role = 'customer', wallet_balance = 3000 WHERE id IN (u, o);
+  UPDATE app_settings SET value = jsonb_set(value, '{enabled}', 'false') WHERE key = 'discounts';
+  UPDATE app_settings SET value = '{"on": true, "pct": 50, "max": 1000, "min_rides": 3, "free_max": 2000, "free_rides": 10, "days": 7, "wait_days": 30, "month_budget": 100000}' WHERE key = 'birthday';
+  SET LOCAL session_replication_role = origin;
+  IF last_birthday(2, 29, '2027-03-01') <> '2027-03-01' OR last_birthday(2, 29, '2028-03-01') <> '2028-02-29' OR last_birthday(12, 30, '2027-01-03') <> '2026-12-30' THEN PERFORM t_fail('birthdays in the calendar'); END IF;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  BEGIN PERFORM set_birthday(31, 4); PERFORM t_fail('31 April'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'BIRTHDAY_DATE%' THEN RAISE; END IF; END;
+  PERFORM set_birthday(extract(day FROM today)::int, extract(month FROM today)::int);
+  BEGIN PERFORM set_birthday(1, 1); PERFORM t_fail('date changed'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'BIRTHDAY_SET%' THEN RAISE; END IF; END;
+  j := my_birthday(); IF (j ->> 'gift')::boolean OR (j ->> 'next')::date <= today THEN PERFORM t_fail('gift on the day the date is given ' || j::text); END IF;
+  RESET ROLE; PERFORM t_as('');
+  UPDATE birthdays SET set_at = now() - interval '40 days' WHERE user_id = u;
+  IF EXISTS (SELECT 1 FROM auto_discount(u, 'standard', 2000)) THEN PERFORM t_fail('gift without a ride before'); END IF;
+  SET LOCAL session_replication_role = replica;
+  FOR i IN 1..3 LOOP INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, vehicle_type, fare, payment_method, payment_status, service_type, completed_at) VALUES (u, d, 'Akwa', 'Deïdo', 'completed', 'Car', 1000, 'Cash', 'paid', 'standard', now() - interval '20 days'); END LOOP;
+  SET LOCAL session_replication_role = origin;
+  SELECT * INTO a FROM auto_discount(u, 'standard', 1300); IF a.rule IS DISTINCT FROM 'birthday' OR a.amount <> 650 THEN PERFORM t_fail('half ' || coalesce(a.amount, -1)); END IF;
+  IF (SELECT amount FROM auto_discount(u, 'standard', 9000)) <> 1000 OR (SELECT amount FROM auto_discount(u, 'moto', 400)) <> 200 OR EXISTS (SELECT 1 FROM auto_discount(u, 'intercity', 9000)) THEN PERFORM t_fail('limit of the gift'); END IF;
+  IF EXISTS (SELECT 1 FROM auto_discount(u, 'standard', 1300, now() + interval '9 days')) OR NOT EXISTS (SELECT 1 FROM auto_discount(u, 'standard', 1300, now() + interval '6 days')) THEN PERFORM t_fail('the seven days'); END IF;
+  -- Bought for the gift: a member of today changes nothing. A member of last month travels free.
+  INSERT INTO club_memberships (user_id, started_at, expires_at, last_paid) VALUES (u, now() - interval '1 day', now() + interval '20 days', 1500); IF birthday_pct(u) <> 50 THEN PERFORM t_fail('member of one day'); END IF;
+  UPDATE club_memberships SET started_at = now() - interval '35 days' WHERE user_id = u; IF birthday_pct(u) <> 100 OR (SELECT amount FROM auto_discount(u, 'standard', 1300)) <> 1300 OR (SELECT amount FROM auto_discount(u, 'standard', 5000)) <> 2000 THEN PERFORM t_fail('free ride'); END IF;
+  -- Kept for later, and back.
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text); PERFORM keep_birthday_gift(true); IF my_discount('CM') IS NOT NULL OR NOT (my_birthday() ->> 'kept')::boolean THEN PERFORM t_fail('kept'); END IF; PERFORM keep_birthday_gift(false); IF my_discount('CM') ->> 'pct' <> '100' THEN PERFORM t_fail('not back'); END IF;
+  RESET ROLE; PERFORM t_as('');
+  -- Booked with the wallet: nothing leaves it, and the driver gets the whole price from us.
+  INSERT INTO ride_quotes (user_id, country_code, service_type, total, base_total, capacity, distance_km, duration_min, expires_at, promo_id, promo_amount) SELECT u, 'CM', 'standard', 1300, 1300, 4, 5, 14, now() + interval '5 minutes', id, 1300 FROM promotions WHERE auto_rule = 'birthday' RETURNING id INTO q;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text); r := book_ride_from_quote(q, 'Akwa, Douala', 'Deïdo, Douala', 'MboaExpress Wallet'); RESET ROLE; PERFORM t_as('');
+  IF (SELECT fare <> 0 OR promo_amount <> 1300 OR payment_method <> 'Cash' FROM ride_requests WHERE id = r) OR (SELECT wallet_balance FROM profiles WHERE id = u) <> 3000 THEN PERFORM t_fail('free ride paid'); END IF;
+  IF EXISTS (SELECT 1 FROM auto_discount(u, 'standard', 1300)) THEN PERFORM t_fail('second gift'); END IF;
+  UPDATE ride_requests SET status = 'cancelled' WHERE id = r; IF NOT EXISTS (SELECT 1 FROM auto_discount(u, 'standard', 1300)) THEN PERFORM t_fail('gift lost with a cancelled ride'); END IF;
+  UPDATE ride_quotes SET used_at = NULL WHERE id = q; DELETE FROM ride_requests WHERE id = r;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text); r := book_ride_from_quote(q, 'Akwa, Douala', 'Deïdo, Douala', 'Cash'); RESET ROLE; PERFORM t_as('');
+  SET LOCAL session_replication_role = replica; UPDATE ride_requests SET driver_id = d, status = 'in_progress', started_at = now() - interval '20 minutes' WHERE id = r; SET LOCAL session_replication_role = origin;
+  UPDATE ride_requests SET status = 'completed', completed_at = now() WHERE id = r;
+  IF NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE user_id = d AND ride_id = r AND method = 'Discount' AND amount = 1300) OR (SELECT amount FROM driver_earnings WHERE ride_id = r) < 1000 THEN PERFORM t_fail('driver not paid for the free ride'); END IF;
+  IF (SELECT payment_status FROM ride_requests WHERE id = r) <> 'paid' THEN PERFORM t_fail('free ride still to pay'); END IF;
+  IF paid_rides(u) <> 3 THEN PERFORM t_fail('a gift earns the next one'); END IF;
+  -- Another account on the same phone.
+  INSERT INTO user_devices (user_id, device_hash) VALUES (u, repeat('b', 64)), (o, repeat('b', 64)); IF NOT birthday_used(o) THEN PERFORM t_fail('second account on the phone'); END IF;
+  -- The limit of the month, apart from the other discounts.
+  IF discounts_spent() <> 0 OR birthday_spent() <> 1300 THEN PERFORM t_fail('budget'); END IF;
+  DELETE FROM promotion_uses; UPDATE app_settings SET value = jsonb_set(value, '{month_budget}', '500') WHERE key = 'birthday'; IF EXISTS (SELECT 1 FROM auto_discount(u, 'standard', 1300)) THEN PERFORM t_fail('over the limit'); END IF;
+  -- A discount that can come back does; a code and the first trip do not.
+  SET LOCAL session_replication_role = replica; INSERT INTO ride_requests (user_id, pickup, destination, status, vehicle_type, fare, payment_method, service_type) VALUES (u, 'a', 'b', 'completed', 'Car', 1000, 'Cash', 'standard') RETURNING id INTO r2; SET LOCAL session_replication_role = origin;
+  INSERT INTO promotion_uses (ride_id, promotion_id, user_id, amount, state) SELECT x, id, u, 50, 'used' FROM promotions, unnest(ARRAY[r, r2]) x WHERE auto_rule = 'points';
+  DELETE FROM promotion_uses;
+  BEGIN INSERT INTO promotion_uses (ride_id, promotion_id, user_id, amount, once) SELECT x, id, u, 50, false FROM promotions, unnest(ARRAY[r, r2]) x WHERE auto_rule = 'first'; PERFORM t_fail('first trip twice'); EXCEPTION WHEN unique_violation THEN NULL; END;
+  SET LOCAL ROLE authenticated; PERFORM t_as(o::text); IF my_birthday() ->> 'day' IS NOT NULL THEN PERFORM t_fail('date of somebody else'); END IF;
+  BEGIN PERFORM admin_set_birthday('{"pct": 90}'); PERFORM t_fail('a passenger sets the gift'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM t_as(u::text); IF export_my_data() #>> '{birthday,0,day}' IS NULL THEN PERFORM t_fail('not in my data'); END IF; PERFORM remove_birthday(); RESET ROLE; PERFORM t_as('');
+  IF EXISTS (SELECT 1 FROM birthdays WHERE user_id = u) THEN PERFORM t_fail('not removed'); END IF;
+  SELECT id INTO adm FROM profiles WHERE role = 'admin' LIMIT 1;
+  IF adm IS NOT NULL THEN PERFORM t_as(adm::text); BEGIN PERFORM admin_set_birthday('{"pct": 95}'); PERFORM t_fail('out of range'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'OUT_OF%' THEN RAISE; END IF; END; IF (admin_set_birthday('{"max": 1500}') ->> 'max')::int <> 1500 THEN PERFORM t_fail('not saved'); END IF; PERFORM t_as(''); END IF;
+  IF has_table_privilege('authenticated', 'birthdays', 'SELECT') OR has_function_privilege('authenticated', 'public.birthday_pct(uuid)', 'EXECUTE') OR has_function_privilege('anon', 'public.set_birthday(int,int)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
+END $$;
 ROLLBACK;
 
 \echo 'ALL SECURITY TESTS PASSED'

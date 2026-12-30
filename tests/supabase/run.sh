@@ -14,10 +14,9 @@ $PSQL -d "$DB" -f tests/supabase/supabase_stub.sql >/dev/null
 
 for f in supabase/migrations/*.sql; do
   $PSQL -d "$DB" -f "$f" >/dev/null
-done
-# The new migrations must be safe to run twice.
-for f in supabase/migrations/202612*.sql supabase/migrations/2027*.sql; do
-  $PSQL -d "$DB" -f "$f" >/dev/null
+  # The new migrations must be safe to run twice, straight away: a deployment
+  # cut half-way starts the same file again, never an older one over a newer one.
+  case "$f" in */202612*|*/2027*) $PSQL -d "$DB" -f "$f" >/dev/null ;; esac
 done
 echo "migrations applied (and re-applied) cleanly"
 

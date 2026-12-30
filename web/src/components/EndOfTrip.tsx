@@ -164,7 +164,7 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, onOffe
               {paid ? (
                 <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[#F0FDF4] p-4 ring-1 ring-[#BBF7D0]">
                   <CheckCircle2 size={22} className="shrink-0 text-[#047857]" />
-                  <p className="text-sm font-semibold text-[#065F46]">{isDirect(ride.payment_method) || ways?.direct?.state === 'received' ? `${formatXaf(ride.fare)} received by ${first}.` : isCash ? `${formatXaf(ride.fare)} paid in cash, confirmed by ${first}.` : `${formatXaf(ride.fare)} paid with ${paidBy}.`}</p>
+                  <p className="text-sm font-semibold text-[#065F46]">{ride.fare === 0 ? 'Nothing to pay: this ride is our gift.' : isDirect(ride.payment_method) || ways?.direct?.state === 'received' ? `${formatXaf(ride.fare)} received by ${first}.` : isCash ? `${formatXaf(ride.fare)} paid in cash, confirmed by ${first}.` : `${formatXaf(ride.fare)} paid with ${paidBy}.`}</p>
                 </div>
               ) : sent || isDirect(ride.payment_method) ? null : isCash ? (
                 <div className="mt-3 rounded-2xl bg-[#FFFBEB] p-4 ring-1 ring-[#FDE68A]">

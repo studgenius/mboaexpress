@@ -37,7 +37,7 @@ export function ServicesPage({ onNavigate }: { onNavigate: (v: string) => void }
   const open = (s: Service) => serviceOpen(content, s);
   const book = (key: ServiceKey) => () => { setBookIntent(key); onNavigate('book'); };
   const only = (list: (Tile | false | undefined)[]) => list.filter((t): t is Tile => Boolean(t));
-  const off = gift ? `−${gift.pct} %` : undefined;
+  const off = gift && gift.pct < 100 ? `−${gift.pct} %` : undefined;
   const [choice, setChoice] = useState<'private' | 'city' | null>(null);
   const cityWays = [
     open('intercity') && { key: 'driver', label: 'With a driver', sub: 'A car and its driver, or a driver for your own car', go: book('intercity') },

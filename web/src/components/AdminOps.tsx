@@ -1,5 +1,6 @@
 // Admin: pricing & commissions, promotions, and the analytics dashboard.
 import { AdminDiscounts } from '@/components/AdminDiscounts';
+import { AdminBirthday } from '@/components/AdminBirthday';
 import { currency, formatShort } from '@/lib/money';
 import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -242,6 +243,7 @@ export function AdminPromotions() {
       <PageHeader title="Promotions" subtitle="Codes passengers enter when they pay for a city ride. MboaExpress pays the discount, the driver earns the full fare." action={
         <button onClick={() => setOpen(true)} className="flex w-fit items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#1E293B]"><Tag size={16} /> New promotion</button>
       } />
+      <AdminBirthday />
       <AdminDiscounts />
       <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-4">
         <Card className="p-5"><p className="text-xs text-[#5B6B82]">Live now</p><p className="mt-1 font-display text-3xl font-bold">{live.length}</p></Card>

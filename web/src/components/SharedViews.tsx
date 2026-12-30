@@ -2,6 +2,7 @@ import { SOS_CHANGED, openSos } from '@/lib/sos';
 import { useParcelSides } from '@/lib/parcel-sides';
 import { RatingParts } from '@/components/Rating';
 import { PointsCard } from '@/components/Points';
+import { BirthdayCard } from '@/components/Birthday';
 import { fold } from '@/lib/trip-shape';
 import { translate } from '@/i18n';
 import { currency, formatMoney, isCfa } from '@/lib/money';
@@ -448,7 +449,7 @@ export function Support({ onNavigate }: { onNavigate?: (v: string) => void }) {
   );
 }
 
-export function Promotions() {
+export function Promotions({ onNavigate }: { onNavigate?: (v: string) => void } = {}) {
   const { user } = useAuth();
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -475,6 +476,7 @@ export function Promotions() {
   return (
     <>
       <PageHeader title="Points and offers" subtitle="Your points, and the discount codes open now." />
+      <BirthdayCard onBook={onNavigate ? () => onNavigate('book') : undefined} />
       <PointsCard />
       {promotions.length === 0 ? (
         <Card><EmptyState icon={<Tag size={24} />} title="No active promotions" subtitle="Check back soon for discount codes and rewards." /></Card>

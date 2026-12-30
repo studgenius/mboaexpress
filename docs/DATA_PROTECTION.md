@@ -63,3 +63,4 @@ Per ride: fare, tax and state, seen by the driver and the team. The monthly list
 - **People hailed in the street** (`taxi_street_riders`): a place and a number of people, no name or phone; deleted when they get out, two hours later at most when the driver opens the page again.
 - **Votes during a ride** (`ride_votes`): three thumbs and an optional comment, read by the team only; the driver sees shares over several trips. Deleted after one year.
 - **Stops of a trip** (`ride_stops`; also shown on the link the passenger shares): forgotten after 90 days, like the positions of the trip; included in the export of a person's data.
+* Birthday (`birthdays`): optional, day and month only, never the year. For one gift a year. Read by the person alone; the team sees counts. Removed by the person at any time, and with the account.

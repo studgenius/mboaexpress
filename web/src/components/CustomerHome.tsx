@@ -7,7 +7,7 @@ import { NearbyShops } from '@/components/NearbyShops';
 import { Discover } from '@/components/Discover';
 import { WorkDay } from '@/components/WorkDay';
 import { FinePlaces } from '@/components/FinePlaces';
-import { Building2, CalendarClock, ChevronRight, Clock, Home, Briefcase, MapPin, MessageCircle, Package, Search } from 'lucide-react';
+import { Building2, CalendarClock, ChevronRight, Clock, Gift, Home, Briefcase, MapPin, MessageCircle, Package, Search } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { isAbroad } from '@/lib/abroad';
 import { modeChosen, useWorkMode } from '@/lib/mode';
@@ -131,7 +131,8 @@ export function CustomerHome({ onNavigate }: { onNavigate: (v: string) => void }
             </button>
             <button onClick={() => book('schedule')} className="my-1.5 flex shrink-0 items-center gap-1.5 border-l border-[#ECE8DD] px-2.5 text-[13px] font-semibold text-[#065F46] sm:px-3.5"><CalendarClock size={16} strokeWidth={1.8} className="text-[#A8861B]" /> Later</button>
           </div>
-          {gift && <p className="relative mt-2.5 px-1 text-[13px] text-[#E9D48A]"><b translate="no" className="mr-1.5 font-semibold">−{gift.pct} %</b><span>{discountText(gift.rule)}</span></p>}
+          {gift?.rule === 'birthday' && <p className="relative mt-2.5 flex items-center gap-2 px-1 text-[13px] text-[#E9D48A]"><Gift size={16} strokeWidth={1.8} className="shrink-0" /><span><b className="font-semibold">Happy birthday!</b> <span>{gift.pct === 100 ? 'A ride is on us this week.' : 'A half-price ride is waiting for you this week.'}</span></span></p>}
+          {gift && gift.rule !== 'birthday' && <p className="relative mt-2.5 px-1 text-[13px] text-[#E9D48A]"><b translate="no" className="mr-1.5 font-semibold">−{gift.pct} %</b><span>{discountText(gift.rule)}</span></p>}
           {quick.length > 0 && (
             <div className="no-scrollbar relative -mx-3.5 mt-2.5 flex gap-2 overflow-x-auto px-3.5 sm:mx-0 sm:px-0">
               {quick.map(({ key, label, address, Icon }) => (
