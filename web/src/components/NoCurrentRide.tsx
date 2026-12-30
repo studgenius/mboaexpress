@@ -13,6 +13,7 @@ import type { Planned } from '@/lib/planned';
 import { ActionButton } from '@/components/ActionButton';
 import { setBookIntent, setRouteIntent, type ServiceKey } from '@/components/ServicePicker';
 import { FinishTripModal } from '@/components/EndOfTrip';
+import { MyDriversCard } from '@/components/MyDrivers';
 import { UnpaidTrip } from '@/components/UnpaidTrip';
 import type { RideRequest } from '@/lib/types';
 
@@ -102,6 +103,7 @@ export function NoCurrentRide({ planned, onOpen, onNavigate }: { planned: Planne
         </div>
 
         <div className="space-y-4">
+          <MyDriversCard />
           <Card className="p-5">
             <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck size={17} className="text-[#047857]" /> Ready for your next trip</p>
             <ul className="mt-3 space-y-2.5 text-xs text-[#475569]">

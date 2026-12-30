@@ -3,6 +3,7 @@ import { useParcelSides } from '@/lib/parcel-sides';
 import { RatingParts } from '@/components/Rating';
 import { PointsCard } from '@/components/Points';
 import { BirthdayCard } from '@/components/Birthday';
+import { InviteCard } from '@/components/Invite';
 import { fold } from '@/lib/trip-shape';
 import { translate } from '@/i18n';
 import { currency, formatMoney, isCfa } from '@/lib/money';
@@ -478,6 +479,7 @@ export function Promotions({ onNavigate }: { onNavigate?: (v: string) => void } 
       <PageHeader title="Points and offers" subtitle="Your points, and the discount codes open now." />
       <BirthdayCard onBook={onNavigate ? () => onNavigate('book') : undefined} />
       <PointsCard />
+      <InviteCard />
       {promotions.length === 0 ? (
         <Card><EmptyState icon={<Tag size={24} />} title="No active promotions" subtitle="Check back soon for discount codes and rewards." /></Card>
       ) : (

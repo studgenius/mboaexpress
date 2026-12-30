@@ -4,6 +4,7 @@
 // siem-analyst Edge Function. Admins can change an event's status, isolate
 // or release accounts, run scans and download reports. They cannot add,
 // edit or delete events.
+import { AppFaults } from '@/components/AppFaults';
 import { formatMoney } from '@/lib/money';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -638,6 +639,7 @@ export function AiSecurityScanner() {
         <Tile label="Scans recorded" value={String(scans.length)} hint="latest 20" icon={<FileText size={16} />} />
       </div>
 
+      <AppFaults />
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <SectionHeader title="Isolated accounts" subtitle="Cannot book, pay, top up or accept rides" />

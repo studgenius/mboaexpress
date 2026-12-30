@@ -1,11 +1,12 @@
 import { emergencyLine } from '@/lib/place';
+import { reportFault } from '@/lib/faults';
 import { Component, type ReactNode } from 'react';
 
 /** A page that cannot open (no network, or a fault) never blanks the whole app. */
 export class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(error: unknown) { console.error('page failed', error); }
+  componentDidCatch(error: unknown) { console.error('page failed', error); reportFault(error); }
   render() {
     if (!this.state.failed) return this.props.children;
     const offline = !navigator.onLine;

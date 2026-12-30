@@ -27,7 +27,7 @@ export function PointsCard({ onBook }: { onBook?: () => void }) {
         <details className="mt-3 border-t border-[#F1EEE5] pt-1">
           <summary className="flex min-h-[44px] cursor-pointer items-center text-[13px] font-semibold text-[#047857]">See the details</summary>
           <ul className="divide-y divide-[#F1EEE5]">{p.moves.map((m) => (
-            <li key={`${m.at}${m.kind}`} className="flex items-center justify-between gap-3 py-2 text-xs"><span className="min-w-0"><span className="block font-medium text-[#0F172A]">{m.kind === 'trip' ? 'Trip' : m.kind === 'used' ? 'Used on a trip' : 'Expired'}</span><span translate="no" className="block truncate text-[#5B6B82]">{new Date(m.at).toLocaleDateString([], { day: 'numeric', month: 'short' })}{m.to ? ` · ${m.to}` : ''}</span></span><b translate="no" className={m.points > 0 ? 'text-[#047857]' : 'text-[#0F172A]'}>{m.points > 0 ? '+' : '−'}{Math.abs(m.points)}</b></li>
+            <li key={`${m.at}${m.kind}`} className="flex items-center justify-between gap-3 py-2 text-xs"><span className="min-w-0"><span className="block font-medium text-[#0F172A]">{m.kind === 'trip' ? 'Trip' : m.kind === 'invite' ? 'Invited a friend' : m.kind === 'used' ? 'Used on a trip' : 'Expired'}</span><span translate="no" className="block truncate text-[#5B6B82]">{new Date(m.at).toLocaleDateString([], { day: 'numeric', month: 'short' })}{m.to ? ` · ${m.to}` : ''}</span></span><b translate="no" className={m.points > 0 ? 'text-[#047857]' : 'text-[#0F172A]'}>{m.points > 0 ? '+' : '−'}{Math.abs(m.points)}</b></li>
           ))}</ul>
         </details>
       )}

@@ -5,9 +5,13 @@ import './index.css';
 import { prepareLanguage } from './i18n';
 import { isNative, setupNative } from './lib/native';
 import { startTheme } from './lib/theme';
+import { watchFaults } from './lib/faults';
+import { keepInviteFromLink } from './lib/invites';
 
 setupNative();
 startTheme();
+watchFaults();
+keepInviteFromLink();
 // Safari on iPhone ignores the page setting: two fingers must not enlarge the page there either.
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 

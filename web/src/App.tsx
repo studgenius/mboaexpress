@@ -40,6 +40,8 @@ import { MessageAlert } from '@/components/MessageAlert';
 import { useUnreadMessages } from '@/lib/messages';
 import { isTab, MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
 import { AwaHelp } from '@/components/AwaHelp';
+import { nowOn } from '@/lib/faults';
+import { useInviteOfLink } from '@/lib/invites';
 import { openAsk } from '@/lib/ask';
 import { usePageName } from '@/lib/page-name';
 import { AwaBarButton } from '@/components/AwaHelp';
@@ -299,6 +301,8 @@ function Dashboard() {
   const sos = useSos();
   // Only during a trip; an alert sent outside a trip, or still needed after it, stays until it is answered.
   const showSos = onTrip || Boolean(sos.alert && (!sos.alert.trip_over || stillNeedsHelp(sos.alert.id)));
+  useInviteOfLink(profile?.id, profile?.role);
+  useEffect(() => { nowOn(activeView); }, [activeView]);
   useSosFollow(profile?.role === 'admin' ? undefined : profile?.id);
   const onTheBus = useShareBusPosition(profile?.id, profile?.role === 'driver', Boolean(profile?.is_online));
   if (!profile || (profile.role === 'admin' && !adminTexts)) return <Spinner />;
@@ -411,8 +415,8 @@ function Dashboard() {
           </div>
           {showSos ? <SosPill /> : <span />}
           <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
-            {/* On a page of prices she stays up here, so that she covers none. */}
-            {VIEWS_WITH_OWN_BAR.includes(view) && <AwaBarButton />}
+            {/* On a phone she stays up here, so that she covers no price and no button. */}
+            <AwaBarButton />
             {/* Notifications */}
             <div ref={notifRef} className="relative">
               <button onClick={() => { setNotifOpen(!notifOpen); if (!notifOpen) window.setTimeout(bell.markSeen, 1500); }} aria-label="Notifications" className="relative rounded-xl border border-[#E2E8F0] p-2.5 text-[#334155] hover:bg-[#F8FAFC]">
@@ -491,7 +495,7 @@ function Dashboard() {
       {role === 'customer' && !sos.open && <TripEndAsk end={tripEnd.end} reload={tripEnd.reload} onBook={() => setActiveView('book')} />}
       {role !== 'admin' && <SosSheet onCircle={() => { setActiveView('circle'); window.scrollTo({ top: 0 }); }} />}
       {!menuOpen && <SwipePages canBack={pages.canBack} canForward={pages.canForward} onBack={pages.back} onForward={pages.forward} />}
-      <AwaHelp above={VIEWS_WITH_OWN_BAR.includes(view) ? 'bar' : 'tabs'} />
+      <AwaHelp above="bar" />
       <CourierAlerts onOpen={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />
       <MessageAlert unread={unreadMessages} hidden={view === 'messages'} onOpen={() => { setActiveView('messages'); window.scrollTo({ top: 0 }); }} />
       <MobileTabBar unread={unreadMessages} role={role} view={view} onNavigate={(v) => { setActiveView(v); setMenuOpen(false); window.scrollTo({ top: 0 }); }} onMore={() => setMenuOpen(true)} />

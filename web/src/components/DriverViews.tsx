@@ -51,6 +51,7 @@ import { MessageButton } from '@/components/MessageThread';
 import { WaitClock } from '@/components/WaitClock';
 import { PushSwitch } from '@/components/CourierAlerts';
 import { job, jobPage, plainError, type CurrentJob } from '@/lib/jobs';
+import { MyFans } from '@/components/MyDrivers';
 import { DriverIdle } from '@/components/DriverIdle';
 import { Drawer, DetailRow } from '@/components/Drawer';
 import { printDriverReceipt } from '@/lib/receipt';
@@ -631,6 +632,7 @@ export function DriverRatings() {
         <div className="flex items-baseline justify-between gap-3"><p className="text-[13px] font-semibold text-[#0F172A]">Point by point</p><p className="text-xs text-[#5B6B82]">Average of the last 50 reviews</p></div>
         {Object.keys(profile?.rating_parts ?? {}).length > 0 ? <div className="mt-3"><RatingParts parts={profile?.rating_parts} /></div> : <p className="mt-1.5 text-xs text-[#5B6B82]">Shown from your third review: on time, welcome, safe driving, clean vehicle. Their average is the rating passengers see.</p>}
       </Card>
+      <MyFans />
       <MyRideVotes />
       <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <StatCard small label="Your rating" tone="amber" icon={<Star size={17} />} value={all ? all.toFixed(1) : '—'} progress={all ? (all / 5) * 100 : 0} sub="last 50 reviews" />

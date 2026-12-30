@@ -6470,6 +6470,37 @@ BEGIN
   RESET ROLE; PERFORM t_as(''); PERFORM anonymize_user(d);
   IF EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = d) OR EXISTS (SELECT 1 FROM driver_payouts WHERE driver_id = d AND phone <> 'deleted') THEN PERFORM t_fail('left after closing'); END IF;
 END $$;
+
+\echo '122. Faults kept without personal data, a friend brought once, a driver kept after a trip'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; o uuid := 'b9860000-0000-0000-0000-000000000002'; d uuid := 'b9720004-0000-0000-0000-000000000001'; j jsonb; c text; r uuid; i int; n int;
+BEGIN
+  PERFORM t_as(''); SET LOCAL session_replication_role = replica;
+  UPDATE profiles SET role = 'customer', created_at = now() WHERE id IN (u, o); DELETE FROM ride_requests WHERE user_id = o; DELETE FROM user_devices WHERE user_id IN (u, o, d); DELETE FROM invites; DELETE FROM invite_codes; DELETE FROM favourite_drivers; DELETE FROM passenger_points WHERE user_id IN (u, o); DELETE FROM app_errors;
+  UPDATE app_settings SET value = '{"on": true, "inviter": 500, "friend": 500, "min_fare": 1000, "per_month": 10, "month_budget": 50000, "days": 60}' WHERE key = 'invites'; UPDATE app_settings SET value = jsonb_set(value, '{enabled}', 'true') WHERE key = 'points';
+  SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  FOR i IN 1..30 LOOP PERFORM report_app_error('Cannot read jean@x.cm +237 690 00 11 02 at ' || i, 'wallet', 'at 9d1db9e1-32fe-417d-80e6-7ecc0eeff0cf', '0.9.0', 'iphone'); END LOOP;
+  BEGIN PERFORM admin_app_errors(); PERFORM t_fail('a passenger reads the faults'); EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  c := my_invites() ->> 'code'; IF c !~ '^MB[A-Z0-9]{6}$' OR my_invites() ->> 'code' <> c THEN PERFORM t_fail('code ' || coalesce(c, '-')); END IF;
+  BEGIN PERFORM use_invite(c); PERFORM t_fail('own code'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVITE_%' THEN RAISE; END IF; END;
+  BEGIN PERFORM keep_driver(o, true); PERFORM t_fail('kept without a trip'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'KEEP_AFTER%' THEN RAISE; END IF; END;
+  RESET ROLE; PERFORM t_as('');
+  SELECT times INTO n FROM app_errors; IF n <> 20 OR (SELECT count(*) FROM app_errors) <> 1 OR EXISTS (SELECT 1 FROM app_errors WHERE message ~ 'jean|690' OR stack ~ '9d1db') THEN PERFORM t_fail('faults ' || n); END IF;
+  -- The friend, on the inviter's phone first, then on their own.
+  INSERT INTO user_devices (user_id, device_hash) VALUES (u, repeat('c', 64)), (o, repeat('c', 64)); SET LOCAL ROLE authenticated; PERFORM t_as(o::text);
+  BEGIN PERFORM use_invite(c); PERFORM t_fail('same phone'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'INVITE_UNKNOWN%' THEN RAISE; END IF; END;
+  RESET ROLE; PERFORM t_as(''); DELETE FROM user_devices WHERE user_id = o; SET LOCAL ROLE authenticated; PERFORM t_as(o::text); PERFORM use_invite(lower(c)); RESET ROLE; PERFORM t_as('');
+  IF points_balance(o) <> 0 THEN PERFORM t_fail('paid before a ride'); END IF;
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, vehicle_type, fare, payment_method, payment_status, service_type, started_at) VALUES (o, d, 'Akwa', 'Deïdo', 'in_progress', 'Car', 1500, 'Cash', 'pay_on_arrival', 'standard', now()) RETURNING id INTO r;
+  SET LOCAL session_replication_role = origin; UPDATE ride_requests SET status = 'completed' WHERE id = r; IF EXISTS (SELECT 1 FROM invites WHERE state = 'paid') THEN PERFORM t_fail('before the payment'); END IF;
+  UPDATE ride_requests SET payment_status = 'paid' WHERE id = r; UPDATE ride_requests SET payment_status = 'pending' WHERE id = r; UPDATE ride_requests SET payment_status = 'paid' WHERE id = r;
+  IF (SELECT sum(points) FROM passenger_points WHERE user_id = u AND kind = 'invite') <> 500 OR (SELECT sum(points) FROM passenger_points WHERE user_id = o AND kind = 'invite') <> 500 OR invites_spent() <> 1000 THEN PERFORM t_fail('points once'); END IF;
+  -- Kept, asked first, and never named to the driver.
+  SET LOCAL ROLE authenticated; PERFORM t_as(o::text); j := keep_driver(d, true); IF jsonb_array_length(j) <> 1 OR j::text ~* 'plate|phone|lat' THEN PERFORM t_fail('kept ' || j::text); END IF;
+  PERFORM t_as(d::text); IF my_fans() <> 0 THEN PERFORM t_fail('one person can be guessed'); END IF; PERFORM t_as(o::text); IF jsonb_array_length(keep_driver(d, false)) <> 0 THEN PERFORM t_fail('not removed'); END IF;
+  RESET ROLE; PERFORM t_as('');
+  IF has_table_privilege('authenticated', 'invites', 'SELECT') OR has_table_privilege('authenticated', 'favourite_drivers', 'SELECT') OR has_table_privilege('authenticated', 'app_errors', 'SELECT') OR has_function_privilege('authenticated', 'public.invite_state(uuid)', 'EXECUTE') OR has_function_privilege('anon', 'public.report_app_error(text,text,text,text,text)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
+END $$;
 ROLLBACK;
 
 \echo 'ALL SECURITY TESTS PASSED'

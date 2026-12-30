@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
-export interface Points { enabled: boolean; balance: number; per_100: number; min_use: number; max_pct: number; max_use: number; months: number; until: string | null; moves: { points: number; kind: 'trip' | 'used' | 'expired'; at: string; to: string | null }[] }
+export interface Points { enabled: boolean; balance: number; per_100: number; min_use: number; max_pct: number; max_use: number; months: number; until: string | null; moves: { points: number; kind: 'trip' | 'used' | 'expired' | 'invite'; at: string; to: string | null }[] }
 export function usePoints(on = true): { points: Points | null; reload: () => void } {
   const [points, setPoints] = useState<Points | null>(null);
   const reload = useCallback(() => { void supabase.rpc('my_points').then(({ data }) => { const p = data as Points | null; setPoints(p?.enabled ? p : null); }); }, []);

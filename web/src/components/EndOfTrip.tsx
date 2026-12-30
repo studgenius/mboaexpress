@@ -15,6 +15,7 @@ import { DirectPay } from '@/components/PayDriver';
 import { isDirect, isDown, payLabel, usePayWays } from '@/lib/pay-ways';
 import { EndedEarly } from '@/components/TripEnd';
 import { useTripEndInfo } from '@/lib/trip-end';
+import { KeepDriver } from '@/components/MyDrivers';
 import { TripEndLine } from '@/components/TripEndLine';
 import { RatingSlides } from '@/components/RatingSlides';
 import { average, ORDER_CRITERIA, RIDE_CRITERIA, type Scores } from '@/lib/criteria';
@@ -202,6 +203,7 @@ export function FinishTripModal({ ride, driverName, onClose, onBookAgain, onOffe
             <div className="text-center">
               <p className="font-display text-xl font-semibold">Thank you!</p>
               <p className="mt-1 text-sm text-[#5B6B82]">Your review helps keep MboaExpress safe and reliable.</p>
+              {happy && <KeepDriver driverId={ride.driver_id} name={first} />}
               <TripEndLine rideId={ride.id} happy={happy} onOpen={onOffer} />
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button onClick={onClose} className="rounded-xl border border-[#E2E8F0] py-3 text-sm font-semibold text-[#475569]">Close</button>
