@@ -1,4 +1,5 @@
 // Feedback: the user survey and the admin survey analysis (AI or rules).
+import { Recommend } from '@/components/AdminScenes';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, ClipboardList, Lightbulb, Loader2, MessageCircle, RefreshCw, Send, Sparkles, Star, TrendingDown, TrendingUp } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -152,7 +153,6 @@ export function AdminSurveys() {
   const s = data?.summary;
   const a = data?.assessment;
   const comments = (s?.comments ?? []).filter((c) => filter === 'all' || (filter === 'detractors' ? c.nps <= 6 : c.nps >= 9));
-  const npsTone = (s?.nps ?? 0) >= 30 ? 'text-[#047857]' : (s?.nps ?? 0) >= 0 ? 'text-[#A16207]' : 'text-[#DC2626]';
 
   return (
     <>
@@ -167,15 +167,10 @@ export function AdminSurveys() {
         } />
       {loading && !data ? <Spinner /> : error ? <Card className="p-6 text-sm text-[#B91C1C]">{error}</Card> : s && a && (
         <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Card className="p-4"><p className="text-[12px] font-semibold uppercase tracking-wider text-[#5B6B82]">Net promoter score</p><p className={`mt-1 font-display text-3xl font-bold ${npsTone}`}>{s.nps === null ? '—' : `${s.nps > 0 ? '+' : ''}${s.nps}`}</p><p className="text-[12px] text-[#5B6B82]">−100 to +100</p></Card>
-            <Card className="p-4"><p className="text-[12px] font-semibold uppercase tracking-wider text-[#5B6B82]">Answers</p><p className="mt-1 font-display text-3xl font-bold text-[#0F172A]">{s.responses}</p><p className="text-[12px] text-[#5B6B82]">{Object.entries(s.by_role).length === 0 ? 'none yet' : Object.entries(s.by_role).map(([r, n], i) => <span key={r}>{i ? ' · ' : ''}<span>{`${n} ${r === 'customer' ? 'riders' : r + 's'}`}</span></span>)}</p></Card>
-            <Card className="p-4"><p className="flex items-center gap-1 text-[12px] font-semibold uppercase tracking-wider text-[#5B6B82]"><TrendingUp size={12} /> Promoters</p><p className="mt-1 font-display text-3xl font-bold text-[#047857]">{s.promoters}</p><p className="text-[12px] text-[#5B6B82]">scored 9–10 · {s.passives} passives</p></Card>
-            <Card className="p-4"><p className="flex items-center gap-1 text-[12px] font-semibold uppercase tracking-wider text-[#5B6B82]"><TrendingDown size={12} /> Detractors</p><p className="mt-1 font-display text-3xl font-bold text-[#DC2626]">{s.detractors}</p><p className="text-[12px] text-[#5B6B82]">scored 0–6</p></Card>
-          </div>
+          <Recommend nps={s.nps} up={s.promoters} mid={s.passives} down={s.detractors} roles={`Number of answers: ${s.responses}`} />
 
           <Card className="overflow-hidden">
-            <div className="bg-gradient-to-r from-[#0F172A] to-[#1E293B] px-5 py-4 text-white">
+            <div className="obs px-5 py-4">
               <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#A7F3D0]"><Sparkles size={13} /> AI assessment {a.model !== 'none' && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] normal-case tracking-normal text-[#CBD5E1]">{a.model === 'rules' ? 'rules' : 'Claude'}</span>}</p>
               <p className="mt-1 text-base font-semibold">{a.headline}</p>
             </div>
@@ -208,7 +203,7 @@ export function AdminSurveys() {
             </Card>
             <Card className="p-5">
               <p className="mb-3 text-sm font-semibold text-[#0F172A]">What comments talk about</p>
-              {a.themes.length ? <RankBars rows={a.themes.map((t) => ({ label: t.label, value: t.mentions, sub: t.negative ? `${t.negative} negative` : undefined }))} format={(v) => String(v)} /> : <p className="text-sm text-[#5B6B82]">No comments yet.</p>}
+              {a.themes.length ? <RankBars rows={a.themes.map((t) => ({ label: t.label, value: t.mentions, sub: t.negative ? `${t.negative} negative` : undefined }))} format={(v) => String(v)} /> : <p className="text-sm text-[#5B6B82]">Not enough comments to find a theme yet.</p>}
             </Card>
           </div>
 

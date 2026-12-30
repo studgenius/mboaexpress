@@ -1,4 +1,5 @@
 // Rides and parcels offered to drivers, and the room in each vehicle.
+import { leave } from '@/lib/faults';
 import { supabase } from '@/lib/supabase';
 
 /** "BUSY: finish your trip" → "Finish your trip". */
@@ -9,7 +10,7 @@ export function plainError(message: string | undefined, fallback = 'That did not
 
 export async function job<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
-  if (error) throw new Error(plainError(error.message));
+  if (error) { leave('server', fn); throw new Error(plainError(error.message)); }
   return data as T;
 }
 

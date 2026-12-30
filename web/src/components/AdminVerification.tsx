@@ -1,4 +1,5 @@
 // Compliance team: driver verification cases, step by step.
+import { Pipeline } from '@/components/AdminScenes';
 import { useCallback, useEffect, useState } from 'react';
 import { Bot, ChevronDown, Download, FileCheck2, Landmark, Loader2, Send, ShieldCheck, Unlock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -28,6 +29,7 @@ export function AdminVerification() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>('action');
   const [open, setOpen] = useState<string | null>(null);
+  const [step, setStep] = useState('');
   const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
@@ -53,17 +55,21 @@ export function AdminVerification() {
     approved: rows.filter((r) => r.status === 'approved').length,
     closed: rows.filter((r) => r.status === 'rejected' || r.status === 'changes_requested').length,
   };
-  const shown = rows.filter((r) => filter === 'action' ? needsAction(r) : filter === 'progress' ? r.status === 'in_progress' && !needsAction(r) : filter === 'approved' ? r.status === 'approved' : r.status === 'rejected' || r.status === 'changes_requested');
+  const at = (r: Row, k: string) => (k === 'approved' ? r.status === 'approved' : r.status === 'in_progress' && r.current_step === k);
+  const age = (l: Row[]) => (l.length ? Math.max(...l.map((c) => (Date.now() - new Date(c.updated_at).getTime()) / 60_000)) : null);
+  const steps = [...Object.entries(STEP_LABELS).map(([key, l]) => { const here = rows.filter((r) => at(r, key)); return { key, title: l.title, n: here.length, oldest: key === 'approved' ? null : age(here), mine: ['platform_review', 'sent_to_authority', 'authority_review'].includes(key) }; })];
+  const shown = step ? rows.filter((r) => at(r, step)) : rows.filter((r) => filter === 'action' ? needsAction(r) : filter === 'progress' ? r.status === 'in_progress' && !needsAction(r) : filter === 'approved' ? r.status === 'approved' : r.status === 'rejected' || r.status === 'changes_requested');
 
   return (
     <>
       <PageHeader title="Driver verification" subtitle="AI check, compliance review, dossier to the transport authority, and its decision." />
+      {rows.length > 0 && <Pipeline steps={steps} picked={step} onPick={setStep} />}
       <AdminPeopleFiles />
       <AdminOwnCarDrivers />
       {loadError && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{loadError}</p>}
       <div className="mb-5 flex flex-wrap gap-2">
         {([['action', 'Needs action'], ['progress', 'In progress'], ['approved', 'Approved'], ['closed', 'Changes / rejected']] as const).map(([f, label]) => (
-          <button key={f} onClick={() => setFilter(f)} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${filter === f ? 'border-[#047857] bg-[#047857] text-white' : 'border-[#E2E8F0] text-[#5B6B82] hover:border-[#CBD5E1]'}`}>{label} · {counts[f]}</button>
+          <button key={f} onClick={() => { setFilter(f); setStep(''); }} className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${filter === f && !step ? 'border-[#047857] bg-[#047857] text-white' : 'border-[#E2E8F0] text-[#5B6B82] hover:border-[#CBD5E1]'}`}>{label} · {counts[f]}</button>
         ))}
       </div>
       {shown.length === 0 ? (

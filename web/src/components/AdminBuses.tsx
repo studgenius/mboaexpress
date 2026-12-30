@@ -1,4 +1,5 @@
 // Team: bus lines, their stops and fares, who may drive them, and a test bus.
+import { LinePlan } from '@/components/AdminScenes';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, BusFront, Loader2, MapPin, Plus, Trash2, X } from 'lucide-react';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
@@ -39,9 +40,10 @@ export function AdminBuses() {
         action={<button onClick={add} className="flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white"><Plus size={16} /> Add a line</button>} />
       {error && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{error}</p>}
       {old > 0 && <p className="mb-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs font-semibold text-[#B45309]">{`${old} lines have no confirmed fare today. Passengers are told to ask the driver.`}</p>}
+      <LinePlan lines={lines} onOpen={edit} />
       {lines.length === 0 ? <Card><EmptyState icon={<BusFront size={22} />} title="No bus lines yet" subtitle="Add the first line with its stops and fares." /></Card> : (
-        <Card className="divide-y divide-[#F1F5F9]">
-          {lines.map((l) => (
+        lines.some((l) => l.stops.length < 2) && <Card className="divide-y divide-[#F1F5F9]">
+          {lines.filter((l) => l.stops.length < 2).map((l) => (
             <button key={l.id} onClick={() => edit(l)} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[#F8FAFC] sm:px-5">
               <span translate="no" className="flex h-11 min-w-11 items-center justify-center rounded-xl bg-[#1D4ED8] px-1.5 font-display text-lg font-bold text-white">{l.code}</span>
               <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{l.name}</span><span className="block text-xs text-[#5B6B82]"><span translate="no">{l.country_name}</span> · <span>{`${l.stops.length} stops`}</span></span></span>

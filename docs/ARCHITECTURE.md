@@ -1041,3 +1041,12 @@ To add a subject: a branch in `admin_cube`, an entry in `SETS`, test group 123.
 `AdminHome.tsx` + `ControlMap.tsx`: the control room. `admin_live` every 10 seconds while the page is seen (opening it is written in the log book once an hour);
 `admin_heat`: usual demand by square of 1 km, day and hour, from three requests.
 "Ask the AI" sends totals only (`brief()`) to `admin-insights` `{ summary }`; without `ANTHROPIC_API_KEY` the app's own rules remain.
+
+## Case files: the exact moment, the device, the report
+
+`20270311090000_case_files.sql`. `admin_case(kind, id)` (event, sos, complaint, driver, person) returns the moment, the facts around it (`trail_of`: never the words of a message nor a full address),
+the devices of the account with a suspicion score (`devices_at`: named by the alarm +55, first seen in the 48 hours before +35, three accounts or more +25, 300 km from the usual one +20, last to sign in +15, two visits at most +5)
+and is written in the audit log once a day per file and administrator. `lib/case.ts` groups the facts, writes the story and the printable report; `CaseFile.tsx` is the side window (`CaseDesk` + `useCase()` opens it from anywhere).
+`auto_isolate` (app_settings, **off**) lets `auto_isolate_device()` block the first device when a high alarm rings and the score reaches 80; never an administrator, never during a trip or an SOS.
+Failed pages keep the last 15 steps (`app_error_moments`: page, kind of button, network, refused function), 30 days, never a word typed or shown. `admin_find` is the search of the team space (Ctrl K, `AdminFrame.tsx`).
+The scenes at the top of the pages are in `AdminScenes.tsx`; the complaints page aims for a first decision in 1, 4, 24 and 72 hours (urgent, high, normal, low), set in `ComplaintBoard.tsx`.

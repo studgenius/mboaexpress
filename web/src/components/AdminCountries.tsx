@@ -1,6 +1,7 @@
 // Admin › Countries & rollout: prepare a new African country (checklist,
 // settings, booking channels, emergency numbers) and move it from planned to
 // pilot to live. Pilot and live countries are the ones users can pick.
+import { LaunchRoad } from '@/components/AdminScenes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Circle, Flag, Globe2, Loader2, MapPin, Pause, Plus, Rocket, Save, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -55,31 +56,21 @@ export function AdminCountries() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const counts = useMemo(() => (rows ?? []).filter((r) => !r.study).reduce<Record<string, number>>((a, r) => ({ ...a, [r.status]: (a[r.status] ?? 0) + 1 }), {}), [rows]);
 
   return (
     <>
       <PageHeader title="Countries & rollout" subtitle="Prepare each new country with a launch checklist, then open it as a pilot and go live. Users only see pilot and live countries."
         action={<button onClick={() => setAdding(true)} className="flex items-center gap-2 rounded-xl bg-[#0F172A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E293B]"><Plus size={16} /> Add a country</button>} />
-      <WaitlistCard />
-      <EuropePaymentsCard />
+      {rows !== null && rows.length > 0 && <LaunchRoad rows={rows} onOpen={setOpen} />}
       {rows === null ? <Spinner /> : (
         <div className="space-y-5">
           {error && <p className="rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">{error}</p>}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            {(['live', 'pilot', 'preparing', 'planned', 'paused'] as Status[]).map((s) => (
-              <Card key={s} className="p-4">
-                <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[#5B6B82]"><span className={`h-2 w-2 rounded-full ${STATUS[s].dot}`} /> {STATUS[s].label}</p>
-                <p className="mt-1 font-display text-3xl font-bold text-[#0F172A]">{counts[s] ?? 0}</p>
-              </Card>
-            ))}
-          </div>
           {rows.length === 0 ? <Card><EmptyState icon={<Globe2 size={22} />} title="No countries yet" subtitle="Add the first country to start its launch checklist." /></Card> : (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {[...rows].sort((x, y) => Number(Boolean(x.study)) - Number(Boolean(y.study))).map((r) => {
                 const pct = r.tasks ? Math.round((r.done / r.tasks) * 100) : r.status === 'live' ? 100 : 0;
                 return (
-                  <button key={r.code} onClick={() => setOpen(r.code)} className="group rounded-3xl border border-[#E2E8F0] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#A7F3D0] hover:shadow-md">
+                  <button key={r.code} onClick={() => setOpen(r.code)} className="group flex flex-col items-stretch rounded-3xl border border-[#E2E8F0] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#A7F3D0] hover:shadow-md">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAFC] text-2xl">{r.flag ?? <Flag size={20} />}</span>
@@ -105,6 +96,7 @@ export function AdminCountries() {
           )}
         </div>
       )}
+      <div className="mt-6"><WaitlistCard /><EuropePaymentsCard /></div>
       {open && <CountryDrawer code={open} onClose={() => setOpen(null)} onChanged={load} />}
       {adding && <AddCountry onClose={() => setAdding(false)} onAdded={(code) => { setAdding(false); load(); setOpen(code); }} />}
     </>

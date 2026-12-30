@@ -5,6 +5,10 @@
 // or release accounts, run scans and download reports. They cannot add,
 // edit or delete events.
 import { AppFaults } from '@/components/AppFaults';
+import { printPage } from '@/lib/print';
+import { CaseDesk, green, plain, useCase } from '@/components/CaseFile';
+import { AutoIsolate, IncidentRadar } from '@/components/IncidentRadar';
+import type { CaseData } from '@/lib/case';
 import { formatMoney } from '@/lib/money';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -216,15 +220,27 @@ ${briefing ? `<h2>Analyst briefing (${escapeHtml(briefing.ai_model === 'rules' ?
 <h2>Payments</h2><p>${report.payments.attempts} attempts · ${report.payments.succeeded} succeeded · ${report.payments.failed} failed · ${report.payments.pending} pending · volume ${escapeHtml(xaf(report.payments.volume_xaf))}</p>
 <h2>Personal data (Law No. 2024/017)</h2><p>${report.privacy.pending_deletions} deletion requests pending (${report.privacy.overdue_deletions} overdue) · ${report.privacy.exports_in_period} data exports · ${report.privacy.open_incidents} incidents not yet reported to the Authority · ${report.privacy.marketing_consents} marketing consents</p>
 <h2>Access</h2><p>${report.access.admins} administrators · ${report.access.isolated_accounts} isolated accounts · ${report.access.admin_actions_in_period} admin actions · demo top-ups ${report.access.demo_topups_on ? '<b>ON</b>' : 'off'}</p>
-<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`;
-  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-  window.open(url, '_blank');
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+</body></html>`;
+  printPage(html, 'mboaexpress-security');
 }
 
 // --- Security Center ----------------------------------------------------------
 
+/** What the team can do with an alarm, inside its file. */
+function EventActions({ c, again }: { c: CaseData; again: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false), [bad, setBad] = useState('');
+  const set = async (status: Status) => { setBusy(true); setBad(''); const { error } = await supabase.from('siem_events').update({ status }).eq('id', c.id); if (error) setBad('Could not update the event.'); else await again(); setBusy(false); };
+  const over = c.status === 'resolved';
+  return <section><div className="flex flex-wrap gap-2">{over ? <button disabled={busy} onClick={() => void set('logged')} className={plain}>Reopen</button> : <><button disabled={busy} onClick={() => void set('resolved')} className={green}>Close the incident</button>{c.status === 'logged' && <button disabled={busy} onClick={() => void set('investigating')} className={plain}>I am looking into it</button>}{c.status === 'investigating' && <span className="flex min-h-[46px] items-center text-sm font-semibold text-[#1D4ED8]">Investigating</span>}</>}</div>{bad && <p role="alert" className="mt-2 text-[13px] font-semibold text-[#B91C1C]">{bad}</p>}</section>;
+}
+
 export function SiemDashboard() {
+  const [turn, setTurn] = useState(0);
+  return <CaseDesk onChanged={() => setTurn((n) => n + 1)} actions={(c, again) => <EventActions c={c} again={again} />}><SiemBoard turn={turn} /></CaseDesk>;
+}
+
+function SiemBoard({ turn }: { turn: number }) {
+  const openCase = useCase();
   const { profile } = useAuth();
   const [days, setDays] = useState(7);
   const [report, setReport] = useState<Report | null>(null);
@@ -233,7 +249,7 @@ export function SiemDashboard() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
-  const [group, setGroup] = useState('All');
+  const [group, setGroup] = useState('All'), [many, setMany] = useState(10);
   const [severity, setSeverity] = useState<'all' | Severity>('all');
   const [view, setView] = useState<'open' | 'resolved' | 'all'>('open');
   const [timeline, setTimeline] = useState<Timeline | null>(null);
@@ -264,6 +280,8 @@ export function SiemDashboard() {
     return () => { supabase.removeChannel(channel); window.clearInterval(timer); };
   }, [load]);
 
+  useEffect(() => { if (turn) void load(); }, [turn, load]);
+
   const runScan = async () => {
     setBusy('scan');
     const { data, error } = await supabase.rpc('run_security_scan');
@@ -289,11 +307,7 @@ export function SiemDashboard() {
     if (error) { setNotice('Could not update the event.'); load(); }
   };
 
-  const isolateAndRefresh = async (userId: string, label: string) => {
-    if (await isolate(userId, label)) { setNotice(`${label} is isolated.`); load(); }
-  };
 
-  const isolatedIds = useMemo(() => new Set((report?.riskiest_accounts ?? []).filter((a) => a.isolated).map((a) => a.user_id)), [report]);
 
   const shown = events.filter((e) => {
     if (view === 'open' && !(e.status === 'logged' || e.status === 'investigating')) return false;
@@ -335,7 +349,7 @@ export function SiemDashboard() {
             <option value={1}>Last 24 hours</option><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>
           </select>
           <button onClick={runScan} disabled={busy !== null} className={btnGhost}>{busy === 'scan' ? <Loader2 size={15} className="animate-spin" /> : <Scan size={15} />} Run scan</button>
-          <button onClick={() => openPrintableReport(report, briefing, profile?.full_name ?? 'Admin')} className={btnGhost}><Download size={15} /> Report</button>
+          <button onClick={() => openPrintableReport(report, briefing, profile?.full_name ?? 'Admin')} className={btnGhost}><Download size={15} /> Security report</button>
           <button onClick={askAnalyst} disabled={busy !== null} className={btnPrimary}>{busy === 'ai' ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} AI briefing</button>
         </div>
       } />
@@ -343,18 +357,16 @@ export function SiemDashboard() {
       {notice && <p className="mb-4 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs font-semibold text-[#334155]">{notice}</p>}
 
       {/* Command band */}
-      <section className="relative mb-5 overflow-hidden rounded-3xl bg-[#0B1220] p-6 text-white shadow-card sm:p-7">
-        <div className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)', backgroundSize: '28px 28px' }} aria-hidden="true" />
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full blur-3xl" style={{ background: `${scoreTone(report.score)}55` }} aria-hidden="true" />
+      <section className="relative mb-5 overflow-hidden rounded-3xl p-5 text-white sm:p-6 obs">
         <div className="relative grid gap-6 lg:grid-cols-[auto_1fr] lg:items-center">
           <div className="flex items-center gap-5">
             <DarkScore score={report.score} />
             <div>
-              <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
+              <p className="flex items-center gap-2 text-[12px] font-semibold text-[#9FB5AB]">
                 <span className="relative flex h-2.5 w-2.5"><span className={`absolute inline-flex h-full w-full rounded-full bg-[#10B981] ${pulse ? 'animate-ping' : ''}`} /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#10B981]" /></span>
                 Live{timeline?.last_event_at ? ` · last event ${formatRelative(timeline.last_event_at)}` : ''}
               </p>
-              <p className="mt-2 flex items-center gap-2 font-display text-2xl font-bold">Threat level <span className={`rounded-full px-3 py-0.5 text-sm ${threat.cls}`}>{threat.label}</span></p>
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-display text-xl font-semibold sm:text-2xl">Threat level <span className={`rounded-full px-3 py-0.5 text-sm ${threat.cls}`}>{threat.label}</span></p>
               <p className="mt-1 text-sm text-[#CBD5E1]">{threat.text}</p>
               <p className="mt-1 text-[12px] text-[#94A3B8]">{report.last_scan ? `Last scan ${formatRelative(report.last_scan.at)}` : 'No scan yet. Run one now.'}</p>
             </div>
@@ -383,6 +395,9 @@ export function SiemDashboard() {
           <span className="flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 font-semibold ring-1 ring-white/10"><UserX size={12} /> {report.access.isolated_accounts} isolated · {timeline?.auto_holds ?? 0} automatic driver holds</span>
         </div>
       </section>
+
+      <IncidentRadar days={days} blips={events.filter((e) => e.event_type !== 'admin_action').map((e) => ({ id: e.id, at: e.created_at, severity: e.severity, lane: meta(e.event_type).group, label: meta(e.event_type).label, text: e.description, times: e.occurrences, open: e.status === 'logged' || e.status === 'investigating', user: e.user_id }))} />
+      <AutoIsolate />
 
       <div className="mb-5 grid gap-5 xl:grid-cols-[2fr_1fr]">
         <Card className="p-5">
@@ -425,7 +440,7 @@ export function SiemDashboard() {
                 </ol>
               </>
             ) : (
-              <div className="flex items-center gap-3 rounded-2xl bg-[#F8FAFC] p-4 text-sm text-[#5B6B82]"><Sparkles size={18} className="shrink-0 text-[#B45309]" /> Click <b>AI briefing</b> for a plain-language summary of what needs attention, in priority order.</div>
+              <div className="flex items-center gap-3 rounded-2xl bg-[#F8FAFC] p-4 text-sm text-[#5B6B82]"><Sparkles size={18} className="shrink-0 text-[#B45309]" /> <span>Press “AI briefing” for a plain-language summary of what needs attention, in priority order.</span></div>
             )}
           </div>
         </Card>
@@ -469,7 +484,7 @@ export function SiemDashboard() {
           </div>
         ) : (
           <div className="divide-y divide-[#F1F5F9]">
-            {shown.map((e) => {
+            {shown.slice(0, many).map((e) => {
               const m = meta(e.event_type);
               const Icon = m.icon;
               const open = e.status === 'logged' || e.status === 'investigating';
@@ -491,23 +506,22 @@ export function SiemDashboard() {
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1.5 sm:justify-end">
+                    <button onClick={() => openCase('event', e.id)} className="rounded-lg bg-[#0B1A15] px-2.5 py-1.5 text-[12px] font-semibold text-white">Open the file</button>
                     {open && e.status === 'logged' && <button onClick={() => setStatus(e.id, 'investigating')} className="rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-[12px] font-semibold hover:bg-[#F8FAFC]">Investigate</button>}
                     {open && <button onClick={() => setStatus(e.id, 'resolved')} className="rounded-lg bg-[#ECFDF5] px-2.5 py-1.5 text-[12px] font-semibold text-[#047857] hover:bg-[#D1FAE5]">Resolve</button>}
-                    {open && e.user_id && !isolatedIds.has(e.user_id) && e.event_type !== 'admin_action' && (
-                      <button onClick={() => isolateAndRefresh(e.user_id as string, e.user_email ?? 'this account')} className="rounded-lg bg-[#FEF2F2] px-2.5 py-1.5 text-[12px] font-semibold text-[#B91C1C] hover:bg-[#FECACA]">Isolate</button>
-                    )}
                     {!open && <button onClick={() => setStatus(e.id, 'logged')} className="rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-[12px] font-semibold text-[#5B6B82] hover:bg-[#F8FAFC]">Reopen</button>}
                   </div>
                 </div>
               );
             })}
+            {shown.length > many && <button onClick={() => setMany(many + 20)} className="min-h-[52px] w-full text-[13px] font-semibold text-[#047857]">{`Show more (${shown.length - many})`}</button>}
           </div>
         )}
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-card">
-          <div className="flex items-center gap-3 bg-gradient-to-r from-[#7F1D1D] to-[#DC2626] px-5 py-4 text-white">
+          <div className="flex items-center gap-3 obs px-5 py-4">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15"><Users size={18} /></span>
             <div><p className="font-display text-base font-bold">Accounts to watch</p><p className="text-[12px] text-white/75">Highest risk from open events</p></div>
             <span className="ml-auto rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold">{report.riskiest_accounts.length}</span>
@@ -521,7 +535,7 @@ export function SiemDashboard() {
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0"><p className="truncate text-sm font-semibold">{a.account}</p><p className="text-[12px] capitalize text-[#5B6B82]">{a.role ?? 'user'} · {a.open_events} open</p></div>
                     {a.isolated ? <span className="rounded-lg bg-[#F1F5F9] px-2 py-1 text-[11px] font-semibold text-[#475569]">Isolated</span>
-                      : <button onClick={() => isolateAndRefresh(a.user_id, a.account)} className="rounded-lg bg-[#DC2626] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#B91C1C]">Isolate</button>}
+                      : <button onClick={() => openCase('person', a.user_id)} className="min-h-[40px] rounded-lg border border-[#E2E8F0] px-3 text-[12px] font-semibold">Open the file</button>}
                   </div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#F1F5F9]"><div className="h-full rounded-full" style={{ width: `${a.risk}%`, background: a.risk >= 40 ? '#DC2626' : a.risk >= 20 ? '#EA580C' : '#F59E0B' }} /></div>
                   <p className="mt-1 text-right text-[11px] font-semibold text-[#5B6B82]">risk {a.risk}/100</p>
@@ -532,7 +546,7 @@ export function SiemDashboard() {
         </div>
 
         <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-card">
-          <div className="flex items-center gap-3 bg-gradient-to-r from-[#0F172A] to-[#334155] px-5 py-4 text-white">
+          <div className="flex items-center gap-3 obs px-5 py-4">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15"><Scale size={18} /></span>
             <div><p className="font-display text-base font-bold">Personal data</p><p className="text-[12px] text-white/75">Law No. 2024/017 compliance</p></div>
           </div>
@@ -554,7 +568,7 @@ export function SiemDashboard() {
         </div>
 
         <div className="overflow-hidden rounded-3xl border border-[#E2E8F0] bg-white shadow-card">
-          <div className="flex items-center gap-3 bg-gradient-to-r from-[#0F172A] to-[#047857] px-5 py-4 text-white">
+          <div className="flex items-center gap-3 obs px-5 py-4">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15"><KeyRound size={18} /></span>
             <div><p className="font-display text-base font-bold">Access & settings</p><p className="text-[12px] text-white/75">Who can do what</p></div>
           </div>

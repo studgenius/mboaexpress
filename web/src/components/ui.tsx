@@ -17,7 +17,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
   return (<>
     <div className="mb-5 flex flex-col justify-between gap-3 sm:mb-6 sm:flex-row sm:items-end sm:gap-6">
       <div className="min-w-0">
-        <h2 className={`font-display text-[22px] font-semibold leading-tight tracking-[-0.03em] text-[#0F172A] sm:block sm:text-[28px] ${twice ? 'hidden' : ''}`}>{title}</h2>
+        <h2 data-page-title="" className={`font-display text-[22px] font-semibold leading-tight tracking-[-0.03em] text-[#0F172A] sm:block sm:text-[28px] ${twice ? 'hidden' : ''}`}>{title}</h2>
         <p className={`max-w-2xl text-sm text-[#475569] sm:mt-1 ${twice ? '' : 'mt-1'}`}>{subtitle}</p>
       </div>
       {action && <div className="shrink-0">{action}</div>}
@@ -27,7 +27,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 }
 
 export function Card({ children, className = '', style }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
-  return <div style={style} className={`rounded-2xl border border-[#ECE8DD] bg-white shadow-[0_4px_18px_rgba(15,23,42,0.04)] ${className}`}>{children}</div>;
+  return <div data-card="" style={style} className={`rounded-2xl border border-[#ECE8DD] bg-white shadow-[0_4px_18px_rgba(15,23,42,0.04)] ${className}`}>{children}</div>;
 }
 
 /** An amount: the figure first, the currency small beside it. */

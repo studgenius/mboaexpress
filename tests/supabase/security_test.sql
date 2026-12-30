@@ -6526,6 +6526,48 @@ BEGIN
   END IF;
   IF has_function_privilege('anon', 'public.admin_cube(text,int)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.district(double precision,double precision,text)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
 END $$;
+
+\echo '124. Case files: administrators only, the right device is suspected, written down once, no words of a message'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9720004-0000-0000-0000-000000000001'; adm uuid; ev uuid; old uuid; new uuid; j jsonb; s text; al uuid; rid uuid; n int;
+BEGIN
+  PERFORM t_as(''); SELECT id INTO adm FROM profiles WHERE role = 'admin' LIMIT 1; SET LOCAL session_replication_role = replica;
+  UPDATE profiles SET created_at = now() - interval '90 days' WHERE id = u; DELETE FROM user_devices WHERE user_id = u;
+  INSERT INTO user_devices (user_id, device_hash, label, platform, form_factor, approx_lat, approx_lng, first_seen, last_seen, seen_count) VALUES (u, repeat('a', 64), 'Usual', 'ios', 'phone', 4.1, 9.7, now() - interval '60 days', now(), 90) RETURNING id INTO old;
+  INSERT INTO user_devices (user_id, device_hash, label, platform, form_factor, approx_lat, approx_lng, first_seen, last_seen, seen_count) VALUES (u, repeat('b', 64), 'Unknown', 'android', 'phone', 6.5, 3.4, now() - interval '1 hour', now(), 1) RETURNING id INTO new;
+  INSERT INTO sos_alerts (user_id, user_name, latitude, longitude, status, note, created_at, handled_by, handled_at, closed_at) VALUES (u, 'x', 4, 9, 'resolved', 'Test, no danger', now() - interval '30 minutes', adm, now() - interval '25 minutes', now() - interval '20 minutes') RETURNING id INTO al;
+  SELECT id INTO rid FROM ride_requests WHERE user_id = u LIMIT 1; UPDATE sos_alerts SET status = 'resolved' WHERE user_id = u;
+  DELETE FROM ride_requests WHERE false; UPDATE ride_requests SET status = 'completed' WHERE u IN (user_id, driver_id) AND status IN ('accepted', 'arrived', 'in_progress');
+  SET LOCAL session_replication_role = origin;
+  -- Off by itself: the alarm changes nothing.
+  ev := siem_log('account_takeover_risk', 'high', u, 'Account used about 720 km apart', jsonb_build_object('device_id', new), 'detector', 't124', NULL);
+  IF (SELECT status FROM user_devices WHERE id = new) <> 'active' THEN PERFORM t_fail('isolated although switched off'); END IF;
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  FOREACH s IN ARRAY ARRAY[format('SELECT admin_case(''event'', %L)', ev), 'SELECT admin_find(''te'')', 'SELECT admin_auto_isolate(true)', 'SELECT admin_fault(''x'')', format('SELECT trail_of(%L, now(), now(), now())', u), format('SELECT devices_at(%L, now())', u), 'SELECT * FROM app_error_moments'] LOOP BEGIN EXECUTE s; PERFORM t_fail('a passenger can: ' || s); EXCEPTION WHEN insufficient_privilege THEN NULL; END; END LOOP;
+  PERFORM t_as(adm::text);
+  j := admin_case('event', ev::text); PERFORM admin_case('event', ev::text);
+  IF j -> 'devices' -> 0 ->> 'id' <> new::text OR (j -> 'devices' -> 0 ->> 'doubt')::int < 80 OR (j -> 'devices' -> 1 ->> 'doubt')::int > 20 THEN PERFORM t_fail('the wrong device is suspected: ' || (j -> 'devices')::text); END IF;
+  j := admin_case('sos', al::text); IF j ->> 'closed_at' IS NULL OR NOT (j -> 'trail') @> '[{"k": "sos_closed"}]' OR NOT (j -> 'trail') @> '[{"k": "sos_taken"}]' THEN PERFORM t_fail('story of a closed SOS'); END IF;
+  PERFORM admin_case('person', u::text); PERFORM admin_case('driver', d::text); PERFORM admin_find('%'); PERFORM admin_find('a''; DROP TABLE x');
+  BEGIN PERFORM admin_case('event', 'x'); PERFORM t_fail('bad id'); EXCEPTION WHEN raise_exception THEN NULL; END;
+  PERFORM admin_auto_isolate(true); RESET ROLE; PERFORM t_as('');
+  SELECT count(*) INTO n FROM siem_events WHERE user_id = adm AND description LIKE 'Case opened: SEC-%' AND metadata ->> 'about' = u::text; IF n <> 1 THEN PERFORM t_fail('opening a file is written down once: ' || n); END IF;
+  -- On: the unknown device goes, the usual one stays.
+  PERFORM siem_log('account_takeover_risk', 'high', u, 'Account used about 720 km apart', jsonb_build_object('device_id', new), 'detector', 't124', NULL);
+  IF (SELECT status FROM user_devices WHERE id = new) <> 'blocked' OR (SELECT status FROM user_devices WHERE id = old) <> 'active' THEN PERFORM t_fail('automatic isolation'); END IF;
+  -- Never during an SOS.
+  SET LOCAL session_replication_role = replica; UPDATE user_devices SET status = 'active' WHERE id = new; UPDATE sos_alerts SET status = 'active' WHERE id = al; SET LOCAL session_replication_role = origin;
+  PERFORM siem_log('fraud_scam', 'critical', u, 'x', jsonb_build_object('device_id', new), 'detector', NULL, NULL);
+  IF (SELECT status FROM user_devices WHERE id = new) = 'blocked' THEN PERFORM t_fail('phone cut during an SOS'); END IF;
+  UPDATE app_settings SET value = jsonb_set(value, '{on}', 'false') WHERE key = 'auto_isolate';
+  DELETE FROM app_error_people WHERE user_id = u;
+  -- The way to a fault: only for a fault this person reported, and cleaned.
+  SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  PERFORM report_app_moment('Fault t124', 'home', '1.0', 'iphone', '3g', '[{"k":"page","v":"home","s":4}]'); PERFORM report_app_error('Fault t124', 'home', '', '1.0', 'iphone');
+  PERFORM report_app_moment('Fault t124', 'home', '1.0', 'iphone', '3g', '[{"k":"tap","v":"<b>jean@x.cm +237</b>","s":"x"},{"k":"evil","v":"home","s":4}]');
+  RESET ROLE; PERFORM t_as('');
+  SELECT count(*) INTO n FROM app_error_moments m JOIN app_errors e ON e.hash = m.hash WHERE e.message LIKE 'Fault t124%'; IF n <> 1 OR EXISTS (SELECT 1 FROM app_error_moments WHERE crumbs::text ~ '[<@+]|evil') THEN PERFORM t_fail('steps of a fault: ' || n); END IF;
+  IF siem_scam_phrase(regexp_replace('give me your trip PIN.', '\mtrip PIN\M', '', 'gi')) OR NOT siem_scam_phrase(regexp_replace('send your MoMo PIN', '\mtrip PIN\M', '', 'gi')) THEN PERFORM t_fail('PIN words'); END IF;
+END $$;
 ROLLBACK;
 
 \echo 'ALL SECURITY TESTS PASSED'

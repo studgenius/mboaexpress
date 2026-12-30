@@ -67,4 +67,5 @@ Per ride: fare, tax and state, seen by the driver and the team. The monthly list
 * Pages that failed (`app_errors`): message, page, kind of phone, cleaned of names, numbers and keys; 90 days. Who met them is kept for the count only (`app_error_people`), never shown.
 * Invitations (`invites`): who invited whom, to pay the points once. The inviter sees counts, never the name of the friend.
 * Drivers kept (`favourite_drivers`): seen by the passenger alone; the driver sees a number from three people.
+* Case files: administrators only, every opening recorded; facts and districts, never the words of a message. The suspicion score of a device is a help: a person decides, and the automatic isolation is off by default. Steps before a failed page are kept 30 days, without any typed or displayed word.
 * Observatory: the files taken away hold counted figures only. The live map shows drivers on duty (first name, plate) and the start of trips under way; opening it is recorded.

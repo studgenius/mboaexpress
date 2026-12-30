@@ -1,6 +1,7 @@
 // Team: pages that failed on somebody's phone. The message only: never a name, a number or a position.
 import { useEffect, useState } from 'react';
-import { Bug, Check, ChevronDown, Smartphone } from 'lucide-react';
+import { Bug, Check, ChevronRight } from 'lucide-react';
+import { FaultFile } from '@/components/FaultFile';
 import { Card } from '@/components/ui';
 import { job } from '@/lib/jobs';
 import { formatRelative } from '@/lib/utils';
@@ -22,16 +23,12 @@ export function AppFaults() {
       </div>
       {f.list.length > 0 && <ul className="mt-3 divide-y divide-[#F1EEE5]">{f.list.slice(0, 12).map((x) => (
         <li key={x.hash} className={x.solved_at ? 'opacity-60' : ''}>
-          <button onClick={() => setOpen(open === x.hash ? '' : x.hash)} aria-expanded={open === x.hash} className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left">
+          <button onClick={() => setOpen(x.hash)} className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left">
             <span className="min-w-0 flex-1"><span translate="no" className="block truncate text-[13px] font-semibold text-[#0F172A]">{x.message}</span><span className="block text-xs text-[#5B6B82]"><span translate="no">{x.page}</span> · <span>{`${x.people} ${x.people === 1 ? 'person' : 'people'}`}</span> · <span>{formatRelative(x.last_at)}</span></span></span>
-            {x.solved_at && <Check size={16} className="shrink-0 text-[#047857]" />}<ChevronDown size={16} className={`shrink-0 text-[#5B6B82] transition ${open === x.hash ? 'rotate-180' : ''}`} />
+            {x.solved_at && <Check size={16} className="shrink-0 text-[#047857]" />}<ChevronRight size={16} className="shrink-0 text-[#5B6B82]" />
           </button>
-          {open === x.hash && <div className="mb-3 rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#475569]">
-            <p className="flex flex-wrap gap-x-3 gap-y-1"><span className="flex items-center gap-1"><Smartphone size={13} /><span translate="no">{Object.entries(x.phones).map(([k, n]) => `${k} ${n}`).join(' · ')}</span></span><span translate="no">v{x.version}</span><span>{`${x.times} times since ${new Date(x.first_at).toLocaleDateString([], { day: 'numeric', month: 'short' })}`}</span></p>
-            {x.stack && <pre translate="no" className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all text-[11px] leading-relaxed">{x.stack}</pre>}
-            {!x.solved_at && <button onClick={() => void job<Faults>('admin_solve_error', { p_hash: x.hash }).then(setF, () => undefined)} className="mt-2 min-h-[44px] rounded-xl bg-[#047857] px-4 text-[13px] font-semibold text-white">Mark as repaired</button>}
-          </div>}
         </li>))}</ul>}
+      {open && <FaultFile hash={open} onClose={() => setOpen('')} onSolved={() => job<Faults>('admin_solve_error', { p_hash: open }).then(setF)} />}
     </Card>
   );
 }

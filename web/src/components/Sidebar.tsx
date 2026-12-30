@@ -129,7 +129,7 @@ export function getNavItems(role: UserRole, work = false): { primary: NavItem[];
         { id: 'awatch', label: 'Drivers to watch', icon: Eye },
         { id: 'averification', label: 'Driver verification', icon: ShieldCheck },
         { id: 'apassengers', label: 'Passengers', icon: Users },
-        { id: 'acomplaints', label: 'Complaints', icon: AlertCircle },
+        { id: 'acomplaints', label: 'Complaint routing', icon: AlertCircle },
         { id: 'siem', label: 'Security Center', icon: Shield },
       ],
       secondary: [
@@ -146,7 +146,6 @@ export function getNavItems(role: UserRole, work = false): { primary: NavItem[];
         { id: 'apromotions', label: 'Promotions', icon: Megaphone },
         { id: 'aanalytics', label: 'Analytics', icon: BarChart3 },
         { id: 'aiscanner', label: 'Scans & isolation', icon: Cpu },
-        { id: 'complaintai', label: 'Complaint routing', icon: Building2 },
         { id: 'asurveys', label: 'Surveys & feedback', icon: ClipboardList },
       ],
     };
@@ -171,10 +170,10 @@ const LINKED_PAGES: Record<UserRole, string[]> = {
   customer: ['relay', 'visits', 'airport', 'circle', 'application', 'buses', 'send', 'market', 'essentials', 'moving', 'meals', 'bakery', 'groceries', 'pharmacy', 'drinks'],
   driver: ['circle', 'mybus'],
   owner: ['circle'],
-  admin: [],
+  admin: ['complaintai'],
   partner: [],
 };
-const ACCOUNT_PAGES: Record<string, string> = { relay: 'Border relay', visits: 'Guided visits', airport: 'Airport', send: 'Parcel in the city', market: 'Market basket', essentials: 'Gas and water', moving: 'Moving', meals: 'Meals', bakery: 'Bakery', groceries: 'Groceries', pharmacy: 'Pharmacy', drinks: 'Drinks', buses: 'Buses', mybus: 'My bus line', profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', start: 'My file' };
+const ACCOUNT_PAGES: Record<string, string> = { complaintai: 'Complaint routing', relay: 'Border relay', visits: 'Guided visits', airport: 'Airport', send: 'Parcel in the city', market: 'Market basket', essentials: 'Gas and water', moving: 'Moving', meals: 'Meals', bakery: 'Bakery', groceries: 'Groceries', pharmacy: 'Pharmacy', drinks: 'Drinks', buses: 'Buses', mybus: 'My bus line', profile: 'Profile', settings: 'Settings', partner: 'My shop', circle: 'Ubuntu Circle', start: 'My file' };
 
 export function canOpen(role: UserRole, view: string): boolean {
   const { primary, secondary } = getNavItems(role);

@@ -1,4 +1,5 @@
 // Team: intercity bus companies, their stations, departures and prices.
+import { DepartureBoard } from '@/components/AdminScenes';
 import { useCallback, useEffect, useState } from 'react';
 import { BusFront, Loader2, MapPin, Plus, Trash2, X } from 'lucide-react';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
@@ -38,6 +39,7 @@ export function AdminCoaches() {
       <PageHeader title="Intercity buses" subtitle="Companies, stations, departures and prices. Check them with the company before publishing."
         action={<button onClick={add} className="flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white"><Plus size={16} /> Add a company</button>} />
       {error && <p role="alert" className="mb-4 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">{error}</p>}
+      <DepartureBoard list={list} onOpen={edit} />
       {list.length === 0 ? <Card><EmptyState icon={<BusFront size={22} />} title="No bus company yet" subtitle="Add the first company with its stations and prices." /></Card> : (
         <Card className="divide-y divide-[#F1F5F9]">
           {list.map((c) => (

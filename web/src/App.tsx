@@ -70,6 +70,8 @@ const files = {
   AccidentReport: () => import('@/components/AccidentReport'),
   AdminCountries: () => import('@/components/AdminCountries'),
   AdminRules: () => import('@/components/AdminRules'),
+  AdminFrame: () => import('@/components/AdminFrame'),
+  ComplaintBoard: () => import('@/components/ComplaintBoard'),
   AdminDriverWatch: () => import('@/components/AdminDriverWatch'),
   Borders: () => import('@/components/Borders'),
   RelayPage: () => import('@/components/RelayPage'),
@@ -154,17 +156,18 @@ const Support = page(files.SharedViews, 'Support');
 const SettingsView = page(files.SharedViews, 'SettingsView');
 const Promotions = page(files.SharedViews, 'Promotions');
 const ComplaintsView = page(files.SharedViews, 'ComplaintsView');
-const AiComplaintRouter = page(files.SharedViews, 'AiComplaintRouter');
+const AdminFind = page(files.AdminFrame, 'AdminFind');
+const AdminFrame = page(files.AdminFrame, 'AdminFrame');
+const AiComplaintRouter = page(files.ComplaintBoard, 'AiComplaintRouter');
 const ActiveJourney = page(files.JourneyViews, 'ActiveJourney');
 const AdminHome = page(files.AdminHome, 'AdminHome');
 const Observatory = page(files.Observatory, 'Observatory');
 /** The subjects of the observatory under the title of each page of the team. */
-const OBSERVED: Record<string, SetKey[]> = { apay: ['money'], apassengers: ['people', 'trips'], apricing: ['trips', 'offers'], arules: ['papers', 'training'], acoaches: ['coaches'], abuses: ['buses'], adriverservices: ['payouts', 'training', 'reviews'], aerrands: ['errands', 'shops'], apartners: ['shops', 'errands'], acontent: ['content'], apromotions: ['offers', 'people'], aiscanner: ['security'], asurveys: ['surveys', 'reviews'], complaintai: ['complaints'], acomplaints: ['complaints'], averification: ['papers', 'training'] };
+const OBSERVED: Record<string, SetKey[]> = { adrivers: ['trips', 'reviews', 'papers'], acomplaints: ['complaints'], complaintai: ['complaints'], apay: ['money'], apassengers: ['people', 'trips'], apricing: ['trips', 'offers'], arules: ['papers', 'training'], acoaches: ['coaches'], abuses: ['buses'], adriverservices: ['payouts', 'training', 'reviews'], aerrands: ['errands', 'shops'], apartners: ['shops', 'errands'], acontent: ['content'], apromotions: ['offers', 'people'], aiscanner: ['security'], asurveys: ['surveys', 'reviews'], averification: ['papers', 'training'] };
 const AdminDrivers = page(files.AdminViews, 'AdminDrivers');
 const AdminPassengers = page(files.AdminViews, 'AdminPassengers');
 const AdminTrips = page(files.AdminViews, 'AdminTrips');
 const AdminPricing = page(files.AdminViews, 'AdminPricing');
-const AdminComplaints = page(files.AdminViews, 'AdminComplaints');
 const AdminVerification = page(files.AdminViews, 'AdminVerification');
 const AdminPromotions = page(files.AdminViews, 'AdminPromotions');
 const AdminAnalytics = page(files.AdminViews, 'AdminAnalytics');
@@ -380,7 +383,7 @@ function Dashboard() {
       case 'apassengers': return <AdminPassengers />;
       case 'atrips': return <AdminTrips />;
       case 'apricing': return <AdminPricing />;
-      case 'acomplaints': return <AdminComplaints />;
+      case 'acomplaints': return <AiComplaintRouter />;
       case 'averification': return <AdminVerification />;
       case 'apromotions': return <AdminPromotions />;
       case 'aanalytics': return <AdminAnalytics />;
@@ -409,7 +412,7 @@ function Dashboard() {
       <main className={`transition-[margin] duration-200 ${mini ? 'lg:ml-[72px]' : 'lg:ml-[248px]'}`}>
         <ConnectivityBanner />
         {role === 'admin' && <SosTeamBar onOpen={() => setActiveView('asos')} hidden={view === 'asos'} />}
-        <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className="sticky top-0 z-[1050] grid min-h-[60px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[64px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]">
+        <header style={{ paddingTop: 'env(safe-area-inset-top)' }} className={`sticky top-0 z-[1050] grid min-h-[60px] ${role === 'admin' ? 'grid-cols-[minmax(0,1fr)_auto_auto]' : 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]'} items-center gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:relative sm:min-h-[64px] sm:px-8 lg:px-[max(2.5rem,calc((100%_-_1450px)/2_+_2.5rem))]`}>
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             {/* The menu opens from "More" only; a page that is not in the bar shows the way back. */}
             {!isTab(role, work, view) && <button className="-ml-2 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#334155] lg:hidden" aria-label="Back" onClick={goBack}><ChevronLeft size={24} strokeWidth={1.9} /></button>}
@@ -422,6 +425,7 @@ function Dashboard() {
           {showSos ? <SosPill /> : <span />}
           <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
             {/* On a phone she stays up here, so that she covers no price and no button. */}
+            {role === 'admin' && <AdminFind onGo={(v) => { setActiveView(v); window.scrollTo({ top: 0 }); }} />}
             <AwaBarButton />
             {/* Notifications */}
             <div ref={notifRef} className="relative">
@@ -456,7 +460,7 @@ function Dashboard() {
 
             {/* User Dropdown */}
             <div ref={dropdownRef} className={`relative ${showSos && VIEWS_WITH_OWN_BAR.includes(view) ? 'hidden sm:block' : ''}`}>
-              <button onClick={() => setDropdownOpen(!dropdownOpen)} className="flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-[#F8FAFC]">
+              <button onClick={() => setDropdownOpen(!dropdownOpen)} className={`${role === 'admin' ? 'hidden sm:flex' : 'flex'} items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-[#F8FAFC]`}>
                 <span className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${work && role === 'customer' ? 'bg-[#E9D48A] text-[#0F172A]' : 'bg-[#E2E8F0] text-[#064E3B]'}`}>{profile.full_name?.charAt(0).toUpperCase() ?? 'U'}</span>
                 <span className="hidden text-left sm:block"><span className="flex items-center gap-2"><span translate="no" className="text-xs font-semibold">{profile.full_name}</span>{role === 'customer' && <ModeTag />}</span><span className="block text-[11px] text-[#5B6B82]">{roleLabel(role)}</span></span>
                 <ChevronDown size={15} className={`text-[#5B6B82] transition ${dropdownOpen ? 'rotate-180' : ''}`} />
@@ -489,7 +493,7 @@ function Dashboard() {
           )}
           {relay.relay && (role === 'customer' ? ['home', 'journey', 'relay'] : ['home', 'navigation']).includes(view) && <RelayCard relay={relay.relay} reload={relay.reload} offline={relay.offline} />}
           {role === 'customer' && (view === 'home' || view === 'journey') && <SecondCarCard onNavigate={setActiveView} />}
-          <PageTitle.Provider value={barTitle}><UnderHeader.Provider value={role === 'admin' && OBSERVED[view] ? <Observatory key={view} sets={OBSERVED[view]} compact /> : null}><PageBoundary key={view}><Suspense fallback={<Spinner />}>{renderView()}</Suspense></PageBoundary></UnderHeader.Provider></PageTitle.Provider>
+          <PageTitle.Provider value={barTitle}><UnderHeader.Provider value={role === 'admin' && OBSERVED[view] ? <Observatory key={view} sets={OBSERVED[view]} compact /> : null}><PageBoundary key={view}><Suspense fallback={<Spinner />}>{role === 'admin' ? <AdminFrame view={view}>{renderView()}</AdminFrame> : renderView()}</Suspense></PageBoundary></UnderHeader.Provider></PageTitle.Provider>
         </div>
       </main>
       {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}

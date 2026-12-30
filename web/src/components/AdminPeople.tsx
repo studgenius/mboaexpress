@@ -5,6 +5,7 @@ import { AlertTriangle, Ban, CarFront, CheckCircle2, Crown, Mail, MessageCircle,
 import { supabase } from '@/lib/supabase';
 import { formatRelative } from '@/lib/utils';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
+import { plain, useCase } from '@/components/CaseFile';
 import { Drawer, DetailRow } from '@/components/Drawer';
 import type { Profile } from '@/lib/types';
 
@@ -110,6 +111,7 @@ export function AdminDrivers() {
 }
 
 function DriverDrawer({ driver, risk, onClose, onChanged }: { driver: Profile | null; risk: Risk | null; onClose: () => void; onChanged: () => void }) {
+  const openCase = useCase();
   const [reason, setReason] = useState('');
   const [vehicle, setVehicle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -150,6 +152,7 @@ function DriverDrawer({ driver, risk, onClose, onChanged }: { driver: Profile | 
     <Drawer open onClose={onClose} title={driver.full_name ?? 'Driver'} subtitle={`${driver.vehicle_type ?? 'No vehicle'} · ${driver.vehicle_plate ?? 'no plate'}`}>
       <div className="space-y-5">
         <div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${st.cls}`}>{st.label}</span>{driver.is_online && !isHeld && <span className="rounded-full bg-[#ECFDF5] px-2.5 py-1 text-xs font-semibold text-[#047857]">Online</span>}</div>
+        <button onClick={() => { onClose(); openCase('person', driver.id); }} className={`${plain} w-full`}>Open the full file: trips, money, devices</button>
         <div className="divide-y divide-[#F1F5F9]">
           <DetailRow label="Phone" value={driver.phone ? <a href={`tel:${driver.phone}`} className="text-[#047857] underline">{driver.phone}</a> : '—'} />
           <DetailRow label="Rating" value={`${driver.rating?.toFixed(1) ?? '5.0'} ★ · ${driver.total_trips ?? 0} trips`} />
@@ -197,6 +200,7 @@ function DriverDrawer({ driver, risk, onClose, onChanged }: { driver: Profile | 
 interface Contact { id: string; name: string; phone: string | null; email: string | null; city: string | null; member_since: string; trips: number; last_trip: { at: string; route: string; status: string } | null; open_complaints: number; active_sos: number; emergency_contacts: number }
 
 export function AdminPassengers() {
+  const openCase = useCase();
   const [passengers, setPassengers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -251,6 +255,7 @@ export function AdminPassengers() {
               <a href={contact.phone ? wa(contact.phone) : undefined} target="_blank" rel="noreferrer" aria-disabled={!contact.phone} className={`flex flex-col items-center gap-1.5 rounded-2xl border border-[#E2E8F0] p-3 text-xs font-semibold ${contact.phone ? 'hover:bg-[#F8FAFC]' : 'pointer-events-none opacity-40'}`}><MessageCircle size={18} className="text-[#15803D]" /> WhatsApp</a>
               <a href={contact.email ? `mailto:${contact.email}` : undefined} aria-disabled={!contact.email} className={`flex flex-col items-center gap-1.5 rounded-2xl border border-[#E2E8F0] p-3 text-xs font-semibold ${contact.email ? 'hover:bg-[#F8FAFC]' : 'pointer-events-none opacity-40'}`}><Mail size={18} className="text-[#0F172A]" /> Email</a>
             </div>
+            <button onClick={() => { setContact(null); openCase('person', contact.id); }} className={`${plain} w-full`}>Open the full file: trips, money, devices</button>
             <div className="divide-y divide-[#F1F5F9]">
               <DetailRow label="Phone" value={contact.phone ?? '—'} />
               <DetailRow label="Email" value={contact.email ?? '—'} />

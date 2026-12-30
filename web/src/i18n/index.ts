@@ -59,7 +59,7 @@ function lookup(text: string): string | null {
     // Short patterns only around numbers, so that names and messages are never altered.
     if (p.strict && !/\d/.test(m.slice(1).join(''))) continue;
     const values: string[] = [];
-    p.order.forEach((n, i) => { values[n] = dict!.get(m[i + 1]) ?? m[i + 1]; });
+    p.order.forEach((n, i) => { values[n] = dict!.get(m[i + 1]) ?? m[i + 1].replace(/^(\d+) days$/, '$1 jours'); });
     return p.to.replace(/\{(\d)\}/g, (_, n) => values[Number(n)] ?? '');
   }
   return null;

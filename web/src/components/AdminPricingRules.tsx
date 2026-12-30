@@ -1,5 +1,6 @@
 // Team: decisions of the authorities on fares, busy times under them, and the
 // loyalty tiers of drivers.
+import { WeekHours } from '@/components/AdminScenes';
 import { MoneyInput } from '@/components/MoneyInput';
 import { useCallback, useEffect, useState } from 'react';
 import { Award, Landmark, Loader2, Plus, TrendingUp, X } from 'lucide-react';
@@ -81,7 +82,8 @@ export function AdminPricingRules() {
         <p className="mt-1 text-xs text-[#5B6B82]">{`Now: ${r.waiting} waiting, ${r.free_drivers} free drivers, ${r.now.pct > 0 ? `+${Math.round(r.now.pct)}%` : 'normal price'}.`} {ceiling === undefined ? 'Record a maximum increase first.' : `Never above +${ceiling}%.`}</p>
         <label className="mt-3 flex min-h-[44px] items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={r.busy.enabled} disabled={ceiling === undefined && !r.busy.enabled} onChange={(e) => setR({ ...r, busy: { ...r.busy, enabled: e.target.checked } })} className="h-5 w-5 accent-[#047857]" /> Higher prices at busy times</label>
         <label className="flex min-h-[44px] items-center gap-3 text-sm"><input type="checkbox" checked={r.busy.demand.enabled} onChange={(e) => setR({ ...r, busy: { ...r.busy, demand: { enabled: e.target.checked } } })} className="h-5 w-5 accent-[#047857]" /> Also when many people wait for few drivers</label>
-        <div className="mt-2 space-y-3">{r.busy.hours.map((h, i) => (
+        {r.busy.hours.length > 0 && <WeekHours hours={r.busy.hours} on={r.busy.enabled} />}
+        <div className="mt-3 space-y-3">{r.busy.hours.map((h, i) => (
           <div key={i} className="rounded-2xl bg-[#F8FAFC] p-3">
             <div className="flex gap-1">{DAYS.map((d, k) => { const on = h.days.includes(k + 1); return <button key={k} type="button" aria-label={DAY_NAMES[k]} aria-pressed={on} translate="no" onClick={() => slot(i, { days: on ? h.days.filter((x) => x !== k + 1) : [...h.days, k + 1].sort() })} className={`h-9 flex-1 rounded-lg text-xs font-semibold ${on ? 'bg-[#0F172A] text-white' : 'bg-white text-[#5B6B82]'}`}>{d}</button>; })}</div>
             <div className="mt-2 grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_80px_44px] items-end gap-2">
