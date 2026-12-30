@@ -26,7 +26,7 @@ import { useTripEnd } from '@/lib/trip-end';
 import { pendingPayLink } from '@/lib/abroad';
 import { chosenLanguage, loadAdminFrench, setLanguage } from '@/i18n';
 import { PageBoundary } from '@/components/PageBoundary';
-import { PageTitle, Spinner } from '@/components/ui';
+import { PageTitle, UnderHeader, Spinner } from '@/components/ui';
 import { useShareDriverLocation } from '@/lib/live-map';
 import { useShareBusPosition } from '@/lib/bus';
 import { isTourRole } from '@/lib/tour';
@@ -39,6 +39,7 @@ import { NATIVE_BACK } from '@/lib/native';
 import { MessageAlert } from '@/components/MessageAlert';
 import { useUnreadMessages } from '@/lib/messages';
 import { isTab, MobileTabBar, VIEWS_WITH_OWN_BAR } from '@/components/MobileTabBar';
+import type { SetKey } from '@/lib/cube-sets';
 import { AwaHelp } from '@/components/AwaHelp';
 import { nowOn } from '@/lib/faults';
 import { useInviteOfLink } from '@/lib/invites';
@@ -76,6 +77,8 @@ const files = {
   AdminErrands: () => import('@/components/AdminErrands'),
   AdminPartners: () => import('@/components/AdminPartners'),
   AdminViews: () => import('@/components/AdminViews'),
+  AdminHome: () => import('@/components/AdminHome'),
+  Observatory: () => import('@/components/Observatory'),
   ChannelBooking: () => import('@/components/ChannelBooking'),
   CustomerViews: () => import('@/components/CustomerViews'),
   CustomerHome: () => import('@/components/CustomerHome'),
@@ -153,7 +156,10 @@ const Promotions = page(files.SharedViews, 'Promotions');
 const ComplaintsView = page(files.SharedViews, 'ComplaintsView');
 const AiComplaintRouter = page(files.SharedViews, 'AiComplaintRouter');
 const ActiveJourney = page(files.JourneyViews, 'ActiveJourney');
-const AdminHome = page(files.AdminViews, 'AdminHome');
+const AdminHome = page(files.AdminHome, 'AdminHome');
+const Observatory = page(files.Observatory, 'Observatory');
+/** The subjects of the observatory under the title of each page of the team. */
+const OBSERVED: Record<string, SetKey[]> = { apay: ['money'], apassengers: ['people', 'trips'], apricing: ['trips', 'offers'], arules: ['papers', 'training'], acoaches: ['coaches'], abuses: ['buses'], adriverservices: ['payouts', 'training', 'reviews'], aerrands: ['errands', 'shops'], apartners: ['shops', 'errands'], acontent: ['content'], apromotions: ['offers', 'people'], aiscanner: ['security'], asurveys: ['surveys', 'reviews'], complaintai: ['complaints'], acomplaints: ['complaints'], averification: ['papers', 'training'] };
 const AdminDrivers = page(files.AdminViews, 'AdminDrivers');
 const AdminPassengers = page(files.AdminViews, 'AdminPassengers');
 const AdminTrips = page(files.AdminViews, 'AdminTrips');
@@ -316,7 +322,7 @@ function Dashboard() {
     // Closed in this country: said clearly, whatever link led here.
     if (content && !viewOpen(content, view)) return <ServiceClosed c={content} onNavigate={setActiveView} />;
     switch (view) {
-      case 'home': return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : role === 'partner' ? <PartnerHub onNavigate={setActiveView} /> : <OwnerHome onNavigate={setActiveView} />;
+      case 'home': return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome onNavigate={setActiveView} /> : role === 'partner' ? <PartnerHub onNavigate={setActiveView} /> : <OwnerHome onNavigate={setActiveView} />;
       case 'start': return <StartGuide key={role} onNavigate={setActiveView} />;
       case 'book': return <BookRide onNavigate={setActiveView} />;
       case 'journey': return <ActiveJourney onNavigate={setActiveView} />;
@@ -392,7 +398,7 @@ function Dashboard() {
       case 'support': return <Support onNavigate={setActiveView} />;
       case 'complaints': return <ComplaintsView onNavigate={setActiveView} />;
       case 'settings': return <SettingsView />;
-      default: return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome /> : role === 'partner' ? <PartnerHub onNavigate={setActiveView} /> : <OwnerHome onNavigate={setActiveView} />;
+      default: return role === 'customer' ? <CustomerHome onNavigate={setActiveView} /> : role === 'driver' ? <DriverHome onNavigate={setActiveView} /> : role === 'admin' ? <AdminHome onNavigate={setActiveView} /> : role === 'partner' ? <PartnerHub onNavigate={setActiveView} /> : <OwnerHome onNavigate={setActiveView} />;
     }
   };
 
@@ -483,7 +489,7 @@ function Dashboard() {
           )}
           {relay.relay && (role === 'customer' ? ['home', 'journey', 'relay'] : ['home', 'navigation']).includes(view) && <RelayCard relay={relay.relay} reload={relay.reload} offline={relay.offline} />}
           {role === 'customer' && (view === 'home' || view === 'journey') && <SecondCarCard onNavigate={setActiveView} />}
-          <PageTitle.Provider value={barTitle}><PageBoundary key={view}><Suspense fallback={<Spinner />}>{renderView()}</Suspense></PageBoundary></PageTitle.Provider>
+          <PageTitle.Provider value={barTitle}><UnderHeader.Provider value={role === 'admin' && OBSERVED[view] ? <Observatory key={view} sets={OBSERVED[view]} compact /> : null}><PageBoundary key={view}><Suspense fallback={<Spinner />}>{renderView()}</Suspense></PageBoundary></UnderHeader.Provider></PageTitle.Provider>
         </div>
       </main>
       {payFor && <Suspense fallback={null}><PayFor token={payFor} onDone={() => setPayFor(null)} /></Suspense>}

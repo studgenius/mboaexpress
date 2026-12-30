@@ -1,3 +1,4 @@
+import { Observatory, type Seen } from '@/components/Observatory';
 import { ComplaintChat } from '@/components/ComplaintChat';
 import { useState, useEffect } from 'react';
 import { Users, CarFront, TrendingUp, AlertTriangle, Navigation, Bike, Package, Briefcase } from 'lucide-react';
@@ -12,102 +13,18 @@ import { TripDetail, tripStatus } from '@/components/TripDetail';
 import { LiveMap } from '@/components/LiveMap';
 import type { MapVehicle } from '@/lib/live-map';
 
-export function AdminHome() {
-  const [stats, setStats] = useState({ trips: 0, drivers: 0, online: 0, passengers: 0, businesses: 0, revenue: 0, activeRides: 0, complaints: 0, errands: 0, shops: 0 });
-  const [recentTrips, setRecentTrips] = useState<RideRequest[]>([]);
-  const [vehicles, setVehicles] = useState<MapVehicle[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const n = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then((r) => r.count ?? 0);
-    const head = { count: 'exact' as const, head: true };
-    Promise.all([
-      supabase.from('ride_requests').select('*').order('created_at', { ascending: false }).limit(10),
-      n(supabase.from('ride_requests').select('id', head)),
-      n(supabase.from('profiles').select('id', head).eq('role', 'driver').in('provider_status', ['approved', 'active'])),
-      n(supabase.from('profiles').select('id', head).eq('role', 'driver').eq('is_online', true)),
-      n(supabase.from('profiles').select('id', head).eq('role', 'customer')),
-      n(supabase.from('profiles').select('id', head).eq('role', 'partner')),
-      n(supabase.from('complaints').select('id', head).eq('status', 'open')),
-      n(supabase.from('errands').select('id', head).not('status', 'in', '(delivered,cancelled)')),
-      n(supabase.from('vendors').select('id', head).eq('status', 'active')),
-      supabase.from('ride_requests').select('id, driver_id, vehicle_type').in('status', ['accepted', 'arrived', 'in_progress']).limit(200),
-      // Fares of completed trips (the last 5,000; Analytics has the full picture by period).
-      supabase.from('ride_requests').select('fare, promo_amount').eq('status', 'completed').order('created_at', { ascending: false }).limit(5000),
-    ]).then(async ([tripsRes, trips, drivers, online, passengers, businesses, complaints, errands, shops, activeRes, faresRes]) => {
-      const active = (activeRes.data as { id: string; driver_id: string | null; vehicle_type: string }[]) ?? [];
-      const revenue = ((faresRes.data as { fare: number; promo_amount: number | null }[]) ?? []).reduce((s, t) => s + (t.fare ?? 0) + (t.promo_amount ?? 0), 0);
-      setRecentTrips((tripsRes.data as RideRequest[]) ?? []);
-      setStats({ trips, drivers, online, passengers, businesses, revenue, activeRides: active.length, complaints, errands, shops });
-      const ids = active.map((a) => a.driver_id).filter(Boolean) as string[];
-      if (ids.length) {
-        const { data: locs } = await supabase.from('user_locations').select('user_id, latitude, longitude, heading').in('user_id', ids);
-        setVehicles(((locs as { user_id: string; latitude: number; longitude: number; heading: number | null }[]) ?? []).map((l) => ({
-          lat: l.latitude, lng: l.longitude, heading: l.heading, assigned: true,
-          kind: /moto/i.test(active.find((a) => a.driver_id === l.user_id)?.vehicle_type ?? '') ? 'moto' : 'car',
-        })));
-      }
-      setLoading(false);
-    });
-  }, []);
-
-  if (loading) return <Spinner />;
-
-  return (
-    <>
-      <PageHeader title="Admin Dashboard" subtitle="Platform overview and live operations." />
-      <div className="mb-3 grid grid-cols-2 gap-3 sm:mb-4 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Total trips" tone="emerald" value={stats.trips} sub="all time" icon={<Navigation size={17} />} />
-        <StatCard label="Approved drivers" tone="sky" value={stats.drivers} sub={`${stats.online} online now`} icon={<CarFront size={17} />} />
-        <StatCard label="Passengers" tone="violet" value={stats.passengers} sub={`${stats.businesses} business account${stats.businesses === 1 ? '' : 's'}`} icon={<Users size={17} />} />
-        <StatCard label="Trip fares" tone="amber" value={formatXaf(stats.revenue)} sub="completed trips" icon={<TrendingUp size={17} />} />
-      </div>
-      <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <StatCard label="Errands in progress" tone="emerald" value={stats.errands} sub="baskets, gas & water, moves, shop orders" icon={<Package size={17} />} />
-        <StatCard label="Live shops" tone="violet" value={stats.shops} sub="partner businesses" icon={<Briefcase size={17} />} />
-        <StatCard label="Open complaints" tone="rose" value={stats.complaints} sub="waiting for the team" icon={<AlertTriangle size={17} />} />
-      </div>
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
-          <SectionHeader title="Live operations map" subtitle={`${stats.activeRides} active ride${stats.activeRides === 1 ? '' : 's'}; drivers shown where they last reported`} />
-          <div className="relative isolate h-[300px] overflow-hidden rounded-xl">
-            <LiveMap vehicles={vehicles} />
-          </div>
-        </Card>
-        <Card>
-          <SectionHeader title="Recent trips" subtitle="Latest bookings across all services" />
-          {recentTrips.length === 0 ? (
-            <EmptyState icon={<Navigation size={24} />} title="No trips yet" subtitle="Trips will appear here." />
-          ) : (
-            <div className="divide-y divide-[#F1F5F9]">
-              {recentTrips.slice(0, 6).map((trip) => (
-                <div key={trip.id} className="flex items-center justify-between px-5 py-3 sm:px-6">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F8FAFC] text-[#047857]">
-                      {trip.vehicle_type === 'Moto' ? <Bike size={16} /> : <CarFront size={16} />}
-                    </div>
-                    <div>
-                      <RouteLine pickup={trip.pickup} destination={trip.destination} size="xs" />
-                      <p className="text-[11px] text-[#5B6B82]">{formatRelative(trip.created_at)} · <span>{rideTypeLabel(trip.vehicle_type, trip.service_type)}</span> · {trip.payment_method}</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs font-semibold">{formatXaf(trip.fare)}</p>
-                    <span className={`mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${trip.status === 'completed' ? 'bg-[#D1FAE5] text-[#065F46]' : trip.status === 'searching' ? 'bg-[#FFFBEB] text-[#B45309]' : 'bg-[#F1F5F9] text-[#5B6B82]'}`}>{statusLabel(trip.status)}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
-    </>
-  );
-}
-
 // Drivers and passengers live in AdminPeople.
 import { WaitingRides } from '@/components/VehicleSpace';
 export { AdminDrivers, AdminPassengers } from '@/components/AdminPeople';
+
+/** Does this trip belong to what was tapped above? Districts are worked out by the server only. */
+function tripSeen(t: RideRequest, s: Seen): boolean {
+  const d = new Date(new Date(t.created_at).toLocaleString('en-US', { timeZone: 'Africa/Douala' })), pay = t.payment_method ?? '', st = t.status === 'completed' ? 'completed' : ['cancelled', 'expired'].includes(t.status) ? 'cancelled' : 'running';
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (s.from && s.to && (day < s.from || day > s.to)) return false;
+  const v: Record<string, string | number> = { service: t.service_type ?? 'standard', status: st, hour: d.getHours(), dow: ((d.getDay() + 6) % 7) + 1, vehicle: t.service_type === 'moto' || /moto/i.test(t.vehicle_type ?? '') ? 'moto' : ['deluxe', 'private_driver'].includes(t.service_type ?? '') ? 'private' : 'car', payment: /wallet/i.test(pay) ? 'Wallet' : /mtn/i.test(pay) ? 'MTN MoMo' : /orange/i.test(pay) ? 'Orange Money' : /card|visa/i.test(pay) ? 'Card' : /cash|driver/i.test(pay) ? 'Cash' : 'Other' };
+  return Object.entries(s.by).every(([k, l]) => !l.length || !(k in v) || l.includes(v[k]));
+}
 
 export function AdminTrips() {
   const [trips, setTrips] = useState<RideRequest[]>([]);
@@ -115,6 +32,7 @@ export function AdminTrips() {
   const [filter, setFilter] = useState<'all' | ServiceType>('all');
   const [openTrip, setOpenTrip] = useState<RideRequest | null>(null);
   const [status, setStatus] = useState<'all' | 'active' | 'completed' | 'cancelled'>('all');
+  const [seen, setSeen] = useState<Seen>({ from: null, to: null, by: {} });
 
   useEffect(() => {
     supabase.from('ride_requests').select('*').order('created_at', { ascending: false }).limit(200).then(({ data }) => {
@@ -124,12 +42,14 @@ export function AdminTrips() {
   }, []);
 
   if (loading) return <Spinner />;
+  // What is tapped in the charts also sorts the list below.
   const filtered = (filter === 'all' ? trips : trips.filter((t) => (t.service_type ?? 'standard') === filter))
-    .filter((t) => status === 'all' || (status === 'active' ? ['searching', 'accepted', 'arrived', 'in_progress'].includes(t.status) : t.status === status));
+    .filter((t) => status === 'all' || (status === 'active' ? ['searching', 'accepted', 'arrived', 'in_progress'].includes(t.status) : t.status === status)).filter((t) => tripSeen(t, seen));
 
   return (
     <>
       <PageHeader title="All trips" subtitle="Every booking across all service types. Tap a trip for its full journey." />
+      <Observatory sets={['trips']} compact onPicks={setSeen} />
       <WaitingRides />
       <div className="mb-3 flex flex-wrap gap-2">
         {([['all', 'All statuses'], ['active', 'In progress'], ['completed', 'Completed'], ['cancelled', 'Cancelled']] as const).map(([k, t]) => (

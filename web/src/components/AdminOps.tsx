@@ -1,3 +1,4 @@
+import { Observatory } from '@/components/Observatory';
 // Admin: pricing & commissions, promotions, and the analytics dashboard.
 import { AdminDiscounts } from '@/components/AdminDiscounts';
 import { AdminInvites } from '@/components/AdminInvites';
@@ -401,138 +402,24 @@ interface Analytics {
   top_drivers: { id: string; name: string; trips: number; gross: number; rating: number | null }[];
   cancel_reasons: { reason: string; count: number }[];
 }
-interface Insight { title: string; detail: string; action: string; tone: 'good' | 'watch' | 'risk' }
 
-const short = (d: string) => new Date(d).toLocaleDateString([], { day: '2-digit', month: 'short' });
 
 export function AdminAnalytics() {
   const [days, setDays] = useState(30);
   const [a, setA] = useState<Analytics | null>(null);
-  const [error, setError] = useState('');
-  const [metric, setMetric] = useState<'gross' | 'commission' | 'trips'>('gross');
-  const [showTable, setShowTable] = useState(false);
-  const [ai, setAi] = useState<{ insights: Insight[]; model: string } | null>(null);
-  const [aiBusy, setAiBusy] = useState(false);
-
-  useEffect(() => {
-    setA(null); setError('');
-    supabase.rpc('admin_analytics', { p_days: days }).then(({ data, error: err }) => {
-      if (err) setError('Analytics are unavailable. Run "MboaExpress: Update" if this persists.');
-      else setA(data as Analytics);
-    });
-  }, [days]);
-
-  const askAi = useCallback(async () => {
-    setAiBusy(true);
-    const { data, error: err } = await supabase.functions.invoke('admin-insights', { body: { days, lang: language() } });
-    setAiBusy(false);
-    setAi(err ? { insights: [{ title: 'Insights unavailable', detail: 'The assistant could not run.', action: 'Check that the functions are running.', tone: 'watch' }], model: 'none' } : data as { insights: Insight[]; model: string });
-  }, [days]);
-  useEffect(() => { setAi(null); }, [days]);
-
-  const series = useMemo(() => (a?.daily ?? []).map((d) => ({ label: short(d.day), hint: new Date(d.day).toLocaleDateString([], { weekday: 'short', day: '2-digit', month: 'short' }), value: d[metric] })), [a, metric]);
-
-  if (error) return <><PageHeader title="Analytics" subtitle="Business performance." /><Card className="p-6 text-sm text-[#B91C1C]">{error}</Card></>;
-  if (!a) return <Spinner />;
-  const k = a.kpis, p = a.previous;
-  const delta = (cur: number, prev: number) => (prev ? Math.round(((cur - prev) / prev) * 100) : null);
-  const completion = k.requests ? Math.round((k.completed / k.requests) * 100) : 0;
-  const prevCompletion = p.requests ? Math.round((p.completed / p.requests) * 100) : 0;
-  const tiles = [
-    { label: 'Gross fares', value: formatXaf(k.gross), d: delta(k.gross, p.gross) },
-    { label: 'Commission earned', value: formatXaf(k.commission), d: delta(k.commission, p.commission) },
-    { label: 'Completed trips', value: String(k.completed), d: delta(k.completed, p.completed) },
-    { label: 'Completion rate', value: `${completion}%`, d: prevCompletion ? completion - prevCompletion : null, pts: true },
-    { label: 'Active passengers', value: String(k.passengers), d: delta(k.passengers, p.passengers) },
-    { label: 'New sign-ups', value: String(k.new_users), d: delta(k.new_users, p.new_users) },
-  ];
-  const peak = a.by_hour.indexOf(Math.max(...a.by_hour));
-
+  useEffect(() => { setA(null); supabase.rpc('admin_analytics', { p_days: days }).then(({ data }) => setA((data as Analytics | null) ?? null)); }, [days]);
   return (
     <>
-      <PageHeader title="Analytics" subtitle="Performance, demand and revenue, with an AI assistant to read them." action={
-        <div className="flex rounded-xl border border-[#E2E8F0] bg-white p-1">{[7, 30, 90].map((n) => <button key={n} onClick={() => setDays(n)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${days === n ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{n} days</button>)}</div>
-      } />
-
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-6">
-        {tiles.map((t) => (
-          <Card key={t.label} className="p-4">
-            <p className="text-[12px] text-[#5B6B82]">{t.label}</p>
-            <p className="mt-1 truncate font-display text-xl font-bold">{t.value}</p>
-            {t.d !== null ? <p className={`mt-0.5 flex items-center gap-1 text-[12px] font-semibold ${t.d >= 0 ? 'text-[#047857]' : 'text-[#B91C1C]'}`}>{t.d >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{t.d >= 0 ? '+' : ''}{t.d}{t.pts ? ' pts' : '%'} <span className="font-normal text-[#5B6B82]">vs previous {days} d</span></p> : <p className="mt-0.5 text-[12px] text-[#5B6B82]">No earlier data</p>}
-          </Card>
-        ))}
-      </div>
-
-      <div className="mb-5 grid gap-5 xl:grid-cols-[2fr_1fr]">
-        <Card className="p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div><p className="text-sm font-semibold">{metric === 'gross' ? 'Gross fares per day' : metric === 'commission' ? 'Commission per day' : 'Completed trips per day'}</p><p className="text-[12px] text-[#5B6B82]">Hover a day for its value</p></div>
-            <div className="flex flex-wrap gap-1.5">
-              {([['gross', 'Fares'], ['commission', 'Commission'], ['trips', 'Trips']] as const).map(([m, t]) => <button key={m} onClick={() => setMetric(m)} className={`rounded-full px-3 py-1 text-[12px] font-semibold ${metric === m ? 'bg-[#047857] text-white' : 'bg-[#F1F5F9] text-[#475569]'}`}>{t}</button>)}
-              <button onClick={() => setShowTable((v) => !v)} className="rounded-full bg-[#F1F5F9] px-3 py-1 text-[12px] font-semibold text-[#475569]">{showTable ? 'Chart' : 'Table'}</button>
-            </div>
-          </div>
-          {showTable ? (
-            <div className="max-h-64 overflow-y-auto text-xs"><table className="w-full"><thead className="sticky top-0 bg-white text-left text-[#5B6B82]"><tr><th className="py-1.5">Day</th><th>Trips</th><th>Fares</th><th>Commission</th><th>Cancelled</th></tr></thead>
-              <tbody>{a.daily.map((d) => <tr key={d.day} className="border-t border-[#F1F5F9]"><td className="py-1.5">{short(d.day)}</td><td>{d.trips}</td><td>{formatXaf(d.gross)}</td><td>{formatXaf(d.commission)}</td><td>{d.cancelled}</td></tr>)}</tbody></table></div>
-          ) : metric === 'trips' ? <BarChart data={series} label="Completed trips per day" /> : <LineChart data={series} label={metric === 'gross' ? 'Gross fares per day' : 'Commission per day'} format={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)))} />}
-        </Card>
-
-        <Card className="flex flex-col p-5">
-          <div className="flex items-start justify-between gap-2">
-            <div><p className="flex items-center gap-2 text-sm font-semibold"><Bot size={16} className="text-[#047857]" /> AI insights</p><p className="text-[12px] text-[#5B6B82]">Reads the aggregated numbers above (no personal data).</p></div>
-            <button onClick={askAi} disabled={aiBusy} className="flex items-center gap-1.5 rounded-xl bg-[#0F172A] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-60">{aiBusy ? <RefreshCw size={12} className="animate-spin" /> : <Sparkles size={12} className="text-[#FACC15]" />}{ai ? 'Refresh' : 'Analyse'}</button>
-          </div>
-          {!ai ? (
-            <div className="mt-4 flex flex-1 flex-col items-center justify-center rounded-2xl bg-[#F8FAFC] p-5 text-center text-xs text-[#5B6B82]"><BarChart3 size={22} className="mb-2 text-[#5B6B82]" /><span>{`Ask the assistant what changed in the last ${days} days and what to do about it.`}</span></div>
-          ) : (
-            <ul className="mt-4 space-y-2.5">
-              {ai.insights.map((i) => (
-                <li key={i.title} className={`rounded-2xl p-3 ring-1 ${i.tone === 'good' ? 'bg-[#F0FDF4] ring-[#BBF7D0]' : i.tone === 'risk' ? 'bg-[#FEF2F2] ring-[#FECACA]' : 'bg-[#FFFBEB] ring-[#FDE68A]'}`}>
-                  <p className="text-xs font-semibold text-[#0F172A]">{i.tone === 'good' ? '▲ ' : i.tone === 'risk' ? '● ' : '◆ '}{i.title}</p>
-                  {i.detail && <p className="mt-0.5 text-[12px] text-[#475569]">{i.detail}</p>}
-                  <p className="mt-1 text-[12px] font-semibold text-[#047857]">→ {i.action}</p>
-                </li>
-              ))}
-              <li className="text-[11px] text-[#5B6B82]">{ai.model === 'rules' ? 'Rule-based analysis (add an Anthropic API key for the AI assistant).' : ai.model === 'none' ? '' : `Written by AI (${ai.model}). Check before acting.`}</li>
-            </ul>
-          )}
-        </Card>
-      </div>
-
+      <PageHeader title="Analytics" subtitle="Every subject of the business, linked: tap, slide, ask, take away." />
+      <Observatory sets={['trips', 'money', 'people', 'errands', 'shops', 'offers', 'reviews', 'surveys', 'complaints', 'payouts', 'training', 'papers', 'coaches', 'buses', 'content', 'security']} />
+      <div className="mb-4 flex items-center justify-between gap-3"><p className="text-sm font-semibold text-[#0F172A]">The accounts</p><div className="flex rounded-xl border border-[#E2E8F0] bg-white p-1">{[7, 30, 90].map((n) => <button key={n} onClick={() => setDays(n)} aria-pressed={days === n} className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold ${days === n ? 'bg-[#0F172A] text-white' : 'text-[#475569]'}`}>{n} days</button>)}</div></div>
       <FinancePanel days={days} />
-
-      <div className="mb-5 grid gap-5 lg:grid-cols-3">
-        <Card className="p-5 lg:col-span-2">
-          <p className="text-sm font-semibold">Demand by hour (Douala time)</p>
-          <p className="mb-2 text-[12px] text-[#5B6B82]">All requests · peak at {String(peak).padStart(2, '0')}:00</p>
-          <BarChart data={a.by_hour.map((v, h) => ({ label: `${h}h`, hint: `${String(h).padStart(2, '0')}:00–${String(h).padStart(2, '0')}:59`, value: v }))} label="Requests by hour of day" highlightMax height={160} />
-        </Card>
-        <Card className="p-5">
-          <p className="text-sm font-semibold">Right now</p>
-          <ul className="mt-3 space-y-2.5 text-sm">
-            <li className="flex justify-between"><span className="text-[#5B6B82]">Drivers online</span><strong>{k.active_drivers_now}</strong></li>
-            <li className="flex justify-between"><span className="text-[#5B6B82]">Open SOS alerts</span><strong className={k.open_sos ? 'text-[#B91C1C]' : ''}>{k.open_sos}</strong></li>
-            <li className="flex justify-between"><span className="text-[#5B6B82]">Open complaints</span><strong>{k.open_complaints}</strong></li>
-            <li className="flex justify-between"><span className="text-[#5B6B82]">Tips to drivers ({days} d)</span><strong>{formatXaf(k.tips)}</strong></li>
-            <li className="flex justify-between"><span className="text-[#5B6B82]">Cancelled requests</span><strong>{k.cancelled}</strong></li>
-          </ul>
-          {a.cancel_reasons.length > 0 && <><p className="mt-4 text-[12px] font-semibold uppercase tracking-wider text-[#5B6B82]">Why trips are cancelled</p><ul className="mt-1.5 space-y-1 text-xs">{a.cancel_reasons.map((c) => <li key={c.reason} className="flex justify-between"><span className="capitalize">{c.reason.replace(/_/g, ' ')}</span><span className="text-[#5B6B82]">{c.count}</span></li>)}</ul></>}
-        </Card>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="p-5 lg:col-span-2"><p className="text-sm font-semibold">Trip fares by service</p><p className="mb-3 text-[12px] text-[#5B6B82]">Completed trips in the period</p>
-          <DonutChart label="Trip fares by service" centerLabel="fares" format={money} slices={[...a.by_service].sort((x, y) => x.label.localeCompare(y.label)).map((x) => ({ key: x.label, label: `${x.label} · ${x.trips} trips`, value: x.gross }))} />
-        </Card>
+      {a && a.top_drivers.length > 0 && (
         <Card className="p-5">
           <p className="mb-3 text-sm font-semibold">Top drivers</p>
-          {a.top_drivers.length === 0 ? <p className="text-xs text-[#5B6B82]">No completed trips in this period.</p> : (
-            <ol className="space-y-2.5">{a.top_drivers.map((d, i) => <li key={d.id} className="flex items-center gap-3 text-xs"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-[#FACC15]">{i + 1}</span><span className="min-w-0 flex-1 truncate font-semibold">{d.name}</span><span className="text-[#5B6B82]">{d.trips} trips</span><span className="font-semibold">{formatXaf(d.gross)}</span></li>)}</ol>
-          )}
+          <ol className="grid gap-2.5 sm:grid-cols-2">{a.top_drivers.map((d, i) => <li key={d.id} className="flex items-center gap-3 text-xs"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[11px] font-bold text-[#FACC15]">{i + 1}</span><span translate="no" className="min-w-0 flex-1 truncate font-semibold">{d.name}</span><span className="text-[#5B6B82]">{`${d.trips} trips`}</span><strong translate="no">{formatXaf(d.gross)}</strong></li>)}</ol>
         </Card>
-      </div>
+      )}
     </>
   );
 }

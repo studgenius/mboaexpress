@@ -6501,6 +6501,31 @@ BEGIN
   RESET ROLE; PERFORM t_as('');
   IF has_table_privilege('authenticated', 'invites', 'SELECT') OR has_table_privilege('authenticated', 'favourite_drivers', 'SELECT') OR has_table_privilege('authenticated', 'app_errors', 'SELECT') OR has_function_privilege('authenticated', 'public.invite_state(uuid)', 'EXECUTE') OR has_function_privilege('anon', 'public.report_app_error(text,text,text,text,text)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
 END $$;
+
+\echo '123. The observatory: administrators only, counted figures, no address, no name of a person'
+DO $$ DECLARE u uuid := 'b9870000-0000-0000-0000-000000000001'; d uuid := 'b9720004-0000-0000-0000-000000000001'; adm uuid; s text; j jsonb; k int;
+BEGIN
+  PERFORM t_as(''); SELECT id INTO adm FROM profiles WHERE role = 'admin' LIMIT 1; SET LOCAL session_replication_role = replica;
+  INSERT INTO ride_requests (user_id, driver_id, pickup, destination, status, vehicle_type, fare, payment_method, payment_status, service_type, pickup_lat, pickup_lng, destination_lat, destination_lng, completed_at) VALUES
+    (u, d, 'Chez Maman Rose, porte 12, Akwa', 'Rue privee 7', 'completed', 'Car', 1500, 'Cash', 'paid', 'standard', 4.0472, 9.7021, 4.0911, 9.7422, now()), (u, d, 'Portail bleu de Tonton', 'x', 'completed', 'Moto', 700, 'Cash', 'paid', 'moto', NULL, NULL, NULL, NULL, now());
+  SET LOCAL session_replication_role = origin; SET LOCAL ROLE authenticated; PERFORM t_as(u::text);
+  FOREACH s IN ARRAY ARRAY['SELECT admin_cube(''trips'', 30)', 'SELECT admin_live()', 'SELECT admin_heat(30)'] LOOP BEGIN EXECUTE s; PERFORM t_fail('a passenger reads: ' || s); EXCEPTION WHEN insufficient_privilege THEN NULL; END; END LOOP;
+  RESET ROLE; PERFORM t_as('');
+  IF district(4.0472, 9.7021) = 'Elsewhere' OR district(NULL, NULL, 'Portail bleu de Tonton') <> 'Elsewhere' OR district(48.85, 2.35, 'Rue privee 7') <> 'Elsewhere' THEN PERFORM t_fail('district'); END IF;
+  IF adm IS NOT NULL THEN
+    SET LOCAL ROLE authenticated; PERFORM t_as(adm::text);
+    FOREACH s IN ARRAY ARRAY['trips', 'money', 'people', 'papers', 'coaches', 'buses', 'payouts', 'training', 'errands', 'shops', 'content', 'offers', 'security', 'surveys', 'reviews', 'complaints'] LOOP
+      j := admin_cube(s, 30); k := jsonb_array_length(j -> 'dims') + jsonb_array_length(j -> 'meas');
+      IF EXISTS (SELECT 1 FROM jsonb_array_elements(j -> 'rows') x WHERE jsonb_array_length(x) <> k) THEN PERFORM t_fail('columns of ' || s); END IF;
+      IF j::text ~* 'Maman Rose|Tonton|Rue privee|[0-9a-f]{8}-[0-9a-f]{4}-|@[a-z]+\.' THEN PERFORM t_fail('personal data in ' || s); END IF;
+    END LOOP;
+    j := admin_cube('trips', 30); IF (SELECT sum((x ->> 10)::int) FROM jsonb_array_elements(j -> 'rows') x) < 2 THEN PERFORM t_fail('trips not counted'); END IF;
+    BEGIN PERFORM admin_cube('profiles; DROP TABLE x', 30); PERFORM t_fail('unknown subject'); EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'UNKNOWN_SET%' THEN RAISE; END IF; END;
+    PERFORM admin_live(); PERFORM admin_live(); RESET ROLE; PERFORM t_as('');
+    IF (SELECT count(*) FROM siem_events WHERE user_id = adm AND description = 'Live map opened' AND created_at > now() - interval '1 hour') <> 1 THEN PERFORM t_fail('looking at the map is written down once'); END IF;
+  END IF;
+  IF has_function_privilege('anon', 'public.admin_cube(text,int)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.district(double precision,double precision,text)', 'EXECUTE') THEN PERFORM t_fail('open'); END IF;
+END $$;
 ROLLBACK;
 
 \echo 'ALL SECURITY TESTS PASSED'

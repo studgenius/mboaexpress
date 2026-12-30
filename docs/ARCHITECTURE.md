@@ -1022,3 +1022,22 @@ trip, limit over 30 days). The fare, the driver's share, the commission and the 
 Moto and taxi, once in 300 days per person and per phone. A free ride (fare 0) is always booked as "Cash": nothing to pay, settled when it ends, and the
 driver gets the whole price in the wallet, as with any discount on a cash trip. `promotion_uses.once`: codes and the first trip once per person; points, quiet
 hours and the other automatic discounts can come back.
+
+## Faults, invitations, drivers kept
+
+`20270309090000_faults_friends_drivers.sql`. **Faults** (`lib/faults.ts`, `AppFaults.tsx`): a page that fails sends its message, page and kind of phone
+(`report_app_error`: cleaned of mails, numbers, keys and ids; 20 a day per person; kept 90 days). A new fault, or a repaired one that returns, is pushed to the team.
+**Invitations** (`Invite.tsx`, settings `invites`): points for both after the friend's first paid ride; never on the same phone; own monthly limit.
+**Drivers kept** (`MyDrivers.tsx`, `favourite_drivers`): after a trip together; `dispatch_job` asks them in the first wave up to the second distance, first in the list.
+The driver only sees a number, from three people.
+
+## The observatory of the team
+
+`20270310090000_observatory.sql`. `admin_cube(subject, days)` returns figures already counted (dimensions, measures, twice the period to compare): never a name of a
+person, a number, an address or an id; places become districts (`district()`). The page does the rest on the phone: `lib/cube.ts` (filters, comparison, files),
+`cube-sets.ts` (the 16 subjects: measures, words, charts, made-up example), `cube-advice.ts` (recommendations, each with its proof), `cube-ask.ts` (questions in French
+and English), `ObsCharts.tsx` (the instruments), `Observatory.tsx` (the screen). `App.tsx` `OBSERVED` places it under the title of each page (`UnderHeader`).
+To add a subject: a branch in `admin_cube`, an entry in `SETS`, test group 123.
+`AdminHome.tsx` + `ControlMap.tsx`: the control room. `admin_live` every 10 seconds while the page is seen (opening it is written in the log book once an hour);
+`admin_heat`: usual demand by square of 1 km, day and hour, from three requests.
+"Ask the AI" sends totals only (`brief()`) to `admin-insights` `{ summary }`; without `ANTHROPIC_API_KEY` the app's own rules remain.

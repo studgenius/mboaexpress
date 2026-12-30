@@ -9,10 +9,12 @@ const firstWord = (t: string) => t.toLowerCase().split(/[\s,]/)[0];
 
 /** Title, one line of help and the page's main action. On phones the bar at the
  * top already carries the title, so it is not written twice. */
+/** What the frame of the app places under the title of a page (the observatory of the team). */
+export const UnderHeader = createContext<React.ReactNode>(null);
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
-  const bar = useContext(PageTitle);
+  const bar = useContext(PageTitle), under = useContext(UnderHeader);
   const twice = firstWord(bar) === firstWord(title);
-  return (
+  return (<>
     <div className="mb-5 flex flex-col justify-between gap-3 sm:mb-6 sm:flex-row sm:items-end sm:gap-6">
       <div className="min-w-0">
         <h2 className={`font-display text-[22px] font-semibold leading-tight tracking-[-0.03em] text-[#0F172A] sm:block sm:text-[28px] ${twice ? 'hidden' : ''}`}>{title}</h2>
@@ -20,7 +22,8 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
-  );
+    {under}
+  </>);
 }
 
 export function Card({ children, className = '', style }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) {

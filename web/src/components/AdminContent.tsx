@@ -1,10 +1,12 @@
 // Team: suggestions and answers per country, city and kind of person, in both languages.
 import { Scene, SCENE_NAMES } from '@/components/Scenes';
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Megaphone, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Loader2, Megaphone, Plus, Trash2 } from 'lucide-react';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { Drawer } from '@/components/Drawer';
 import { AdminFinePlaces } from '@/components/AdminFinePlaces';
+import { language } from '@/i18n';
+import { countryName } from '@/lib/place';
 import { supabase } from '@/lib/supabase';
 
 interface Item { id: string; kind: 'card' | 'faq' | 'place' | 'event'; line_en?: string | null; line_fr?: string | null; art?: string | null; dest?: string | null; season_from?: string | null; season_to?: string | null; source?: string | null; countries: string[]; city: string | null; role: 'customer' | 'driver' | 'partner'; audience: 'all' | 'new' | 'local' | 'abroad'; title_en: string; title_fr: string; body_en: string; body_fr: string; action: string | null; position: number; starts_on: string | null; ends_on: string | null; status: 'draft' | 'published' }
@@ -14,32 +16,36 @@ const lab = 'text-[12px] font-semibold text-[#475569]';
 const ACTIONS: [string, string][] = [['book', 'Book a ride'], ['coaches', 'Intercity buses'], ['buses', 'Buses'], ['coride', 'Carpool'], ['services', 'Services'], ['market', 'Market basket'], ['essentials', 'Gas and water'], ['moving', 'Moving'], ['meals', 'Meals'], ['send', 'Parcel in the city'], ['errands', 'My orders'], ['shops', 'Shops'], ['parcels', 'Parcels from abroad'], ['wallet', 'Wallet'], ['channels', 'WhatsApp / SMS'], ['borders', 'Neighbouring countries'], ['safety', 'Safety'], ['support', 'Help & support']];
 const AUDIENCE = { all: 'Everyone', new: 'New accounts (14 days)', local: 'People in the country', abroad: 'Family abroad' } as const;
 
+const KINDS: [Item['kind'], string][] = [['card', 'Suggestions'], ['faq', 'Answers'], ['place', 'Places'], ['event', 'Festivities']];
+
 export function AdminContent() {
   const [data, setData] = useState<{ items: Item[]; countries: Country[] } | null>(null);
   const [error, setError] = useState('');
   const [only, setOnly] = useState('');
   const [open, setOpen] = useState<Item | null>(null);
+  const [shelf, setShelf] = useState<string | null>(null);
   const load = useCallback(async () => { const { data: d, error: e } = await supabase.rpc('admin_content'); setError(e ? 'Could not load the content.' : ''); if (d) setData(d as { items: Item[]; countries: Country[] }); }, []);
   useEffect(() => { void load(); }, [load]);
   if (!data) return error ? <p role="alert" className="text-sm font-semibold text-[#B91C1C]">{error}</p> : <Spinner />;
-  const list = data.items.filter((i) => !only || i.countries.length === 0 || i.countries.includes(only));
-  const flags = (i: Item) => (i.countries.length ? i.countries.map((c) => data.countries.find((k) => k.code === c)?.flag ?? c).join(' ') : '🌍');
   return (
     <>
       <PageHeader title="Content by country" subtitle="Suggestions on the home page and answers in Help & support, for the right country and the right people."
         action={<button onClick={() => setOpen({ id: '', kind: 'faq', countries: only ? [only] : [], city: '', role: 'customer', audience: 'all', title_en: '', title_fr: '', body_en: '', body_fr: '', action: '', position: 10, starts_on: null, ends_on: null, status: 'draft' })} className="flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white"><Plus size={16} /> Add content</button>} />
-      <select aria-label="Country" value={only} onChange={(e) => setOnly(e.target.value)} className="mb-4 min-h-[48px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm font-semibold sm:w-72">
-        <option value="">All countries</option>{data.countries.map((c) => <option key={c.code} value={c.code} translate="no">{c.flag} {c.name}</option>)}
-      </select>
-      {list.length === 0 ? <Card><EmptyState icon={<Megaphone size={22} />} title="No content yet" subtitle="Add the first suggestion or answer for this country." /></Card> : (
-        <Card className="divide-y divide-[#F1F5F9]">{list.map((i) => (
-          <button key={i.id} onClick={() => setOpen(i)} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[#F8FAFC] sm:px-5">
-            <span translate="no" className="w-10 shrink-0 text-center text-xl">{flags(i)}</span>
-            <span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold">{i.title_en}</span><span className="block text-xs text-[#5B6B82]"><span>{i.kind === 'card' ? 'Suggestion' : i.kind === 'place' ? 'Place' : i.kind === 'event' ? 'Festivity' : 'Answer'}</span> · <span>{i.role === 'driver' ? 'Drivers' : i.role === 'partner' ? 'Businesses' : AUDIENCE[i.audience]}</span></span></span>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${i.status === 'published' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{i.status === 'published' ? 'Published' : 'Draft'}</span>
-          </button>
-        ))}</Card>
-      )}
+      {(() => {
+        // One country, one drawer: what is published, what waits, what is missing in a language.
+        const every = data.items.filter((i) => i.countries.length === 0), shelves = [{ code: '', name: 'Everywhere', flag: '🌍' }, ...data.countries.map((c) => ({ ...c, name: countryName(c) }))].map((c) => ({ ...c, items: c.code ? data.items.filter((i) => i.countries.includes(c.code)) : every })).filter((c) => c.items.length).sort((x, y) => y.items.length - x.items.length);
+        const bare = data.countries.filter((c) => !data.items.some((i) => i.countries.includes(c.code)));
+        if (!shelves.length) return <Card><EmptyState icon={<Megaphone size={22} />} title="No content yet" subtitle="Add the first suggestion or answer for this country." /></Card>;
+        return <div className="space-y-3">{shelves.map((c) => { const on = shelf === c.code, live = c.items.filter((i) => i.status === 'published').length, part = Math.round((live / c.items.length) * 100); return (
+          <Card key={c.code || 'all'} className="overflow-hidden">
+            <button type="button" onClick={() => { setShelf(on ? null : c.code); setOnly(on ? '' : c.code); }} aria-expanded={on} className="flex min-h-[72px] w-full items-center gap-3.5 px-4 py-3 text-left hover:bg-[#F8FAFC] sm:px-5">
+              <span translate="no" className="text-[28px] leading-none">{c.flag}</span><span className="min-w-0 flex-1"><span translate={c.code ? 'no' : undefined} className="block truncate text-[15px] font-semibold text-[#0F172A]">{c.name}</span><span className="mt-1.5 block h-1.5 max-w-[220px] overflow-hidden rounded-full bg-[#F1EEE5]"><i className="block h-full rounded-full bg-[#047857]" style={{ width: `${part}%` }} /></span><span className="mt-1 block text-xs text-[#5B6B82]">{`${live} published, ${c.items.length - live} drafts`}</span></span>
+              <ChevronDown size={18} className={`shrink-0 text-[#5B6B82] transition ${on ? 'rotate-180' : ''}`} /></button>
+            {on && KINDS.map(([k, label]) => { const l = c.items.filter((i) => i.kind === k); return l.length > 0 && <div key={k} className="border-t border-[#F1F5F9]"><p className="flex items-center gap-2 bg-[#F8FAFC] px-4 py-2 text-xs font-semibold text-[#475569] sm:px-5"><span>{label}</span><span translate="no" className="text-[#5B6B82]">{l.length}</span></p>
+              <div className="divide-y divide-[#F1F5F9]">{l.map((i) => <button key={i.id} onClick={() => setOpen(i)} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-[#F8FAFC] sm:px-5"><span className="min-w-0 flex-1"><span translate="no" className="block text-sm font-semibold text-[#0F172A]">{language() === 'fr' ? i.title_fr || i.title_en : i.title_en || i.title_fr}</span><span className="block text-xs text-[#5B6B82]"><span>{i.role === 'driver' ? 'Drivers' : i.role === 'partner' ? 'Businesses' : AUDIENCE[i.audience]}</span>{(!i.title_en || !i.title_fr) && <> · <span className="font-semibold text-[#B45309]">{i.title_en ? 'French is missing' : 'English is missing'}</span></>}</span></span><span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${i.status === 'published' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>{i.status === 'published' ? 'Published' : 'Draft'}</span></button>)}</div></div>; })}
+          </Card>); })}
+          {bare.length > 0 && <p className="px-1 text-xs text-[#5B6B82]"><span>Nothing yet for:</span> <span translate="no">{bare.map((c) => `${c.flag ?? ''} ${countryName(c)}`).join(' · ')}</span></p>}</div>;
+      })()}
       {open && <Editor start={open} countries={data.countries} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); void load(); }} />}
       <AdminFinePlaces only={only} countries={data.countries} />
     </>

@@ -967,7 +967,7 @@ export function AiComplaintRouter() {
     ['Urgent', openList.filter((c) => c.ai_priority === 'urgent').length, 'text-[#B91C1C] bg-[#FEF2F2]'],
     ['High', openList.filter((c) => c.ai_priority === 'high').length, 'text-[#B45309] bg-[#FFFBEB]'],
     ['Not sorted', complaints.filter((c) => !c.triaged_at).length, 'text-[#047857] bg-[#ECFDF5]'],
-    ['Open', openList.length, 'text-[#0F172A] bg-[#F1F5F9]'],
+    ['Still open', openList.length, 'text-[#0F172A] bg-[#F1F5F9]'],
     ['Referred to authorities', routes.filter((r) => r.routed_to !== 'internal_review').length, 'text-[#0F172A] bg-[#F1F5F9]'],
   ];
   const counts = { open: openList.filter((c) => !routed.has(c.id)).length, routed: openList.filter((c) => routed.has(c.id)).length, all: complaints.length };
