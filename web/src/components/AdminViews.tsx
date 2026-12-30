@@ -17,12 +17,12 @@ import type { MapVehicle } from '@/lib/live-map';
 import { WaitingRides } from '@/components/VehicleSpace';
 export { AdminDrivers, AdminPassengers } from '@/components/AdminPeople';
 
+const CLOCK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Douala', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false });
 /** Does this trip belong to what was tapped above? Districts are worked out by the server only. */
 function tripSeen(t: RideRequest, s: Seen): boolean {
-  const d = new Date(new Date(t.created_at).toLocaleString('en-US', { timeZone: 'Africa/Douala' })), pay = t.payment_method ?? '', st = t.status === 'completed' ? 'completed' : ['cancelled', 'expired'].includes(t.status) ? 'cancelled' : 'running';
-  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const q = Object.fromEntries(CLOCK.formatToParts(new Date(t.created_at)).map((x) => [x.type, x.value])), day = `${q.year}-${q.month}-${q.day}`, pay = t.payment_method ?? '', st = t.status === 'completed' ? 'completed' : ['cancelled', 'expired'].includes(t.status) ? 'cancelled' : 'running';
   if (s.from && s.to && (day < s.from || day > s.to)) return false;
-  const v: Record<string, string | number> = { service: t.service_type ?? 'standard', status: st, hour: d.getHours(), dow: ((d.getDay() + 6) % 7) + 1, vehicle: t.service_type === 'moto' || /moto/i.test(t.vehicle_type ?? '') ? 'moto' : ['deluxe', 'private_driver'].includes(t.service_type ?? '') ? 'private' : 'car', payment: /wallet/i.test(pay) ? 'Wallet' : /mtn/i.test(pay) ? 'MTN MoMo' : /orange/i.test(pay) ? 'Orange Money' : /card|visa/i.test(pay) ? 'Card' : /cash|driver/i.test(pay) ? 'Cash' : 'Other' };
+  const v: Record<string, string | number> = { service: t.service_type ?? 'standard', status: st, hour: Number(q.hour) % 24, dow: ((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1, vehicle: t.service_type === 'moto' || /moto/i.test(t.vehicle_type ?? '') ? 'moto' : ['deluxe', 'private_driver'].includes(t.service_type ?? '') ? 'private' : 'car', payment: /wallet/i.test(pay) ? 'Wallet' : /mtn/i.test(pay) ? 'MTN MoMo' : /orange/i.test(pay) ? 'Orange Money' : /card|visa/i.test(pay) ? 'Card' : /cash|driver/i.test(pay) ? 'Cash' : 'Other' };
   return Object.entries(s.by).every(([k, l]) => !l.length || !(k in v) || l.includes(v[k]));
 }
 
