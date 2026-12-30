@@ -7453,5 +7453,9 @@ const fr: Record<string, string> = {
   "Zones": "Zones",
   "Higher is better. Orange: worse than the average": "Plus haut, c’est mieux. Orange : moins bien que la moyenne",
   "Direct to the driver": "Direct au chauffeur",
+  "Call these drivers today: without this paper they cannot drive.": "Appelez ces chauffeurs aujourd’hui : sans ce document ils ne peuvent pas conduire.",
+  "Send a reminder now: renewing takes weeks.": "Envoyez un rappel maintenant : le renouvellement prend des semaines.",
+  "1 paper": "1 document",
+  "{0} papers": "{0} documents",
 };
 export default fr;

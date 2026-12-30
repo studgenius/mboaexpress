@@ -24,8 +24,10 @@ export function findings(cube: Cube, r: Reader, p: Picks): Finding[] {
   const s = SETS[cube.set], out: Finding[] = [], all = total(cube, r, p), base = s.measures.find((m) => m.kind === 'count') ?? s.measures[0], n = base.of(all.now) ?? 0;
   const word = (dim: string, v: Cell) => (isName(cube.set, dim) ? say(dim, v) : say(dim, v));
   if (n <= 0) return out;
+  // 0. Papers: what stops a driver from working.
+  if (cube.set === 'papers') for (const [k, tone, action] of [['Expired', 'risk', 'Call these drivers today: without this paper they cannot drive.'], ['Within 30 days', 'watch', 'Send a reminder now: renewing takes weeks.']] as const) { const v = groups(cube, r, p, 'expiry').filter((g) => g.key === k).reduce((x, g) => x + g.now.n, 0); if (v) out.push({ id: `paper-${k}`, tone, name: k, title: v === 1 ? '1 paper' : `${v} papers`, detail: `${Math.max(1, Math.round((v / n) * 100))}% of the total`, action, weight: tone === 'risk' ? 95 : 90, show: { dim: 'expiry', value: k } }); }
   // 1. The trend, on the main measure of the subject.
-  const main = s.measures[0], a = main.of(all.now) ?? 0, b = main.of(all.before) ?? 0, d = main.needs ? null : pct(a, b);
+  const main = s.measures[0], a = main.of(all.now) ?? 0, b = main.of(all.before) ?? 0, d = main.needs || ['papers', 'content', 'training'].includes(cube.set) ? null : pct(a, b);
   if (d !== null && Math.abs(d) >= 5 && (base.of(all.before) ?? 0) >= 5) out.push({ id: 'trend', tone: d > 0 ? 'good' : 'risk', title: d > 0 ? `${translate(main.label)}: up ${d}%` : `${translate(main.label)}: down ${-d}%`, detail: `Compared with the ${cube.days} days before.`, action: (d > 0 ? GROW : FALL)[cube.set] ?? (d > 0 ? 'Keep what works, and watch the quality.' : 'Look at what changed since the period before.'), weight: 60 + Math.min(30, Math.abs(d) / 3), show: { measure: main.key } });
   // 2. For each rate, the place, hour or kind that is clearly worse than the rest.
   const cuts = [...new Set(s.charts.map((c) => c.dim).filter(Boolean) as string[]), ...(r.timed && cube.dims.includes('hour') ? ['hour'] : [])].filter((x) => !['status', 'reason', 'failure', 'state', 'group', 'stars', 'delay', 'seen'].includes(x) && !(p.by[x]?.length === 1));
