@@ -4,6 +4,7 @@ import { Loader2, MapPin, Phone, Plus, ShieldCheck, Siren, Trash2 } from 'lucide
 import { AdminTripEnds } from '@/components/AdminTripEnds';
 import { Drawer } from '@/components/Drawer';
 import { Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
+import { translate } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { plainError } from '@/lib/jobs';
 import { formatRelative } from '@/lib/utils';
@@ -15,6 +16,7 @@ interface Alert { id: string; at: string; status: 'active' | 'dispatched' | 'res
 type Post = Record<string, string | number | boolean | null>;
 interface Data { alerts: Alert[]; posts: Post[]; countries: { code: string; name: string }[] }
 const field = 'mt-1 min-h-[46px] w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm outline-none focus:border-[#047857]';
+const REASONS = ['I called: the person is safe', 'Pressed by mistake', 'Test, no danger', 'The police took over', 'The family is with the person'];
 const lab = 'block text-[12px] font-semibold text-[#475569]';
 
 function Call({ who, phone, name, strong }: { who: string; phone: string | null; name: string | null; strong?: boolean }) {
@@ -28,11 +30,20 @@ export function AdminSos() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  /** What went wrong, under the alert concerned. */
+  const [wrong, setWrong] = useState<Record<string, string>>({});
   const [post, setPost] = useState<Post | null>(null);
   const load = useCallback(async () => { const { data: d, error: e } = await supabase.rpc('admin_sos'); if (d) { setData(d as Data); setError(''); } else if (e) setError('Could not load the alerts. Check your connection.'); }, []);
   useEffect(() => { void load(); const t = window.setInterval(() => void load(), 12_000); return () => window.clearInterval(t); }, [load]);
   if (!data) return error ? <p role="alert" className="text-sm font-semibold text-[#B91C1C]">{error}</p> : <Spinner />;
-  const act = async (id: string, action: 'take' | 'close') => { setBusy(true); const { error: e } = await supabase.rpc('admin_sos_act', { p_alert: id, p_action: action, p_note: notes[id] ?? null }); setBusy(false); if (e) setError(plainError(e.message)); else void load(); };
+  const act = async (id: string, action: 'take' | 'close') => {
+    // A report in one tap or a few words: it is kept with the alert.
+    if (action === 'close' && (notes[id] ?? '').trim().length < 5) { setWrong((w) => ({ ...w, [id]: 'First choose or write what happened.' })); return; }
+    setBusy(true); setWrong((w) => ({ ...w, [id]: '' }));
+    const { error: e } = await supabase.rpc('admin_sos_act', { p_alert: id, p_action: action, p_note: notes[id] ?? null });
+    if (e) setWrong((w) => ({ ...w, [id]: plainError(e.message) })); else await load();
+    setBusy(false);
+  };
   const open = data.alerts.filter((a) => a.status !== 'resolved'), closed = data.alerts.filter((a) => a.status === 'resolved');
   const set = (k: string, v: string | boolean) => setPost((p) => p && { ...p, [k]: v });
   const save = async () => {
@@ -65,8 +76,11 @@ export function AdminSos() {
             {a.lat != null && a.lng != null ? <a href={`https://www.google.com/maps/search/?api=1&query=${a.lat},${a.lng}`} target="_blank" rel="noreferrer" className="mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] text-sm font-semibold"><MapPin size={16} className="text-[#B91C1C]" /> <span>See the position</span>{a.position_at && <span className="text-xs font-normal text-[#5B6B82]">{formatRelative(a.position_at)}</span>}</a> : <p className="mt-3 text-sm font-semibold text-[#B45309]">No position: ask where the person is.</p>}
             {a.texts.length > 0 && <p className="mt-3 text-xs text-[#5B6B82]">{a.texts.map((t) => <span key={t.name} className="mr-3 inline-block"><span translate="no">{t.name}</span> : <span className={t.ok ? 'text-[#047857]' : 'text-[#B91C1C]'}>{t.ok ? 'text sent' : 'text not sent'}</span></span>)}</p>}
             {!a.handler && <button disabled={busy} onClick={() => void act(a.id, 'take')} className="mt-3 min-h-[48px] w-full rounded-xl bg-[#0F172A] text-sm font-semibold text-white disabled:opacity-60">I take this alert</button>}
-            <label className={`${lab} mt-3`}><span>What happened</span><input className={field} maxLength={500} value={notes[a.id] ?? ''} onChange={(e) => setNotes((n) => ({ ...n, [a.id]: e.target.value }))} /></label>
-            <button disabled={busy || (notes[a.id] ?? '').trim().length < 5} onClick={() => void act(a.id, 'close')} className="mt-2 min-h-[48px] w-full rounded-xl border border-[#CBD5E1] text-sm font-semibold disabled:opacity-50">Close the alert</button>
+            <p id={`sos-${a.id}`} className={`${lab} mt-4`}>What happened?</p>
+            <div role="group" aria-labelledby={`sos-${a.id}`} className="mt-1.5 flex flex-wrap gap-1.5">{REASONS.map((t) => { const words = translate(t), on = notes[a.id] === words; return <button key={t} type="button" aria-pressed={on} onClick={() => { setNotes((n) => ({ ...n, [a.id]: on ? '' : words })); setWrong((w) => ({ ...w, [a.id]: '' })); }} className={`min-h-[44px] rounded-full border px-3.5 text-[13px] font-semibold ${on ? 'border-[#047857] bg-[#ECFDF5] text-[#047857]' : 'border-[#E2E8F0] text-[#334155]'}`}>{t}</button>; })}</div>
+            <input aria-label="Or in your own words" placeholder="Or in your own words" className={`${field} !mt-2`} maxLength={500} value={notes[a.id] ?? ''} onChange={(e) => { setNotes((n) => ({ ...n, [a.id]: e.target.value })); setWrong((w) => ({ ...w, [a.id]: '' })); }} />
+            {wrong[a.id] && <p role="alert" className="mt-2 text-[13px] font-semibold text-[#B91C1C]">{wrong[a.id]}</p>}
+            <button disabled={busy} onClick={() => void act(a.id, 'close')} className="mt-2 min-h-[48px] w-full rounded-xl bg-[#047857] text-sm font-semibold text-white disabled:opacity-60">Close the alert</button>
           </div>
         </Card>))}</div>
 

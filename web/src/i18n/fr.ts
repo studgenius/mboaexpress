@@ -7457,5 +7457,12 @@ const fr: Record<string, string> = {
   "Send a reminder now: renewing takes weeks.": "Envoyez un rappel maintenant : le renouvellement prend des semaines.",
   "1 paper": "1 document",
   "{0} papers": "{0} documents",
+  "Or in your own words": "Ou avec vos mots",
+  "First choose or write what happened.": "Choisissez ou écrivez d’abord ce qui s’est passé.",
+  "I called: the person is safe": "J’ai appelé : la personne va bien",
+  "Pressed by mistake": "Appui par erreur",
+  "Test, no danger": "Test, aucun danger",
+  "The police took over": "La police a pris le relais",
+  "The family is with the person": "La famille est avec la personne",
 };
 export default fr;
