@@ -31,14 +31,39 @@ function PageWay({ box }: { box: React.RefObject<HTMLDivElement | null> }) {
     return () => { watch.disconnect(); window.clearTimeout(timer); };
   }, [box]);
   const tall = parts.length >= 5 && (box.current?.offsetHeight ?? 0) > 1500;
+  // The part that was tapped stays lit until the person scrolls: the last parts of a page cannot reach the top,
+  // and on a computer several stand on the same line.
+  const held = useRef(''), now = useRef(parts); now.current = parts;
+  const under = () => { const nav = bar.current?.parentElement; return nav ? (parseFloat(getComputedStyle(nav).top) || 0) + nav.offsetHeight + 20 : 140; };
   useEffect(() => {
     if (!tall) return;
-    const move = () => { let k = 0; parts.forEach((p, i) => { if (p.el.getBoundingClientRect().top < 190) k = i; }); setOn(k); };
-    move(); window.addEventListener('scroll', move, { passive: true }); return () => window.removeEventListener('scroll', move);
+    const move = () => {
+      const tapped = parts.findIndex((p) => p.t === held.current);
+      if (tapped >= 0) { setOn(tapped); return; }
+      let k = 0; const line = under() + 30; parts.forEach((p, i) => { if (p.el.getBoundingClientRect().top < line) k = i; });
+      if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) k = parts.length - 1;
+      setOn(k);
+    };
+    const free = (e: Event) => { if (e.type !== 'pointerdown' || e.target === document.documentElement) held.current = ''; };
+    const by = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
+    move(); window.addEventListener('scroll', move, { passive: true }); by.forEach((n) => window.addEventListener(n, free, { passive: true }));
+    return () => { window.removeEventListener('scroll', move); by.forEach((n) => window.removeEventListener(n, free)); };
   }, [parts, tall]);
+  const go = (i: number) => {
+    const t = parts[i].t; held.current = t; setOn(i);
+    const aim = (again: boolean) => {
+      const el = now.current.find((p) => p.t === t)?.el; if (!el || held.current !== t) return;
+      const off = el.getBoundingClientRect().top - under(), end = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+      if (!again || (Math.abs(off) > 24 && (off < 0 || end > 4))) window.scrollTo({ top: off + window.scrollY, behavior: 'smooth' });
+    };
+    aim(false);
+    // Figures that arrive during the way push the page: aim once more. The part then glows for a moment.
+    window.setTimeout(() => aim(true), 750);
+    (parts[i].el.closest('[data-card], section') as HTMLElement | null)?.animate?.([{ outline: '3px solid rgba(4,120,87,.45)', outlineOffset: '3px' }, { outline: '3px solid rgba(4,120,87,0)', outlineOffset: '3px' }], { duration: 1600, easing: 'ease-in' });
+  };
   useEffect(() => { const b = bar.current?.children[on] as HTMLElement | undefined; if (b && bar.current) bar.current.scrollTo({ left: b.offsetLeft - 40, behavior: 'smooth' }); }, [on]);
   if (!tall) return null;
-  return <nav aria-label="On this page" className="sticky top-[calc(env(safe-area-inset-top)+60px)] z-30 -mx-4 mb-4 bg-[#F8FAFC]/90 px-4 py-2 backdrop-blur sm:top-0 sm:mx-0 sm:px-0"><div ref={bar} className="relative flex gap-1 overflow-x-auto">{parts.map((p, i) => <button key={p.t} onClick={() => { window.scrollTo({ top: p.el.getBoundingClientRect().top + window.scrollY - 140, behavior: 'smooth' }); }} aria-current={i === on || undefined} className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition ${i === on ? 'bg-[#0B1A15] text-white' : 'text-[#5B6B82] hover:bg-white'}`}><span data-part>{p.t}</span></button>)}</div></nav>;
+  return <nav aria-label="On this page" className="sticky top-[calc(env(safe-area-inset-top)+60px)] z-30 -mx-4 mb-4 bg-[#F8FAFC]/90 px-4 py-2 backdrop-blur sm:top-0 sm:mx-0 sm:px-0"><div ref={bar} className="relative flex gap-1 overflow-x-auto">{parts.map((p, i) => <button key={p.t} onClick={() => go(i)} aria-current={i === on || undefined} className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition ${i === on ? 'bg-[#0B1A15] text-white' : 'text-[#5B6B82] hover:bg-white'}`}><span data-part>{p.t}</span></button>)}</div></nav>;
 }
 
 interface Hit { kind: 'person' | 'complaint' | 'sos' | 'event'; id: string; title: string; sub: string; more: string | null }

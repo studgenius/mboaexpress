@@ -6570,4 +6570,15 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- 125. The journal: a line written twice is counted, never refused; nobody writes it from the app.
+BEGIN;
+DO $$
+DECLARE a uuid; b uuid; n int;
+BEGIN
+  a := siem_log('admin_action', 'low', NULL, 't125', '{}', 'audit', 't125'); b := siem_log('admin_action', 'high', NULL, 't125 again', '{}', 'audit', 't125');
+  SELECT occurrences INTO n FROM siem_events WHERE id = a; IF a <> b OR n <> 2 THEN PERFORM t_fail('journal line twice: ' || n); END IF;
+  IF has_function_privilege('authenticated', 'public.siem_log(text, text, uuid, text, jsonb, text, text, text)', 'EXECUTE') OR has_function_privilege('anon', 'public.siem_log(text, text, uuid, text, jsonb, text, text, text)', 'EXECUTE') THEN PERFORM t_fail('journal open to the app'); END IF;
+END $$;
+ROLLBACK;
+
 \echo 'ALL SECURITY TESTS PASSED'

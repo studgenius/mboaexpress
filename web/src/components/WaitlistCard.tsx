@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, Megaphone } from 'lucide-react';
 import { Card } from '@/components/ui';
+import { copyText } from '@/lib/clipboard';
 import { supabase } from '@/lib/supabase';
 import { countryName } from '@/lib/place';
 
@@ -18,7 +19,7 @@ export function WaitlistCard() {
   useEffect(() => { void supabase.rpc('admin_waitlist').then(({ data }) => { if (data) setC(data as Counts); }); }, []);
   if (!c) return null;
   const page = `${window.location.origin}/bientot`;
-  const copy = async (s: string) => { try { await navigator.clipboard.writeText(`${page}?s=${s}`); setCopied(s); window.setTimeout(() => setCopied(''), 2000); } catch { /* not allowed */ } };
+  const copy = async (s: string) => { if (await copyText(`${page}?s=${s}`)) { setCopied(s); window.setTimeout(() => setCopied(''), 2000); } };
   const list = (title: string, rows: [string, number][]) => rows.length > 0 && <div><p className="text-xs font-semibold text-[#475569]">{title}</p><ul className="mt-1.5 space-y-1 text-sm">{rows.map(([k, n]) => <li key={k} className="flex justify-between gap-3"><span>{k}</span><b translate="no">{n}</b></li>)}</ul></div>;
   return (
     <Card className="mb-5 p-5">
